@@ -65,9 +65,10 @@ final class TaskStanding {
      * @param claimant the identity that claimed that holding; absent with it
      * @param leaseEnd the end of that holding's youngest lease; absent where it
      *                 has none, or no such holding stands
+     * @param now      the instant of the check
      */
     record Situation(EffectiveState state, @Nullable Holding youngest,
-                     @Nullable String claimant, @Nullable Instant leaseEnd) {
+                     @Nullable String claimant, @Nullable Instant leaseEnd, Instant now) {
 
         /**
          * Whether a hold stands on the task: its youngest open holding runs
@@ -134,13 +135,14 @@ final class TaskStanding {
         }
         EffectiveState state = EffectiveState.of(task.state(), task.holdReason().orElse(null),
             task.parked(), lines, now);
-        return new Situation(state, youngest, claimant, leaseEnd);
+        return new Situation(state, youngest, claimant, leaseEnd, now);
     }
 
     /**
      * The holding by which the caller holds the task, in one of the states a
      * holder's call takes, once the receipt it presents is the youngest of
-     * that holding.
+     * that holding. The answer of a refusal names the task as it stood at the
+     * instant of the situation.
      *
      * @param states the states, as a reader is told them, the call takes
      * @throws DispatchException {@code CLAIM_HELD}, {@code LEASE_LAPSED},
@@ -148,7 +150,8 @@ final class TaskStanding {
      *         {@code RECEIPT_MISMATCH}
      */
     Holding holderOf(Actor actor, UUID scopeId, TaskAddress address, Task task, Situation at,
-                     Instant now, String receipt, Set<String> states) {
+                     String receipt, Set<String> states) {
+        Instant now = at.now();
         Holding youngest = at.youngest();
         if (!at.heldBy(actor) || youngest == null) {
             throw unheld(actor, scopeId, address, task, at, now);

@@ -166,8 +166,7 @@ public class TransitionService {
                          Provenance provenance) {
         Decided call = decide(scopeId, address);
         Task task = call.task();
-        standing.holderOf(actor, scopeId, address, task, call.at(), call.now(), hold.receipt(),
-            ACTIVE);
+        standing.holderOf(actor, scopeId, address, task, call.at(), hold.receipt(), ACTIVE);
         standing.requireToken(actor, scopeId, address, task, call.at(), call.now(),
             hold.conflictToken());
 
@@ -200,7 +199,7 @@ public class TransitionService {
                 && (state.parked() || TaskCall.QUESTION.equals(state.holdReason()))) {
             throw standing.refused(actor, scopeId, address, task, call.at(), call.now());
         }
-        Holding holding = standing.holderOf(actor, scopeId, address, task, call.at(), call.now(),
+        Holding holding = standing.holderOf(actor, scopeId, address, task, call.at(),
             resume.receipt(), ON_HOLD);
         standing.requireToken(actor, scopeId, address, task, call.at(), call.now(),
             resume.conflictToken());
@@ -231,8 +230,7 @@ public class TransitionService {
                          Provenance provenance) {
         Decided call = decide(scopeId, address);
         Task task = call.task();
-        standing.holderOf(actor, scopeId, address, task, call.at(), call.now(), fail.receipt(),
-            FAILABLE);
+        standing.holderOf(actor, scopeId, address, task, call.at(), fail.receipt(), FAILABLE);
         standing.requireToken(actor, scopeId, address, task, call.at(), call.now(),
             fail.conflictToken());
 

@@ -275,8 +275,8 @@ public class HoldingService {
         Task task = locked.task();
         Instant now = clock.instant();
         TaskStanding.Situation at = standing.situation(scopeId, task, now);
-        Holding holding = standing.holderOf(actor, scopeId, address, task, at, now,
-            renew.receipt(), ACTIVE);
+        Holding holding = standing.holderOf(actor, scopeId, address, task, at, renew.receipt(),
+            ACTIVE);
         standing.requireToken(actor, scopeId, address, task, at, now, renew.conflictToken());
 
         Act act = acts.write(scopeId, locked.instance().id, Act.Kind.RENEW, Act.State.ACTIVE,
@@ -301,7 +301,7 @@ public class HoldingService {
         Task task = locked.task();
         Instant now = clock.instant();
         TaskStanding.Situation at = standing.situation(scopeId, task, now);
-        Holding holding = standing.holderOf(actor, scopeId, address, task, at, now,
+        Holding holding = standing.holderOf(actor, scopeId, address, task, at,
             release.receipt(), ACTIVE);
 
         Act act = acts.write(scopeId, locked.instance().id, Act.Kind.RELEASE, Act.State.OPEN,
@@ -330,8 +330,8 @@ public class HoldingService {
         Task task = locked.task();
         Instant now = clock.instant();
         TaskStanding.Situation at = standing.situation(scopeId, task, now);
-        Holding holding = standing.holderOf(actor, scopeId, address, task, at, now,
-            defer.receipt(), ACTIVE);
+        Holding holding = standing.holderOf(actor, scopeId, address, task, at, defer.receipt(),
+            ACTIVE);
         standing.requireToken(actor, scopeId, address, task, at, now, defer.conflictToken());
 
         Act act = acts.writeDeferral(scopeId, locked.instance().id, task.id(), defer.notBefore(),
