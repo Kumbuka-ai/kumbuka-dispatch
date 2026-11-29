@@ -26,9 +26,9 @@ addressed as `dispatch://<scope>/<selector>/<number>.<sub>`; every change of
 its control is an **act**, appended and never changed, with who made it, by
 which permission and by which path (`interface` or `console`).
 
-**The service offers fourteen calls: `read_definition`, the five acts on an
-instance, the four calls of the draft and the commission of a task, and the
-four calls that hold a task.** The
+**The service offers nineteen calls: `read_definition`, the five acts on an
+instance, the four calls of the draft and the commission of a task, the four
+calls that hold a task, and the five that interrupt and close it.** The
 calls are rebuilt one family at a time in the changes that
 follow, each declared, bound and offered together. `read_definition` reads a
 seeded version of the process a selector declares: the head of the version,
@@ -48,13 +48,15 @@ The acts on an instance, each checking one permission:
   other objects, and the field values of the start contract, each checked
   against the contract and the schema; it answers the instance
   `dispatch://<scope>/<selector>/<number>`.
-- `conclude` (`dispatch.instance.conclude`) and `withdraw`
+- `conclude` (`dispatch.instance.conclude`) and `instance_withdraw`
   (`dispatch.instance.withdraw`) close a running instance with its return: a
   text, and the verdict and outcome label the version requires, a label with
   its translation basis. Both take the instance's conflict token, the time of
   its last act. With unfinished tasks the first call is refused with a
-  confirmation computed from them; the call with it withdraws them and closes
-  the instance in one transaction. `withdraw` takes the address of an instance.
+  confirmation computed from them; the call with it withdraws them, ending the
+  hold that stands on each, and closes the instance in one transaction. The act
+  `instance_withdraw` writes in the trail is `withdraw`; `withdraw` itself is
+  the call on a task.
 - `reference_attach` and `reference_detach` (`dispatch.instance.refer`) set
   and end a reference of a running instance, of the kind `item` or
   `reference`; an ended reference stays with the act that ended it.
@@ -113,6 +115,28 @@ lapse is derived when a task is read or a call is checked, never written: the
 task reads `open` without a holder, and from its third lapse on `on_hold`,
 `external`, parked. The former holder is then refused as `CLAIM_ABSENT`.
 
+Interrupting and closing a task, each taking the task's conflict token:
+
+- `hold` (`dispatch.task.execute`, the holder's, with its receipt) puts an
+  active task `on_hold` for the reason in `fields.reason`, `dependency` or
+  `external`, with an optional remark. The holder keeps the task and its
+  holding; no lease runs on hold, so no lapse reaches it.
+- `resume` (`dispatch.task.execute`, the holder's, with its receipt) makes a
+  task on hold for one of those reasons `active` again with a fresh lease, 30
+  minutes or the `duration` named; its act refers to the task's youngest act
+  `hold`. A task on hold for a question, and a parked one, are refused.
+- `fail` (`dispatch.task.execute`, the holder's, with its receipt) closes an
+  active or held task as `failed`, with the remark in `fields.remark`.
+- `reject` (`dispatch.task.execute`, no hold) closes an open task, a deferred
+  one included, as `rejected`, with the remark in `fields.remark`.
+- `withdraw` (`dispatch.task.withdraw`) closes an open, active, held -- parked
+  included -- or delivered task as `withdrawn`, with an optional remark; it is
+  the way out of a parked hold.
+
+A closing ends the hold that stands with its act; a lapsed holding keeps its
+empty ending act. The closed task carries no hold reason, no deferral and no
+park.
+
 - **REST** under `/api` answers `GET /api/{scope}/{selector}` with the
   optional query `version`, which is `read_definition`; `POST
   /api/{scope}/{selector}:start`; `POST
@@ -123,11 +147,11 @@ task reads `open` without a holder, and from its third lapse on `on_hold`,
   and `POST /api/{scope}/{selector}/{number}.{sub}:send`, the conflict token in
   `If-Match`; `POST /api/{scope}/{selector}/{number}.{sub}:<call>` for
   `claim`, its key in the header `Idempotency-Key`, and for `renew`,
-  `release` and `defer`, the conflict token in `If-Match`; `GET
-  /api/declaration`, the declaration, which lists the fourteen calls; and `GET
-  /api/whoami`, the caller's view.
+  `release`, `defer`, `hold`, `resume`, `fail`, `reject` and `withdraw`, the
+  conflict token in `If-Match`; `GET /api/declaration`, the declaration, which
+  lists the nineteen calls; and `GET /api/whoami`, the caller's view.
 - **MCP** at `POST /mcp`, JSON-RPC 2.0, answers `initialize` and `ping`, lists
-  the fourteen tools `dispatch_<call>`, and answers a `tools/call` of any other name
+  the nineteen tools `dispatch_<call>`, and answers a `tools/call` of any other name
   as a call to an unknown tool. Present unless the build sets
   `kumbuka.local-mcp.enabled=false`.
 

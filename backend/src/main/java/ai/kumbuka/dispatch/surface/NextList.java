@@ -33,8 +33,8 @@ public final class NextList {
         return open.stream().map(call -> switch (call) {
             case CONCLUDE -> new Step(VerbName.of(ProcessVerb.CONCLUDE, surface),
                 texts.conclude());
-            case WITHDRAW -> new Step(VerbName.of(ProcessVerb.WITHDRAW, surface),
-                texts.withdrawInstance());
+            case INSTANCE_WITHDRAW -> new Step(VerbName.of(ProcessVerb.INSTANCE_WITHDRAW, surface),
+                texts.instanceWithdraw());
             case REFERENCE_ATTACH -> new Step(VerbName.of(ProcessVerb.REFERENCE_ATTACH, surface),
                 texts.referenceAttach());
             case REFERENCE_DETACH -> new Step(VerbName.of(ProcessVerb.REFERENCE_DETACH, surface),
@@ -53,6 +53,12 @@ public final class NextList {
             case RENEW -> new Step(VerbName.of(ProcessVerb.RENEW, surface), texts.renew());
             case RELEASE -> new Step(VerbName.of(ProcessVerb.RELEASE, surface), texts.release());
             case DEFER -> new Step(VerbName.of(ProcessVerb.DEFER, surface), texts.defer());
+            case HOLD -> new Step(VerbName.of(ProcessVerb.HOLD, surface), texts.hold());
+            case RESUME -> new Step(VerbName.of(ProcessVerb.RESUME, surface), texts.resume());
+            case FAIL -> new Step(VerbName.of(ProcessVerb.FAIL, surface), texts.fail());
+            case REJECT -> new Step(VerbName.of(ProcessVerb.REJECT, surface), texts.reject());
+            case WITHDRAW -> new Step(VerbName.of(ProcessVerb.WITHDRAW, surface),
+                texts.withdraw());
         }).toList();
     }
 

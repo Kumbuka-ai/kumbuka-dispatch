@@ -185,7 +185,8 @@ class InstanceStartIT {
             .containsEntry("version", 1);
         assertThat(rest.jsonPath().getList("next.call", String.class))
             .as("the calls open to the console, in the REST names")
-            .containsExactly("conclude", "withdraw", "reference_attach", "reference_detach");
+            .containsExactly("conclude", "instance_withdraw", "reference_attach",
+                "reference_detach");
     }
 
     // -----------------------------------------------------------------------

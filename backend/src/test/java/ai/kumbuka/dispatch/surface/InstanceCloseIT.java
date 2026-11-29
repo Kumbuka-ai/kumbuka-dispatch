@@ -24,8 +24,10 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code conclude} and {@code withdraw} without unfinished tasks: each closes
- * the instance with its return, read back by SQL; the return is checked
+ * {@code conclude} and {@code instance_withdraw} without unfinished tasks: each
+ * closes the instance with its return, read back by SQL, and the act of the
+ * second in the trail is {@code withdraw} (D32); {@code withdraw} on the
+ * address of an instance is the task's call and is refused there; the return is checked
  * against the version -- a verdict and an outcome label where the version
  * requires them, a label of the version's labels only, a label only with its
  * translation basis -- and the closing is fenced by the conflict token, the
@@ -39,7 +41,8 @@ class InstanceCloseIT {
     private static final String MARKED = "zz-marked-close-7319";
     private static final String CONCLUDE = "dispatch_conclude";
     private static final String CONCLUDE_VERB = "conclude";
-    private static final String WITHDRAW_VERB = "withdraw";
+    private static final String INSTANCE_WITHDRAW = "instance_withdraw";
+    private static final String WITHDRAW_ACT = "withdraw";
     private static final String ADDRESS = "address";
     private static final String TOKEN = "conflict_token";
     private static final String FIELDS = "fields";
@@ -101,12 +104,12 @@ class InstanceCloseIT {
     }
 
     @Test
-    void withdraw_closes_the_instance_with_its_return_over_rest() {
-        InstanceWire.Planted planted = InstanceWire.plant(WITHDRAW_VERB);
+    void instance_withdraw_closes_the_instance_with_its_return_over_rest() {
+        InstanceWire.Planted planted = InstanceWire.plant(WITHDRAW_ACT);
         Map<String, Object> started = start(planted);
         String address = String.valueOf(started.get(ADDRESS));
 
-        Response withdrawn = InstanceWire.rest(address, WITHDRAW_VERB,
+        Response withdrawn = InstanceWire.rest(address, INSTANCE_WITHDRAW,
             Map.of(FIELDS, Map.of(TEXT, "given up")), InstanceWire.token(started));
 
         assertThat(withdrawn.statusCode()).as(withdrawn.asString()).isEqualTo(200);
@@ -115,12 +118,61 @@ class InstanceCloseIT {
             .isEqualTo("\"" + withdrawn.jsonPath().getString(TOKEN) + "\"");
         long act = InstanceWire.single(CLOSING_ACT, InstanceWire.instanceId(address));
         assertThat(InstanceWire.rows("SELECT kind FROM dispatch.act WHERE id = ?", act))
-            .containsExactly(Map.of(KIND, WITHDRAW_VERB));
+            .as("the act in the trail is withdraw (D32)")
+            .containsExactly(Map.of(KIND, WITHDRAW_ACT));
         assertThat(InstanceWire.rows(RETURN_OF, act))
             .as("a version that requires neither takes a return of its text alone")
             .containsExactly(nulls(VERDICT, "outcome_label_id"));
         assertThat(InstanceWire.rows(CONTENT_OF, act))
             .containsExactly(Map.of(KIND, "instance_return", BODY, "given up"));
+    }
+
+    @Test
+    void instance_withdraw_closes_the_instance_over_mcp_with_the_act_withdraw_in_the_trail() {
+        InstanceWire.Planted planted = InstanceWire.plant("instance-withdraw-mcp");
+        Map<String, Object> started = start(planted);
+        String address = String.valueOf(started.get(ADDRESS));
+
+        Map<String, Object> withdrawn = InstanceWire.answer(InstanceWire.mcp(
+            "dispatch_" + INSTANCE_WITHDRAW, Map.of(ADDRESS, address,
+                TOKEN, InstanceWire.token(started), FIELDS, Map.of(TEXT, "given up"))));
+
+        assertThat(withdrawn.get(FIELDS)).as("the answer is the withdrawn instance")
+            .isEqualTo(Map.of("selector", planted.selector(), "number", 1, "version", 1,
+                "title", "a title", STATE, "closed", "resolution", "withdrawn"));
+        long act = InstanceWire.single(CLOSING_ACT, InstanceWire.instanceId(address));
+        assertThat(InstanceWire.rows("SELECT kind, permission FROM dispatch.act WHERE id = ?",
+                act))
+            .as("the act in the trail is withdraw, under dispatch.instance.withdraw")
+            .containsExactly(Map.of(KIND, WITHDRAW_ACT, "permission",
+                "dispatch.instance.withdraw"));
+    }
+
+    @Test
+    void withdraw_on_the_address_of_an_instance_is_refused_as_every_call_on_a_task_there() {
+        InstanceWire.Planted planted = InstanceWire.plant("withdraw-on-instance");
+        Map<String, Object> started = start(planted);
+        String address = String.valueOf(started.get(ADDRESS));
+
+        Response withdraw = InstanceWire.rest(address, WITHDRAW_ACT,
+            Map.of(FIELDS, Map.of("remark", MARKED)), InstanceWire.token(started));
+        Response claim = InstanceWire.rest(address, "claim", Map.of(), null);
+
+        assertThat(withdraw.statusCode()).as(withdraw.asString()).isEqualTo(400);
+        assertThat(withdraw.jsonPath().getString(REASON)).isEqualTo("ADDRESS_MALFORMED");
+        assertThat(withdraw.jsonPath().getList("data.offenders")).isEqualTo(List.of(ADDRESS));
+        assertThat(List.of(claim.statusCode(), claim.jsonPath().getString(REASON)))
+            .as("as a call on a task the route does not carry on an instance, claim alike")
+            .containsExactly(400, "ADDRESS_MALFORMED");
+        assertThat(withdraw.asString()).doesNotContain(MARKED);
+        assertThat(InstanceWire.rows("SELECT state FROM dispatch.instance WHERE id = ?",
+                InstanceWire.instanceId(address)))
+            .as("the instance stays running").containsExactly(Map.of(STATE, "running"));
+        assertThat(InstanceWire.rest(address, INSTANCE_WITHDRAW,
+                Map.of(FIELDS, Map.of(TEXT, "given up")), InstanceWire.token(started))
+                .statusCode())
+            .as("RED STATE, observed: on the same address instance_withdraw closes it")
+            .isEqualTo(200);
     }
 
     @Test

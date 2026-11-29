@@ -9,6 +9,7 @@ package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.DispatchPermission;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -22,20 +23,21 @@ import java.util.function.Supplier;
  * about its caller, the form its HTTP request takes, what it answers and the
  * arguments it takes.
  *
- * <p><strong>Fourteen calls are declared.</strong> The service is rebuilt on the
+ * <p><strong>Nineteen calls are declared.</strong> The service is rebuilt on the
  * store line, and a call is declared in the same change that binds it to the
  * new kernel, never before: a call declared without a binding would be offered
  * and could not be made. {@code read_definition} came first; the acts on an
- * instance follow it -- {@code start}, {@code conclude}, {@code withdraw},
- * {@code reference_attach} and {@code reference_detach} (REA-0010, catalogue
- * "Acts on an instance") -- and then the draft and the commission of a task:
- * {@code create}, {@code update}, {@code delete} and {@code send} (catalogues
- * "Calls that are not transitions" and "Transitions of a task"), and the
- * holding of a task: {@code claim}, {@code renew}, {@code release} and {@code
- * defer} (catalogue "Transitions of a task"). {@code
- * withdraw} is the call of the catalogue for an instance and for a task; it
- * takes the address of an instance alone until the order that binds it for a
- * task.
+ * instance follow it -- {@code start}, {@code conclude}, {@code
+ * instance_withdraw}, {@code reference_attach} and {@code reference_detach}
+ * (REA-0010, catalogue "Acts on an instance") -- and then the draft and the
+ * commission of a task: {@code create}, {@code update}, {@code delete} and
+ * {@code send} (catalogues "Calls that are not transitions" and "Transitions
+ * of a task"), the holding of a task: {@code claim}, {@code renew}, {@code
+ * release} and {@code defer}, and its interruption and closing: {@code hold},
+ * {@code resume}, {@code fail}, {@code reject} and {@code withdraw} (catalogue
+ * "Transitions of a task"). {@code withdraw} is the task's; the instance is
+ * withdrawn by {@code instance_withdraw}, whose act in the trail is {@code
+ * withdraw} (D32).
  *
  * <p><strong>This is the single source of the surface.</strong> The MCP tool
  * list, the input schemas, the closure of every call's arguments and the
@@ -99,9 +101,13 @@ public enum ProcessVerb {
     CONCLUDE("conclude", DispatchPermission.INSTANCE_CONCLUDE, EffectClass.ITEM_TRANSITION,
         AnswerShape.INSTANCE, () -> Texts.tools().conclude(), closing()),
 
-    /** Closes a running instance as withdrawn, with its return. */
-    WITHDRAW("withdraw", DispatchPermission.INSTANCE_WITHDRAW, EffectClass.ITEM_TRANSITION,
-        AnswerShape.INSTANCE, () -> Texts.tools().withdraw(), closing()),
+    /**
+     * Closes a running instance as withdrawn, with its return; the act it
+     * writes in the trail is {@code withdraw} (D32).
+     */
+    INSTANCE_WITHDRAW("instance_withdraw", DispatchPermission.INSTANCE_WITHDRAW,
+        EffectClass.ITEM_TRANSITION, AnswerShape.INSTANCE,
+        () -> Texts.tools().instanceWithdraw(), closing()),
 
     /** Sets a reference of a running instance, by an act of the kind refer (D12). */
     REFERENCE_ATTACH("reference_attach", DispatchPermission.INSTANCE_REFER,
@@ -223,7 +229,42 @@ public enum ProcessVerb {
             Argument.field("not_before", Argument.STRING,
                 () -> Texts.arguments().deferNotBefore()),
             Argument.field(Name.REMARK, Argument.STRING, Argument.UNSET,
-                () -> Texts.arguments().remarkOptional())));
+                () -> Texts.arguments().remarkOptional()))),
+
+    /**
+     * Puts the holder's active task on hold while it waits on a dependency or
+     * on something external, under its receipt and the conflict token.
+     */
+    HOLD("hold", DispatchPermission.TASK_EXECUTE, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().hold(),
+        asHolder(
+            Argument.oneOf("reason", Argument.Placement.FIELDS, null, List.of(
+                    Argument.value("dependency", () -> Texts.values().holdReasonDependency()),
+                    Argument.value("external", () -> Texts.values().holdReasonExternal())),
+                () -> Texts.arguments().holdReason()),
+            remark(false))),
+
+    /** Continues the holder's task on hold with a fresh lease, under its receipt and the token. */
+    RESUME("resume", DispatchPermission.TASK_EXECUTE, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().resume(),
+        asHolder(Argument.top(Name.DURATION, Argument.STRING, Name.DEFAULT_DURATION,
+            () -> Texts.arguments().duration()))),
+
+    /** Closes the holder's task as failed, with a remark, under its receipt and the token. */
+    FAIL("fail", DispatchPermission.TASK_EXECUTE, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().fail(), asHolder(remark(true))),
+
+    /** Declines an open task, with a remark, under the conflict token and without a hold. */
+    REJECT("reject", DispatchPermission.TASK_EXECUTE, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().reject(), onASentTask(remark(true))),
+
+    /**
+     * Withdraws a task and closes it as withdrawn, under the conflict token;
+     * the call of the catalogue on a task, apart from {@code instance_withdraw}
+     * on an instance (D32).
+     */
+    WITHDRAW("withdraw", DispatchPermission.TASK_WITHDRAW, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().withdraw(), onASentTask(remark(false)));
 
     /** The prefix every call carries on the assistant surface. */
     public static final String PREFIX = "dispatch_";
@@ -291,6 +332,44 @@ public enum ProcessVerb {
             Argument.top(Name.ADDRESS, Argument.STRING, () -> Texts.arguments().address()),
             Argument.top(Name.CONFLICT_TOKEN, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().draftConflictToken()));
+    }
+
+    /**
+     * The arguments of a holder's call that carries the conflict token: the
+     * task's address, the receipt, the token, and the call's own.
+     */
+    private static List<Argument> asHolder(Argument... own) {
+        List<Argument> arguments = new ArrayList<>(List.of(taskAddress(),
+            Argument.top(Name.RECEIPT, Argument.STRING, () -> Texts.arguments().receipt()),
+            taskToken()));
+        arguments.addAll(List.of(own));
+        return arguments;
+    }
+
+    /** The arguments of a call on a sent task without a hold: the address, the token, its own. */
+    private static List<Argument> onASentTask(Argument... own) {
+        List<Argument> arguments = new ArrayList<>(List.of(taskAddress(), taskToken()));
+        arguments.addAll(List.of(own));
+        return arguments;
+    }
+
+    /** The complete address of the task a call is on. */
+    private static Argument taskAddress() {
+        return Argument.top(Name.ADDRESS, Argument.STRING, () -> Texts.arguments().address());
+    }
+
+    /** The conflict token a call on a task is fenced by. */
+    private static Argument taskToken() {
+        return Argument.top(Name.CONFLICT_TOKEN, Argument.STRING, Argument.UNSET,
+            () -> Texts.arguments().draftConflictToken());
+    }
+
+    /** The remark a call keeps as content of its act, required or optional. */
+    private static Argument remark(boolean required) {
+        return required
+            ? Argument.field(Name.REMARK, Argument.STRING, () -> Texts.arguments().remarkRequired())
+            : Argument.field(Name.REMARK, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().remarkOptional());
     }
 
     /** The arguments of the two calls on a reference: the address, its kind and its value. */
@@ -403,8 +482,9 @@ public enum ProcessVerb {
      * for a task another holds, a deferral that runs, a key spent otherwise,
      * and a repeat whose hold ended; a holder's call where another holds the
      * task, where the caller holds it no longer, and for a receipt that is not
-     * the youngest one, and {@code renew} and {@code defer} besides without a
-     * conflict token or with a stale one.
+     * the youngest one, and every holder's call but {@code release} besides
+     * without a conflict token or with a stale one, as {@code reject} and
+     * {@code withdraw} are.
      */
     public Set<RefusalCode> refusals() {
         Set<RefusalCode> refusals = EnumSet.of(
@@ -420,31 +500,30 @@ public enum ProcessVerb {
         if (effectClass == EffectClass.ITEM_TRANSITION) {
             refusals.add(RefusalCode.TRANSITION_REFUSED);
         }
-        if (this == CONCLUDE || this == WITHDRAW) {
-            refusals.addAll(EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
-                RefusalCode.CONFLICT_TOKEN_STALE, RefusalCode.CHILDREN_UNFINISHED));
-        }
-        if (this == CREATE) {
-            refusals.addAll(EnumSet.of(RefusalCode.TRANSITION_REFUSED,
-                RefusalCode.IDEMPOTENCY_KEY_REUSED));
-        }
-        if (this == UPDATE || this == DELETE || this == SEND) {
-            refusals.addAll(EnumSet.of(RefusalCode.TRANSITION_REFUSED,
-                RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT_TOKEN_STALE));
-        }
-        if (this == CLAIM) {
-            refusals.addAll(EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT,
-                RefusalCode.DEFERRAL_PENDING, RefusalCode.IDEMPOTENCY_KEY_REUSED));
-        }
-        if (this == RENEW || this == RELEASE || this == DEFER) {
-            refusals.addAll(EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT,
-                RefusalCode.RECEIPT_WRONG));
-        }
-        if (this == RENEW || this == DEFER) {
-            refusals.addAll(EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
-                RefusalCode.CONFLICT_TOKEN_STALE));
-        }
+        refusals.addAll(own());
         return Collections.unmodifiableSet(refusals);
+    }
+
+    /** The reasons a refusal of this call may name beyond those every call of its kind shares. */
+    private Set<RefusalCode> own() {
+        return switch (this) {
+            case READ_DEFINITION, START, REFERENCE_ATTACH, REFERENCE_DETACH ->
+                EnumSet.noneOf(RefusalCode.class);
+            case CONCLUDE, INSTANCE_WITHDRAW -> EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
+                RefusalCode.CONFLICT_TOKEN_STALE, RefusalCode.CHILDREN_UNFINISHED);
+            case CREATE -> EnumSet.of(RefusalCode.TRANSITION_REFUSED,
+                RefusalCode.IDEMPOTENCY_KEY_REUSED);
+            case UPDATE, DELETE, SEND, REJECT, WITHDRAW -> EnumSet.of(
+                RefusalCode.TRANSITION_REFUSED, RefusalCode.CONFLICT_TOKEN_MISSING,
+                RefusalCode.CONFLICT_TOKEN_STALE);
+            case CLAIM -> EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT,
+                RefusalCode.DEFERRAL_PENDING, RefusalCode.IDEMPOTENCY_KEY_REUSED);
+            case RELEASE -> EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT,
+                RefusalCode.RECEIPT_WRONG);
+            case RENEW, DEFER, HOLD, RESUME, FAIL -> EnumSet.of(RefusalCode.CLAIM_HELD,
+                RefusalCode.CLAIM_ABSENT, RefusalCode.RECEIPT_WRONG,
+                RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT_TOKEN_STALE);
+        };
     }
 
     /** The call of this name on one surface; empty when no call goes by it. */

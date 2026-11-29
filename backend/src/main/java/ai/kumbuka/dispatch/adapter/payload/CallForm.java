@@ -14,6 +14,7 @@ import ai.kumbuka.dispatch.domain.InstanceAddress;
 import ai.kumbuka.dispatch.domain.InstanceService;
 import ai.kumbuka.dispatch.domain.TaskAddress;
 import ai.kumbuka.dispatch.domain.TaskService;
+import ai.kumbuka.dispatch.domain.TransitionService;
 import ai.kumbuka.dispatch.surface.AddressParser;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
@@ -109,7 +110,7 @@ public final class CallForm {
     public record Start(String scope, String selector, InstanceService.Start start) {
     }
 
-    /** The arguments of {@code conclude} or {@code withdraw}, read. */
+    /** The arguments of {@code conclude} or {@code instance_withdraw}, read. */
     public record Close(ProcessVerb verb, InstanceAddress address,
                         InstanceService.Closing closing) {
     }
@@ -149,6 +150,87 @@ public final class CallForm {
 
     /** The arguments of {@code defer}, read. */
     public record Defer(TaskAddress address, HoldingService.Defer defer) {
+    }
+
+    /** The arguments of {@code hold}, read. */
+    public record Hold(TaskAddress address, TransitionService.Hold hold) {
+    }
+
+    /** The arguments of {@code resume}, read. */
+    public record Resume(TaskAddress address, TransitionService.Resume resume) {
+    }
+
+    /** The arguments of {@code fail}, read. */
+    public record Fail(TaskAddress address, TransitionService.Fail fail) {
+    }
+
+    /** The arguments of {@code reject}, read. */
+    public record Reject(TaskAddress address, TransitionService.Reject reject) {
+    }
+
+    /** The arguments of {@code withdraw} of a task, read. */
+    public record Withdraw(TaskAddress address, TransitionService.Withdraw withdraw) {
+    }
+
+    /** Reads the arguments of {@code hold}, or refuses their form: a reason outside its set. */
+    public static Hold hold(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.HOLD;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String receipt = receipt(verb, call, present);
+        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
+        Fields fields = fields(verb, call, present);
+        return new Hold(address, new TransitionService.Hold(receipt, conflictToken,
+            fields.oneOf("reason"), fields.optionalText(REMARK)));
+    }
+
+    /**
+     * Reads the arguments of {@code resume}, or refuses their form: a duration
+     * that is no positive ISO-8601 duration.
+     */
+    public static Resume resume(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.RESUME;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String receipt = receipt(verb, call, present);
+        return new Resume(address, new TransitionService.Resume(receipt,
+            optionalTop(verb, call, present, CONFLICT_TOKEN), duration(verb, call, present)));
+    }
+
+    /** Reads the arguments of {@code fail}, or refuses their form: its remark is required. */
+    public static Fail fail(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.FAIL;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String receipt = receipt(verb, call, present);
+        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
+        return new Fail(address, new TransitionService.Fail(receipt, conflictToken,
+            fields(verb, call, present).text(REMARK)));
+    }
+
+    /** Reads the arguments of {@code reject}, or refuses their form: its remark is required. */
+    public static Reject reject(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.REJECT;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
+        return new Reject(address, new TransitionService.Reject(conflictToken,
+            fields(verb, call, present).text(REMARK)));
+    }
+
+    /** Reads the arguments of {@code withdraw} of a task, or refuses their form. */
+    public static Withdraw withdraw(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.WITHDRAW;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
+        return new Withdraw(address, new TransitionService.Withdraw(conflictToken,
+            fields(verb, call, present).optionalText(REMARK)));
     }
 
     /**
@@ -231,7 +313,7 @@ public final class CallForm {
             fields.list("items"), fields.list(REFERENCES), fields.object("values")));
     }
 
-    /** Reads the arguments of {@code conclude} or {@code withdraw}, or refuses their form. */
+    /** Reads the arguments of {@code conclude} or {@code instance_withdraw}, or refuses their form. */
     public static Close close(ProcessVerb verb, Surface surface, Map<String, Object> given) {
         VerbName call = VerbName.of(verb, surface);
         Map<String, Object> present = closed(verb, call, given);

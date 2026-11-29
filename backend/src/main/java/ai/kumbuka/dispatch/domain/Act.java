@@ -123,6 +123,10 @@ public class Act {
     @Column(name = "not_before", updatable = false)
     private @Nullable Instant notBefore;
 
+    /** Absent but on an act {@code hold}: why its task waits, {@code dependency} or {@code external}. */
+    @Column(name = "hold_reason", updatable = false)
+    private @Nullable String holdReason;
+
     /** For the persistence provider only. */
     protected Act() {
         // The provider fills every column from the row it reads.
@@ -168,6 +172,15 @@ public class Act {
      */
     Act until(Instant instant) {
         this.notBefore = instant;
+        return this;
+    }
+
+    /**
+     * The act with the reason a {@code hold} names, set before it is written:
+     * every column is written once, at the insert.
+     */
+    Act because(String reason) {
+        this.holdReason = reason;
         return this;
     }
 
@@ -245,5 +258,10 @@ public class Act {
     /** The instant a {@code defer} named; empty on every other act. */
     public Optional<Instant> notBefore() {
         return Optional.ofNullable(notBefore);
+    }
+
+    /** The reason a {@code hold} named; empty on every other act. */
+    public Optional<String> holdReason() {
+        return Optional.ofNullable(holdReason);
     }
 }

@@ -61,6 +61,7 @@ class InstanceServiceModuleTest {
     private DefinitionRepository definitions;
     private ActRepository actRows;
     private ActService acts;
+    private TransitionService transitions;
     private InstanceService service;
     private final List<Object> inserted = new ArrayList<>();
 
@@ -70,7 +71,8 @@ class InstanceServiceModuleTest {
         definitions = Mockito.mock(DefinitionRepository.class);
         actRows = Mockito.mock(ActRepository.class);
         acts = Mockito.mock(ActService.class);
-        service = new InstanceService(instances, definitions, actRows, acts);
+        transitions = Mockito.mock(TransitionService.class);
+        service = new InstanceService(instances, definitions, actRows, acts, transitions);
         when(instances.insert(any())).thenAnswer(call -> {
             Object row = call.getArgument(0);
             inserted.add(row);
@@ -223,17 +225,25 @@ class InstanceServiceModuleTest {
         Act closingAct = act(901L);
         when(acts.write(SCOPE, INSTANCE, Act.Kind.CONCLUDE, Act.State.CLOSED, null, PROVENANCE))
             .thenReturn(closingAct);
+        Act firstWithdrawn = act(911L);
+        Act secondWithdrawn = act(912L);
+        when(acts.write(SCOPE, INSTANCE, Act.Kind.WITHDRAW, Act.State.CLOSED, 11L, PROVENANCE,
+            901L)).thenReturn(firstWithdrawn);
+        when(acts.write(SCOPE, INSTANCE, Act.Kind.WITHDRAW, Act.State.CLOSED, 12L, PROVENANCE,
+            901L)).thenReturn(secondWithdrawn);
         InstanceView closed = service.close(CONSOLE, ADDRESS, SCOPE,
             Instance.Resolution.CONCLUDED, closing(TOKEN.toString(), handedOut[0]), PROVENANCE);
 
-        InOrder order = Mockito.inOrder(acts, first, second);
+        InOrder order = Mockito.inOrder(acts, transitions, first, second);
         order.verify(acts).write(SCOPE, INSTANCE, Act.Kind.CONCLUDE, Act.State.CLOSED, null,
             PROVENANCE);
         order.verify(acts).write(SCOPE, INSTANCE, Act.Kind.WITHDRAW, Act.State.CLOSED, 11L,
             PROVENANCE, 901L);
+        order.verify(transitions).endHold(SCOPE, first, 911L);
         order.verify(first).withdraw();
         order.verify(acts).write(SCOPE, INSTANCE, Act.Kind.WITHDRAW, Act.State.CLOSED, 12L,
             PROVENANCE, 901L);
+        order.verify(transitions).endHold(SCOPE, second, 912L);
         order.verify(second).withdraw();
         assertThat(List.of(closed.state(), String.valueOf(closed.resolution())))
             .as("then the instance is closed").containsExactly("closed", "concluded");

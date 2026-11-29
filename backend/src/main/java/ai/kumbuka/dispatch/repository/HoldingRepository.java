@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.repository;
 
+import ai.kumbuka.dispatch.domain.Act;
 import ai.kumbuka.dispatch.domain.Holding;
 import ai.kumbuka.dispatch.domain.IssuedReceipt;
 import ai.kumbuka.dispatch.domain.Lease;
@@ -22,7 +23,8 @@ import java.util.UUID;
 
 /**
  * Every statement the calls that hold a task issue against {@code holding},
- * {@code receipt} and {@code lease}.
+ * {@code receipt} and {@code lease}, and the read of the act {@code hold} a
+ * {@code resume} refers to.
  *
  * <p>JPA lives in this package, refusals stay above it, and an absent row is
  * an empty {@link Optional}. Every statement goes through the ORM, so the
@@ -77,6 +79,24 @@ public class HoldingRepository {
                 """, Lease.class)
             .setParameter(P_SCOPE, scopeId)
             .setParameter(P_HOLDING, holdingId)
+            .setMaxResults(1)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /**
+     * The youngest act {@code hold} of a task: the one a {@code resume} refers
+     * to (data model A.5, I7); empty where the task has none.
+     */
+    @Transactional
+    public Optional<Act> youngestHold(UUID scopeId, long taskId) {
+        return em.createQuery("""
+                SELECT a FROM Act a WHERE a.scopeId = :scope AND a.taskId = :task
+                AND a.kind = 'hold' ORDER BY a.sequence DESC
+                """, Act.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("task", taskId)
             .setMaxResults(1)
             .getResultList()
             .stream()

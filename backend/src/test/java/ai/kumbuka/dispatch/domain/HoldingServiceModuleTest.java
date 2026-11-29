@@ -246,7 +246,8 @@ class HoldingServiceModuleTest {
             TOKEN.toString(), until, null), PROVENANCE);
         assertThat(task.notBefore()).contains(until);
         assertThat(deferred.standing().deferralPending()).isTrue();
-        assertThat(deferred.open()).as("a deferred task offers no claim yet").isEmpty();
+        assertThat(deferred.open()).as("a deferred task offers no claim yet; it may be declined")
+            .containsExactly(TaskCall.REJECT);
     }
 
     @Test

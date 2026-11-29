@@ -7,6 +7,8 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -16,11 +18,15 @@ import java.util.stream.Stream;
  * and "Transitions of a task").
  *
  * <p>Which of them are open to a caller is decided here, from the task's
- * state as a reader is told it, whether the caller holds it, and the caller's
- * permissions, and nothing else: {@code update}, {@code delete} and {@code
- * send} apply to a draft alone; {@code claim} to an open task whose deferral,
- * if it carries one, has come; {@code renew}, {@code release} and {@code defer}
- * to an active task, for its holder. The calls a later order binds arrive with
+ * state as a reader is told it, its hold reason, whether the caller holds it,
+ * and the caller's permissions, and nothing else: {@code update}, {@code
+ * delete} and {@code send} apply to a draft alone; {@code claim} to an open
+ * task whose deferral, if it carries one, has come, and {@code reject} to an
+ * open task, deferred or not; {@code renew}, {@code release}, {@code defer},
+ * {@code hold} and {@code fail} to an active task, for its holder; {@code
+ * resume} to a task on hold for a dependency or something external and {@code
+ * fail} to any task on hold, for its holder; and {@code withdraw} to every
+ * task that is sent and not closed. The calls a later order binds arrive with
  * it. The surface names them in its own vocabulary.
  */
 public enum TaskCall {
@@ -31,7 +37,15 @@ public enum TaskCall {
     CLAIM(DispatchPermission.TASK_EXECUTE),
     RENEW(DispatchPermission.TASK_EXECUTE),
     RELEASE(DispatchPermission.TASK_EXECUTE),
-    DEFER(DispatchPermission.TASK_EXECUTE);
+    DEFER(DispatchPermission.TASK_EXECUTE),
+    HOLD(DispatchPermission.TASK_EXECUTE),
+    RESUME(DispatchPermission.TASK_EXECUTE),
+    FAIL(DispatchPermission.TASK_EXECUTE),
+    REJECT(DispatchPermission.TASK_EXECUTE),
+    WITHDRAW(DispatchPermission.TASK_WITHDRAW);
+
+    /** The hold reason that {@code ask} sets and {@code answer} ends (T7, T8). */
+    static final String QUESTION = "question";
 
     private final DispatchPermission permission;
 
@@ -45,20 +59,47 @@ public enum TaskCall {
     }
 
     /**
-     * The calls open to an actor on a task.
+     * The calls open to an actor on a task that is not on hold: a draft, or a
+     * task just sent.
      *
      * @param state           the task's state as a reader is told it
-     * @param holder          whether the actor holds the task under a running lease
+     * @param holder          whether the actor holds the task
      * @param deferralPending whether the task is deferred until an instant that has not come
      */
     static List<TaskCall> openTo(Actor actor, String state, boolean holder,
                                  boolean deferralPending) {
+        return openTo(actor, state, null, holder, deferralPending);
+    }
+
+    /**
+     * The calls open to an actor on a task.
+     *
+     * @param state           the task's state as a reader is told it
+     * @param holdReason      why the task is on hold; absent where it is not
+     * @param holder          whether the actor holds the task
+     * @param deferralPending whether the task is deferred until an instant that has not come
+     */
+    static List<TaskCall> openTo(Actor actor, String state, @Nullable String holdReason,
+                                 boolean holder, boolean deferralPending) {
         Stream<TaskCall> open = switch (state) {
             case Task.DRAFT -> Stream.of(UPDATE, DELETE, SEND);
-            case Task.OPEN -> deferralPending ? Stream.empty() : Stream.of(CLAIM);
-            case Task.ACTIVE -> holder ? Stream.of(RENEW, RELEASE, DEFER) : Stream.empty();
+            case Task.OPEN -> deferralPending ? Stream.of(REJECT, WITHDRAW)
+                : Stream.of(CLAIM, REJECT, WITHDRAW);
+            case Task.ACTIVE -> holder ? Stream.of(RENEW, RELEASE, DEFER, HOLD, FAIL, WITHDRAW)
+                : Stream.of(WITHDRAW);
+            case Task.ON_HOLD -> onHold(holdReason, holder);
+            case Task.DELIVERED -> Stream.of(WITHDRAW);
             default -> Stream.empty();
         };
         return open.filter(call -> actor.holds(call.permission)).toList();
+    }
+
+    /** The calls on a task on hold: its holder's, and the withdraw. */
+    private static Stream<TaskCall> onHold(@Nullable String holdReason, boolean holder) {
+        if (!holder) {
+            return Stream.of(WITHDRAW);
+        }
+        return QUESTION.equals(holdReason) ? Stream.of(FAIL, WITHDRAW)
+            : Stream.of(RESUME, FAIL, WITHDRAW);
     }
 }

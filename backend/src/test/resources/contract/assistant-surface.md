@@ -188,16 +188,11 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > Closes a task you hold as failed, with a remark saying why. Moves the task from active or on_hold
 > to closed, outcome failed (final). Call as its holder, with your receipt. For a technical abort
 > use dispatch_defer; to hand the task back, dispatch_release.
->
-> On a bracket root with unfinished children, repeat with the confirmation the refusal hands out.
 
 **`dispatch_withdraw`**
 > Withdraws a commission you give up. Moves the task from open, active, on_hold or delivered to
-> closed, outcome withdrawn (final). Call as the commissioner, with the conflict token of your last
-> read.
->
-> On a bracket root with unfinished children the first call is refused and names them; repeat it
-> with the confirmation it hands out to withdraw them and the root together.
+> closed, outcome withdrawn (final); a task parked after its lapses leaves its hold this way. Call
+> with the permission to withdraw tasks and the conflict token of your last read.
 
 ### 3.2 Calls that are not transitions
 

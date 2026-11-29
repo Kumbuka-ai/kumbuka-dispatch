@@ -21,7 +21,7 @@ import java.util.List;
 public enum InstanceCall {
 
     CONCLUDE(DispatchPermission.INSTANCE_CONCLUDE),
-    WITHDRAW(DispatchPermission.INSTANCE_WITHDRAW),
+    INSTANCE_WITHDRAW(DispatchPermission.INSTANCE_WITHDRAW),
     REFERENCE_ATTACH(DispatchPermission.INSTANCE_REFER),
     REFERENCE_DETACH(DispatchPermission.INSTANCE_REFER);
 

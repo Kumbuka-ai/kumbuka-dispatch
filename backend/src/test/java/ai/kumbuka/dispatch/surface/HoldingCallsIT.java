@@ -37,8 +37,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Every expectation is written here from the order and the interim mapping
  * of REA-0010: the executor's realm role holds {@code dispatch.task.execute}
- * and the console's does not; the tool list and the declaration name the
- * fourteen calls the service offers and no other, the four new ones custom
+ * and the console's does not; the tool list and the declaration name first
+ * the fourteen calls of T2 to T5, the four of T5 custom
  * methods on a task; {@code claim} answers the receipt beside the task and the
  * end of the lease under {@code fields}; and no log line carries a receipt, a
  * remark, a title or a role (DEC-0051).
@@ -57,7 +57,8 @@ class HoldingCallsIT {
     private static final String INVALID = "ARGUMENT_INVALID";
 
     private static final List<String> FOURTEEN = List.of(PREFIX + "read_definition",
-        PREFIX + "start", PREFIX + "conclude", PREFIX + "withdraw", PREFIX + "reference_attach",
+        PREFIX + "start", PREFIX + "conclude", PREFIX + "instance_withdraw",
+        PREFIX + "reference_attach",
         PREFIX + "reference_detach", PREFIX + "create", PREFIX + "update", PREFIX + "delete",
         PREFIX + "send", PREFIX + CLAIM, PREFIX + RENEW, PREFIX + RELEASE, PREFIX + DEFER);
 
@@ -106,15 +107,16 @@ class HoldingCallsIT {
     // -----------------------------------------------------------------------
 
     @Test
-    void the_tool_list_and_the_declaration_name_exactly_the_fourteen_calls() {
+    void the_tool_list_and_the_declaration_name_the_fourteen_calls_of_t2_to_t5_first() {
         assertThat(InstanceWire.rpc("tools/list", Map.of()).jsonPath()
-                .getList("result.tools.name", String.class))
-            .as("tools/list offers the fourteen tools: the ten of T2 to T4 and the four that "
-                + "hold a task, and no other")
+                .getList("result.tools.name", String.class).subList(0, 14))
+            .as("tools/list offers first the fourteen tools: the ten of T2 to T4 and the four "
+                + "that hold a task; the five of T6 follow them")
             .containsExactlyElementsOf(FOURTEEN);
         Response declaration = given().get("/api/declaration");
-        assertThat(declaration.jsonPath().getList("calls.identity", String.class))
-            .as("and the declaration names the fourteen calls").containsExactlyElementsOf(FOURTEEN);
+        assertThat(declaration.jsonPath().getList("calls.identity", String.class).subList(0, 14))
+            .as("and the declaration names the fourteen calls first")
+            .containsExactlyElementsOf(FOURTEEN);
         assertThat(declaration.jsonPath().getList("calls.effect_class", String.class)
                 .subList(10, 14))
             .as("each of the four a custom method on a task")
@@ -136,7 +138,8 @@ class HoldingCallsIT {
         assertThat(fields(claimed)).containsEntry(InstanceWire.STATE, "active")
             .containsKey("lease_expires_at");
         assertThat(steps(claimed)).as("next names the holder's calls the service offers")
-            .containsExactly(PREFIX + RENEW, PREFIX + RELEASE, PREFIX + DEFER);
+            .containsExactly(PREFIX + RENEW, PREFIX + RELEASE, PREFIX + DEFER, PREFIX + "hold",
+                PREFIX + "fail");
         assertThat(String.valueOf(claimed.get(RECEIPT))).matches("[A-Za-z0-9_-]{43}");
     }
 

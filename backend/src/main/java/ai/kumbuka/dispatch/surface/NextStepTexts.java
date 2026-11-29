@@ -75,7 +75,7 @@ public interface NextStepTexts {
     String conclude();
 
     @Message
-    String withdrawInstance();
+    String instanceWithdraw();
 
     @Message
     String referenceAttach();

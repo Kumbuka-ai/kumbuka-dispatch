@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The rule of the instance, rebuilt from the bracket rule of the old kernel
  * (TAR-0004 2.3, REA-0010 S5): a closed instance takes no further act. Each of
- * the four calls on its address -- {@code conclude}, {@code withdraw}, {@code
+ * the four calls on its address -- {@code conclude}, {@code instance_withdraw}, {@code
  * reference_attach} and {@code reference_detach} -- is refused on both
  * surfaces as {@code TRANSITION_REFUSED} 409 with {@code attempted}, the state
  * {@code closed} and no call open, and writes nothing. The codes, statuses and
@@ -91,7 +91,8 @@ class BracketRuleIT {
 
         Map<String, Map<String, Object>> calls = new LinkedHashMap<>();
         calls.put(CONCLUDE, Map.of(InstanceWire.TOKEN, current, InstanceWire.FIELDS, closing));
-        calls.put("withdraw", Map.of(InstanceWire.TOKEN, current, InstanceWire.FIELDS, closing));
+        calls.put("instance_withdraw", Map.of(InstanceWire.TOKEN, current, InstanceWire.FIELDS,
+            closing));
         calls.put(ATTACH, Map.of(InstanceWire.FIELDS, Map.of("kind", "item", "value", "x")));
         calls.put("reference_detach", Map.of(InstanceWire.FIELDS, reference));
         for (Map.Entry<String, Map<String, Object>> call : calls.entrySet()) {

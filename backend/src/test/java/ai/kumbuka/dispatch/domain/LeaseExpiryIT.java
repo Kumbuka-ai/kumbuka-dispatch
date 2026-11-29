@@ -66,7 +66,8 @@ class LeaseExpiryIT {
             .as("open, whoever reads").containsExactly("open", "open");
         assertThat(byTheHolder.standing().leaseExpiresAt())
             .as("without a holder: the former holder holds no lease").isNull();
-        assertThat(byAnother.open()).as("open to be taken up").containsExactly(TaskCall.CLAIM);
+        assertThat(byAnother.open()).as("open to be taken up, or declined")
+            .containsExactly(TaskCall.CLAIM, TaskCall.REJECT);
         assertThat(HoldingFixture.taskRow(task).get("state"))
             .as("RED STATE, observed: the row holds another state than the read answers, so a "
                 + "read writing its answer back would change the row")

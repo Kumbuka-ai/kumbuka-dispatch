@@ -38,14 +38,15 @@ import static org.junit.jupiter.api.Assertions.fail;
  * into the past by the administrator, as the clock would let it run out.
  *
  * <p>The cases of this class that a later order binds stay deactivated with
- * that order: the answer that restarts a hold (T8), the way out of a parked
- * hold by withdraw (T6), and acceptance and rework (T9).
+ * that order: the answer that restarts a hold (T8), and acceptance and rework
+ * (T9). The way out of a parked hold by the withdraw of the task is T6's.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class TaskHoldingIT {
 
     @Inject HoldingService holdings;
+    @Inject TransitionService transitions;
     @Inject TaskService tasks;
     @Inject InstanceService instances;
 
@@ -77,7 +78,8 @@ class TaskHoldingIT {
         assertThat(claimed.state()).isEqualTo("active");
         assertThat(claimed.standing().receipt()).as("the answer carries the receipt").isNotBlank();
         assertThat(claimed.open()).as("the holder's calls are open to the holder")
-            .containsExactly(TaskCall.RENEW, TaskCall.RELEASE, TaskCall.DEFER);
+            .containsExactly(TaskCall.RENEW, TaskCall.RELEASE, TaskCall.DEFER, TaskCall.HOLD,
+                TaskCall.FAIL);
     }
 
     @Test
@@ -352,9 +354,43 @@ class TaskHoldingIT {
     }
 
     @Test
-    @Disabled("rebuilt in T6: a parked task leaves its hold by the withdraw of the task")
     void only_withdraw_takes_a_parked_task_out() {
-        fail("rebuilt in T6");
+        TaskAddress task = HoldingFixture.sent(instances, tasks, "parked-out");
+        String receipt = null;
+        for (Actor executor : List.of(EXECUTOR, OTHER, EXECUTOR)) {
+            receipt = HoldingFixture.claim(holdings, executor, task).standing().receipt();
+            HoldingFixture.lapse(task);
+        }
+        String token = holdings.standing(OTHER, task, InstanceWire.SCOPE).orElseThrow()
+            .conflictToken();
+        String lastReceipt = receipt;
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+
+        assertRefused(() -> HoldingFixture.claim(holdings, OTHER, task),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        assertRefused(() -> transitions.resume(EXECUTOR, task, InstanceWire.SCOPE,
+                new TransitionService.Resume(lastReceipt, token, null), executing(EXECUTOR)),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        assertRefused(() -> transitions.fail(EXECUTOR, task, InstanceWire.SCOPE,
+                new TransitionService.Fail(lastReceipt, token, "zz-a-remark"),
+                executing(EXECUTOR)),
+            DispatchException.Reason.LEASE_LAPSED);
+        assertThat(DefinitionFixture.rowCounts()).as("no refusal wrote anything")
+            .isEqualTo(before);
+
+        TaskView withdrawn = transitions.withdraw(HoldingFixture.WITHDRAWER, task,
+            InstanceWire.SCOPE, new TransitionService.Withdraw(token, null),
+            HoldingFixture.provenance(HoldingFixture.WITHDRAWER,
+                DispatchPermission.TASK_WITHDRAW));
+
+        assertThat(List.of(withdrawn.state(), String.valueOf(withdrawn.resolution())))
+            .as("the withdraw of the task takes it out").containsExactly("closed", "withdrawn");
+        assertThat(HoldingFixture.taskRow(task))
+            .containsEntry("state", "closed").containsEntry("parked", false)
+            .containsEntry("hold_reason", null);
+        assertThat(HoldingFixture.holdingRows(task)).extracting(row -> row.get("ended_by_act_id"))
+            .as("three lapsed holdings keep their empty ending act").containsOnlyNulls()
+            .hasSize(3);
     }
 
     @Test
