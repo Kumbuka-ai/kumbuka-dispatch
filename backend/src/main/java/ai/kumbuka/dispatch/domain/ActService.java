@@ -124,6 +124,21 @@ public class ActService {
             provenance).because(reason));
     }
 
+    /**
+     * Appends the act {@code ask} of a task, which puts it on hold for a
+     * question, and answers it as written: as {@link #write(UUID, long,
+     * Act.Kind, Act.State, Long, Provenance)}, with the mark of its bundle in
+     * its column and no hold reason, which the store binds to {@code hold}.
+     *
+     * @param humanRequired whether the bundle needs a person's answer (D26)
+     */
+    @Transactional
+    public Act writeAsk(UUID scopeId, long instanceId, long taskId, boolean humanRequired,
+                        Provenance provenance) {
+        return acts.append(next(scopeId, instanceId, Act.Kind.ASK, Act.State.ON_HOLD, taskId,
+            provenance).asking(humanRequired));
+    }
+
     /** The next act of a task, numbered and timed under its instance's lock, not yet written. */
     private Act next(UUID scopeId, long instanceId, Act.Kind kind, Act.State toState, long taskId,
                      Provenance provenance) {

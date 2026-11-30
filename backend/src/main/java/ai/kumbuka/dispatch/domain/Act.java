@@ -127,6 +127,13 @@ public class Act {
     @Column(name = "hold_reason", updatable = false)
     private @Nullable String holdReason;
 
+    /**
+     * Absent but on an act {@code ask}: whether its bundle needs a person's
+     * answer (D26). Written once, at the insert, and so never lowered.
+     */
+    @Column(name = "human_required", updatable = false)
+    private @Nullable Boolean humanRequired;
+
     /** For the persistence provider only. */
     protected Act() {
         // The provider fills every column from the row it reads.
@@ -181,6 +188,15 @@ public class Act {
      */
     Act because(String reason) {
         this.holdReason = reason;
+        return this;
+    }
+
+    /**
+     * The act with the mark an {@code ask} sets on its bundle, set before it
+     * is written: every column is written once, at the insert.
+     */
+    Act asking(boolean humanRequired) {
+        this.humanRequired = humanRequired;
         return this;
     }
 
@@ -263,5 +279,10 @@ public class Act {
     /** The reason a {@code hold} named; empty on every other act. */
     public Optional<String> holdReason() {
         return Optional.ofNullable(holdReason);
+    }
+
+    /** Whether the bundle of an {@code ask} needs a person's answer; empty on every other act. */
+    public Optional<Boolean> humanRequired() {
+        return Optional.ofNullable(humanRequired);
     }
 }

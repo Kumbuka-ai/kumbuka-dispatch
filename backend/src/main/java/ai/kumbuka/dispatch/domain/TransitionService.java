@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.repository.ActRepository;
+import ai.kumbuka.dispatch.repository.ElicitationRepository;
 import ai.kumbuka.dispatch.repository.HoldingRepository;
 import ai.kumbuka.dispatch.repository.InstanceRepository;
 import ai.kumbuka.dispatch.repository.TaskRepository;
@@ -20,6 +21,8 @@ import org.jspecify.annotations.Nullable;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,23 +31,25 @@ import java.util.UUID;
  * task"; data model A.5, "Lapses" and A.11; TAR-0004 2.5 and 2.8; D27, D29):
  * {@code hold} puts an active task on hold while it waits on a dependency or
  * on something external, and {@code resume} continues it with a fresh lease;
- * {@code fail} closes it as failed; {@code reject} declines an open task; and
- * {@code withdraw} closes a task as withdrawn, the one way out of a parked
- * hold besides a repair.
+ * {@code ask} puts an active task on hold for a bundle of questions (D25, D26,
+ * D34); {@code fail} closes it as failed; {@code reject} declines an open
+ * task; and {@code withdraw} closes a task as withdrawn, the one way out of a
+ * parked hold besides a repair.
  *
  * <p><strong>Every call decides under the lock of the task's row</strong>,
  * taken after the lock of its instance's row and refreshed under it (C11.1),
  * on the task as it stands ({@link EffectiveState}, never the stored state
  * alone), in one transaction, and writes exactly one act through the writer
  * of acts, keeping the projection of {@code task} and {@code holding} equal to
- * the fold of the acts (I1). A refusal writes nothing. What the five decide on
+ * the fold of the acts (I1). A refusal writes nothing. What the six decide on
  * in common -- the lock, where the task stands, its holder, the receipt, the
  * token and the closing -- is {@link TaskStanding}'s.
  *
- * <p>{@code hold}, {@code resume} and {@code fail} are the holder's calls,
- * refused as {@code renew} is where the caller does not hold the task; {@code
- * reject} and {@code withdraw} need no hold. Each of the five carries the
- * conflict token, the time of the task's last act (DEC-0041 C1, D29). A task
+ * <p>{@code hold}, {@code ask}, {@code resume} and {@code fail} are the
+ * holder's calls, refused as {@code renew} is where the caller does not hold
+ * the task; {@code reject} and {@code withdraw} need no hold. Each of the six
+ * carries the conflict token, the time of the task's last act (DEC-0041 C1,
+ * D29). A task
  * on hold keeps its holder and its holding, and runs no lease, so no lapse
  * reaches it; {@code resume} gives it a lease from its act on. A closing ends
  * the hold that stands (D27), and a holding that lapsed keeps its empty {@code
@@ -65,16 +70,18 @@ public class TransitionService {
 
     private final TaskRepository tasks;
     private final HoldingRepository holdings;
+    private final ElicitationRepository elicitations;
     private final ActService acts;
     private final Clock clock;
     private final TaskStanding standing;
 
     @Inject
     TransitionService(TaskRepository tasks, InstanceRepository instances,
-                      HoldingRepository holdings, ActRepository actRows, ActService acts,
-                      Clock clock) {
+                      HoldingRepository holdings, ActRepository actRows,
+                      ElicitationRepository elicitations, ActService acts, Clock clock) {
         this.tasks = tasks;
         this.holdings = holdings;
+        this.elicitations = elicitations;
         this.acts = acts;
         this.clock = clock;
         this.standing = new TaskStanding(tasks, instances, holdings, actRows);
@@ -91,6 +98,24 @@ public class TransitionService {
      */
     public record Hold(String receipt, @Nullable String conflictToken, String reason,
                        @Nullable String remark) {
+    }
+
+    /**
+     * What an ask hands in: its bundle, in the form and within the bounds of
+     * D25 and D34, which the form check of the surface held before.
+     *
+     * @param receipt       the receipt the holder presents
+     * @param conflictToken the token of the caller's last answer; absent where
+     *                      none arrived, which is refused
+     * @param humanRequired whether the bundle needs a person's answer (D26)
+     * @param questions     the questions of the bundle, in their order
+     */
+    public record Ask(String receipt, @Nullable String conflictToken, boolean humanRequired,
+                      List<Question> questions) {
+
+        public Ask {
+            questions = List.copyOf(questions);
+        }
     }
 
     /**
@@ -212,6 +237,71 @@ public class TransitionService {
             HoldingService.leaseEnd(act.at(), resume.duration())));
         task.resume();
         return answer(actor, scopeId, address, call);
+    }
+
+    // ======================================================================
+    // ask
+    // ======================================================================
+
+    /**
+     * Puts the holder's active task on hold for a question: the act {@code
+     * ask} with the mark of its bundle and no hold reason, the questions of
+     * the bundle under it -- each with its options and its text, the text in
+     * the elicitation complex and never in {@code content} -- and the task on
+     * hold for {@code question}. The holding stays open, and no lease is
+     * written: a lease runs only while the task is active, so no lapse
+     * reaches the task while it waits.
+     *
+     * <p>A task that is not active as it stands is refused as a transition,
+     * before its holder is asked for: open, on hold for any reason, parked,
+     * delivered, closed or a draft. One exception keeps the refusals of a
+     * holder's call where they mean something: a task its lapse opened
+     * answers as {@code hold} does, the lapsed holder with its own lapse and
+     * any other caller with a hold nobody has.
+     *
+     * @throws DispatchException {@code NOT_FOUND}, {@code
+     *         TRANSITION_NOT_PERMITTED}, the refusals of a holder's call, {@code
+     *         CONFLICT_TOKEN_MISSING} or {@code CONFLICT_TOKEN_STALE}
+     */
+    @Transactional
+    public TaskView ask(Actor actor, TaskAddress address, UUID scopeId, Ask ask,
+                        Provenance provenance) {
+        Decided call = decide(scopeId, address);
+        Task task = call.task();
+        if (!askable(call.at().state())) {
+            throw standing.refused(actor, scopeId, address, task, call.at(), call.now());
+        }
+        standing.holderOf(actor, scopeId, address, task, call.at(), ask.receipt(), ACTIVE);
+        standing.requireToken(actor, scopeId, address, task, call.at(), call.now(),
+            ask.conflictToken());
+
+        Act act = acts.writeAsk(scopeId, call.instanceId(), task.id(), ask.humanRequired(),
+            provenance);
+        task.hold(TaskCall.QUESTION);
+        int place = 0;
+        for (Question question : ask.questions()) {
+            place++;
+            ElicitationQuestion asked = elicitations.insert(
+                new ElicitationQuestion(scopeId, act.id(), place, question));
+            List<ElicitationOption> options = new ArrayList<>();
+            for (Question.Option option : question.options()) {
+                options.add(new ElicitationOption(scopeId, asked.id(), options.size() + 1,
+                    option));
+            }
+            elicitations.insert(options,
+                ElicitationContent.question(scopeId, act.id(), asked.id(), question.text()));
+        }
+        return answer(actor, scopeId, address, call);
+    }
+
+    /**
+     * Whether a task as it stands is one an {@code ask} decides on further:
+     * active, or open by a lapse, which the refusals of a holder's call name.
+     */
+    private static boolean askable(EffectiveState state) {
+        boolean lapsedOpen = Task.OPEN.equals(state.state())
+            && state.youngest() == EffectiveState.Youngest.LAPSED;
+        return Task.ACTIVE.equals(state.state()) || lapsedOpen;
     }
 
     // ======================================================================

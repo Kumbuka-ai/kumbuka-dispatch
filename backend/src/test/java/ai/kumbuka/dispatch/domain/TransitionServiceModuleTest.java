@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.repository.ActRepository;
+import ai.kumbuka.dispatch.repository.ElicitationRepository;
 import ai.kumbuka.dispatch.repository.HoldingRepository;
 import ai.kumbuka.dispatch.repository.InstanceRepository;
 import ai.kumbuka.dispatch.repository.TaskRepository;
@@ -85,8 +86,8 @@ class TransitionServiceModuleTest {
         holdings = Mockito.mock(HoldingRepository.class);
         actRows = Mockito.mock(ActRepository.class);
         acts = Mockito.mock(ActService.class);
-        service = new TransitionService(tasks, instances, holdings, actRows, acts,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new TransitionService(tasks, instances, holdings, actRows,
+            Mockito.mock(ElicitationRepository.class), acts, Clock.fixed(NOW, ZoneOffset.UTC));
         Instance instance = Instance.started(SCOPE, 1L, 4L, 21L, "a title");
         instance.id = 77L;
         when(instances.lockInstance(SCOPE, "sprint", 4L)).thenReturn(Optional.of(instance));
