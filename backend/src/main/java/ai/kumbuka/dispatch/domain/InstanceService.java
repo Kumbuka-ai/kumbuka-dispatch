@@ -23,7 +23,7 @@ import java.util.UUID;
 
 /**
  * The acts on an instance (REA-0010, catalogue "Acts on an instance"): {@code
- * start} creates one, {@code conclude} and {@code withdraw} close it with its
+ * start} creates one, {@code conclude} and {@code instance_withdraw} close it with its
  * return, and {@code reference_attach} and {@code reference_detach} set and
  * end a reference of a running one.
  *
@@ -37,8 +37,9 @@ import java.util.UUID;
  * <p>Closing an instance with unfinished tasks is refused first, and hands out
  * a confirmation computed from the set of those tasks; the same call with that
  * confirmation writes the closing act, then for each unfinished task a {@code
- * withdraw} that refers to the closing act and closes the task as withdrawn,
- * and then closes the instance, all in one transaction and under the
+ * withdraw} that refers to the closing act, ends the hold that stands on the
+ * task as a {@code withdraw} of the task ends it (D27) and closes the task as
+ * withdrawn, and then closes the instance, all in one transaction and under the
  * permission of the closing call (TAR-0004 2.3; the operator's answer of
  * 2026-11-24). The closing act comes first because the store refers to it by
  * key. No closed instance holds an unfinished task.
@@ -57,14 +58,16 @@ public class InstanceService {
     private final DefinitionRepository definitions;
     private final ActRepository actRows;
     private final ActService acts;
+    private final TransitionService transitions;
 
     @Inject
     InstanceService(InstanceRepository instances, DefinitionRepository definitions,
-                    ActRepository actRows, ActService acts) {
+                    ActRepository actRows, ActService acts, TransitionService transitions) {
         this.instances = instances;
         this.definitions = definitions;
         this.actRows = actRows;
         this.acts = acts;
+        this.transitions = transitions;
     }
 
     /**
@@ -184,8 +187,9 @@ public class InstanceService {
 
         Act closed = acts.write(scopeId, instance.id, kind, Act.State.CLOSED, null, provenance);
         for (Task task : unfinished) {
-            acts.write(scopeId, instance.id, Act.Kind.WITHDRAW, Act.State.CLOSED, task.id(),
-                provenance, closed.id());
+            Act cascaded = acts.write(scopeId, instance.id, Act.Kind.WITHDRAW, Act.State.CLOSED,
+                task.id(), provenance, closed.id());
+            transitions.endHold(scopeId, task, cascaded.id());
             task.withdraw();
         }
         instances.insert(new InstanceReturn(scopeId, closed.id(), checked.verdict(),

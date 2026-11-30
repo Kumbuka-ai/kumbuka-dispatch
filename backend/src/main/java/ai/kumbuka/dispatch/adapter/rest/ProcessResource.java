@@ -14,6 +14,7 @@ import ai.kumbuka.dispatch.adapter.payload.DefinitionPayload;
 import ai.kumbuka.dispatch.adapter.payload.InstancePayload;
 import ai.kumbuka.dispatch.adapter.payload.TaskPayload;
 import ai.kumbuka.dispatch.domain.Actor;
+import ai.kumbuka.dispatch.domain.TaskAddress;
 import ai.kumbuka.dispatch.surface.AddressParser;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
 import ai.kumbuka.dispatch.surface.CallerActor;
@@ -111,6 +112,12 @@ public class ProcessResource {
     /** The arguments the path or a header carries on this surface, never the body. */
     private static final java.util.Set<String> PATH_OR_HEADER = java.util.Set.of(SCOPE,
         SELECTOR, ADDRESS, CONFLICT_TOKEN, IDEMPOTENCY_KEY);
+
+    /** The custom methods on a sent task: its holding, its interruption and its closing. */
+    private static final java.util.Set<ProcessVerb> ON_A_SENT_TASK = EnumSet.of(
+        ProcessVerb.CLAIM, ProcessVerb.RENEW, ProcessVerb.RELEASE, ProcessVerb.DEFER,
+        ProcessVerb.HOLD, ProcessVerb.RESUME, ProcessVerb.FAIL, ProcessVerb.REJECT,
+        ProcessVerb.WITHDRAW);
 
     /** A body read as the arguments of a call: a JSON object. */
     private static final TypeReference<Map<String, Object>> OBJECT = new TypeReference<>() {
@@ -261,12 +268,15 @@ public class ProcessResource {
 
     /**
      * POST on an object with a colon verb: on an instance {@code conclude},
-     * {@code withdraw}, {@code reference_attach} and {@code reference_detach},
-     * and on a task {@code send}, {@code claim}, {@code renew}, {@code
-     * release} and {@code defer}. The object is the one the path names; a
-     * closing, a send, a renew and a defer take the conflict token from {@code
-     * If-Match} (C10.3). Answers the object, with its conflict token as {@code
-     * ETag}.
+     * {@code instance_withdraw}, {@code reference_attach} and {@code
+     * reference_detach}, and on a task {@code send}, {@code claim}, {@code
+     * renew}, {@code release}, {@code defer}, {@code hold}, {@code resume},
+     * {@code fail}, {@code reject} and {@code withdraw}. The object is the one
+     * the path names; every call that takes the conflict token takes it from
+     * {@code If-Match} (C10.3). A call on a task at the address of an instance,
+     * {@code withdraw} among them, is refused for its address, as every call
+     * at an address it does not take. Answers the object, with its conflict
+     * token as {@code ETag}.
      */
     @POST
     @Path("{selector}/{id}")
@@ -289,11 +299,10 @@ public class ProcessResource {
             TaskPayload sent = calls.send(actor, send, surface);
             return Response.ok(sent).tag(sent.conflictToken()).build();
         }
-        if (EnumSet.of(ProcessVerb.CLAIM, ProcessVerb.RENEW, ProcessVerb.RELEASE,
-                ProcessVerb.DEFER).contains(verb)) {
-            TaskPayload held = hold(verb, surface, address(scope, selector, at[0]), body, http,
-                uri);
-            return Response.ok(held).tag(held.conflictToken()).build();
+        if (ON_A_SENT_TASK.contains(verb)) {
+            TaskPayload answered = onASentTask(verb, surface, address(scope, selector, at[0]),
+                body, http, uri);
+            return Response.ok(answered).tag(answered.conflictToken()).build();
         }
         VerbName call = VerbName.of(verb, surface);
 
@@ -306,11 +315,11 @@ public class ProcessResource {
 
         Actor actor = caller.current();
         InstancePayload answered = switch (verb) {
-            case CONCLUDE, WITHDRAW -> {
+            case CONCLUDE, INSTANCE_WITHDRAW -> {
                 CallForm.Close close = CallForm.close(verb, surface, arguments);
                 verbs.resolveScopeToWrite(actor, close.address().scope());
                 yield verb == ProcessVerb.CONCLUDE ? calls.conclude(actor, close, surface)
-                    : calls.withdraw(actor, close, surface);
+                    : calls.instanceWithdraw(actor, close, surface);
             }
             case REFERENCE_ATTACH, REFERENCE_DETACH -> {
                 CallForm.Refer refer = CallForm.refer(verb, surface, arguments);
@@ -325,40 +334,70 @@ public class ProcessResource {
     }
 
     /**
-     * One of the calls that hold a task: {@code claim} with its idempotency
-     * key from the header {@code Idempotency-Key} and nowhere else (C10.4),
-     * {@code renew} and {@code defer} with the conflict token from {@code
-     * If-Match}, and every one with its receipt and the rest from the body.
+     * One of the calls on a sent task: {@code claim} with its idempotency key
+     * from the header {@code Idempotency-Key} and nowhere else (C10.4), every
+     * call that takes the conflict token with it from {@code If-Match}, and
+     * every one with its receipt and the rest from the body.
      */
-    private TaskPayload hold(ProcessVerb verb, Surface surface, String address,
-                             @Nullable String body, HttpHeaders http, UriInfo uri) {
+    private TaskPayload onASentTask(ProcessVerb verb, Surface surface, String address,
+                                    @Nullable String body, HttpHeaders http, UriInfo uri) {
         Map<String, Object> arguments = onATask(verb, surface, address, body, http, uri);
         key(VerbName.of(verb, surface), verb, http.getRequestHeader(IDEMPOTENCY_KEY_HEADER))
             .ifPresent(key -> arguments.put(IDEMPOTENCY_KEY, key));
-        Actor actor = caller.current();
         return switch (verb) {
             case CLAIM -> {
                 CallForm.Claim claim = CallForm.claim(surface, arguments);
-                verbs.resolveScopeToWrite(actor, claim.address().instance().scope());
-                yield calls.claim(actor, claim, surface);
+                yield calls.claim(writer(claim.address()), claim, surface);
             }
             case RENEW -> {
                 CallForm.Renew renew = CallForm.renew(surface, arguments);
-                verbs.resolveScopeToWrite(actor, renew.address().instance().scope());
-                yield calls.renew(actor, renew, surface);
+                yield calls.renew(writer(renew.address()), renew, surface);
             }
             case RELEASE -> {
                 CallForm.Release release = CallForm.release(surface, arguments);
-                verbs.resolveScopeToWrite(actor, release.address().instance().scope());
-                yield calls.release(actor, release, surface);
+                yield calls.release(writer(release.address()), release, surface);
             }
             case DEFER -> {
                 CallForm.Defer defer = CallForm.defer(surface, arguments);
-                verbs.resolveScopeToWrite(actor, defer.address().instance().scope());
-                yield calls.defer(actor, defer, surface);
+                yield calls.defer(writer(defer.address()), defer, surface);
+            }
+            default -> interrupting(verb, surface, arguments);
+        };
+    }
+
+    /** One of the calls that interrupt or close a sent task, as {@link #onASentTask} makes them. */
+    private TaskPayload interrupting(ProcessVerb verb, Surface surface,
+                                     Map<String, Object> arguments) {
+        return switch (verb) {
+            case HOLD -> {
+                CallForm.Hold hold = CallForm.hold(surface, arguments);
+                yield calls.hold(writer(hold.address()), hold, surface);
+            }
+            case RESUME -> {
+                CallForm.Resume resume = CallForm.resume(surface, arguments);
+                yield calls.resume(writer(resume.address()), resume, surface);
+            }
+            case FAIL -> {
+                CallForm.Fail fail = CallForm.fail(surface, arguments);
+                yield calls.fail(writer(fail.address()), fail, surface);
+            }
+            case REJECT -> {
+                CallForm.Reject reject = CallForm.reject(surface, arguments);
+                yield calls.reject(writer(reject.address()), reject, surface);
+            }
+            case WITHDRAW -> {
+                CallForm.Withdraw withdraw = CallForm.withdraw(surface, arguments);
+                yield calls.withdraw(writer(withdraw.address()), withdraw, surface);
             }
             default -> throw notHere(surface, CustomMethod.Depth.ITEM);
         };
+    }
+
+    /** The caller, once the scope of the task a writing call names is resolved for it. */
+    private Actor writer(TaskAddress task) {
+        Actor actor = caller.current();
+        verbs.resolveScopeToWrite(actor, task.instance().scope());
+        return actor;
     }
 
     /**

@@ -106,10 +106,30 @@ public class ActService {
     @Transactional
     public Act writeDeferral(UUID scopeId, long instanceId, long taskId, Instant until,
                              Provenance provenance) {
+        return acts.append(next(scopeId, instanceId, Act.Kind.DEFER, Act.State.OPEN, taskId,
+            provenance).until(until));
+    }
+
+    /**
+     * Appends the act {@code hold} of a task, which puts it on hold for a
+     * reason, and answers it as written: as {@link #write(UUID, long,
+     * Act.Kind, Act.State, Long, Provenance)}, with that reason in its column.
+     *
+     * @param reason why the task waits: {@code dependency} or {@code external}
+     */
+    @Transactional
+    public Act writeHold(UUID scopeId, long instanceId, long taskId, String reason,
+                         Provenance provenance) {
+        return acts.append(next(scopeId, instanceId, Act.Kind.HOLD, Act.State.ON_HOLD, taskId,
+            provenance).because(reason));
+    }
+
+    /** The next act of a task, numbered and timed under its instance's lock, not yet written. */
+    private Act next(UUID scopeId, long instanceId, Act.Kind kind, Act.State toState, long taskId,
+                     Provenance provenance) {
         Instance instance = locked(scopeId, instanceId);
-        return acts.append(Act.of(instance, acts.lastSequence(scopeId, instanceId) + 1,
-            Act.Kind.DEFER, Act.State.OPEN, taskId, provenance, nextTime(scopeId, instanceId),
-            null).until(until));
+        return Act.of(instance, acts.lastSequence(scopeId, instanceId) + 1, kind, toState, taskId,
+            provenance, nextTime(scopeId, instanceId), null);
     }
 
     private Instance locked(UUID scopeId, long instanceId) {

@@ -36,7 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Every expectation is written here from the order and the interim mapping
  * of REA-0010: the console's realm role holds the permission of each of the
  * five calls and the executor's holds none of them; the tool list and the
- * declaration name the fourteen calls the service offers so far and no other; every act
+ * declaration name first the fourteen calls of T2 to T5, the closing of an
+ * instance as {@code instance_withdraw}; every act
  * carries the path {@code interface}, the token's subject as its actor and no
  * authentication level (D17); and no log line carries a title, a text, a
  * value or a reference value (D23).
@@ -47,7 +48,7 @@ class InstanceCallsIT {
 
     private static final String START = "start";
     private static final String CONCLUDE = "conclude";
-    private static final String WITHDRAW = "withdraw";
+    private static final String WITHDRAW = "instance_withdraw";
     private static final String ATTACH = "reference_attach";
     private static final String DETACH = "reference_detach";
     private static final String PREFIX = "dispatch_";
@@ -116,17 +117,19 @@ class InstanceCallsIT {
     // -----------------------------------------------------------------------
 
     @Test
-    void the_tool_list_and_the_declaration_name_exactly_the_fourteen_calls() {
+    void the_tool_list_and_the_declaration_name_the_fourteen_calls_of_t2_to_t5_first() {
         assertThat(InstanceWire.rpc("tools/list", Map.of()).jsonPath()
-                .getList("result.tools.name", String.class))
-            .as("tools/list offers the fourteen tools of the service so far: the six of T2 and "
-                + "T3, the four of the draft and the commission, and the four that hold a task, "
-                + "and no other")
+                .getList("result.tools.name", String.class).subList(0, 14))
+            .as("tools/list offers first the fourteen tools of T2 to T5: the six of T2 and "
+                + "T3, the four of the draft and the commission, and the four that hold a task; "
+                + "the five of T6 follow them")
             .containsExactlyElementsOf(FOURTEEN);
         Response declaration = given().get("/api/declaration");
-        assertThat(declaration.jsonPath().getList("calls.identity", String.class))
-            .as("and the declaration names the fourteen calls").containsExactlyElementsOf(FOURTEEN);
-        assertThat(declaration.jsonPath().getList("calls.effect_class", String.class))
+        assertThat(declaration.jsonPath().getList("calls.identity", String.class).subList(0, 14))
+            .as("and the declaration names the fourteen calls first")
+            .containsExactlyElementsOf(FOURTEEN);
+        assertThat(declaration.jsonPath().getList("calls.effect_class", String.class)
+                .subList(0, 14))
             .as("each in the form its effect class names: the start a custom method on a "
                 + "collection, the four calls on an instance custom methods on it, create the "
                 + "plain POST on a collection, update a PATCH and delete a DELETE on a task, "
@@ -134,7 +137,7 @@ class InstanceCallsIT {
             .containsExactly("COLLECTION_READ", "COLLECTION_COMPOUND", TRANSITION, TRANSITION,
                 TRANSITION, TRANSITION, "CREATE", "FIELD_WRITE", "ITEM_DELETE", TRANSITION,
                 TRANSITION, TRANSITION, TRANSITION, TRANSITION);
-        assertThat(declaration.jsonPath().getList("calls.rest_name", String.class))
+        assertThat(declaration.jsonPath().getList("calls.rest_name", String.class).subList(0, 14))
             .containsExactly("read_definition", START, CONCLUDE, WITHDRAW, ATTACH, DETACH,
                 "create", "update", "delete", "send", "claim", "renew", "release", "defer");
     }

@@ -36,6 +36,9 @@ final class HoldingFixture {
     /** Another executor. */
     static final Actor OTHER = new Actor("executor-two", DispatchPermission.TASK_EXECUTE);
 
+    /** A caller who withdraws tasks, and holds no other permission of a task. */
+    static final Actor WITHDRAWER = new Actor("withdrawer-one", DispatchPermission.TASK_WITHDRAW);
+
     private HoldingFixture() {
     }
 
@@ -54,18 +57,22 @@ final class HoldingFixture {
      * for an executor to take it up; answers its address.
      */
     static TaskAddress sent(InstanceService instances, TaskService tasks, String prefix) {
+        TaskView draft = drafted(instances, tasks, prefix);
+        return tasks.send(COMMISSIONER, draft.address(), InstanceWire.SCOPE, draft.conflictToken(),
+            provenance(COMMISSIONER, DispatchPermission.TASK_COMMISSION)).address();
+    }
+
+    /** A task created in a fresh instance of a fresh selector and left a draft. */
+    static TaskView drafted(InstanceService instances, TaskService tasks, String prefix) {
         String selector = TaskWire.plant(prefix, "review").selector();
         InstanceAddress instance = instances.start(COMMISSIONER, InstanceWire.SLUG,
             InstanceWire.SCOPE, selector, new InstanceService.Start("an instance", null, null,
                 List.of(), List.of(), Map.of()),
             provenance(COMMISSIONER, DispatchPermission.INSTANCE_START)).address();
-        Provenance commissioning = provenance(COMMISSIONER, DispatchPermission.TASK_COMMISSION);
-        TaskView draft = tasks.create(COMMISSIONER, InstanceWire.SLUG, InstanceWire.SCOPE,
+        return tasks.create(COMMISSIONER, InstanceWire.SLUG, InstanceWire.SCOPE,
             selector, new TaskService.Create(instance, new TaskService.Drafting("a title", null,
                 null, null, List.of(), null, null), null, List.of(), IdempotencyKey.NONE),
-            commissioning);
-        return tasks.send(COMMISSIONER, draft.address(), InstanceWire.SCOPE, draft.conflictToken(),
-            commissioning).address();
+            provenance(COMMISSIONER, DispatchPermission.TASK_COMMISSION));
     }
 
     /** A claim of the task by an executor, with the default duration and no key. */
@@ -102,6 +109,23 @@ final class HoldingFixture {
     static List<Map<String, Object>> holdingRows(TaskAddress task) {
         return InstanceWire.rows("SELECT id, claim_act_id, ended_by_act_id FROM dispatch.holding "
             + "WHERE task_id = ? ORDER BY id", taskId(task));
+    }
+
+    /** The row of the task with its resolution, as the store holds it. */
+    static Map<String, Object> closingRow(TaskAddress task) {
+        return InstanceWire.rows("SELECT state, resolution, hold_reason, not_before, parked "
+            + "FROM dispatch.task WHERE id = ?", taskId(task)).get(0);
+    }
+
+    /** The surrogate of the one act of a kind on the task. */
+    static long actOf(TaskAddress task, String kind) {
+        return InstanceWire.single("SELECT id FROM dispatch.act WHERE task_id = ? AND kind = ?",
+            taskId(task), kind);
+    }
+
+    /** The conflict token of the task as a reader is handed it now. */
+    static String token(HoldingService holdings, TaskAddress task) {
+        return holdings.standing(OTHER, task, InstanceWire.SCOPE).orElseThrow().conflictToken();
     }
 
     /** Lets every lease of the task run out, as the clock would: its end a minute ago. */

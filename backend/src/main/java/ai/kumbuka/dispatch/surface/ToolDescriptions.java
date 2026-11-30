@@ -31,7 +31,7 @@ public interface ToolDescriptions {
     String conclude();
 
     @Message
-    String withdraw();
+    String instanceWithdraw();
 
     @Message
     String referenceAttach();
@@ -62,4 +62,19 @@ public interface ToolDescriptions {
 
     @Message
     String defer();
+
+    @Message
+    String hold();
+
+    @Message
+    String resume();
+
+    @Message
+    String fail();
+
+    @Message
+    String reject();
+
+    @Message
+    String withdraw();
 }

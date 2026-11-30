@@ -49,7 +49,7 @@ public enum CustomMethod {
     START("start", HttpMethod.POST, Depth.COLLECTION, true),
 
     CONCLUDE("conclude", HttpMethod.POST, Depth.ITEM, true),
-    WITHDRAW("withdraw", HttpMethod.POST, Depth.ITEM, true),
+    INSTANCE_WITHDRAW("instance_withdraw", HttpMethod.POST, Depth.ITEM, true),
 
     /**
      * A custom method on the instance rather than a POST or DELETE on a
@@ -78,7 +78,17 @@ public enum CustomMethod {
     CLAIM("claim", HttpMethod.POST, Depth.ITEM, true),
     RENEW("renew", HttpMethod.POST, Depth.ITEM, true),
     RELEASE("release", HttpMethod.POST, Depth.ITEM, true),
-    DEFER("defer", HttpMethod.POST, Depth.ITEM, true);
+    DEFER("defer", HttpMethod.POST, Depth.ITEM, true),
+    HOLD("hold", HttpMethod.POST, Depth.ITEM, true),
+    RESUME("resume", HttpMethod.POST, Depth.ITEM, true),
+    FAIL("fail", HttpMethod.POST, Depth.ITEM, true),
+    REJECT("reject", HttpMethod.POST, Depth.ITEM, true),
+
+    /**
+     * The withdraw of a task, on the address of a task; an instance is
+     * withdrawn by {@code instance_withdraw} on its own address (D32).
+     */
+    WITHDRAW("withdraw", HttpMethod.POST, Depth.ITEM, true);
 
     /** Where a route acts. */
     public enum Depth {

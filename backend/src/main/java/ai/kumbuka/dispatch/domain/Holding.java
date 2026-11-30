@@ -20,8 +20,9 @@ import java.util.UUID;
  * from the act {@code claim} that opened it to the act that ended it (data
  * model A.5 "Holding").
  *
- * <p>Written by {@code claim} with its act; {@code release} and {@code defer}
- * end it by naming their act in {@code ended_by_act_id}, the one column the
+ * <p>Written by {@code claim} with its act; {@code release}, {@code defer},
+ * {@code fail} and {@code withdraw} end it by naming their act in {@code
+ * ended_by_act_id} (D27), the one column the
  * runtime role may change, and the update names it alone. A lapse is never
  * written: a lapsed holding keeps its empty {@code ended_by_act_id}, and the
  * next {@code claim} opens a holding beside it (ADR-0002, C11.2).
@@ -66,7 +67,7 @@ public class Holding extends RuntimeRow {
         return endedByActId == null;
     }
 
-    /** Ends the holding by the act that gives the task back. */
+    /** Ends the holding by the act that gives the task back or closes it. */
     void end(long actId) {
         this.endedByActId = actId;
     }

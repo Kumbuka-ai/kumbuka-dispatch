@@ -37,7 +37,10 @@ import java.util.UUID;
  *
  * <p>{@code claim} makes it {@code active} and spends a deferral; {@code
  * release} makes it {@code open}, and {@code defer} {@code open} with the
- * instant before which it is not taken up. A lapse is never written here: a
+ * instant before which it is not taken up. {@code hold} puts it {@code
+ * on_hold} with its reason and {@code resume} makes it {@code active} again;
+ * {@code fail}, {@code reject} and {@code withdraw} close it with their
+ * resolution, emptying what withdrawing empties. A lapse is never written here: a
  * task whose lease lapsed stays stored {@code active} until an act writes
  * another state ({@link EffectiveState}).
  */
@@ -60,6 +63,18 @@ public class Task extends RuntimeRow {
 
     /** The state of a task that waits, as the store writes it. */
     static final String ON_HOLD = "on_hold";
+
+    /** The state of a task whose holder delivered, as the store writes it. */
+    static final String DELIVERED = "delivered";
+
+    /** The resolution of a task its holder failed, as the store writes it. */
+    static final String FAILED = "failed";
+
+    /** The resolution of a task an executor declined, as the store writes it. */
+    static final String REJECTED = "rejected";
+
+    /** The resolution of a task withdrawn, as the store writes it. */
+    static final String WITHDRAWN = "withdrawn";
 
     @Column(name = "instance_id", nullable = false, updatable = false)
     private Long instanceId;
@@ -194,6 +209,18 @@ public class Task extends RuntimeRow {
         this.notBefore = until;
     }
 
+    /** Puts the task on hold for a reason: its holder keeps it, and no lease runs. */
+    void hold(String reason) {
+        this.state = ON_HOLD;
+        this.holdReason = reason;
+    }
+
+    /** Continues the task its holder put on hold: it is active again, with no hold reason. */
+    void resume() {
+        this.state = ACTIVE;
+        this.holdReason = null;
+    }
+
     /**
      * Sends the task: its projection takes what the commission froze, and it
      * opens for an executor to take it up.
@@ -208,8 +235,17 @@ public class Task extends RuntimeRow {
 
     /** Closes the task as withdrawn, as the act that withdraws it records. */
     void withdraw() {
+        close(WITHDRAWN);
+    }
+
+    /**
+     * Closes the task with a resolution, as the act that closes it records:
+     * the hold reason, the deferral and a stored park go with it, so that the
+     * closed task meets the checks of its table.
+     */
+    void close(String how) {
         this.state = CLOSED;
-        this.resolution = "withdrawn";
+        this.resolution = how;
         this.holdReason = null;
         this.notBefore = null;
         this.parked = false;

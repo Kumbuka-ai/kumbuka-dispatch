@@ -406,8 +406,10 @@ class TaskCallsIT {
                 .isEqualTo(InstanceWire.TRANSITION_REFUSED);
             Map<String, Object> data = InstanceWire.data(envelope);
             assertThat(data.get("state")).as("the state of the task, open").isEqualTo("open");
-            assertThat(data.get("waiting_for")).as("and what it waits for")
-                .isEqualTo("an executor to take it up");
+            assertThat(data.get("next")).as("and the call open to the commissioner on it, "
+                    + "its withdraw (T6)")
+                .isEqualTo(List.of(Map.of("call", "dispatch_withdraw",
+                    "does", "Withdraws the commission and closes the task.")));
             assertThat(refused.asString()).doesNotContain(MARKED);
         }
         assertThat(TaskWire.rowsOf("act", TaskWire.taskId(String.valueOf(

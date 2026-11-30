@@ -277,3 +277,24 @@ raised under a code and a message the table names: `holderOther`, `holderNobody`
 of a task, which the service does not offer before T10, as the call that shows the instant; it
 now says that the task is deferred until an instant that has not come, and names no call but the
 refused one.
+
+## The amendment of 2026-11-29: interrupting and closing a task (REA-0010 S5, sixth order)
+
+From REA-0010 S5, its catalogues "Transitions of a task" and "Acts on an instance", D27, D29 and
+D32, the data model A.5, "Lapses" and A.11, TAR-0004 sections 2.5, 2.8 and 4, DEC-0041 C1 and
+ADR-0053/C10: `hold`, `resume`, `fail`, `reject` and `withdraw` join the fourteen calls, the first
+four under `dispatch.task.execute`, `withdraw` under `dispatch.task.withdraw`, each a custom method
+on a task, and each carrying the conflict token (DEC-0041 C1 excepts `claim` and `release` alone).
+The closing of an instance, bound in T3 as `withdraw`, is renamed `instance_withdraw` (D32); the
+act it writes in the trail stays `withdraw`, and the task keeps `withdraw`. Section 3.1 changes in
+two descriptions, and the bundle carries the five as section 3.1 now states them. `dispatch_fail`
+loses the sentence on a bracket root with unfinished children, and `dispatch_withdraw` the two on
+it and its confirmation: the new model has no bracket root and a task no children, so neither call
+takes a confirmation. `dispatch_withdraw` no longer says "Call as the commissioner": the call checks
+the one permission it declares and nothing else about its caller (ADR-0053/C10), and the
+description names that permission and the token instead, and that a parked task leaves its hold
+this way (TAR-0004 2.5). No code and no message joins the catalogue; each refusal of the five is
+raised under a code and a message the table names: `holderOther`, `holderNobody`, `holderLapsed`,
+`receiptWrong`, the messages of the state, `conflictTokenMissing`, `conflictTokenStale`,
+`claimDurationInvalid` and `invalidLeaseEnd`. The step of `next` that names the closing of an
+instance is `instanceWithdraw` in the bundle, formerly `withdrawInstance`.

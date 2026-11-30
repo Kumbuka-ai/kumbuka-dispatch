@@ -20,6 +20,7 @@ import ai.kumbuka.dispatch.domain.Provenance;
 import ai.kumbuka.dispatch.domain.TaskAddress;
 import ai.kumbuka.dispatch.domain.TaskService;
 import ai.kumbuka.dispatch.domain.TaskView;
+import ai.kumbuka.dispatch.domain.TransitionService;
 import ai.kumbuka.dispatch.platform.Access;
 import ai.kumbuka.dispatch.platform.ScopeDirectory;
 import ai.kumbuka.dispatch.tenancy.TenantBound;
@@ -65,6 +66,7 @@ public class VerbSurface {
     @Inject InstanceService instances;
     @Inject TaskService tasks;
     @Inject HoldingService holdings;
+    @Inject TransitionService transitions;
     @Inject ScopeDirectory scopes;
 
     /**
@@ -90,13 +92,13 @@ public class VerbSurface {
             resolved.scopeId(), selector, start, provenance(actor, ProcessVerb.START)));
     }
 
-    /** {@code conclude} and {@code withdraw}: closes a running instance with its return. */
+    /** {@code conclude} and {@code instance_withdraw}: closes a running instance with its return. */
     @Transactional
     public InstanceView close(Actor actor, ProcessVerb verb, InstanceAddress address,
                               InstanceService.Closing closing) {
         Instance.Resolution how = switch (verb) {
             case CONCLUDE -> Instance.Resolution.CONCLUDED;
-            case WITHDRAW -> Instance.Resolution.WITHDRAWN;
+            case INSTANCE_WITHDRAW -> Instance.Resolution.WITHDRAWN;
             default -> throw new IllegalArgumentException(verb.call() + " closes no instance");
         };
         ScopeDirectory.ScopeAccess resolved = resolve(actor, address.scope(), Access.WRITE);
@@ -191,6 +193,52 @@ public class VerbSurface {
             Access.WRITE);
         return written(ProcessVerb.DEFER, resolved, holdings.defer(actor, address,
             resolved.scopeId(), defer, provenance(actor, ProcessVerb.DEFER)));
+    }
+
+    /** {@code hold}: puts the holder's active task on hold. */
+    @Transactional
+    public TaskView hold(Actor actor, TaskAddress address, TransitionService.Hold hold) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.HOLD, resolved, transitions.hold(actor, address,
+            resolved.scopeId(), hold, provenance(actor, ProcessVerb.HOLD)));
+    }
+
+    /** {@code resume}: continues the holder's task on hold, with a fresh lease. */
+    @Transactional
+    public TaskView resume(Actor actor, TaskAddress address, TransitionService.Resume resume) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.RESUME, resolved, transitions.resume(actor, address,
+            resolved.scopeId(), resume, provenance(actor, ProcessVerb.RESUME)));
+    }
+
+    /** {@code fail}: closes the holder's task as failed. */
+    @Transactional
+    public TaskView fail(Actor actor, TaskAddress address, TransitionService.Fail fail) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.FAIL, resolved, transitions.fail(actor, address,
+            resolved.scopeId(), fail, provenance(actor, ProcessVerb.FAIL)));
+    }
+
+    /** {@code reject}: declines an open task. */
+    @Transactional
+    public TaskView reject(Actor actor, TaskAddress address, TransitionService.Reject reject) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.REJECT, resolved, transitions.reject(actor, address,
+            resolved.scopeId(), reject, provenance(actor, ProcessVerb.REJECT)));
+    }
+
+    /** {@code withdraw}: withdraws a task and closes it. */
+    @Transactional
+    public TaskView withdraw(Actor actor, TaskAddress address,
+                             TransitionService.Withdraw withdraw) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.WITHDRAW, resolved, transitions.withdraw(actor, address,
+            resolved.scopeId(), withdraw, provenance(actor, ProcessVerb.WITHDRAW)));
     }
 
     /**

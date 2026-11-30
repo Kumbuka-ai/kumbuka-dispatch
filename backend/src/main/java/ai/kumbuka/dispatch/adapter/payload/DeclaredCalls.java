@@ -61,11 +61,11 @@ public class DeclaredCalls {
             verbs.close(actor, ProcessVerb.CONCLUDE, call.address(), call.closing()), surface);
     }
 
-    /** {@code withdraw} of an instance, under {@code dispatch.instance.withdraw}. */
+    /** {@code instance_withdraw}, under {@code dispatch.instance.withdraw}. */
     @PermissionsAllowed(DispatchPermission.Name.INSTANCE_WITHDRAW)
-    public InstancePayload withdraw(Actor actor, CallForm.Close call, Surface surface) {
-        return Payloads.instance(
-            verbs.close(actor, ProcessVerb.WITHDRAW, call.address(), call.closing()), surface);
+    public InstancePayload instanceWithdraw(Actor actor, CallForm.Close call, Surface surface) {
+        return Payloads.instance(verbs.close(actor, ProcessVerb.INSTANCE_WITHDRAW,
+            call.address(), call.closing()), surface);
     }
 
     /** {@code reference_attach}, under {@code dispatch.instance.refer}. */
@@ -129,5 +129,35 @@ public class DeclaredCalls {
     @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
     public TaskPayload defer(Actor actor, CallForm.Defer call, Surface surface) {
         return Payloads.task(verbs.defer(actor, call.address(), call.defer()), surface);
+    }
+
+    /** {@code hold}, under {@code dispatch.task.execute}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
+    public TaskPayload hold(Actor actor, CallForm.Hold call, Surface surface) {
+        return Payloads.task(verbs.hold(actor, call.address(), call.hold()), surface);
+    }
+
+    /** {@code resume}, under {@code dispatch.task.execute}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
+    public TaskPayload resume(Actor actor, CallForm.Resume call, Surface surface) {
+        return Payloads.task(verbs.resume(actor, call.address(), call.resume()), surface);
+    }
+
+    /** {@code fail}, under {@code dispatch.task.execute}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
+    public TaskPayload fail(Actor actor, CallForm.Fail call, Surface surface) {
+        return Payloads.task(verbs.fail(actor, call.address(), call.fail()), surface);
+    }
+
+    /** {@code reject}, under {@code dispatch.task.execute}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
+    public TaskPayload reject(Actor actor, CallForm.Reject call, Surface surface) {
+        return Payloads.task(verbs.reject(actor, call.address(), call.reject()), surface);
+    }
+
+    /** {@code withdraw} of a task, under {@code dispatch.task.withdraw}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_WITHDRAW)
+    public TaskPayload withdraw(Actor actor, CallForm.Withdraw call, Surface surface) {
+        return Payloads.task(verbs.withdraw(actor, call.address(), call.withdraw()), surface);
     }
 }

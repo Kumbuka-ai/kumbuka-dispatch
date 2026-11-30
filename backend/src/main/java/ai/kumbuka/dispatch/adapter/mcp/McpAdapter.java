@@ -203,12 +203,12 @@ public class McpAdapter {
                 verbs.resolveScopeToWrite(actor, start.scope());
                 yield calls.start(actor, start, Surface.MCP);
             }
-            case CONCLUDE, WITHDRAW -> {
+            case CONCLUDE, INSTANCE_WITHDRAW -> {
                 CallForm.Close close = CallForm.close(verb, Surface.MCP, arguments);
                 Actor actor = caller.current();
                 verbs.resolveScopeToWrite(actor, close.address().scope());
                 yield verb == ProcessVerb.CONCLUDE ? calls.conclude(actor, close, Surface.MCP)
-                    : calls.withdraw(actor, close, Surface.MCP);
+                    : calls.instanceWithdraw(actor, close, Surface.MCP);
             }
             case REFERENCE_ATTACH, REFERENCE_DETACH -> {
                 CallForm.Refer refer = CallForm.refer(verb, Surface.MCP, arguments);
@@ -238,6 +238,38 @@ public class McpAdapter {
                     : calls.send(actor, onADraft, Surface.MCP);
             }
             case CLAIM, RENEW, RELEASE, DEFER -> hold(verb, arguments);
+            case HOLD, RESUME, FAIL, REJECT, WITHDRAW -> interrupt(verb, arguments);
+        };
+    }
+
+    /** Makes one of the calls that interrupt or close a task, as {@link #make} makes every call. */
+    private Object interrupt(ProcessVerb verb, Map<String, Object> arguments) {
+        return switch (verb) {
+            case HOLD -> {
+                CallForm.Hold hold = CallForm.hold(Surface.MCP, arguments);
+                yield calls.hold(writer(hold.address().instance().scope()), hold, Surface.MCP);
+            }
+            case RESUME -> {
+                CallForm.Resume resume = CallForm.resume(Surface.MCP, arguments);
+                yield calls.resume(writer(resume.address().instance().scope()), resume,
+                    Surface.MCP);
+            }
+            case FAIL -> {
+                CallForm.Fail fail = CallForm.fail(Surface.MCP, arguments);
+                yield calls.fail(writer(fail.address().instance().scope()), fail, Surface.MCP);
+            }
+            case REJECT -> {
+                CallForm.Reject reject = CallForm.reject(Surface.MCP, arguments);
+                yield calls.reject(writer(reject.address().instance().scope()), reject,
+                    Surface.MCP);
+            }
+            case WITHDRAW -> {
+                CallForm.Withdraw withdraw = CallForm.withdraw(Surface.MCP, arguments);
+                yield calls.withdraw(writer(withdraw.address().instance().scope()), withdraw,
+                    Surface.MCP);
+            }
+            default -> throw new IllegalArgumentException(verb.call()
+                + " interrupts or closes no task");
         };
     }
 

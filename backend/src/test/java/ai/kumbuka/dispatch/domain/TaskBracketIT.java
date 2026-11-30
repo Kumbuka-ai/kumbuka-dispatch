@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Closing an instance with unfinished tasks (TAR-0004 2.3, REA-0010 S5, and
  * the operator's answer of 2026-11-24), rebuilt from the bracket of the old
- * kernel onto the instance: the first {@code conclude} or {@code withdraw} is
+ * kernel onto the instance: the first {@code conclude} or {@code instance_withdraw} is
  * refused with every unfinished task named and a confirmation computed from
  * their set; the same call with it writes the closing act, then a {@code
  * withdraw} for each unfinished task that refers to the closing act, closes
@@ -49,6 +49,7 @@ class TaskBracketIT {
     private static final String UNFINISHED = "CHILDREN_UNFINISHED";
     private static final String CLOSED = "closed";
     private static final String WITHDRAW = "withdraw";
+    private static final String INSTANCE_WITHDRAW = "instance_withdraw";
     private static final String REASON = "reason";
 
     @Inject TestIdentityAssociation identity;
@@ -133,14 +134,14 @@ class TaskBracketIT {
         String ofConclude = String.valueOf(InstanceWire.data(InstanceWire.refusal(
             conclude(started, null))).get(CONFIRMATION));
 
-        Response overRest = InstanceWire.rest(address, WITHDRAW, Map.of(CONFIRMATION, ofConclude,
-            FIELDS, Map.of("text", "given up")), InstanceWire.token(started));
+        Response overRest = InstanceWire.rest(address, INSTANCE_WITHDRAW, Map.of(CONFIRMATION,
+            ofConclude, FIELDS, Map.of("text", "given up")), InstanceWire.token(started));
         assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(409);
         assertThat(overRest.jsonPath().getString(REASON)).isEqualTo(UNFINISHED);
         String ofWithdraw = overRest.jsonPath().getString("data.confirmation");
         assertThat(ofWithdraw).as("the withdraw hands out its own").isNotEqualTo(ofConclude);
 
-        Response withdrawn = InstanceWire.rest(address, WITHDRAW, Map.of(CONFIRMATION,
+        Response withdrawn = InstanceWire.rest(address, INSTANCE_WITHDRAW, Map.of(CONFIRMATION,
             ofWithdraw, FIELDS, Map.of("text", "given up")), InstanceWire.token(started));
         assertThat(withdrawn.statusCode())
             .as("RED STATE, observed: the withdraw with its own confirmation closes")

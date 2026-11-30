@@ -25,6 +25,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -37,7 +38,9 @@ import java.util.UUID;
  * <p><strong>Every call decides under the lock of the task's row</strong>,
  * taken after the lock of its instance's row, the order every call on a task
  * takes, and refreshed under it (C11.1), in one transaction. A refusal writes
- * nothing.
+ * nothing. What every call on a sent task decides on -- the lock, where the
+ * task stands, its holder, the receipt and the token -- is {@link
+ * TaskStanding}'s, written once for this class and {@link TransitionService}.
  *
  * <p><strong>A lapse is derived, never written</strong> ({@link EffectiveState},
  * ADR-0002, C11.2). Every check here reads the task's stored projection, its
@@ -50,19 +53,21 @@ import java.util.UUID;
  * claim}</strong> of the holding that runs (D17). A holder's call by another
  * identity is refused with {@code CLAIM_HELD}, by the former holder of a
  * lapsed holding with {@code LEASE_LAPSED}, and where nobody holds the task
- * with {@code CLAIM_REQUIRED}. The holder presents the youngest receipt of its
- * holding; the store holds receipts as their SHA-256 alone (C10.5), and the
- * receipt is in no row and no log. {@code renew} and {@code defer} carry the
- * conflict token, the time of the task's last act (D29); {@code claim} and
- * {@code release} carry none (DEC-0041 C1).
+ * with {@code CLAIM_REQUIRED}; the holder's own call on a task that is not
+ * active, as one it put on hold, is refused as a transition. The holder
+ * presents the youngest receipt of its holding; the store holds receipts as
+ * their SHA-256 alone (C10.5), and the receipt is in no row and no log. {@code
+ * renew} and {@code defer} carry the conflict token, the time of the task's
+ * last act (D29); {@code claim} and {@code release} carry none (DEC-0041 C1).
  *
  * <p>An idempotency key of {@code claim} belongs to its caller, holds for
  * twenty-four hours from its first use, and hangs on the act {@code claim}
  * (C10.4, D30). A repeat with the same arguments, while the caller holds the
- * task by the holding that claim opened under a running lease, answers the
+ * task by the holding that claim opened, answers the
  * task with a new receipt: one more row {@code receipt} on that holding, no
  * act, no lease, no change of state, and the earlier receipt no longer
- * matches. Where the caller holds it no longer, the repeat takes nothing and
+ * matches; so it does while the caller keeps the task on hold. Where the
+ * caller holds it no longer, the repeat takes nothing and
  * is refused with the reason the situation gives; with other arguments, or on
  * another call, it is refused with {@code IDEMPOTENCY_KEY_REUSED}.
  *
@@ -79,22 +84,23 @@ public class HoldingService {
     /** The first instant a lease may not reach: the store keeps none from the year 294276 on. */
     static final Instant LEASE_BOUND = Instant.parse("+294276-01-01T00:00:00Z");
 
+    /** The one state the holder's calls of this class take. */
+    private static final Set<String> ACTIVE = Set.of(Task.ACTIVE);
+
     private final TaskRepository tasks;
-    private final InstanceRepository instances;
     private final HoldingRepository holdings;
-    private final ActRepository actRows;
     private final ActService acts;
     private final Clock clock;
+    private final TaskStanding standing;
 
     @Inject
     HoldingService(TaskRepository tasks, InstanceRepository instances, HoldingRepository holdings,
                    ActRepository actRows, ActService acts, Clock clock) {
         this.tasks = tasks;
-        this.instances = instances;
         this.holdings = holdings;
-        this.actRows = actRows;
         this.acts = acts;
         this.clock = clock;
+        this.standing = new TaskStanding(tasks, instances, holdings, actRows);
     }
 
     /**
@@ -141,28 +147,6 @@ public class HoldingService {
                         @Nullable String remark) {
     }
 
-    /** The rows a call decides on, locked: the task's instance, then the task. */
-    private record Locked(Instance instance, Task task) {
-    }
-
-    /**
-     * Where a task stands at the instant of a check.
-     *
-     * @param state    its state as a reader is told it
-     * @param youngest its youngest holding no act ended; absent where none stands
-     * @param claimant the identity that claimed that holding; absent with it
-     * @param leaseEnd the end of that holding's youngest lease; absent where it
-     *                 has none, or no such holding stands
-     */
-    private record Situation(EffectiveState state, @Nullable Holding youngest,
-                             @Nullable String claimant, @Nullable Instant leaseEnd) {
-
-        /** Whether the actor holds the task under a running lease. */
-        boolean heldBy(Actor actor) {
-            return state.held() && actor.subject().equals(claimant);
-        }
-    }
-
     // ======================================================================
     // claim
     // ======================================================================
@@ -182,14 +166,14 @@ public class HoldingService {
     public TaskView claim(Actor actor, TaskAddress address, UUID scopeId, Claim claim,
                           Provenance provenance) {
         String digest = digest(address, claim);
-        Locked locked = lock(scopeId, address);
+        TaskStanding.Locked locked = standing.lock(scopeId, address);
         Task task = locked.task();
         Instant now = clock.instant();
         Optional<TaskView> repeat = repeat(actor, address, scopeId, task, claim.key(), digest, now);
         if (repeat.isPresent()) {
             return repeat.get();
         }
-        Situation at = situation(scopeId, task, now);
+        TaskStanding.Situation at = standing.situation(scopeId, task, now);
         admit(actor, scopeId, address, task, at, now);
 
         Act act = acts.write(scopeId, locked.instance().id, Act.Kind.CLAIM, Act.State.ACTIVE,
@@ -208,7 +192,8 @@ public class HoldingService {
             }
         }
         tasks.flush();
-        return view(actor, scopeId, address, task, situation(scopeId, task, now), now, receipt);
+        return standing.view(actor, scopeId, address, task,
+            standing.situation(scopeId, task, now), now, receipt);
     }
 
     /**
@@ -235,39 +220,40 @@ public class HoldingService {
             .flatMap(IdempotencyRecord::actId)
             .flatMap(act -> holdings.openedBy(scopeId, act))
             .orElseThrow(HoldingService::reused);
-        Situation at = situation(scopeId, task, now);
+        TaskStanding.Situation at = standing.situation(scopeId, task, now);
         Holding youngest = at.youngest();
         if (!at.heldBy(actor) || youngest == null || !youngest.id().equals(claimed.id())) {
-            throw unheld(actor, scopeId, address, task, at, now);
+            throw standing.unheld(actor, scopeId, address, task, at, now);
         }
         String receipt = Receipt.mint();
         tasks.insert(new IssuedReceipt(scopeId, claimed.id(), receipt,
             now.truncatedTo(ChronoUnit.MICROS)));
-        return Optional.of(view(actor, scopeId, address, task, at, now, receipt));
+        return Optional.of(standing.view(actor, scopeId, address, task, at, now, receipt));
     }
 
     /**
      * Admits a claim on a task as it stands: open, and past the instant of a
      * deferral it carries.
      */
-    private void admit(Actor actor, UUID scopeId, TaskAddress address, Task task, Situation at,
-                       Instant now) {
+    private void admit(Actor actor, UUID scopeId, TaskAddress address, Task task,
+                       TaskStanding.Situation at, Instant now) {
         String state = at.state().state();
         if (Task.OPEN.equals(state)) {
             if (task.notBefore().filter(now::isBefore).isPresent()) {
                 throw new DispatchException(DispatchException.Reason.DEFERRAL_PENDING,
                     "the task is deferred until an instant that has not come.",
-                    view(actor, scopeId, address, task, at, now, null));
+                    standing.view(actor, scopeId, address, task, at, now, null));
             }
             return;
         }
-        if (at.state().held() && !at.heldBy(actor)) {
+        if (at.holdStands() && !at.heldBy(actor)) {
             throw new DispatchException(DispatchException.Reason.CLAIM_HELD,
-                "another identity holds the task.", view(actor, scopeId, address, task, at, now,
-                null));
+                "another identity holds the task.",
+                standing.view(actor, scopeId, address, task, at, now, null));
         }
         throw new DispatchException(DispatchException.Reason.TRANSITION_NOT_PERMITTED,
-            "a claim takes up an open task.", view(actor, scopeId, address, task, at, now, null));
+            "a claim takes up an open task.",
+            standing.view(actor, scopeId, address, task, at, now, null));
     }
 
     // ======================================================================
@@ -285,19 +271,21 @@ public class HoldingService {
     @Transactional
     public TaskView renew(Actor actor, TaskAddress address, UUID scopeId, Renew renew,
                           Provenance provenance) {
-        Locked locked = lock(scopeId, address);
+        TaskStanding.Locked locked = standing.lock(scopeId, address);
         Task task = locked.task();
         Instant now = clock.instant();
-        Situation at = situation(scopeId, task, now);
-        Holding holding = holderOf(actor, scopeId, address, task, at, now, renew.receipt());
-        requireToken(actor, scopeId, address, task, at, now, renew.conflictToken());
+        TaskStanding.Situation at = standing.situation(scopeId, task, now);
+        Holding holding = standing.holderOf(actor, scopeId, address, task, at, renew.receipt(),
+            ACTIVE);
+        standing.requireToken(actor, scopeId, address, task, at, now, renew.conflictToken());
 
         Act act = acts.write(scopeId, locked.instance().id, Act.Kind.RENEW, Act.State.ACTIVE,
             task.id(), provenance);
         tasks.insert(new Lease(scopeId, holding.id(), act.id(),
             leaseEnd(act.at(), renew.duration())));
         tasks.flush();
-        return view(actor, scopeId, address, task, situation(scopeId, task, now), now, null);
+        return standing.view(actor, scopeId, address, task,
+            standing.situation(scopeId, task, now), now, null);
     }
 
     /**
@@ -309,19 +297,21 @@ public class HoldingService {
     @Transactional
     public TaskView release(Actor actor, TaskAddress address, UUID scopeId, Release release,
                             Provenance provenance) {
-        Locked locked = lock(scopeId, address);
+        TaskStanding.Locked locked = standing.lock(scopeId, address);
         Task task = locked.task();
         Instant now = clock.instant();
-        Situation at = situation(scopeId, task, now);
-        Holding holding = holderOf(actor, scopeId, address, task, at, now, release.receipt());
+        TaskStanding.Situation at = standing.situation(scopeId, task, now);
+        Holding holding = standing.holderOf(actor, scopeId, address, task, at,
+            release.receipt(), ACTIVE);
 
         Act act = acts.write(scopeId, locked.instance().id, Act.Kind.RELEASE, Act.State.OPEN,
             task.id(), provenance);
         holding.end(act.id());
         task.release();
-        remark(scopeId, act, release.remark());
+        standing.remark(scopeId, act, release.remark());
         tasks.flush();
-        return view(actor, scopeId, address, task, situation(scopeId, task, now), now, null);
+        return standing.view(actor, scopeId, address, task,
+            standing.situation(scopeId, task, now), now, null);
     }
 
     /**
@@ -336,20 +326,22 @@ public class HoldingService {
     @Transactional
     public TaskView defer(Actor actor, TaskAddress address, UUID scopeId, Defer defer,
                           Provenance provenance) {
-        Locked locked = lock(scopeId, address);
+        TaskStanding.Locked locked = standing.lock(scopeId, address);
         Task task = locked.task();
         Instant now = clock.instant();
-        Situation at = situation(scopeId, task, now);
-        Holding holding = holderOf(actor, scopeId, address, task, at, now, defer.receipt());
-        requireToken(actor, scopeId, address, task, at, now, defer.conflictToken());
+        TaskStanding.Situation at = standing.situation(scopeId, task, now);
+        Holding holding = standing.holderOf(actor, scopeId, address, task, at, defer.receipt(),
+            ACTIVE);
+        standing.requireToken(actor, scopeId, address, task, at, now, defer.conflictToken());
 
         Act act = acts.writeDeferral(scopeId, locked.instance().id, task.id(), defer.notBefore(),
             provenance);
         holding.end(act.id());
         task.defer(defer.notBefore());
-        remark(scopeId, act, defer.remark());
+        standing.remark(scopeId, act, defer.remark());
         tasks.flush();
-        return view(actor, scopeId, address, task, situation(scopeId, task, now), now, null);
+        return standing.view(actor, scopeId, address, task,
+            standing.situation(scopeId, task, now), now, null);
     }
 
     // ======================================================================
@@ -366,128 +358,8 @@ public class HoldingService {
         Instant now = clock.instant();
         return tasks.instance(scopeId, at.selector(), at.number())
             .flatMap(instance -> tasks.task(scopeId, instance.id, address.sub()))
-            .map(task -> view(actor, scopeId, address, task, situation(scopeId, task, now), now,
-                null));
-    }
-
-    /** The instance and the task an address names, locked in that order and refreshed. */
-    private Locked lock(UUID scopeId, TaskAddress address) {
-        InstanceAddress at = address.instance();
-        Instance instance = instances.lockInstance(scopeId, at.selector(), at.number())
-            .orElseThrow(HoldingService::absent);
-        Task task = tasks.lockTask(scopeId, instance.id, address.sub())
-            .orElseThrow(HoldingService::absent);
-        return new Locked(instance, task);
-    }
-
-    /** Where a task stands at an instant: its effective state and its youngest open holding. */
-    private Situation situation(UUID scopeId, Task task, Instant now) {
-        List<Holding> all = holdings.holdings(scopeId, task.id());
-        Holding youngest = null;
-        for (Holding holding : all) {
-            if (holding.open()) {
-                youngest = holding;
-            }
-        }
-        Instant leaseEnd = null;
-        String claimant = null;
-        if (youngest != null) {
-            leaseEnd = holdings.youngestLease(scopeId, youngest.id()).map(Lease::expiresAt)
-                .orElse(null);
-            claimant = actRows.find(scopeId, youngest.claimActId()).map(Act::actorSubject)
-                .orElse(null);
-        }
-        List<EffectiveState.Line> lines = new ArrayList<>();
-        for (Holding holding : all) {
-            lines.add(new EffectiveState.Line(!holding.open(), holding == youngest ? leaseEnd
-                : null));
-        }
-        EffectiveState state = EffectiveState.of(task.state(), task.holdReason().orElse(null),
-            task.parked(), lines, now);
-        return new Situation(state, youngest, claimant, leaseEnd);
-    }
-
-    /**
-     * The holding by which the caller holds the task, once the receipt it
-     * presents is the youngest of that holding.
-     *
-     * @throws DispatchException {@code CLAIM_HELD}, {@code LEASE_LAPSED},
-     *         {@code CLAIM_REQUIRED} or {@code RECEIPT_MISMATCH}
-     */
-    private Holding holderOf(Actor actor, UUID scopeId, TaskAddress address, Task task,
-                             Situation at, Instant now, String receipt) {
-        Holding youngest = at.youngest();
-        if (!at.heldBy(actor) || youngest == null) {
-            throw unheld(actor, scopeId, address, task, at, now);
-        }
-        boolean matches = holdings.youngestReceipt(scopeId, youngest.id())
-            .filter(issued -> issued.matches(receipt))
-            .isPresent();
-        if (!matches) {
-            throw new DispatchException(DispatchException.Reason.RECEIPT_MISMATCH,
-                "the receipt is not the youngest one of the holding.",
-                view(actor, scopeId, address, task, at, now, null));
-        }
-        return youngest;
-    }
-
-    /**
-     * The refusal of a holder's call by a caller who does not hold the task:
-     * another holds it, the caller's own lease lapsed, or nobody holds it.
-     */
-    private DispatchException unheld(Actor actor, UUID scopeId, TaskAddress address, Task task,
-                                     Situation at, Instant now) {
-        TaskView standing = view(actor, scopeId, address, task, at, now, null);
-        if (at.state().held()) {
-            return new DispatchException(DispatchException.Reason.CLAIM_HELD,
-                "another identity holds the task.", standing);
-        }
-        if (at.state().youngest() == EffectiveState.Youngest.LAPSED
-                && actor.subject().equals(at.claimant())) {
-            return new DispatchException(DispatchException.Reason.LEASE_LAPSED,
-                "the caller's lease on the task lapsed.", standing);
-        }
-        return new DispatchException(DispatchException.Reason.CLAIM_REQUIRED,
-            "nobody holds the task.", standing);
-    }
-
-    /** Refuses a missing token, and one that is not the time of the task's last act (D29). */
-    private void requireToken(Actor actor, UUID scopeId, TaskAddress address, Task task,
-                              Situation at, Instant now, @Nullable String presented) {
-        if (presented == null) {
-            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_MISSING,
-                "a holder renews and defers under the task's conflict token.");
-        }
-        if (!token(scopeId, task).equals(presented)) {
-            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_STALE,
-                "the task changed since the token was read.",
-                view(actor, scopeId, address, task, at, now, null));
-        }
-    }
-
-    /**
-     * The task as a reader is told it, with its token, the calls open to the
-     * actor, the attributes of its state, and for the holder the end of the
-     * lease.
-     *
-     * @param receipt the receipt handed out now; absent on every answer but a claim's
-     */
-    private TaskView view(Actor actor, UUID scopeId, TaskAddress address, Task task, Situation at,
-                          Instant now, @Nullable String receipt) {
-        EffectiveState state = at.state();
-        boolean holder = at.heldBy(actor);
-        Instant notBefore = Task.OPEN.equals(state.state()) ? task.notBefore().orElse(null) : null;
-        boolean pending = notBefore != null && now.isBefore(notBefore);
-        TaskView.Standing standing = new TaskView.Standing(state.holdReason(), state.parked(),
-            notBefore, pending, holder ? at.leaseEnd() : null, receipt);
-        return new TaskView(task.id(), address, state.state(), task.resolution().orElse(null),
-            token(scopeId, task), TaskCall.openTo(actor, state.state(), holder, pending),
-            standing);
-    }
-
-    /** The task's conflict token: the time of its last act (D29). */
-    private String token(UUID scopeId, Task task) {
-        return actRows.lastTaskAt(scopeId, task.id()).map(Object::toString).orElse("");
+            .map(task -> standing.view(actor, scopeId, address, task,
+                standing.situation(scopeId, task, now), now, null));
     }
 
     /**
@@ -511,12 +383,6 @@ public class HoldingService {
         return end;
     }
 
-    private void remark(UUID scopeId, Act act, @Nullable String remark) {
-        if (remark != null) {
-            tasks.insert(new Content(scopeId, act.id(), Content.Kind.REMARK, remark));
-        }
-    }
-
     /**
      * The digest of a claim's arguments that an idempotency key is held
      * against: the call, the task's address and the duration as named, an
@@ -538,10 +404,5 @@ public class HoldingService {
     private static DispatchException reused() {
         return new DispatchException(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED,
             "the key was spent on another call, or on other arguments.");
-    }
-
-    private static DispatchException absent() {
-        return new DispatchException(DispatchException.Reason.NOT_FOUND,
-            "no task is there at that address.");
     }
 }
