@@ -193,10 +193,12 @@ class RestRouteFormTest {
         assertThat(carriedAt(CustomMethod.Depth.ITEM))
             .as("an instance carries its two closings and the two calls on a reference, and a "
                 + "task update, delete, send, claim, renew, release and defer, and hold, "
-                + "resume, fail, reject, withdraw, ask and answer")
-            .containsExactly("answer", "ask", "claim", "conclude", "defer", "delete", "fail", "hold",
-                "instance_withdraw", "reference_attach", "reference_detach", "reject",
-                "release", "renew", "resume", "send", "update", "withdraw");
+                + "resume, fail, reject, withdraw, ask and answer, and deliver, rework and "
+                + "accept")
+            .containsExactly("accept", "answer", "ask", "claim", "conclude", "defer", "delete",
+                "deliver", "fail", "hold", "instance_withdraw", "reference_attach",
+                "reference_detach", "reject", "release", "renew", "resume", "rework", "send",
+                "update", "withdraw");
         assertThat(CustomMethod.allow(CustomMethod.Depth.ITEM))
             .as("and is reached there with POST, PATCH and DELETE").contains("POST, PATCH, DELETE");
     }

@@ -340,6 +340,14 @@ public class DispatchException extends RuntimeException {
         RETURN_OUTCOME_UNDECLARED,
 
         /**
+         * A translation basis arrived without an outcome label (REA-0010 D38,
+         * data model A.5): a basis translates the result into its label, so it
+         * stands with one or not at all. Its own reason rather than a part
+         * missing, because nothing is missing: a part is there that may not be.
+         */
+        RETURN_BASIS_UNLABELLED,
+
+        /**
          * A reference was to be ended that the instance does not carry, or
          * carries no longer: a reference ends once, and its ending stays.
          */

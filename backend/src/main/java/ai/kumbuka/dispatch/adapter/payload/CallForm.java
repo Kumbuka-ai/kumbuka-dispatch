@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.adapter.payload;
 
+import ai.kumbuka.dispatch.domain.DeliveryService;
 import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.HoldingService;
 import ai.kumbuka.dispatch.domain.IdempotencyKey;
@@ -87,6 +88,9 @@ public final class CallForm {
     private static final String HUMAN_REQUIRED = "human_required";
     private static final String OUTCOME = "outcome";
     private static final String ANSWERS = "answers";
+    private static final String VERDICT = "verdict";
+    private static final String TRANSLATION_BASIS = "translation_basis";
+    private static final String VALUES = "values";
 
     /** The first instant the store keeps, as an instant a call names is bounded. */
     private static final Instant FIRST_INSTANT = Instant.parse("0001-01-01T00:00:00Z");
@@ -224,6 +228,67 @@ public final class CallForm {
             AnswerForm.read(call, verb.declaredField(ANSWERS),
                 ProcessVerb.ASK.declaredField(QUESTIONS), outcome,
                 fields.members().get(ANSWERS))));
+    }
+
+    /** The arguments of {@code deliver}, read. */
+    public record Deliver(TaskAddress address, DeliveryService.Deliver deliver) {
+    }
+
+    /**
+     * Reads the arguments of {@code deliver}, or refuses their form: a text or
+     * a translation basis without a character, a verdict outside its set, a
+     * value or free fields that are no object, and every departure of the
+     * reports on criteria from their form, which {@link DeliveryForm} decides;
+     * the rules of the return against the result contract and of the reports
+     * against the commission are decided by the kernel under the task's lock,
+     * once the state, the holder and the token let the call through.
+     */
+    public static Deliver deliver(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.DELIVER;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String receipt = receipt(verb, call, present);
+        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
+        Fields fields = fields(verb, call, present);
+        String text = fields.filled(TEXT);
+        String verdict = fields.optionalOneOf(VERDICT);
+        String outcome = fields.optionalText(OUTCOME);
+        String translationBasis = fields.optionalFilled(TRANSLATION_BASIS);
+        DeliveryForm criteria = DeliveryForm.read(call, verb.declaredField(CRITERIA),
+            ProcessVerb.CREATE.declaredField(CRITERIA), fields.members().get(CRITERIA));
+        return new Deliver(address, new DeliveryService.Deliver(receipt, conflictToken,
+            new DeliveryService.Returned(text, verdict, outcome, translationBasis, criteria,
+                fields.object(VALUES), fields.optionalObject(FREE_FIELDS))));
+    }
+
+    /** The arguments of {@code rework}, read. */
+    public record Rework(TaskAddress address, DeliveryService.Rework rework) {
+    }
+
+    /** Reads the arguments of {@code rework}, or refuses their form: its remark is required. */
+    public static Rework rework(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.REWORK;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
+        return new Rework(address, new DeliveryService.Rework(conflictToken,
+            fields(verb, call, present).text(REMARK)));
+    }
+
+    /** The arguments of {@code accept}, read. */
+    public record Accept(TaskAddress address, DeliveryService.Accept accept) {
+    }
+
+    /** Reads the arguments of {@code accept}, or refuses their form: its address and its token. */
+    public static Accept accept(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.ACCEPT;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        return new Accept(address, new DeliveryService.Accept(
+            optionalTop(verb, call, present, CONFLICT_TOKEN)));
     }
 
     /** Reads the arguments of {@code hold}, or refuses their form: a reason outside its set. */
@@ -715,6 +780,29 @@ public final class CallForm {
                 throw new SurfaceException(Refusal.argumentMissing(call, path));
             }
             return text;
+        }
+
+        /** A required string of at least one character. */
+        String filled(String name) {
+            String text = text(name);
+            requireCharacter(name, text);
+            return text;
+        }
+
+        /** An optional string of at least one character; absent where none arrived. */
+        @Nullable String optionalFilled(String name) {
+            String text = optionalText(name);
+            if (text != null) {
+                requireCharacter(name, text);
+            }
+            return text;
+        }
+
+        private void requireCharacter(String name, String text) {
+            if (text.isEmpty()) {
+                throw new SurfaceException(Refusal.argumentInvalid(call,
+                    ArgumentPath.of(verb.declaredField(name)), Form.TEXT_EMPTY));
+            }
         }
 
         /** An optional string; absent where none arrived. */

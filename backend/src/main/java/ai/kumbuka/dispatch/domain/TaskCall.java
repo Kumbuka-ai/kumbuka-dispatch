@@ -23,10 +23,11 @@ import java.util.stream.Stream;
  * delete} and {@code send} apply to a draft alone; {@code claim} to an open
  * task whose deferral, if it carries one, has come, and {@code reject} to an
  * open task, deferred or not; {@code renew}, {@code release}, {@code defer},
- * {@code hold}, {@code ask} and {@code fail} to an active task, for its
- * holder; {@code resume} to a task on hold for a dependency or something
- * external and {@code fail} to any task on hold, for its holder; {@code
- * answer} to a task on hold for a question, for whoever holds its permission;
+ * {@code hold}, {@code ask}, {@code deliver} and {@code fail} to an active
+ * task, for its holder; {@code resume} to a task on hold for a dependency or
+ * something external and {@code fail} to any task on hold, for its holder;
+ * {@code answer} to a task on hold for a question, and {@code rework} and
+ * {@code accept} to a delivered task, for whoever holds their permission;
  * and {@code withdraw} to every task that is sent and not closed. The calls a
  * later order binds arrive with it. The surface names them in its own
  * vocabulary.
@@ -44,6 +45,9 @@ public enum TaskCall {
     ASK(DispatchPermission.TASK_EXECUTE),
     ANSWER(DispatchPermission.TASK_DECIDE),
     RESUME(DispatchPermission.TASK_EXECUTE),
+    DELIVER(DispatchPermission.TASK_EXECUTE),
+    REWORK(DispatchPermission.TASK_CONFIRM),
+    ACCEPT(DispatchPermission.TASK_CONFIRM),
     FAIL(DispatchPermission.TASK_EXECUTE),
     REJECT(DispatchPermission.TASK_EXECUTE),
     WITHDRAW(DispatchPermission.TASK_WITHDRAW);
@@ -89,10 +93,11 @@ public enum TaskCall {
             case Task.DRAFT -> Stream.of(UPDATE, DELETE, SEND);
             case Task.OPEN -> deferralPending ? Stream.of(REJECT, WITHDRAW)
                 : Stream.of(CLAIM, REJECT, WITHDRAW);
-            case Task.ACTIVE -> holder ? Stream.of(RENEW, RELEASE, DEFER, HOLD, ASK, FAIL, WITHDRAW)
+            case Task.ACTIVE -> holder
+                ? Stream.of(RENEW, RELEASE, DEFER, HOLD, ASK, DELIVER, FAIL, WITHDRAW)
                 : Stream.of(WITHDRAW);
             case Task.ON_HOLD -> onHold(holdReason, holder);
-            case Task.DELIVERED -> Stream.of(WITHDRAW);
+            case Task.DELIVERED -> Stream.of(REWORK, ACCEPT, WITHDRAW);
             default -> Stream.empty();
         };
         return open.filter(call -> actor.holds(call.permission)).toList();

@@ -19,6 +19,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -152,10 +153,35 @@ public class InstanceService {
         for (ContractCheck.Checked checked : values) {
             FieldValue written = instances.insert(new FieldValue(scopeId, act.id(),
                 checked.field(), checked.value()));
-            instances.insert(new InstanceFieldValue(scopeId, instance.id, written));
+            project(scopeId, instance.id, written, null);
         }
         return view(actor, new InstanceAddress(scope, selector, number), instance,
             declared.version().version());
+    }
+
+    /**
+     * Puts a value written for a field of an instance in force, in the
+     * transaction of the act that does so (D18): the value a {@code start}
+     * wrote, and every value of a delivery an {@code accept} accepts. A field
+     * without a value in force takes a row of the projection; a field with
+     * one, which only an acceptance meets, has the row carried forward to the
+     * value written, the accepting act and the copy of its typed value, so the
+     * value accepted last is the one in force. No row is deleted.
+     *
+     * @param accepting the act that accepted the delivery that wrote the
+     *                  value; absent for a value the start wrote
+     */
+    void project(UUID scopeId, long instanceId, FieldValue written, @Nullable Act accepting) {
+        if (accepting != null) {
+            Optional<InstanceFieldValue> inForce = instances.fieldInForce(scopeId, instanceId,
+                written.controlFieldId());
+            if (inForce.isPresent()) {
+                inForce.get().acceptedFrom(written, accepting.id());
+                return;
+            }
+        }
+        instances.insert(new InstanceFieldValue(scopeId, instanceId, written,
+            accepting == null ? null : accepting.id()));
     }
 
     /**
@@ -306,6 +332,12 @@ public class InstanceService {
      */
     InstanceView standing(Actor actor, InstanceAddress address, Instance instance) {
         return view(actor, address, instance, versionOf(instance.scopeId, instance));
+    }
+
+    /** What the version an instance is bound to declares: the contracts a delivery is held to. */
+    DefinitionRepository.Declared declared(UUID scopeId, Instance instance) {
+        return definitions.bound(scopeId, instance.definitionVersionId())
+            .orElseThrow(() -> new IllegalStateException("an instance is bound to a version"));
     }
 
     private int versionOf(UUID scopeId, Instance instance) {

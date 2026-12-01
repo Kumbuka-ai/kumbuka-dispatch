@@ -53,10 +53,9 @@ that is closed has only closed children.
 
 A task is in one of six states: `draft`, `open`, `active`, `on_hold` (with `question`,
 `dependency` or `external`), `delivered`, `closed` (with `accepted`, `rejected`, `failed` or
-`withdrawn`). An acceptance is stamped `self_accepted`: `true` where the identity that delivered
-the task accepted it itself, `false` where another did. Nothing changes the stamp. Where it is
-unknown -- a task not closed as `accepted`, or one accepted before the stamp existed -- it is
-absent.
+`withdrawn`). No answer and no record marks an acceptance by the identity that delivered (REQ-0034
+as amended 2026-11-17, REA-0010 D13): that identity accepts as any other with the permission does,
+and the trail names who delivered and who accepted.
 
 Commissioning and executing are capacities of an identity, not kinds of caller. An identity may
 hold both and takes whichever part a call asks for; holding the executing capacity alone, it never
@@ -157,26 +156,23 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > A question you asked continues with the commissioner's dispatch_answer.
 
 **`dispatch_deliver`**
-> Delivers your answer, its text and your metadata in one act. Moves the task from active to
-> delivered (intermediate). Call as its holder, with your receipt.
->
-> You keep the task while the commissioner reviews it. The commissioner closes it with
-> dispatch_accept, or sends it back to you with a remark through dispatch_rework.
+> Delivers your answer on a task you hold: its text, and the verdict, the outcome label with its
+> translation basis, the status of each criterion and the field values the activity of the task asks
+> for, with free fields of your own. Moves the task from active to delivered (intermediate). Call as
+> its holder, with your receipt and the conflict token of your last read. You keep the task while it
+> is reviewed: dispatch_accept closes it, and dispatch_rework sends it back to you with a remark.
 
 **`dispatch_rework`**
 > Sends a delivered answer back to its holder with a remark saying what to change. Moves the task
-> from delivered to active (intermediate); the holder continues with a fresh 30-minute hold. Call as
-> the commissioner, with the conflict token of your last read.
->
-> Read the answer first with dispatch_read_text, part "return".
+> from delivered to active (intermediate); the holder continues with a fresh 30-minute hold under the
+> receipt it holds, and delivers again. Call with the permission to confirm tasks and the conflict
+> token of your last read.
 
 **`dispatch_accept`**
 > Accepts the delivered answer and closes the task. Moves the task from delivered to closed, outcome
-> accepted (final). Call as the commissioner, with the conflict token of your last read; acceptance
-> is the act of an identity other than the one that delivered.
->
-> Read the answer first with dispatch_read_text, part "return". On a bracket root with unfinished
-> children, repeat with the confirmation the refusal hands out.
+> accepted (final); the hold on the task ends, and the field values of the answer come into force
+> for its instance. Call with the permission to confirm tasks and the conflict token of your last
+> read.
 
 **`dispatch_reject`**
 > Declines a commission you were offered, with a remark saying why. Moves the task from open to
@@ -285,7 +281,7 @@ whatever part it takes in the task. The tag travels under `fields`, as `fields.t
 ## 4. Answers
 
 A writing call answers lean: `address`, `fields` with the state and its attributes (`hold_reason`,
-`outcome`, `self_accepted`, `not_before`) and, for the holder, `lease_expires_at`; `conflict_token`; `next`.
+`outcome`, `not_before`) and, for the holder, `lease_expires_at`; `conflict_token`; `next`.
 `dispatch_claim` adds `receipt`. `dispatch_read` and `dispatch_query`
 answer the full head: in addition `title`, `apparatus`, `identity` (the technical address),
 `holder` (`self`, `other` or `nobody`), `lapse_count`, the pending question's options, both
@@ -318,10 +314,10 @@ first entry for the holder is (concept section 3.5, word for word):
 and for the commissioner of a delivered task, before `dispatch_accept`, it is `dispatch_read_text`
 as well. Where nothing is open to the caller, `waiting_for` says what the task waits for; a
 deferred task waits for "the instant in fields.not_before, and then an executor to take it up".
-The step `dispatch_accept` is offered to the commissioner alone and says so: "Accepts, as the
-commissioner, the answer the holder delivered, and closes the task."; the holder's step
-`dispatch_deliver` says who takes it from there: "Delivers your answer and its metadata to the
-commissioner, who accepts it or sends it back."
+The step `dispatch_accept` is offered to whoever holds the permission to confirm tasks: "Accepts
+the answer the holder delivered, and closes the task."; the holder's step `dispatch_deliver` says
+what follows it: "Delivers your answer for review: it is accepted, or sent back to you with a
+remark."
 
 ## 5. Refusals
 
@@ -541,6 +537,16 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `activityUndeclared` | `ARGUMENT_INVALID` | `{call} names under fields.activity an activity the version of the instance does not declare; the read of the definition lists its activities.` |
 | `concernsUnrelated` | `ARGUMENT_INVALID` | `{call} names under fields.concerns a task that is no other task of the same instance.` |
 | `draftIncomplete` | `TRANSITION_REFUSED` | `{call} sends a draft that names its activity, and this one names none: give it one with {update}, then send it.` |
+| `returnBasisUnlabelled` | `ARGUMENT_INVALID` | `{call} carries a translation basis without an outcome label: a basis translates the result into its label, so it stands with one; data.offenders names it.` |
+| `deliveryPartMissing` | `ARGUMENT_MISSING` | `{call} needs the part of the delivery data.offenders names: the activity of the task requires it, or an outcome label requires its translation basis.` |
+| `deliveryOutcomeUndeclared` | `ARGUMENT_INVALID` | `{call} names an outcome label the activity of the task does not declare; the read of the definition lists the labels of each activity.` |
+| `resultFieldMissing` | `ARGUMENT_MISSING` | `{call} needs the field data.offenders names: the result contract of the activity of the task requires it.` |
+| `resultFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields.values a field the result contract of the activity of the task does not name; data.accepts lists the fields it names.` |
+| `criterionUnreported` | `ARGUMENT_MISSING` | `{call} needs an entry under {path} for every criterion of the commission, as the activity of the task requires, and the criterion the commission holds at {criterion} has none.` |
+| `invalidCriteria` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a list of reports on criteria, each an object.` |
+| `invalidCriterionUnknown` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names a criterion of the commission in force by the identifier the service gave it, c1, c2 and so on.` |
+| `invalidCriterionRepeated` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an earlier entry of its list names the same criterion; a delivery reports on each criterion once.` |
+| `invalidTextEmpty` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a text of at least one character.` |
 
 ## 6. The declaration
 

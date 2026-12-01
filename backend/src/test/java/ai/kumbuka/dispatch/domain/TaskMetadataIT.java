@@ -17,14 +17,12 @@ import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * The free fields of a task -- the caller's own keys, stored and returned and
@@ -35,8 +33,8 @@ import static org.junit.jupiter.api.Assertions.fail;
  *
  * <p>The successor of the cardinality of the metadata of the old kernel: the
  * service no longer checks the values, so what is proven is that the store
- * keeps their shape. The executor's free fields on a delivery stand below,
- * deactivated with the order that binds the delivery (T9).
+ * keeps their shape. So do the executor's free fields on a delivery, which
+ * stand unchanged on its act {@code deliver} (T9).
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -98,8 +96,30 @@ class TaskMetadataIT {
     }
 
     @Test
-    @Disabled("rebuilt in T9: the executor's free fields on a delivery keep their shape")
-    void the_executor_s_free_fields_keep_their_shape_too() {
-        fail("rebuilt in T9");
+    void the_executor_s_free_fields_on_a_delivery_keep_their_shape_too() {
+        TaskWire.Planted planted = TaskWire.plant("free-fields-delivery", "review");
+        Map<String, Object> created = InstanceWire.answer(InstanceWire.mcp(TaskWire.CREATE,
+            TaskWire.create(planted.selector(), TaskWire.started(planted.selector()),
+                Map.of("title", "a title"))));
+        String address = String.valueOf(InstanceWire.answer(InstanceWire.mcp(TaskWire.SEND,
+            TaskWire.on(created, Map.of()))).get(InstanceWire.ADDRESS));
+        InstanceWire.as(identity, InstanceWire.EXECUTOR);
+        Map<String, Object> claimed = InstanceWire.answer(InstanceWire.mcp("dispatch_claim",
+            Map.of(InstanceWire.ADDRESS, address)));
+
+        Map<String, Object> delivered = InstanceWire.answer(InstanceWire.mcp("dispatch_deliver",
+            Map.of(InstanceWire.ADDRESS, address, "receipt", claimed.get("receipt"),
+                InstanceWire.TOKEN, claimed.get(InstanceWire.TOKEN), InstanceWire.FIELDS,
+                Map.of("text", "the answer", FREE_FIELDS, Map.of("one", List.of("a"),
+                    "two", "b", "nested", Map.of("n", 1))))));
+
+        assertThat(delivered).containsKey(InstanceWire.ADDRESS);
+        assertThat(InstanceWire.rows("SELECT jsonb_typeof(f.document -> 'one') AS one, "
+                + "jsonb_typeof(f.document -> 'two') AS two, "
+                + "jsonb_typeof(f.document -> 'nested') AS nested FROM dispatch.free_fields f "
+                + "JOIN dispatch.act a ON a.id = f.act_id WHERE a.task_id = ? "
+                + "AND a.kind = 'deliver'", TaskWire.taskId(address)))
+            .as("the free fields of the delivery stand unchanged on its act deliver")
+            .containsExactly(Map.of("one", "array", "two", "string", "nested", "object"));
     }
 }

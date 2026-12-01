@@ -10,6 +10,7 @@ package ai.kumbuka.dispatch.surface;
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DefinitionService;
 import ai.kumbuka.dispatch.domain.DefinitionView;
+import ai.kumbuka.dispatch.domain.DeliveryService;
 import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.HoldingService;
 import ai.kumbuka.dispatch.domain.Instance;
@@ -47,8 +48,10 @@ import java.util.UUID;
  * instance's technical address and the scope's id, and every call on a task
  * one naming the task's technical address, and nothing a caller or a tenant
  * chose (C13.3, D23): no receipt, no remark, no title, no role, of an
- * {@code ask} no text, label or identifier of its bundle, and of an {@code
- * answer} no text, label or identifier it names. The lines of
+ * {@code ask} no text, label or identifier of its bundle, of an {@code
+ * answer} no text, label or identifier it names, and of a {@code deliver} no
+ * return, basis, evidence, label, identifier of a criterion, value or free
+ * field. The lines of
  * the refusals carry their codes
  * alone, so no title, label, field name, value or text reaches the log
  * (DEC-0051).
@@ -69,6 +72,7 @@ public class VerbSurface {
     @Inject TaskService tasks;
     @Inject HoldingService holdings;
     @Inject TransitionService transitions;
+    @Inject DeliveryService deliveries;
     @Inject ScopeDirectory scopes;
 
     /**
@@ -252,6 +256,33 @@ public class VerbSurface {
             Access.WRITE);
         return written(ProcessVerb.REJECT, resolved, transitions.reject(actor, address,
             resolved.scopeId(), reject, provenance(actor, ProcessVerb.REJECT)));
+    }
+
+    /** {@code deliver}: delivers the holder's active task with its return. */
+    @Transactional
+    public TaskView deliver(Actor actor, TaskAddress address, DeliveryService.Deliver deliver) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.DELIVER, resolved, deliveries.deliver(actor, address,
+            resolved.scopeId(), deliver, provenance(actor, ProcessVerb.DELIVER)));
+    }
+
+    /** {@code rework}: sends a delivered task back to its holder, with a fresh lease. */
+    @Transactional
+    public TaskView rework(Actor actor, TaskAddress address, DeliveryService.Rework rework) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.REWORK, resolved, deliveries.rework(actor, address,
+            resolved.scopeId(), rework, provenance(actor, ProcessVerb.REWORK)));
+    }
+
+    /** {@code accept}: accepts a delivered task and closes it. */
+    @Transactional
+    public TaskView accept(Actor actor, TaskAddress address, DeliveryService.Accept accept) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.ACCEPT, resolved, deliveries.accept(actor, address,
+            resolved.scopeId(), accept, provenance(actor, ProcessVerb.ACCEPT)));
     }
 
     /** {@code withdraw}: withdraws a task and closes it. */

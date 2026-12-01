@@ -83,4 +83,13 @@ public interface ToolDescriptions {
 
     @Message
     String answer();
+
+    @Message
+    String deliver();
+
+    @Message
+    String rework();
+
+    @Message
+    String accept();
 }

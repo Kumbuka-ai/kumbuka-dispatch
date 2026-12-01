@@ -45,4 +45,14 @@ public class CommissionCriterion extends RuntimeRow {
         this.identifier = drafted.identifier();
         this.ordinal = drafted.ordinal();
     }
+
+    /** The identifier the service gave the criterion: {@code c1}, {@code c2} and so on. */
+    public String identifier() {
+        return identifier;
+    }
+
+    /** The place of the criterion in its commission, from 1. */
+    public int ordinal() {
+        return ordinal;
+    }
 }

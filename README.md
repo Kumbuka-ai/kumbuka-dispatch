@@ -26,10 +26,10 @@ addressed as `dispatch://<scope>/<selector>/<number>.<sub>`; every change of
 its control is an **act**, appended and never changed, with who made it, by
 which permission and by which path (`interface` or `console`).
 
-**The service offers twenty-one calls: `read_definition`, the five acts on an
+**The service offers twenty-four calls: `read_definition`, the five acts on an
 instance, the four calls of the draft and the commission of a task, the four
 calls that hold a task, the five that interrupt and close it, `ask` and
-`answer`.** The
+`answer`, and `deliver`, `rework` and `accept`.** The
 calls are rebuilt one family at a time in the changes that
 follow, each declared, bound and offered together. `read_definition` reads a
 seeded version of the process a selector declares: the head of the version,
@@ -178,6 +178,44 @@ token:
   the holder is a new bundle. The declaration names the members of an entry
   under `items` of `answers`.
 
+Delivering and judging a delivery, each taking the task's conflict token:
+
+- `deliver` (`dispatch.task.execute`, the holder's, with its receipt) delivers
+  an active task with its return under `fields`: `text` (at least one
+  character), `verdict` (`green`, `red` or `question`), `outcome` (a label of
+  the activity of the task's commission) with its `translation_basis`,
+  `criteria` (a list of reports, each with `criterion`, the identifier `c1`,
+  `c2` and so on, `status`, `met`, `not_met` or `not_applicable`, and an
+  optional `evidence`), `values` (control fields by name) and `free_fields`.
+  The return is held to the result contract of the activity once the state,
+  the holder and the token let the call through: a verdict and a label where
+  the activity requires them, a label of the activity's own alone, a
+  translation basis with a label and only with one, a report for every
+  criterion of the commission where the activity requires criteria, each
+  criterion of that commission once, and the values typed against the fields
+  of the contract, a required one present. A task whose commission names no
+  activity is held to an empty contract. A departure is refused typed, by its
+  path and never by a value. The act `deliver` carries a row `delivery`, a row
+  `delivery_criterion` per report with its evidence as content, the return and
+  the basis as content, a row `field_value` per value and the free fields. The
+  task is `delivered`; the holder keeps its holding and its receipt, and no
+  lease runs, so an end of a lease that passes is no lapse.
+- `rework` (`dispatch.task.confirm`, no hold) sends the delivery back with the
+  remark in `fields.remark`: the act refers to the delivery, the task is
+  `active` with the same holder and receipt, and a fresh lease of 30 minutes
+  runs from the act, whatever the claim named. The holder delivers again.
+- `accept` (`dispatch.task.confirm`, no hold) closes the delivered task as
+  `accepted`: the act refers to the delivery, the hold ends, and in the same
+  transaction each value of the delivery comes into force for the instance in
+  `instance_field_value`, carried forward where the field had one, with the
+  accepting act. The value accepted last is the one in force. The identity
+  that delivered accepts as any other with the permission does, and nothing
+  marks it.
+
+A translation basis without an outcome label is refused as `ARGUMENT_INVALID`
+on `fields.translation_basis` by `deliver`, `conclude` and
+`instance_withdraw` alike.
+
 - **REST** under `/api` answers `GET /api/{scope}/{selector}` with the
   optional query `version`, which is `read_definition`; `POST
   /api/{scope}/{selector}:start`; `POST
@@ -188,12 +226,12 @@ token:
   and `POST /api/{scope}/{selector}/{number}.{sub}:send`, the conflict token in
   `If-Match`; `POST /api/{scope}/{selector}/{number}.{sub}:<call>` for
   `claim`, its key in the header `Idempotency-Key`, and for `renew`,
-  `release`, `defer`, `hold`, `resume`, `fail`, `reject`, `withdraw`, `ask`
-  and `answer`, the conflict token in `If-Match`; `GET /api/declaration`, the
-  declaration, which lists the twenty-one calls; and `GET /api/whoami`, the
-  caller's view.
+  `release`, `defer`, `hold`, `resume`, `fail`, `reject`, `withdraw`, `ask`,
+  `answer`, `deliver`, `rework` and `accept`, the conflict token in `If-Match`;
+  `GET /api/declaration`, the declaration, which lists the twenty-four calls;
+  and `GET /api/whoami`, the caller's view.
 - **MCP** at `POST /mcp`, JSON-RPC 2.0, answers `initialize` and `ping`, lists
-  the twenty-one tools `dispatch_<call>`, and answers a `tools/call` of any other name
+  the twenty-four tools `dispatch_<call>`, and answers a `tools/call` of any other name
   as a call to an unknown tool. Present unless the build sets
   `kumbuka.local-mcp.enabled=false`.
 

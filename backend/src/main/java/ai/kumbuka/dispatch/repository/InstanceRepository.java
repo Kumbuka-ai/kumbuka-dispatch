@@ -9,6 +9,7 @@ package ai.kumbuka.dispatch.repository;
 
 import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.Instance;
+import ai.kumbuka.dispatch.domain.InstanceFieldValue;
 import ai.kumbuka.dispatch.domain.Selector;
 import ai.kumbuka.dispatch.domain.Task;
 import ai.kumbuka.dispatch.tenancy.TenantBound;
@@ -26,7 +27,8 @@ import java.util.UUID;
  * Every statement the acts on an instance issue against {@code selector},
  * {@code instance}, {@code task} and the rows an act writes beside itself:
  * its return, its references, its field values with their projection, and
- * its content.
+ * its content -- and the read of the value of a field in force, which an
+ * acceptance carries forward.
  *
  * <p>JPA lives in this package, refusals stay above it, and an absent row is
  * an empty {@link Optional}. Every statement goes through the ORM, so the
@@ -131,6 +133,28 @@ public class InstanceRepository {
             .setParameter(P_INSTANCE, instanceId)
             .setParameter("kind", kind.wireName())
             .setParameter("value", value)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /**
+     * The value of a field in force for an instance: its row of the
+     * projection (D18); empty where the instance has none for the field. At
+     * most one stands, by a unique key of the store. Read under the lock of
+     * the instance, which every act on the instance or its tasks takes first.
+     */
+    @Transactional
+    public Optional<InstanceFieldValue> fieldInForce(UUID scopeId, long instanceId,
+                                                    long controlFieldId) {
+        return em.createQuery("""
+                SELECT v FROM InstanceFieldValue v
+                WHERE v.scopeId = :scope AND v.instanceId = :instance
+                  AND v.controlFieldId = :field
+                """, InstanceFieldValue.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_INSTANCE, instanceId)
+            .setParameter("field", controlFieldId)
             .getResultList()
             .stream()
             .findFirst();
