@@ -139,7 +139,7 @@ class HoldingCallsIT {
             .containsKey("lease_expires_at");
         assertThat(steps(claimed)).as("next names the holder's calls the service offers")
             .containsExactly(PREFIX + RENEW, PREFIX + RELEASE, PREFIX + DEFER, PREFIX + "hold",
-                PREFIX + "fail");
+                PREFIX + "ask", PREFIX + "fail");
         assertThat(String.valueOf(claimed.get(RECEIPT))).matches("[A-Za-z0-9_-]{43}");
     }
 
