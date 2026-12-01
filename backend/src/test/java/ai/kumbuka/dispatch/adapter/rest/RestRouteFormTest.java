@@ -193,8 +193,8 @@ class RestRouteFormTest {
         assertThat(carriedAt(CustomMethod.Depth.ITEM))
             .as("an instance carries its two closings and the two calls on a reference, and a "
                 + "task update, delete, send, claim, renew, release and defer, and hold, "
-                + "resume, fail, reject and withdraw")
-            .containsExactly("claim", "conclude", "defer", "delete", "fail", "hold",
+                + "resume, fail, reject, withdraw and ask")
+            .containsExactly("ask", "claim", "conclude", "defer", "delete", "fail", "hold",
                 "instance_withdraw", "reference_attach", "reference_detach", "reject",
                 "release", "renew", "resume", "send", "update", "withdraw");
         assertThat(CustomMethod.allow(CustomMethod.Depth.ITEM))

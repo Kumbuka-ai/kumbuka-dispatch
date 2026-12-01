@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.repository.ActRepository;
+import ai.kumbuka.dispatch.repository.ElicitationRepository;
 import ai.kumbuka.dispatch.repository.HoldingRepository;
 import ai.kumbuka.dispatch.repository.InstanceRepository;
 import ai.kumbuka.dispatch.repository.TaskRepository;
@@ -74,6 +75,7 @@ class TransitionServiceModuleTest {
     private HoldingRepository holdings;
     private ActRepository actRows;
     private ActService acts;
+    private ElicitationRepository elicitations;
     private TransitionService service;
     private Task task;
     private final List<Holding> held = new ArrayList<>();
@@ -85,7 +87,8 @@ class TransitionServiceModuleTest {
         holdings = Mockito.mock(HoldingRepository.class);
         actRows = Mockito.mock(ActRepository.class);
         acts = Mockito.mock(ActService.class);
-        service = new TransitionService(tasks, instances, holdings, actRows, acts,
+        elicitations = Mockito.mock(ElicitationRepository.class);
+        service = new TransitionService(tasks, instances, holdings, actRows, elicitations, acts,
             Clock.fixed(NOW, ZoneOffset.UTC));
         Instance instance = Instance.started(SCOPE, 1L, 4L, 21L, "a title");
         instance.id = 77L;
@@ -208,6 +211,109 @@ class TransitionServiceModuleTest {
         assertRefused(() -> resume(ADA), DispatchException.Reason.TRANSITION_NOT_PERMITTED);
         verify(acts, never()).write(any(), anyLong(), any(), any(), any(), any(), any());
         verify(tasks, never()).insert(any());
+    }
+
+    // -----------------------------------------------------------------------
+    // ask
+    // -----------------------------------------------------------------------
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void ask_writes_its_act_and_the_bundle_under_it_and_puts_the_task_on_hold_without_a_lease() {
+        Holding holding = holdBy("ada", NOW.plusSeconds(60));
+        task.claim();
+        Act asked = act(25L);
+        when(acts.writeAsk(SCOPE, 77L, 300L, true, PROVENANCE)).thenReturn(asked);
+        long[] drawn = {40L};
+        when(elicitations.insert(any(ElicitationQuestion.class)))
+            .thenAnswer(call -> withId(call.getArgument(0), drawn[0]++));
+        ArgumentCaptor<ElicitationQuestion> questions =
+            ArgumentCaptor.forClass(ElicitationQuestion.class);
+        ArgumentCaptor<List<ElicitationOption>> options = ArgumentCaptor.forClass(List.class);
+
+        TaskView answered = service.ask(ADA, ADDRESS, SCOPE, ask(RECEIPT, TOKEN.toString(),
+            List.of(freeText("q1"), choice("q2", Question.Selection.ONE, false))), PROVENANCE);
+
+        assertThat(List.of(task.state(), task.holdReason().orElseThrow()))
+            .as("on hold for a question").containsExactly("on_hold", "question");
+        assertThat(holding.open()).as("the holding stays open").isTrue();
+        verify(elicitations, Mockito.times(2)).insert(questions.capture());
+        assertThat(questions.getAllValues()).extracting(ElicitationQuestion::ordinal)
+            .as("each question at its place from 1").containsExactly(1, 2);
+        assertThat(questions.getAllValues()).extracting(ElicitationQuestion::askActId)
+            .as("under the act ask").containsOnly(25L);
+        verify(elicitations, Mockito.times(2)).insert(options.capture(),
+            any(ElicitationContent.class));
+        assertThat(options.getAllValues().get(0)).as("a question answered in free text alone "
+            + "offers no option").isEmpty();
+        assertThat(options.getAllValues().get(1))
+            .extracting(ElicitationOption::ordinal, ElicitationOption::questionId)
+            .as("the options of the second, at their places, on their question")
+            .containsExactly(org.assertj.core.groups.Tuple.tuple(1, 41L),
+                org.assertj.core.groups.Tuple.tuple(2, 41L));
+        verify(tasks, never()).insert(any());
+        assertThat(answered.standing().leaseExpiresAt()).as("no lease runs on hold").isNull();
+        assertThat(answered.open()).as("its holder may fail it; answer comes with T8")
+            .containsExactly(TaskCall.FAIL);
+    }
+
+    @Test
+    void ask_is_refused_as_a_transition_where_the_task_is_not_active() {
+        assertRefused(() -> ask(ADA, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+
+        holdBy("ada", NOW.plusSeconds(60));
+        task.claim();
+        task.hold("dependency");
+        assertRefused(() -> ask(ADA, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        task.hold("question");
+        assertRefused(() -> ask(ADA, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        assertRefused(() -> ask(BOB, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+
+        task.claim();
+        lapsedHoldings("ada");
+        assertRefused(() -> ask(ADA, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+
+        open();
+        stored("delivered");
+        assertRefused(() -> ask(ADA, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        task.close("withdrawn");
+        assertRefused(() -> ask(ADA, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        task = withId(Task.drafted(SCOPE, 77L, 1), 300L);
+        when(tasks.lockTask(SCOPE, 77L, 1)).thenReturn(Optional.of(task));
+        assertRefused(() -> ask(ADA, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        verify(acts, never()).writeAsk(any(), anyLong(), anyLong(), Mockito.anyBoolean(), any());
+        verify(elicitations, never()).insert(any(ElicitationQuestion.class));
+    }
+
+    @Test
+    void ask_on_an_active_or_lapsed_task_answers_as_a_holders_call_does() {
+        holdBy("ada", NOW.minusSeconds(1));
+        task.claim();
+        assertRefused(() -> ask(ADA, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.LEASE_LAPSED);
+        assertRefused(() -> ask(BOB, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.CLAIM_REQUIRED);
+
+        held.clear();
+        holdBy("ada", NOW.plusSeconds(60));
+        assertRefused(() -> ask(BOB, RECEIPT, TOKEN.toString()),
+            DispatchException.Reason.CLAIM_HELD);
+        assertRefused(() -> ask(ADA, "another-receipt", TOKEN.toString()),
+            DispatchException.Reason.RECEIPT_MISMATCH);
+        assertRefused(() -> ask(ADA, RECEIPT, STALE),
+            DispatchException.Reason.CONFLICT_TOKEN_STALE);
+        assertRefused(() -> ask(ADA, RECEIPT, null),
+            DispatchException.Reason.CONFLICT_TOKEN_MISSING);
+        verify(acts, never()).writeAsk(any(), anyLong(), anyLong(), Mockito.anyBoolean(), any());
+        assertThat(task.state()).as("the task stays active").isEqualTo("active");
     }
 
     // -----------------------------------------------------------------------
@@ -422,6 +528,26 @@ class TransitionServiceModuleTest {
     private TaskView hold(Actor actor, String receipt, @Nullable String token) {
         return service.hold(actor, ADDRESS, SCOPE,
             new TransitionService.Hold(receipt, token, "external", null), PROVENANCE);
+    }
+
+    private TaskView ask(Actor actor, String receipt, @Nullable String token) {
+        return service.ask(actor, ADDRESS, SCOPE, ask(receipt, token, List.of(freeText("q1"))),
+            PROVENANCE);
+    }
+
+    private static TransitionService.Ask ask(String receipt, @Nullable String token,
+                                             List<Question> questions) {
+        return new TransitionService.Ask(receipt, token, true, questions);
+    }
+
+    private static Question freeText(String id) {
+        return new Question(id, "what do you need?", Question.Selection.NONE, true, false,
+            List.of());
+    }
+
+    private static Question choice(String id, Question.Selection selection, boolean freeText) {
+        return new Question(id, "which one?", selection, false, freeText, List.of(
+            new Question.Option("a", "the first"), new Question.Option("b", "the second")));
     }
 
     private TaskView resume(Actor actor) {

@@ -42,10 +42,37 @@ import java.util.function.Supplier;
  * @param fallback    the value an optional argument takes when it is left out
  *                    or sent as {@code null} (DEC-0043 R17), as the
  *                    declaration publishes it; absent for a required argument
+ * @param elements    for an {@link #ARRAY} argument whose elements are objects,
+ *                    the members of an element (REA-0010 D35, C5.4), published
+ *                    as {@code items}; absent for every other argument
  */
 public record Argument(String name, String type, boolean required, Placement placement,
                        Supplier<String> text, @Nullable String itemPattern, List<Value> values,
-                       @Nullable String fallback) {
+                       @Nullable String fallback, @Nullable Elements elements) {
+
+    /**
+     * The members of each element of a list of objects, and the fewest
+     * elements the list holds where it is bounded below (D35). A member has
+     * the form of an argument without a placement of its own: it stands where
+     * its list stands. A member that is itself a list of objects carries its
+     * elements again.
+     *
+     * @param members  the members of an element, in their declared order
+     * @param minItems the fewest elements the list holds; absent where the
+     *                 declaration names no such bound as a member
+     */
+    public record Elements(List<Argument> members, @Nullable Integer minItems) {
+
+        public Elements {
+            members = List.copyOf(members);
+        }
+
+        /** The declared member of this name; a defect where there is none. */
+        public Argument member(String name) {
+            return members.stream().filter(m -> m.name().equals(name)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("no member " + name));
+        }
+    }
 
     /**
      * One value of a closed set, and what choosing it means.
@@ -73,13 +100,13 @@ public record Argument(String name, String type, boolean required, Placement pla
      */
     public static final String STRING = "string";
 
-    /** A list of strings: the apparatus patterns of a draw, the options of a question. */
+    /** A list: of strings, the references of a start, or of objects, the questions of an ask. */
     public static final String ARRAY = "array";
 
     /** The caller's own keys: metadata. */
     public static final String OBJECT = "object";
 
-    /** A yes or no: whether a question admits free text. */
+    /** A yes or no: whether the bundle of an ask needs a person's answer. */
     public static final String BOOLEAN = "boolean";
 
     /** A whole number: the page bound of a listing. */
@@ -130,33 +157,70 @@ public record Argument(String name, String type, boolean required, Placement pla
     /** A required top-level argument. */
     public static Argument top(String name, String type, Supplier<String> description) {
         return new Argument(name, type, true, Placement.TOP, description, null, List.of(),
-            null);
+            null, null);
     }
 
     /** An optional top-level argument and the value it takes when left out or null. */
     public static Argument top(String name, String type, String fallback,
                                Supplier<String> description) {
         return new Argument(name, type, false, Placement.TOP, description, null, List.of(),
-            fallback);
+            fallback, null);
     }
 
     /** A required argument under {@code fields}. */
     public static Argument field(String name, String type, Supplier<String> description) {
         return new Argument(name, type, true, Placement.FIELDS, description, null, List.of(),
-            null);
+            null, null);
     }
 
     /** An optional argument under {@code fields} and the value it takes when left out or null. */
     public static Argument field(String name, String type, String fallback,
                                  Supplier<String> description) {
         return new Argument(name, type, false, Placement.FIELDS, description, null, List.of(),
-            fallback);
+            fallback, null);
+    }
+
+    /**
+     * A required list of objects under {@code fields}, each element with the
+     * members given: the questions of an ask (D35).
+     */
+    public static Argument fieldObjects(String name, List<Argument> members,
+                                        Supplier<String> description) {
+        return new Argument(name, ARRAY, true, Placement.FIELDS, description, null, List.of(),
+            null, new Elements(members, null));
+    }
+
+    /**
+     * A member of the elements of a list of objects; required, or optional
+     * without a value it takes when left out, which its description names.
+     */
+    public static Argument member(String name, String type, boolean required,
+                                  Supplier<String> description) {
+        return new Argument(name, type, required, Placement.FIELDS, description, null,
+            List.of(), required ? null : UNSET, null);
+    }
+
+    /** A member that takes one of a closed set of values; required, or optional as above. */
+    public static Argument memberOneOf(String name, boolean required, List<Value> values,
+                                       Supplier<String> description) {
+        return new Argument(name, STRING, required, Placement.FIELDS, description, null, values,
+            required ? null : UNSET, null);
+    }
+
+    /**
+     * An optional member that is a list of objects again, with its own
+     * members and the fewest elements it holds: the options of a question.
+     */
+    public static Argument memberObjects(String name, int minItems, List<Argument> members,
+                                         Supplier<String> description) {
+        return new Argument(name, ARRAY, false, Placement.FIELDS, description, null, List.of(),
+            UNSET, new Elements(members, minItems));
     }
 
     /** A required top-level list of strings, every element of which obeys one pattern. */
     public static Argument topList(String name, String itemPattern, Supplier<String> description) {
         return new Argument(name, ARRAY, true, Placement.TOP, description, itemPattern,
-            List.of(), null);
+            List.of(), null, null);
     }
 
     /**
@@ -166,7 +230,7 @@ public record Argument(String name, String type, boolean required, Placement pla
     public static Argument topList(String name, String itemPattern, String fallback,
                                    Supplier<String> description) {
         return new Argument(name, ARRAY, false, Placement.TOP, description, itemPattern,
-            List.of(), fallback);
+            List.of(), fallback, null);
     }
 
     /**
@@ -183,7 +247,7 @@ public record Argument(String name, String type, boolean required, Placement pla
     public static Argument fieldList(String name, String itemPattern,
                                      Supplier<String> description) {
         return new Argument(name, ARRAY, false, Placement.FIELDS, description, itemPattern,
-            List.of(), UNSET);
+            List.of(), UNSET, null);
     }
 
     /**
@@ -197,7 +261,7 @@ public record Argument(String name, String type, boolean required, Placement pla
     public static Argument oneOf(String name, Placement placement, @Nullable String fallback,
                                  List<Value> values, Supplier<String> description) {
         return new Argument(name, STRING, fallback == null, placement, description, null,
-            values, fallback);
+            values, fallback, null);
     }
 
     /** One value of a closed set. */

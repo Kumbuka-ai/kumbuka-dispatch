@@ -117,7 +117,7 @@ public class ProcessResource {
     private static final java.util.Set<ProcessVerb> ON_A_SENT_TASK = EnumSet.of(
         ProcessVerb.CLAIM, ProcessVerb.RENEW, ProcessVerb.RELEASE, ProcessVerb.DEFER,
         ProcessVerb.HOLD, ProcessVerb.RESUME, ProcessVerb.FAIL, ProcessVerb.REJECT,
-        ProcessVerb.WITHDRAW);
+        ProcessVerb.WITHDRAW, ProcessVerb.ASK);
 
     /** A body read as the arguments of a call: a JSON object. */
     private static final TypeReference<Map<String, Object>> OBJECT = new TypeReference<>() {
@@ -271,7 +271,7 @@ public class ProcessResource {
      * {@code instance_withdraw}, {@code reference_attach} and {@code
      * reference_detach}, and on a task {@code send}, {@code claim}, {@code
      * renew}, {@code release}, {@code defer}, {@code hold}, {@code resume},
-     * {@code fail}, {@code reject} and {@code withdraw}. The object is the one
+     * {@code fail}, {@code reject}, {@code withdraw} and {@code ask}. The object is the one
      * the path names; every call that takes the conflict token takes it from
      * {@code If-Match} (C10.3). A call on a task at the address of an instance,
      * {@code withdraw} among them, is refused for its address, as every call
@@ -388,6 +388,10 @@ public class ProcessResource {
             case WITHDRAW -> {
                 CallForm.Withdraw withdraw = CallForm.withdraw(surface, arguments);
                 yield calls.withdraw(writer(withdraw.address()), withdraw, surface);
+            }
+            case ASK -> {
+                CallForm.Ask ask = CallForm.ask(surface, arguments);
+                yield calls.ask(writer(ask.address()), ask, surface);
             }
             default -> throw notHere(surface, CustomMethod.Depth.ITEM);
         };

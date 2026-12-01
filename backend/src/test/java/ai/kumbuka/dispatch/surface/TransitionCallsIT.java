@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * of REA-0010: the executor's realm role holds {@code dispatch.task.execute}
  * and the console's does not; the console's holds {@code
  * dispatch.task.withdraw} and the executor's does not; the tool list and the
- * declaration name the nineteen calls the service offers and no other,
+ * declaration name the twenty calls the service offers and no other,
  * {@code dispatch_instance_withdraw} and {@code dispatch_withdraw} two of them,
  * the five new ones custom methods on a task; a hold names its reason, one of
  * {@code dependency} and {@code external}, and a fail and a reject their
@@ -64,12 +64,12 @@ class TransitionCallsIT {
     private static final String OFFENDERS = "offenders";
     private static final String TRANSITION = "ITEM_TRANSITION";
 
-    private static final List<String> NINETEEN = List.of(PREFIX + "read_definition",
+    private static final List<String> TWENTY = List.of(PREFIX + "read_definition",
         PREFIX + "start", PREFIX + "conclude", PREFIX + "instance_withdraw",
         PREFIX + "reference_attach", PREFIX + "reference_detach", PREFIX + "create",
         PREFIX + "update", PREFIX + "delete", PREFIX + "send", PREFIX + "claim",
         PREFIX + "renew", PREFIX + "release", PREFIX + "defer", PREFIX + HOLD, PREFIX + RESUME,
-        PREFIX + FAIL, PREFIX + REJECT, PREFIX + WITHDRAW);
+        PREFIX + FAIL, PREFIX + REJECT, PREFIX + WITHDRAW, PREFIX + "ask");
 
     private static final String TITLE = "zz-title-6114";
     private static final String ROLE = "zz-role-6114";
@@ -137,16 +137,17 @@ class TransitionCallsIT {
     // -----------------------------------------------------------------------
 
     @Test
-    void the_tool_list_and_the_declaration_name_exactly_the_nineteen_calls() {
+    void the_tool_list_and_the_declaration_name_exactly_the_twenty_calls() {
         assertThat(InstanceWire.rpc("tools/list", Map.of()).jsonPath()
                 .getList("result.tools.name", String.class))
-            .as("tools/list offers the nineteen tools: the fourteen of T2 to T5, the closing of "
-                + "an instance as dispatch_instance_withdraw, and the five of T6, and no other")
-            .containsExactlyElementsOf(NINETEEN);
+            .as("tools/list offers the twenty tools: the fourteen of T2 to T5, the closing of "
+                + "an instance as dispatch_instance_withdraw, the five of T6 and ask, and no "
+                + "other")
+            .containsExactlyElementsOf(TWENTY);
         Response declaration = given().get("/api/declaration");
         assertThat(declaration.jsonPath().getList("calls.identity", String.class))
-            .as("and the declaration names the nineteen calls, the two withdraws apart")
-            .containsExactlyElementsOf(NINETEEN)
+            .as("and the declaration names the twenty calls, the two withdraws apart")
+            .containsExactlyElementsOf(TWENTY)
             .contains(PREFIX + "instance_withdraw", PREFIX + WITHDRAW);
         assertThat(declaration.jsonPath().getList("calls.effect_class", String.class)
                 .subList(14, 19))

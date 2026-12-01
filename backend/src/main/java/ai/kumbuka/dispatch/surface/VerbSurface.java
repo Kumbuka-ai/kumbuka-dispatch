@@ -46,7 +46,8 @@ import java.util.UUID;
  * completed write. Every act on an instance writes one, naming the call, the
  * instance's technical address and the scope's id, and every call on a task
  * one naming the task's technical address, and nothing a caller or a tenant
- * chose (C13.3, D23): no receipt, no remark, no title, no role. The lines of
+ * chose (C13.3, D23): no receipt, no remark, no title, no role, and of an
+ * {@code ask} no text, label or identifier of its bundle. The lines of
  * the refusals carry their codes
  * alone, so no title, label, field name, value or text reaches the log
  * (DEC-0051).
@@ -202,6 +203,15 @@ public class VerbSurface {
             Access.WRITE);
         return written(ProcessVerb.HOLD, resolved, transitions.hold(actor, address,
             resolved.scopeId(), hold, provenance(actor, ProcessVerb.HOLD)));
+    }
+
+    /** {@code ask}: puts the holder's active task on hold for a bundle of questions. */
+    @Transactional
+    public TaskView ask(Actor actor, TaskAddress address, TransitionService.Ask ask) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.ASK, resolved, transitions.ask(actor, address,
+            resolved.scopeId(), ask, provenance(actor, ProcessVerb.ASK)));
     }
 
     /** {@code resume}: continues the holder's task on hold, with a fresh lease. */

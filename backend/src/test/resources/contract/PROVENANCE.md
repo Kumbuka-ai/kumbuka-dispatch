@@ -298,3 +298,26 @@ raised under a code and a message the table names: `holderOther`, `holderNobody`
 `receiptWrong`, the messages of the state, `conflictTokenMissing`, `conflictTokenStale`,
 `claimDurationInvalid` and `invalidLeaseEnd`. The step of `next` that names the closing of an
 instance is `instanceWithdraw` in the bundle, formerly `withdrawInstance`.
+
+## The amendment of 2026-12-01: asking a bundle of questions (REA-0010 S5, seventh order)
+
+From REA-0010 D25, D26, D34 and D35 (platform-specs `100a65b`), the concept of process
+interaction section 4a, the data model A.5, and C5.4 and C4.7 of the service contract as amended
+with D35: `ask` joins the nineteen calls under `dispatch.task.execute`, a custom method on a task,
+the holder's, with its receipt and the conflict token. Its description in section 3.1 changes to the
+bundle: one to eight questions in place of one, the conflict token named, and two sentences gone
+-- the commissioner as the one who answers, since the routing of a question comes with the rules of
+the next wave, and the read of part "thread", which `dispatch_read_text` offers from a later
+order on. The members of a question and of an option are declared under `items` of the argument
+`questions` (D35); their values `none`, `one`, `many`, `allowed` and `not_allowed` stand as
+declared values, each with its description. No code joins the catalogue. Seven messages join the
+table under `ARGUMENT_INVALID`, each written with this surface and the service's proposal:
+`invalidQuestions` and `invalidOptions` for a list of questions or options outside its bounds,
+`invalidIdentifier` for an identifier outside the form of D34, `invalidQuestionText` and
+`invalidOptionLabel` for a text or a label outside its length, counted in code points,
+`invalidSelectionNone` for options or a `free_text` other than `allowed` on a question answered in
+free text alone, and `invalidRepeated` for an identifier or a label that repeats within its list.
+Every other departure of a bundle is raised under a message the table names: `argumentMissing`,
+`argumentUnknownUnderFields`, `invalidString`, `invalidOneOf`, `invalidBoolean` and
+`invalidObject`, each naming the path of the part, such as
+`fields.questions[2].options[0].label`.

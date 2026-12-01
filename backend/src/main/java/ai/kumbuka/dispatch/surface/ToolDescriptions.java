@@ -77,4 +77,7 @@ public interface ToolDescriptions {
 
     @Message
     String withdraw();
+
+    @Message
+    String ask();
 }

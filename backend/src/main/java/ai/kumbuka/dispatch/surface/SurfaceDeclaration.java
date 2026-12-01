@@ -139,35 +139,60 @@ public final class SurfaceDeclaration {
     private static List<Map<String, Object>> argumentsAsMaps(ProcessVerb verb) {
         List<Map<String, Object>> arguments = new ArrayList<>();
         for (Argument argument : verb.arguments()) {
-            Map<String, Object> declared = new LinkedHashMap<>();
-            declared.put("name", argument.name());
-            declared.put("type", argument.type());
-            declared.put("required", argument.required());
-            declared.put("placement", argument.placement().name());
-            if (!argument.required() && !Argument.UNSET.equals(argument.fallback())) {
-                // In its own JSON type (C5.4); an argument whose fallback is
-                // to stay unset declares none.
-                declared.put("default", typed(argument));
-            }
-            declared.put(DESCRIPTION, argument.description());
-            String itemPattern = argument.itemPattern();
-            if (itemPattern != null) {
-                declared.put("item_pattern", itemPattern);
-            }
-            if (!argument.values().isEmpty()) {
-                declared.put("values", argument.valueNames());
-                declared.put("value_descriptions", argument.values().stream()
-                    .map(value -> {
-                        Map<String, Object> described = new LinkedHashMap<>();
-                        described.put("value", value.name());
-                        described.put(DESCRIPTION, value.description());
-                        return described;
-                    })
-                    .toList());
-            }
-            arguments.add(declared);
+            arguments.add(argumentAsMap(argument, true));
         }
         return List.copyOf(arguments);
+    }
+
+    /**
+     * One argument as the declaration carries it (C5.4); a member of the
+     * elements of a list of objects without a placement, and a list of
+     * objects with the members of its elements under {@code items} and,
+     * where its declaration names it, the fewest elements as {@code
+     * min_items} (D35). An argument without elements is declared as before.
+     *
+     * @param placed whether the argument is one of a call, which names its placement
+     */
+    static Map<String, Object> argumentAsMap(Argument argument, boolean placed) {
+        Map<String, Object> declared = new LinkedHashMap<>();
+        declared.put("name", argument.name());
+        declared.put("type", argument.type());
+        declared.put("required", argument.required());
+        if (placed) {
+            declared.put("placement", argument.placement().name());
+        }
+        if (!argument.required() && !Argument.UNSET.equals(argument.fallback())) {
+            // In its own JSON type (C5.4); an argument whose fallback is
+            // to stay unset declares none.
+            declared.put("default", typed(argument));
+        }
+        declared.put(DESCRIPTION, argument.description());
+        String itemPattern = argument.itemPattern();
+        if (itemPattern != null) {
+            declared.put("item_pattern", itemPattern);
+        }
+        if (!argument.values().isEmpty()) {
+            declared.put("values", argument.valueNames());
+            declared.put("value_descriptions", argument.values().stream()
+                .map(value -> {
+                    Map<String, Object> described = new LinkedHashMap<>();
+                    described.put("value", value.name());
+                    described.put(DESCRIPTION, value.description());
+                    return described;
+                })
+                .toList());
+        }
+        Argument.Elements elements = argument.elements();
+        if (elements != null) {
+            Integer minItems = elements.minItems();
+            if (minItems != null) {
+                declared.put("min_items", minItems);
+            }
+            declared.put("items", elements.members().stream()
+                .map(member -> argumentAsMap(member, false))
+                .toList());
+        }
+        return declared;
     }
 
     /**
@@ -309,6 +334,10 @@ public final class SurfaceDeclaration {
                         + "The description is what an ARGUMENT_MISSING refusal says the "
                         + "value IS, and without it the refusal stops where the caller "
                         + "needed it to start.");
+            }
+            Argument.Elements elements = argument.elements();
+            if (elements != null) {
+                requireDescribedArguments(call, elements.members());
             }
         }
     }

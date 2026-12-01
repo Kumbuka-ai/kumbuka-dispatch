@@ -54,6 +54,7 @@ public final class NextList {
             case RELEASE -> new Step(VerbName.of(ProcessVerb.RELEASE, surface), texts.release());
             case DEFER -> new Step(VerbName.of(ProcessVerb.DEFER, surface), texts.defer());
             case HOLD -> new Step(VerbName.of(ProcessVerb.HOLD, surface), texts.hold());
+            case ASK -> new Step(VerbName.of(ProcessVerb.ASK, surface), texts.ask());
             case RESUME -> new Step(VerbName.of(ProcessVerb.RESUME, surface), texts.resume());
             case FAIL -> new Step(VerbName.of(ProcessVerb.FAIL, surface), texts.fail());
             case REJECT -> new Step(VerbName.of(ProcessVerb.REJECT, surface), texts.reject());

@@ -53,6 +53,73 @@
                       "description": {"type": "string"}
                     }
                   }
+                },
+                "items": {
+                  "$comment": "REA-0010 D35 and C5.4 (platform-specs 100a65b): the members of an element of a list of objects, each in the form of an argument without placement, a list of objects among them again with items. Written out to the depth the declaration uses, since the check reads no reference.",
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "object",
+                    "required": ["name", "type", "required"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {"type": "string", "pattern": "^[a-z]+(_[a-z]+)*$"},
+                      "type": {"type": "string", "enum": ["string", "integer", "boolean", "array", "object"]},
+                      "required": {"type": "boolean"},
+                      "default": {},
+                      "values": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                      "minimum": {"type": "integer"},
+                      "maximum": {"type": "integer"},
+                      "min_items": {"type": "integer"},
+                      "item_pattern": {"type": "string"},
+                      "description": {"type": "string"},
+                      "value_descriptions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": ["value", "description"],
+                          "additionalProperties": false,
+                          "properties": {
+                            "value": {"type": "string"},
+                            "description": {"type": "string"}
+                          }
+                        }
+                      },
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                          "type": "object",
+                          "required": ["name", "type", "required"],
+                          "additionalProperties": false,
+                          "properties": {
+                            "name": {"type": "string", "pattern": "^[a-z]+(_[a-z]+)*$"},
+                            "type": {"type": "string", "enum": ["string", "integer", "boolean", "array", "object"]},
+                            "required": {"type": "boolean"},
+                            "default": {},
+                            "values": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+                            "minimum": {"type": "integer"},
+                            "maximum": {"type": "integer"},
+                            "min_items": {"type": "integer"},
+                            "item_pattern": {"type": "string"},
+                            "description": {"type": "string"},
+                            "value_descriptions": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": ["value", "description"],
+                                "additionalProperties": false,
+                                "properties": {
+                                  "value": {"type": "string"},
+                                  "description": {"type": "string"}
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }

@@ -131,12 +131,11 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > The answer carries the new end of your hold.
 
 **`dispatch_ask`**
-> Pauses a task you hold and asks the commissioner a question, with answer options, free text
-> admitted, or both. Moves the task from active to on_hold (intermediate). Call as its holder, with
-> your receipt.
->
-> You keep the task. The commissioner's dispatch_answer makes it active again with a fresh 30-minute
-> hold; read the answer with dispatch_read_text, part "thread".
+> Pauses a task you hold and asks a bundle of one to eight questions, each with answer options,
+> free text admitted, or both. Moves the task from active to on_hold (intermediate). Call as its
+> holder, with your receipt and the conflict token of your last read. You keep the task, and your
+> hold stays in place while the task waits for the answer; mark the bundle with human_required
+> where a person answers it.
 
 **`dispatch_answer`**
 > Answers the question the holder asked: name one of its options, or give text where free text is
@@ -525,6 +524,13 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidClear` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: clear lists the fields to empty, each one of fields.apparatus, fields.activity, fields.concerns, fields.criteria, fields.free_fields and fields.text, once.` |
 | `invalidClearAndValue` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a field is given a value or cleared, and this one is both.` |
 | `invalidOnlyWithoutParent` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it belongs to the instance a create without parent starts, and a create with parent joins an instance that has it.` |
+| `invalidQuestions` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a list of {min} to {max} questions, each an object.` |
+| `invalidOptions` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a question with selection one or many offers a list of {min} to {max} options, each an object.` |
+| `invalidIdentifier` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an identifier is 1 to {max} of A-Z, a-z, 0-9, '.', '_' and '-', the first of them a letter or a digit.` |
+| `invalidQuestionText` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the text of a question has 1 to {max} characters.` |
+| `invalidOptionLabel` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the label of an option has 1 to {max} characters.` |
+| `invalidSelectionNone` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a question with selection none is answered in free text alone, so it carries no options, and free_text is allowed or left out.` |
+| `invalidRepeated` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an earlier entry of its list carries the same value; the identifiers of the questions of a bundle, and the identifiers and the labels of the options of a question, differ from each other.` |
 | `activityMissing` | `ARGUMENT_MISSING` | `{call} needs fields.activity: the version of the instance declares more than one activity, and the read of the definition lists them.` |
 | `activityUndeclared` | `ARGUMENT_INVALID` | `{call} names under fields.activity an activity the version of the instance does not declare; the read of the definition lists its activities.` |
 | `concernsUnrelated` | `ARGUMENT_INVALID` | `{call} names under fields.concerns a task that is no other task of the same instance.` |
