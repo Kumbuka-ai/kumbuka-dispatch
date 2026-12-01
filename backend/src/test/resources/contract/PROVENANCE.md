@@ -321,3 +321,31 @@ Every other departure of a bundle is raised under a message the table names: `ar
 `argumentUnknownUnderFields`, `invalidString`, `invalidOneOf`, `invalidBoolean` and
 `invalidObject`, each naming the path of the part, such as
 `fields.questions[2].options[0].label`.
+
+## The amendment of 2026-12-01, second: answering a bundle (REA-0010 S5, eighth order)
+
+From REA-0010 D25, D26, D36 and D37 as the tracker recorded them on 2026-12-01, the concept of
+process interaction section 4a with its addendum "Wire form of the answer", the data model A.5
+and A.11, and C5.4 and C4.7 of the service contract: `answer` joins the twenty calls under
+`dispatch.task.decide`, a custom method on a task, with the conflict token and no receipt, since it
+is no holder's call. Its description in section 3.1 changes to the bundle: an answer is
+`answered`, with an entry per question naming its options by their identifiers or giving text, or
+`declined`; and two parts are gone -- "Call as the commissioner", since the routing of a question
+comes with the rules of the next wave, and the read of part "thread", which `dispatch_read_text`
+offers from a later order on. The members of an entry, `question`, `options` and `text`, are
+declared under `items` of the argument `answers` (D35); `outcome` declares its values `answered`
+and `declined`, each with its description. No code joins the catalogue: an option the question
+does not offer and a text it does not admit are `OPTION_UNOFFERED` under `optionUnoffered` and
+`freeTextUnoffered`, which the table names already. Seven messages join the table, each written
+with this surface and the service's proposal, where none of the messages the table names states
+the rule: under `ARGUMENT_INVALID` `invalidAnswers` for a list of more than eight entries or one
+that is no list, `invalidAnswerText` for an empty text, `invalidAnswersDeclined` for entries
+beside `declined`, `invalidQuestionUnasked` for an identifier no question of the youngest bundle
+carries, `invalidAnswerRepeated` for a question or an option named twice -- `invalidRepeated`
+states the rule of a bundle, not of its answer -- and `invalidAnswerOptions` for a number of
+options the selection does not take; and under `ARGUMENT_MISSING` `argumentMissingRequired` for a
+required question without an entry, which names the question by its place in the bundle, as the
+path its ask sent it under, and never by its identifier. Every other departure of an answer is
+raised under a message the table names: `argumentMissing`, `argumentUnknownUnderFields`,
+`invalidString`, `invalidOneOf`, `invalidListOfStrings` and `invalidObject`, each naming the path
+of the part, such as `fields.answers[1].options[0]`.

@@ -134,6 +134,13 @@ public class Act {
     @Column(name = "human_required", updatable = false)
     private @Nullable Boolean humanRequired;
 
+    /**
+     * Absent but on an act {@code answer}: how its bundle was answered,
+     * {@code answered} or {@code declined} (D36).
+     */
+    @Column(name = "answer_outcome", updatable = false)
+    private @Nullable String answerOutcome;
+
     /** For the persistence provider only. */
     protected Act() {
         // The provider fills every column from the row it reads.
@@ -197,6 +204,15 @@ public class Act {
      */
     Act asking(boolean humanRequired) {
         this.humanRequired = humanRequired;
+        return this;
+    }
+
+    /**
+     * The act with the outcome an {@code answer} gives its bundle, set before
+     * it is written: every column is written once, at the insert.
+     */
+    Act answering(Reply.Outcome outcome) {
+        this.answerOutcome = outcome.wireName();
         return this;
     }
 
@@ -284,5 +300,10 @@ public class Act {
     /** Whether the bundle of an {@code ask} needs a person's answer; empty on every other act. */
     public Optional<Boolean> humanRequired() {
         return Optional.ofNullable(humanRequired);
+    }
+
+    /** How the bundle an {@code answer} answers was answered; empty on every other act. */
+    public Optional<String> answerOutcome() {
+        return Optional.ofNullable(answerOutcome);
     }
 }

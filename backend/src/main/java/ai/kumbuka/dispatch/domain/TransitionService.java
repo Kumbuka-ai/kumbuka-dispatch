@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -32,29 +33,33 @@ import java.util.UUID;
  * {@code hold} puts an active task on hold while it waits on a dependency or
  * on something external, and {@code resume} continues it with a fresh lease;
  * {@code ask} puts an active task on hold for a bundle of questions (D25, D26,
- * D34); {@code fail} closes it as failed; {@code reject} declines an open
- * task; and {@code withdraw} closes a task as withdrawn, the one way out of a
- * parked hold besides a repair.
+ * D34), and {@code answer} answers that bundle and gives the task back to its
+ * holder (D36, D37); {@code fail} closes it as failed; {@code reject} declines
+ * an open task; and {@code withdraw} closes a task as withdrawn, the one way
+ * out of a parked hold besides a repair.
  *
  * <p><strong>Every call decides under the lock of the task's row</strong>,
  * taken after the lock of its instance's row and refreshed under it (C11.1),
  * on the task as it stands ({@link EffectiveState}, never the stored state
  * alone), in one transaction, and writes exactly one act through the writer
- * of acts, keeping the projection of {@code task} and {@code holding} equal to
- * the fold of the acts (I1). A refusal writes nothing. What the six decide on
- * in common -- the lock, where the task stands, its holder, the receipt, the
- * token and the closing -- is {@link TaskStanding}'s.
+ * of acts, keeping the projection of {@code task}, {@code holding} and {@code
+ * lease} equal to the fold of the acts (I1). A refusal writes nothing. What
+ * the seven decide on in common -- the lock, where the task stands, its
+ * holder, the receipt, the token, the lease of a task handed back and the
+ * closing -- is {@link TaskStanding}'s.
  *
  * <p>{@code hold}, {@code ask}, {@code resume} and {@code fail} are the
  * holder's calls, refused as {@code renew} is where the caller does not hold
- * the task; {@code reject} and {@code withdraw} need no hold. Each of the six
- * carries the conflict token, the time of the task's last act (DEC-0041 C1,
- * D29). A task
+ * the task; {@code answer}, {@code reject} and {@code withdraw} need no hold.
+ * Each of the seven carries the conflict token, the time of the task's last
+ * act (DEC-0041 C1, D29). A task
  * on hold keeps its holder and its holding, and runs no lease, so no lapse
- * reaches it; {@code resume} gives it a lease from its act on. A closing ends
+ * reaches it; {@code resume} and {@code answer} give it a lease from their
+ * act on. A closing ends
  * the hold that stands (D27), and a holding that lapsed keeps its empty {@code
- * ended_by_act_id}. {@code withdraw} checks nothing about its caller beyond
- * the permission the call checked before it was made (ADR-0053/C10).
+ * ended_by_act_id}. {@code answer} and {@code withdraw} check nothing about
+ * their caller beyond the permission the call checked before it was made
+ * (ADR-0053/C10).
  *
  * <p>Logs nothing (DEC-0051, C4).
  */
@@ -116,6 +121,18 @@ public class TransitionService {
         public Ask {
             questions = List.copyOf(questions);
         }
+    }
+
+    /**
+     * What an answer hands in: the token, and the answer as the check of its
+     * rules against the bundle it answers (D25, D36), which the form check of
+     * the surface read before and the kernel applies under the task's lock.
+     *
+     * @param conflictToken the token of the caller's last answer; absent where
+     *                      none arrived, which is refused
+     * @param reply         the answer, decided against the youngest bundle of the task
+     */
+    public record Answer(@Nullable String conflictToken, Reply.Check reply) {
     }
 
     /**
@@ -233,8 +250,7 @@ public class TransitionService {
 
         Act act = acts.write(scopeId, call.instanceId(), Act.Kind.RESUME, Act.State.ACTIVE,
             task.id(), provenance, held.id());
-        tasks.insert(new Lease(scopeId, holding.id(), act.id(),
-            HoldingService.leaseEnd(act.at(), resume.duration())));
+        standing.lease(scopeId, holding, act, resume.duration());
         task.resume();
         return answer(actor, scopeId, address, call);
     }
@@ -302,6 +318,89 @@ public class TransitionService {
         boolean lapsedOpen = Task.OPEN.equals(state.state())
             && state.youngest() == EffectiveState.Youngest.LAPSED;
         return Task.ACTIVE.equals(state.state()) || lapsedOpen;
+    }
+
+    // ======================================================================
+    // answer
+    // ======================================================================
+
+    /**
+     * Answers the youngest bundle of a task on hold for a question, and gives
+     * the task back to its holder: the act {@code answer} with its outcome,
+     * the answer's rows under it -- per question answered one answer, per
+     * option chosen one choice, per text given one text in the elicitation
+     * complex and never in {@code content} -- a lease of {@link
+     * HoldingService#HANDBACK_LEASE} on the holding that stands, whatever the
+     * claim named, and the task active, its hold reason emptied. The holding
+     * stays open with its holder and its receipt; no receipt is handed out
+     * and no holding opened, so the holder works on under the receipt it
+     * holds. A declined answer writes no row under its act (D25, D36, D37).
+     *
+     * <p>Not a holder's call: it checks nothing about its caller beyond the
+     * permission the call checked before it was made (ADR-0053/C10), and
+     * {@code human_required} of the {@code ask} is kept and refuses nothing
+     * (D26). The order is the state, then the token, then the answer against
+     * its bundle: a task that is not on hold for a question as it stands --
+     * draft, open, active, on hold for a dependency or something external,
+     * parked, delivered or closed -- is refused as a transition whatever its
+     * answer carries.
+     *
+     * @throws DispatchException {@code NOT_FOUND}, {@code
+     *         TRANSITION_NOT_PERMITTED}, {@code CONFLICT_TOKEN_MISSING} or {@code
+     *         CONFLICT_TOKEN_STALE}; the refusals of the answer against its
+     *         bundle are its check's
+     */
+    @Transactional
+    public TaskView answer(Actor actor, TaskAddress address, UUID scopeId, Answer answer,
+                           Provenance provenance) {
+        Decided call = decide(scopeId, address);
+        Task task = call.task();
+        EffectiveState state = call.at().state();
+        if (!Task.ON_HOLD.equals(state.state()) || state.parked()
+                || !TaskCall.QUESTION.equals(state.holdReason())) {
+            throw standing.refused(actor, scopeId, address, task, call.at(), call.now());
+        }
+        standing.requireToken(actor, scopeId, address, task, call.at(), call.now(),
+            answer.conflictToken());
+        Holding holding = Objects.requireNonNull(call.at().youngest(),
+            "a task on hold for a question keeps its holding");
+        Act asked = elicitations.youngestAsk(scopeId, task.id()).orElseThrow(() ->
+            new IllegalStateException("a task on hold for a question carries its act ask"));
+        List<Reply.Asked> bundle = bundle(scopeId, asked);
+        Reply reply = answer.reply().against(bundle).heldTo(bundle);
+
+        Act act = acts.writeAnswer(scopeId, call.instanceId(), task.id(), reply.outcome(),
+            provenance);
+        standing.lease(scopeId, holding, act, HoldingService.HANDBACK_LEASE);
+        task.resume();
+        for (Reply.Entry entry : reply.entries()) {
+            ElicitationAnswer given = elicitations.insertAnswer(
+                new ElicitationAnswer(scopeId, act.id(), entry.question().id()));
+            if (!entry.options().isEmpty()) {
+                elicitations.insertChoices(entry.options().stream()
+                    .map(option -> new ElicitationAnswerOption(scopeId, given, option.id()))
+                    .toList());
+            }
+            String text = entry.text();
+            if (text != null) {
+                elicitations.insertText(ElicitationContent.answer(scopeId, given, text));
+            }
+        }
+        return answer(actor, scopeId, address, call);
+    }
+
+    /** The bundle an act {@code ask} carries: its questions in their order, each with its options. */
+    private List<Reply.Asked> bundle(UUID scopeId, Act ask) {
+        List<ElicitationQuestion> questions = elicitations.questions(scopeId, ask.id());
+        List<ElicitationOption> options = elicitations.options(scopeId,
+            questions.stream().map(ElicitationQuestion::id).toList());
+        return questions.stream().map(question -> new Reply.Asked(question.id(),
+                question.identifier(), question.ordinal(), question.selection(),
+                question.required(), question.freeTextAdmitted(), options.stream()
+                    .filter(option -> option.questionId() == question.id())
+                    .map(option -> new Reply.Offered(option.id(), option.identifier()))
+                    .toList()))
+            .toList();
     }
 
     // ======================================================================

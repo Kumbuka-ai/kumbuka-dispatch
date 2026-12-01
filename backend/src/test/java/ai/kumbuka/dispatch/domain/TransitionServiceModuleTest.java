@@ -68,6 +68,9 @@ class TransitionServiceModuleTest {
     private static final Actor CONSOLE = new Actor("cora", DispatchPermission.TASK_WITHDRAW);
     private static final Provenance PROVENANCE = new Provenance("ada", null,
         DispatchPermission.TASK_EXECUTE, Provenance.Path.INTERFACE, null);
+    private static final Actor CORA = new Actor("cora", DispatchPermission.TASK_DECIDE);
+    private static final Provenance DECIDING = new Provenance("cora", null,
+        DispatchPermission.TASK_DECIDE, Provenance.Path.INTERFACE, null);
     private static final String RECEIPT = "the-receipt-of-ada";
     private static final String REMARK = "a remark";
 
@@ -317,6 +320,116 @@ class TransitionServiceModuleTest {
     }
 
     // -----------------------------------------------------------------------
+    // answer
+    // -----------------------------------------------------------------------
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void answer_writes_its_act_its_rows_and_thirty_minutes_on_the_hold_that_stands() {
+        Holding holding = holdBy("ada", NOW.minusSeconds(3600));
+        task.claim();
+        task.hold("question");
+        asked();
+        Act answer = act(26L, ACT_AT);
+        when(acts.writeAnswer(SCOPE, 77L, 300L, Reply.Outcome.ANSWERED, DECIDING))
+            .thenReturn(answer);
+        long[] drawn = {60L};
+        when(elicitations.insertAnswer(any(ElicitationAnswer.class)))
+            .thenAnswer(call -> withId(call.getArgument(0), drawn[0]++));
+        ArgumentCaptor<Object> lease = ArgumentCaptor.forClass(Object.class);
+        ArgumentCaptor<List<ElicitationAnswerOption>> choices = ArgumentCaptor.forClass(List.class);
+        List<List<String>> bundles = new ArrayList<>();
+
+        TaskView answered = service.answer(CORA, ADDRESS, SCOPE,
+            new TransitionService.Answer(TOKEN.toString(), bundle -> {
+                bundles.add(bundle.stream().map(Reply.Asked::identifier).toList());
+                return new Reply(Reply.Outcome.ANSWERED, List.of(
+                    new Reply.Entry(bundle.get(0), List.of(), REMARK),
+                    new Reply.Entry(bundle.get(1), List.of(bundle.get(1).options().get(1)),
+                        null)));
+            }), DECIDING);
+
+        assertThat(bundles).as("the check gets the youngest bundle, in its order")
+            .containsExactly(List.of("q1", "q2"));
+        assertThat(List.of(task.state(), String.valueOf(task.holdReason().orElse(null))))
+            .as("active, its hold reason emptied").containsExactly("active", "null");
+        assertThat(holding.open()).as("the holding stays open").isTrue();
+        verify(tasks).insert(lease.capture());
+        assertThat(((Lease) lease.getValue()).expiresAt())
+            .as("thirty minutes after the act, on the hold that stands, whatever the claim said")
+            .isEqualTo(Instant.parse("2026-11-29T10:30:00.000002Z"));
+        verify(elicitations, Mockito.times(2)).insertAnswer(any(ElicitationAnswer.class));
+        verify(elicitations).insertChoices(choices.capture());
+        assertThat(choices.getValue()).extracting(ElicitationAnswerOption::answerId,
+                ElicitationAnswerOption::optionId)
+            .as("the option chosen, on the answer to its question")
+            .containsExactly(org.assertj.core.groups.Tuple.tuple(61L, 52L));
+        verify(elicitations).insertText(any(ElicitationContent.class));
+        assertThat(answered.standing().receipt()).as("no receipt is handed out").isNull();
+    }
+
+    @Test
+    void a_declined_answer_writes_its_act_and_the_lease_and_no_row_under_it() {
+        holdBy("ada", NOW.minusSeconds(3600));
+        task.claim();
+        task.hold("question");
+        asked();
+        Act declined = act(26L, ACT_AT);
+        when(acts.writeAnswer(SCOPE, 77L, 300L, Reply.Outcome.DECLINED, DECIDING))
+            .thenReturn(declined);
+
+        service.answer(CORA, ADDRESS, SCOPE, new TransitionService.Answer(TOKEN.toString(),
+            bundle -> new Reply(Reply.Outcome.DECLINED, List.of())), DECIDING);
+
+        assertThat(task.state()).isEqualTo("active");
+        verify(tasks).insert(any(Lease.class));
+        verify(elicitations, never()).insertAnswer(any());
+        verify(elicitations, never()).insertText(any());
+    }
+
+    @Test
+    void answer_is_refused_off_a_question_and_by_its_token_before_its_check_runs() {
+        assertRefused(() -> answer(TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        holdBy("ada", NOW.plusSeconds(60));
+        task.claim();
+        assertRefused(() -> answer(TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        task.hold("dependency");
+        assertRefused(() -> answer(TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        task.hold("question");
+        assertRefused(() -> answer(STALE), DispatchException.Reason.CONFLICT_TOKEN_STALE);
+        assertRefused(() -> answer(null), DispatchException.Reason.CONFLICT_TOKEN_MISSING);
+        task.claim();
+        lapsedHoldings("ada");
+        assertRefused(() -> answer(TOKEN.toString()),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+
+        verify(elicitations, never()).youngestAsk(any(), anyLong());
+        verify(acts, never()).writeAnswer(any(), anyLong(), anyLong(), any(), any());
+        verify(tasks, never()).insert(any());
+    }
+
+    @Test
+    void a_reply_beyond_its_bundle_is_a_defect_and_writes_nothing() {
+        holdBy("ada", NOW.minusSeconds(3600));
+        task.claim();
+        task.hold("question");
+        asked();
+        Reply.Asked foreign = new Reply.Asked(99L, "q9", 1, Question.Selection.NONE, false,
+            true, List.of());
+
+        assertThatThrownBy(() -> service.answer(CORA, ADDRESS, SCOPE,
+                new TransitionService.Answer(TOKEN.toString(), bundle -> new Reply(
+                    Reply.Outcome.ANSWERED, List.of(new Reply.Entry(foreign, List.of(), "t")))),
+                DECIDING))
+            .isInstanceOf(IllegalStateException.class);
+        verify(acts, never()).writeAnswer(any(), anyLong(), anyLong(), any(), any());
+        assertThat(task.state()).isEqualTo("on_hold");
+    }
+
+    // -----------------------------------------------------------------------
     // fail
     // -----------------------------------------------------------------------
 
@@ -548,6 +661,32 @@ class TransitionServiceModuleTest {
     private static Question choice(String id, Question.Selection selection, boolean freeText) {
         return new Question(id, "which one?", selection, false, freeText, List.of(
             new Question.Option("a", "the first"), new Question.Option("b", "the second")));
+    }
+
+    /**
+     * The youngest act ask of the task, 25, with its bundle: q1 answered in
+     * free text alone, and q2 of the options 51 and 52.
+     */
+    private void asked() {
+        Act ask = act(25L);
+        when(elicitations.youngestAsk(SCOPE, 300L)).thenReturn(Optional.of(ask));
+        ElicitationQuestion first = withId(new ElicitationQuestion(SCOPE, 25L, 1,
+            freeText("q1")), 40L);
+        ElicitationQuestion second = withId(new ElicitationQuestion(SCOPE, 25L, 2,
+            choice("q2", Question.Selection.ONE, false)), 41L);
+        when(elicitations.questions(SCOPE, 25L)).thenReturn(List.of(first, second));
+        when(elicitations.options(SCOPE, List.of(40L, 41L))).thenReturn(List.of(
+            withId(new ElicitationOption(SCOPE, 41L, 1, new Question.Option("a", "the first")),
+                51L),
+            withId(new ElicitationOption(SCOPE, 41L, 2, new Question.Option("b", "the second")),
+                52L)));
+    }
+
+    private TaskView answer(@Nullable String token) {
+        return service.answer(CORA, ADDRESS, SCOPE,
+            new TransitionService.Answer(token, bundle -> {
+                throw new AssertionError("the answer was checked before the state and the token");
+            }), DECIDING);
     }
 
     private TaskView resume(Actor actor) {

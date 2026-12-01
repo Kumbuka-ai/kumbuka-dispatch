@@ -90,4 +90,10 @@ public interface ValueDescriptions {
 
     @Message
     String freeTextNotAllowed();
+
+    @Message
+    String answerOutcomeAnswered();
+
+    @Message
+    String answerOutcomeDeclined();
 }

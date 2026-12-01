@@ -139,6 +139,22 @@ public class ActService {
             provenance).asking(humanRequired));
     }
 
+    /**
+     * Appends the act {@code answer} of a task, which gives its bundle back to
+     * its holder, and answers it as written: as {@link #write(UUID, long,
+     * Act.Kind, Act.State, Long, Provenance)}, with the outcome in its column
+     * and no act it refers to: the rows of the answer carry the relation to
+     * the bundle (data model M8).
+     *
+     * @param outcome how the bundle was answered
+     */
+    @Transactional
+    public Act writeAnswer(UUID scopeId, long instanceId, long taskId, Reply.Outcome outcome,
+                           Provenance provenance) {
+        return acts.append(next(scopeId, instanceId, Act.Kind.ANSWER, Act.State.ACTIVE, taskId,
+            provenance).answering(outcome));
+    }
+
     /** The next act of a task, numbered and timed under its instance's lock, not yet written. */
     private Act next(UUID scopeId, long instanceId, Act.Kind kind, Act.State toState, long taskId,
                      Provenance provenance) {

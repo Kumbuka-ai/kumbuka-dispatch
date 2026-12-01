@@ -12,6 +12,7 @@ import ai.kumbuka.dispatch.domain.HoldingService;
 import ai.kumbuka.dispatch.domain.IdempotencyKey;
 import ai.kumbuka.dispatch.domain.InstanceAddress;
 import ai.kumbuka.dispatch.domain.InstanceService;
+import ai.kumbuka.dispatch.domain.Reply;
 import ai.kumbuka.dispatch.domain.TaskAddress;
 import ai.kumbuka.dispatch.domain.TaskService;
 import ai.kumbuka.dispatch.domain.TransitionService;
@@ -84,6 +85,8 @@ public final class CallForm {
     private static final String NOT_BEFORE = "not_before";
     private static final String QUESTIONS = "questions";
     private static final String HUMAN_REQUIRED = "human_required";
+    private static final String OUTCOME = "outcome";
+    private static final String ANSWERS = "answers";
 
     /** The first instant the store keeps, as an instant a call names is bounded. */
     private static final Instant FIRST_INSTANT = Instant.parse("0001-01-01T00:00:00Z");
@@ -195,6 +198,32 @@ public final class CallForm {
         return new Ask(address, new TransitionService.Ask(receipt, conflictToken, humanRequired,
             BundleForm.questions(call, verb.declaredField(QUESTIONS),
                 fields.members().get(QUESTIONS))));
+    }
+
+    /** The arguments of {@code answer}, read. */
+    public record Answer(TaskAddress address, TransitionService.Answer answer) {
+    }
+
+    /**
+     * Reads the arguments of {@code answer}, or refuses their form: an outcome
+     * missing or outside its set, and every departure of the answer from the
+     * form of D36, which {@link AnswerForm} decides; its rules against the
+     * bundle are decided by the kernel under the task's lock, once the state
+     * and the token let the call through.
+     */
+    public static Answer answer(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.ANSWER;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
+        Fields fields = fields(verb, call, present);
+        Reply.Outcome outcome = Reply.Outcome.valueOf(
+            fields.oneOf(OUTCOME).toUpperCase(Locale.ROOT));
+        return new Answer(address, new TransitionService.Answer(conflictToken,
+            AnswerForm.read(call, verb.declaredField(ANSWERS),
+                ProcessVerb.ASK.declaredField(QUESTIONS), outcome,
+                fields.members().get(ANSWERS))));
     }
 
     /** Reads the arguments of {@code hold}, or refuses their form: a reason outside its set. */

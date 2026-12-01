@@ -80,4 +80,7 @@ public interface ToolDescriptions {
 
     @Message
     String ask();
+
+    @Message
+    String answer();
 }

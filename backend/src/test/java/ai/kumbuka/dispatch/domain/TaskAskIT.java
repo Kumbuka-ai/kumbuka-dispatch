@@ -214,7 +214,7 @@ class TaskAskIT {
         TaskView asked = ask(question, asking.standing().receipt(), asking.conflictToken(),
             false, List.of(freeText("q")));
         TaskAddress parked = HoldingFixture.sent(instances, tasks, "ask-parked");
-        String lastReceipt = park(parked);
+        String lastReceipt = park(holdings, parked);
         TaskAddress open = HoldingFixture.sent(instances, tasks, "ask-open");
         TaskAddress closed = HoldingFixture.sent(instances, tasks, "ask-closed");
         transitions.withdraw(WITHDRAWER, closed, InstanceWire.SCOPE,
@@ -227,7 +227,7 @@ class TaskAskIT {
         TaskView draft = HoldingFixture.drafted(instances, tasks, "ask-draft");
         TaskAddress concluded = HoldingFixture.sent(instances, tasks, "ask-concluded");
         TaskView before0 = HoldingFixture.claim(holdings, EXECUTOR, concluded);
-        close(concluded, Instance.Resolution.CONCLUDED);
+        close(instances, concluded, Instance.Resolution.CONCLUDED);
         Map<String, Long> before = DefinitionFixture.rowCounts();
 
         DispatchException.Reason refused = DispatchException.Reason.TRANSITION_NOT_PERMITTED;
@@ -337,7 +337,7 @@ class TaskAskIT {
         transitions.withdraw(WITHDRAWER, marked.get(1), InstanceWire.SCOPE,
             new TransitionService.Withdraw(tokens.get(1), null),
             HoldingFixture.provenance(WITHDRAWER, DispatchPermission.TASK_WITHDRAW));
-        close(marked.get(2), Instance.Resolution.CONCLUDED);
+        close(instances, marked.get(2), Instance.Resolution.CONCLUDED);
 
         assertThat(marks(marked)).as("each ask keeps its mark").containsExactly(true, true,
             true);
@@ -369,7 +369,8 @@ class TaskAskIT {
             new Question("q-many", "Which ones?", Question.Selection.MANY, true, true, twelve));
     }
 
-    private static Question freeText(String id) {
+    /** A required question answered in free text alone; {@code TaskAnswerIT} asks it too. */
+    static Question freeText(String id) {
         return new Question(id, "What do you need?", Question.Selection.NONE, true, true,
             List.of());
     }
@@ -382,7 +383,7 @@ class TaskAskIT {
     }
 
     /** Three claims, each lapsed: the task is parked. Answers the receipt of the third. */
-    private String park(TaskAddress task) {
+    static String park(HoldingService holdings, TaskAddress task) {
         String receipt = null;
         for (Actor executor : List.of(OTHER, OTHER, EXECUTOR)) {
             receipt = HoldingFixture.claim(holdings, executor, task).standing().receipt();
@@ -392,7 +393,7 @@ class TaskAskIT {
     }
 
     /** Closes the instance of a task, confirming its unfinished task as the refusal asks. */
-    private void close(TaskAddress task, Instance.Resolution how) {
+    static void close(InstanceService instances, TaskAddress task, Instance.Resolution how) {
         String token = ((Timestamp) InstanceWire.rows("SELECT max(at) AS at FROM dispatch.act "
             + "WHERE instance_id = ? AND task_id IS NULL",
             InstanceWire.instanceId(task.instance().complete())).get(0).get("at"))
@@ -414,7 +415,7 @@ class TaskAskIT {
     }
 
     /** The messages of a failure and of every cause under it. */
-    private static List<String> causes(Throwable failure) {
+    static List<String> causes(Throwable failure) {
         List<String> texts = new ArrayList<>();
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             texts.add(String.valueOf(cause.getMessage()));

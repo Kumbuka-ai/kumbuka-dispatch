@@ -191,6 +191,17 @@ public record Argument(String name, String type, boolean required, Placement pla
     }
 
     /**
+     * An optional list of objects under {@code fields}, each element with the
+     * members given, and without a value it takes when left out, which its
+     * description names: the entries of an answer (D35, D36).
+     */
+    public static Argument optionalFieldObjects(String name, List<Argument> members,
+                                                Supplier<String> description) {
+        return new Argument(name, ARRAY, false, Placement.FIELDS, description, null, List.of(),
+            UNSET, new Elements(members, null));
+    }
+
+    /**
      * A member of the elements of a list of objects; required, or optional
      * without a value it takes when left out, which its description names.
      */

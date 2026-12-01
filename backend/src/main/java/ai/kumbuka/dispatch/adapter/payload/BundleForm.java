@@ -160,14 +160,20 @@ final class BundleForm {
         return List.copyOf(read);
     }
 
+    private Map<String, Object> object(ArgumentPath at, Argument.Elements elements,
+                                       @Nullable Object value) {
+        return object(call, at, elements, value);
+    }
+
     /**
      * An element of a list of objects: an object whose keys are the members
      * its declaration names; a member sent as {@code null} is one not sent.
+     * The entries of an answer are read the same way ({@link AnswerForm}).
      */
-    private Map<String, Object> object(ArgumentPath at, Argument.Elements elements,
-                                       @Nullable Object value) {
+    static Map<String, Object> object(VerbName call, ArgumentPath at, Argument.Elements elements,
+                                      @Nullable Object value) {
         if (!(value instanceof Map<?, ?> map)) {
-            throw invalid(at, Form.OBJECT);
+            throw new SurfaceException(Refusal.argumentInvalid(call, at, Form.OBJECT));
         }
         Map<String, Object> members = new LinkedHashMap<>();
         for (Map.Entry<?, ?> member : map.entrySet()) {
@@ -238,7 +244,8 @@ final class BundleForm {
         return new SurfaceException(Refusal.argumentInvalid(call, at, form));
     }
 
-    private static Argument.Elements elementsOf(Argument list) {
+    /** The members a list of objects declares for its elements; a defect where it declares none. */
+    static Argument.Elements elementsOf(Argument list) {
         Argument.Elements elements = list.elements();
         if (elements == null) {
             throw new IllegalStateException(list.name() + " declares no elements");

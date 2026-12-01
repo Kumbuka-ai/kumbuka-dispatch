@@ -81,6 +81,13 @@ public class HoldingService {
     /** How long a hold lasts where the call names no duration (REA-0010, parameters of the wave). */
     static final Duration DEFAULT_LEASE = Duration.ofMinutes(30);
 
+    /**
+     * How long the fresh lease lasts that an act handing a task back to its
+     * holder starts, whatever the claim named: {@code answer} and {@code
+     * rework} (REA-0010, parameters of the wave).
+     */
+    static final Duration HANDBACK_LEASE = Duration.ofMinutes(30);
+
     /** The first instant a lease may not reach: the store keeps none from the year 294276 on. */
     static final Instant LEASE_BOUND = Instant.parse("+294276-01-01T00:00:00Z");
 
