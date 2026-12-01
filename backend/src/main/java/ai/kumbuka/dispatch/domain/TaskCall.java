@@ -23,11 +23,13 @@ import java.util.stream.Stream;
  * delete} and {@code send} apply to a draft alone; {@code claim} to an open
  * task whose deferral, if it carries one, has come, and {@code reject} to an
  * open task, deferred or not; {@code renew}, {@code release}, {@code defer},
- * {@code hold} and {@code fail} to an active task, for its holder; {@code
- * resume} to a task on hold for a dependency or something external and {@code
- * fail} to any task on hold, for its holder; and {@code withdraw} to every
- * task that is sent and not closed. The calls a later order binds arrive with
- * it. The surface names them in its own vocabulary.
+ * {@code hold}, {@code ask} and {@code fail} to an active task, for its
+ * holder; {@code resume} to a task on hold for a dependency or something
+ * external and {@code fail} to any task on hold, for its holder; and {@code
+ * withdraw} to every task that is sent and not closed. A task on hold for a
+ * question continues with {@code answer}, which a later order binds and which
+ * is therefore not named yet. The calls a later order binds arrive with it.
+ * The surface names them in its own vocabulary.
  */
 public enum TaskCall {
 
@@ -39,6 +41,7 @@ public enum TaskCall {
     RELEASE(DispatchPermission.TASK_EXECUTE),
     DEFER(DispatchPermission.TASK_EXECUTE),
     HOLD(DispatchPermission.TASK_EXECUTE),
+    ASK(DispatchPermission.TASK_EXECUTE),
     RESUME(DispatchPermission.TASK_EXECUTE),
     FAIL(DispatchPermission.TASK_EXECUTE),
     REJECT(DispatchPermission.TASK_EXECUTE),
@@ -85,7 +88,7 @@ public enum TaskCall {
             case Task.DRAFT -> Stream.of(UPDATE, DELETE, SEND);
             case Task.OPEN -> deferralPending ? Stream.of(REJECT, WITHDRAW)
                 : Stream.of(CLAIM, REJECT, WITHDRAW);
-            case Task.ACTIVE -> holder ? Stream.of(RENEW, RELEASE, DEFER, HOLD, FAIL, WITHDRAW)
+            case Task.ACTIVE -> holder ? Stream.of(RENEW, RELEASE, DEFER, HOLD, ASK, FAIL, WITHDRAW)
                 : Stream.of(WITHDRAW);
             case Task.ON_HOLD -> onHold(holdReason, holder);
             case Task.DELIVERED -> Stream.of(WITHDRAW);

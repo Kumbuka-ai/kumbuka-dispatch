@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.PageRequest;
+import ai.kumbuka.dispatch.domain.Question;
 
 /**
  * A declared bound on a value, as a text names it.
@@ -25,7 +26,28 @@ public enum Bound {
     PAGE_SIZE_DEFAULT(PageRequest.DEFAULT_PAGE_SIZE),
 
     /** The most characters a call's description carries (concept section 3.5). */
-    DESCRIPTION_BUDGET(SurfaceDeclaration.DESCRIPTION_BUDGET);
+    DESCRIPTION_BUDGET(SurfaceDeclaration.DESCRIPTION_BUDGET),
+
+    /** The most questions a bundle of an {@code ask} carries (D25). */
+    QUESTIONS_MAX(Question.MAX_QUESTIONS),
+
+    /** The fewest questions a bundle of an {@code ask} carries (D25). */
+    QUESTIONS_MIN(Question.MIN_QUESTIONS),
+
+    /** The fewest options a question with a selection offers (D25). */
+    OPTIONS_MIN(Question.MIN_OPTIONS),
+
+    /** The most options a question with a selection offers (D25). */
+    OPTIONS_MAX(Question.MAX_OPTIONS),
+
+    /** The most characters the text of a question has (D25). */
+    QUESTION_TEXT_MAX(Question.MAX_TEXT),
+
+    /** The most characters the label of an option has (D25). */
+    OPTION_LABEL_MAX(Question.MAX_LABEL),
+
+    /** The most characters an identifier of a question or an option has (D34). */
+    IDENTIFIER_MAX(Question.MAX_IDENTIFIER);
 
     private final int value;
 

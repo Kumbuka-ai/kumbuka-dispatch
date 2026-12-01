@@ -54,7 +54,14 @@ public enum Form {
     APPARATUS(RefusalCode.Message.INVALID_APPARATUS),
     CLEAR(RefusalCode.Message.INVALID_CLEAR),
     CLEAR_AND_VALUE(RefusalCode.Message.INVALID_CLEAR_AND_VALUE),
-    ONLY_WITHOUT_PARENT(RefusalCode.Message.INVALID_ONLY_WITHOUT_PARENT);
+    ONLY_WITHOUT_PARENT(RefusalCode.Message.INVALID_ONLY_WITHOUT_PARENT),
+    QUESTIONS(RefusalCode.Message.INVALID_QUESTIONS),
+    OPTIONS(RefusalCode.Message.INVALID_OPTIONS),
+    IDENTIFIER(RefusalCode.Message.INVALID_IDENTIFIER),
+    QUESTION_TEXT(RefusalCode.Message.INVALID_QUESTION_TEXT),
+    OPTION_LABEL(RefusalCode.Message.INVALID_OPTION_LABEL),
+    SELECTION_NONE(RefusalCode.Message.INVALID_SELECTION_NONE),
+    REPEATED(RefusalCode.Message.INVALID_REPEATED);
 
     private final RefusalCode.Message message;
 

@@ -82,6 +82,8 @@ public final class CallForm {
     private static final String DURATION = "duration";
     private static final String REMARK = "remark";
     private static final String NOT_BEFORE = "not_before";
+    private static final String QUESTIONS = "questions";
+    private static final String HUMAN_REQUIRED = "human_required";
 
     /** The first instant the store keeps, as an instant a call names is bounded. */
     private static final Instant FIRST_INSTANT = Instant.parse("0001-01-01T00:00:00Z");
@@ -170,6 +172,29 @@ public final class CallForm {
 
     /** The arguments of {@code withdraw} of a task, read. */
     public record Withdraw(TaskAddress address, TransitionService.Withdraw withdraw) {
+    }
+
+    /** The arguments of {@code ask}, read. */
+    public record Ask(TaskAddress address, TransitionService.Ask ask) {
+    }
+
+    /**
+     * Reads the arguments of {@code ask}, or refuses their form: a mark that
+     * is no flag, and every departure of the bundle from D25 and D34, which
+     * {@link BundleForm} decides.
+     */
+    public static Ask ask(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.ASK;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String receipt = receipt(verb, call, present);
+        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
+        Fields fields = fields(verb, call, present);
+        boolean humanRequired = fields.flag(HUMAN_REQUIRED);
+        return new Ask(address, new TransitionService.Ask(receipt, conflictToken, humanRequired,
+            BundleForm.questions(call, verb.declaredField(QUESTIONS),
+                fields.members().get(QUESTIONS))));
     }
 
     /** Reads the arguments of {@code hold}, or refuses their form: a reason outside its set. */
@@ -739,6 +764,19 @@ public final class CallForm {
             Map<String, Object> read = new LinkedHashMap<>();
             map.forEach((key, member) -> read.put(String.valueOf(key), member));
             return read;
+        }
+
+        /** An optional flag; false where none arrived. */
+        boolean flag(String name) {
+            Object value = members.get(name);
+            if (value == null) {
+                return false;
+            }
+            if (!(value instanceof Boolean flag)) {
+                throw new SurfaceException(Refusal.argumentInvalid(call,
+                    ArgumentPath.of(verb.declaredField(name)), Form.BOOLEAN));
+            }
+            return flag;
         }
 
         /** A list of strings in the argument's pattern; absent where none arrived. */

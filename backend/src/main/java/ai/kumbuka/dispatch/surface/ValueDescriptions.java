@@ -75,4 +75,19 @@ public interface ValueDescriptions {
 
     @Message
     String referenceKindReference();
+
+    @Message
+    String selectionNone();
+
+    @Message
+    String selectionOne();
+
+    @Message
+    String selectionMany();
+
+    @Message
+    String freeTextAllowed();
+
+    @Message
+    String freeTextNotAllowed();
 }

@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.DispatchPermission;
+import ai.kumbuka.dispatch.domain.Question;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,7 +24,7 @@ import java.util.function.Supplier;
  * about its caller, the form its HTTP request takes, what it answers and the
  * arguments it takes.
  *
- * <p><strong>Nineteen calls are declared.</strong> The service is rebuilt on the
+ * <p><strong>Twenty calls are declared.</strong> The service is rebuilt on the
  * store line, and a call is declared in the same change that binds it to the
  * new kernel, never before: a call declared without a binding would be offered
  * and could not be made. {@code read_definition} came first; the acts on an
@@ -35,7 +36,8 @@ import java.util.function.Supplier;
  * of a task"), the holding of a task: {@code claim}, {@code renew}, {@code
  * release} and {@code defer}, and its interruption and closing: {@code hold},
  * {@code resume}, {@code fail}, {@code reject} and {@code withdraw} (catalogue
- * "Transitions of a task"). {@code withdraw} is the task's; the instance is
+ * "Transitions of a task"), and {@code ask}, which puts a task on hold for a
+ * bundle of questions. {@code withdraw} is the task's; the instance is
  * withdrawn by {@code instance_withdraw}, whose act in the trail is {@code
  * withdraw} (D32).
  *
@@ -264,7 +266,43 @@ public enum ProcessVerb {
      * on an instance (D32).
      */
     WITHDRAW("withdraw", DispatchPermission.TASK_WITHDRAW, EffectClass.ITEM_TRANSITION,
-        AnswerShape.TASK, () -> Texts.tools().withdraw(), onASentTask(remark(false)));
+        AnswerShape.TASK, () -> Texts.tools().withdraw(), onASentTask(remark(false))),
+
+    /**
+     * Puts the holder's active task on hold for a bundle of one to eight
+     * questions, under its receipt and the conflict token (D25, D26, D34).
+     * The members of a question and of an option are declared as the
+     * elements of {@code questions} (D35).
+     */
+    ASK("ask", DispatchPermission.TASK_EXECUTE, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().ask(),
+        asHolder(
+            Argument.fieldObjects("questions", List.of(
+                    Argument.member("id", Argument.STRING, true,
+                        () -> Texts.arguments().askIdentifier(Bound.IDENTIFIER_MAX)),
+                    Argument.member(Name.TEXT, Argument.STRING, true,
+                        () -> Texts.arguments().askText(Bound.QUESTION_TEXT_MAX)),
+                    Argument.memberOneOf("selection", true, List.of(
+                            Argument.value("none", () -> Texts.values().selectionNone()),
+                            Argument.value("one", () -> Texts.values().selectionOne()),
+                            Argument.value("many", () -> Texts.values().selectionMany())),
+                        () -> Texts.arguments().askSelection()),
+                    Argument.member("required", Argument.BOOLEAN, true,
+                        () -> Texts.arguments().askRequired()),
+                    Argument.memberObjects("options", Question.MIN_OPTIONS, List.of(
+                            Argument.member("id", Argument.STRING, true,
+                                () -> Texts.arguments().askIdentifier(Bound.IDENTIFIER_MAX)),
+                            Argument.member("label", Argument.STRING, true,
+                                () -> Texts.arguments().askLabel(Bound.OPTION_LABEL_MAX))),
+                        () -> Texts.arguments().askOptions(Bound.OPTIONS_MIN, Bound.OPTIONS_MAX)),
+                    Argument.memberOneOf("free_text", false, List.of(
+                            Argument.value("allowed", () -> Texts.values().freeTextAllowed()),
+                            Argument.value("not_allowed",
+                                () -> Texts.values().freeTextNotAllowed())),
+                        () -> Texts.arguments().askFreeText())),
+                () -> Texts.arguments().askQuestions(Bound.QUESTIONS_MIN, Bound.QUESTIONS_MAX)),
+            Argument.field("human_required", Argument.BOOLEAN, "false",
+                () -> Texts.arguments().askHumanRequired())));
 
     /** The prefix every call carries on the assistant surface. */
     public static final String PREFIX = "dispatch_";
@@ -520,7 +558,7 @@ public enum ProcessVerb {
                 RefusalCode.DEFERRAL_PENDING, RefusalCode.IDEMPOTENCY_KEY_REUSED);
             case RELEASE -> EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT,
                 RefusalCode.RECEIPT_WRONG);
-            case RENEW, DEFER, HOLD, RESUME, FAIL -> EnumSet.of(RefusalCode.CLAIM_HELD,
+            case RENEW, DEFER, HOLD, RESUME, FAIL, ASK -> EnumSet.of(RefusalCode.CLAIM_HELD,
                 RefusalCode.CLAIM_ABSENT, RefusalCode.RECEIPT_WRONG,
                 RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT_TOKEN_STALE);
         };

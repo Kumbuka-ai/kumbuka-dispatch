@@ -238,7 +238,7 @@ public class McpAdapter {
                     : calls.send(actor, onADraft, Surface.MCP);
             }
             case CLAIM, RENEW, RELEASE, DEFER -> hold(verb, arguments);
-            case HOLD, RESUME, FAIL, REJECT, WITHDRAW -> interrupt(verb, arguments);
+            case HOLD, RESUME, FAIL, REJECT, WITHDRAW, ASK -> interrupt(verb, arguments);
         };
     }
 
@@ -267,6 +267,10 @@ public class McpAdapter {
                 CallForm.Withdraw withdraw = CallForm.withdraw(Surface.MCP, arguments);
                 yield calls.withdraw(writer(withdraw.address().instance().scope()), withdraw,
                     Surface.MCP);
+            }
+            case ASK -> {
+                CallForm.Ask ask = CallForm.ask(Surface.MCP, arguments);
+                yield calls.ask(writer(ask.address().instance().scope()), ask, Surface.MCP);
             }
             default -> throw new IllegalArgumentException(verb.call()
                 + " interrupts or closes no task");

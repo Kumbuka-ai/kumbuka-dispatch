@@ -61,4 +61,9 @@ public class ElicitationOption extends RuntimeRow {
     public long questionId() {
         return questionId;
     }
+
+    /** The place of the option among those of its question, from 1. */
+    public int ordinal() {
+        return ordinal;
+    }
 }

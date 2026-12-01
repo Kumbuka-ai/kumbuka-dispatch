@@ -16,7 +16,8 @@ import java.util.Objects;
  * value of a list, counted from zero (DEC-0043 R19).
  *
  * <p>A placeholder type of DEC-0043 R18, and what {@code data.offenders} and
- * {@code data.accepts} carry. Built only from a declared {@link Argument}, the
+ * {@code data.accepts} carry. Built only from a declared {@link Argument} --
+ * a member of the elements of a list of objects among them -- and the
  * declared container {@code fields}. Never a transport location of a request:
  * a body that does not parse has one possible offender and names none (C8.7).
  * A position is a number, so naming which of several values was wrong never
@@ -42,10 +43,31 @@ public final class ArgumentPath {
 
     /** One value of a declared list argument, by its position counted from zero. */
     public static ArgumentPath of(Argument argument, int position) {
+        return of(argument).at(position);
+    }
+
+    /**
+     * One element of the list this path names, by its position counted from
+     * zero: {@code fields.questions[2]}, {@code fields.questions[2].options[0]}.
+     */
+    public ArgumentPath at(int position) {
         if (position < 0) {
             throw new IllegalArgumentException("a position counts from zero");
         }
-        return new ArgumentPath(of(argument).path + "[" + position + "]");
+        return new ArgumentPath(path + "[" + position + "]");
+    }
+
+    /**
+     * A declared member of the element this path names (D35): {@code
+     * fields.questions[2].text}, {@code fields.questions[2].options[0].label}.
+     */
+    public ArgumentPath member(Argument member) {
+        return new ArgumentPath(path + "." + member.name());
+    }
+
+    /** The paths of the declared members of the element this path names, in their order. */
+    public List<ArgumentPath> members(List<Argument> members) {
+        return members.stream().map(this::member).toList();
     }
 
     /** The paths of a list of declared arguments, in their order. */

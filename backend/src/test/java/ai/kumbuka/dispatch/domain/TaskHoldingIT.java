@@ -79,7 +79,7 @@ class TaskHoldingIT {
         assertThat(claimed.standing().receipt()).as("the answer carries the receipt").isNotBlank();
         assertThat(claimed.open()).as("the holder's calls are open to the holder")
             .containsExactly(TaskCall.RENEW, TaskCall.RELEASE, TaskCall.DEFER, TaskCall.HOLD,
-                TaskCall.FAIL);
+                TaskCall.ASK, TaskCall.FAIL);
     }
 
     @Test

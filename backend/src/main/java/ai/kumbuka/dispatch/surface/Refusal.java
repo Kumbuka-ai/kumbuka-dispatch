@@ -837,6 +837,14 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             case CLEAR -> refusals.invalidClear(call, at);
             case CLEAR_AND_VALUE -> refusals.invalidClearAndValue(call, at);
             case ONLY_WITHOUT_PARENT -> refusals.invalidOnlyWithoutParent(call, at);
+            case QUESTIONS -> refusals.invalidQuestions(call, at, Bound.QUESTIONS_MIN,
+                Bound.QUESTIONS_MAX);
+            case OPTIONS -> refusals.invalidOptions(call, at, Bound.OPTIONS_MIN, Bound.OPTIONS_MAX);
+            case IDENTIFIER -> refusals.invalidIdentifier(call, at, Bound.IDENTIFIER_MAX);
+            case QUESTION_TEXT -> refusals.invalidQuestionText(call, at, Bound.QUESTION_TEXT_MAX);
+            case OPTION_LABEL -> refusals.invalidOptionLabel(call, at, Bound.OPTION_LABEL_MAX);
+            case SELECTION_NONE -> refusals.invalidSelectionNone(call, at);
+            case REPEATED -> refusals.invalidRepeated(call, at);
         };
     }
 }

@@ -367,6 +367,27 @@ public interface RefusalMessages {
     String invalidOnlyWithoutParent(VerbName call, ArgumentPath path);
 
     @Message
+    String invalidQuestions(VerbName call, ArgumentPath path, Bound min, Bound max);
+
+    @Message
+    String invalidOptions(VerbName call, ArgumentPath path, Bound min, Bound max);
+
+    @Message
+    String invalidIdentifier(VerbName call, ArgumentPath path, Bound max);
+
+    @Message
+    String invalidQuestionText(VerbName call, ArgumentPath path, Bound max);
+
+    @Message
+    String invalidOptionLabel(VerbName call, ArgumentPath path, Bound max);
+
+    @Message
+    String invalidSelectionNone(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidRepeated(VerbName call, ArgumentPath path);
+
+    @Message
     String activityMissing(VerbName call);
 
     @Message

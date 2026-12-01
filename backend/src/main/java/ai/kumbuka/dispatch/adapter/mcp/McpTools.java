@@ -36,7 +36,10 @@ import java.util.Map;
  * The schema has an inner {@code fields} object wherever the call writes
  * anything, and {@code additionalProperties: false} stands on both. The value
  * of {@code metadata} is the caller's own keys and is an object with no
- * declared members; it is a value under a closed level, not a level.
+ * declared members; it is a value under a closed level, not a level. The
+ * elements of a list of objects -- the questions of an ask, the options of a
+ * question -- are a closed level of their own, as their declaration names
+ * them under {@code items} (D35).
  */
 public final class McpTools {
 
@@ -92,16 +95,35 @@ public final class McpTools {
     /**
      * One argument's schema: its type and description, the closed set of its
      * values where it has one, and for a list the rule every element obeys —
-     * the same rule the surface enforces, read from the declaration.
+     * the same rule the surface enforces, read from the declaration. A list of
+     * objects projects the members of its elements as a closed object, with
+     * the members it declares required and nothing beyond its declaration
+     * (D35, C4.7); its fewest elements are those its declaration names, or
+     * one for a required list.
      */
-    private static SchemaPayload property(Argument argument) {
+    static SchemaPayload property(Argument argument) {
         boolean list = Argument.ARRAY.equals(argument.type());
-        SchemaPayload items = list
-            ? new SchemaPayload(Argument.STRING, null, null, null, null, null,
-                argument.itemPattern(), null, null)
-            : null;
-        return new SchemaPayload(argument.type(), null, null, null, items,
-            list && argument.required() ? 1 : null, null,
+        Argument.Elements elements = argument.elements();
+        SchemaPayload items = null;
+        Integer minItems = list && argument.required() ? 1 : null;
+        if (elements != null) {
+            Map<String, SchemaPayload> properties = new LinkedHashMap<>();
+            List<String> required = new ArrayList<>();
+            for (Argument member : elements.members()) {
+                properties.put(member.name(), property(member));
+                if (member.required()) {
+                    required.add(member.name());
+                }
+            }
+            items = closedObject(properties, required, null);
+            if (elements.minItems() != null) {
+                minItems = elements.minItems();
+            }
+        } else if (list) {
+            items = new SchemaPayload(Argument.STRING, null, null, null, null, null,
+                argument.itemPattern(), null, null);
+        }
+        return new SchemaPayload(argument.type(), null, null, null, items, minItems, null,
             argument.values().isEmpty() ? null : argument.valueNames(),
             argument.description());
     }

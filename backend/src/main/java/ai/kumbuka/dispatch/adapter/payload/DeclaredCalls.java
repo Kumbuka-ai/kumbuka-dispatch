@@ -155,6 +155,12 @@ public class DeclaredCalls {
         return Payloads.task(verbs.reject(actor, call.address(), call.reject()), surface);
     }
 
+    /** {@code ask}, under {@code dispatch.task.execute}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
+    public TaskPayload ask(Actor actor, CallForm.Ask call, Surface surface) {
+        return Payloads.task(verbs.ask(actor, call.address(), call.ask()), surface);
+    }
+
     /** {@code withdraw} of a task, under {@code dispatch.task.withdraw}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_WITHDRAW)
     public TaskPayload withdraw(Actor actor, CallForm.Withdraw call, Surface surface) {

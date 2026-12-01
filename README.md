@@ -26,9 +26,9 @@ addressed as `dispatch://<scope>/<selector>/<number>.<sub>`; every change of
 its control is an **act**, appended and never changed, with who made it, by
 which permission and by which path (`interface` or `console`).
 
-**The service offers nineteen calls: `read_definition`, the five acts on an
+**The service offers twenty calls: `read_definition`, the five acts on an
 instance, the four calls of the draft and the commission of a task, the four
-calls that hold a task, and the five that interrupt and close it.** The
+calls that hold a task, the five that interrupt and close it, and `ask`.** The
 calls are rebuilt one family at a time in the changes that
 follow, each declared, bound and offered together. `read_definition` reads a
 seeded version of the process a selector declares: the head of the version,
@@ -137,6 +137,25 @@ A closing ends the hold that stands with its act; a lapsed holding keeps its
 empty ending act. The closed task carries no hold reason, no deferral and no
 park.
 
+Asking, checking `dispatch.task.execute`, the holder's, with its receipt and
+the task's conflict token:
+
+- `ask` puts an active task `on_hold` for `question` with a bundle of one to
+  eight questions under `fields.questions`, and `fields.human_required`, false
+  where none is given. Each question has an `id`, a `text` of 1 to 2,000
+  characters, a `selection` (`none`, `one` or `many`) and `required`; a
+  question with `one` or `many` also has two to twelve `options`, each with an
+  `id` and a `label` of 1 to 200 characters, and `free_text` (`allowed` or
+  `not_allowed`). An identifier is 1 to 64 of A-Z, a-z, 0-9, `.`, `_` and `-`,
+  the first a letter or a digit, unique among its siblings; the labels of a
+  question differ. Lengths count code points. The act `ask` carries the mark,
+  the questions and options stand in `elicitation_question` and
+  `elicitation_option`, each text in `elicitation_content`. The holder keeps
+  the task and its holding; no lease runs while it waits, so no lapse reaches
+  it. `answer` continues it in a later change; until then its holder may fail
+  it, and it can be withdrawn. The declaration names the members of a question
+  and of an option under `items` of `questions`.
+
 - **REST** under `/api` answers `GET /api/{scope}/{selector}` with the
   optional query `version`, which is `read_definition`; `POST
   /api/{scope}/{selector}:start`; `POST
@@ -147,11 +166,12 @@ park.
   and `POST /api/{scope}/{selector}/{number}.{sub}:send`, the conflict token in
   `If-Match`; `POST /api/{scope}/{selector}/{number}.{sub}:<call>` for
   `claim`, its key in the header `Idempotency-Key`, and for `renew`,
-  `release`, `defer`, `hold`, `resume`, `fail`, `reject` and `withdraw`, the
-  conflict token in `If-Match`; `GET /api/declaration`, the declaration, which
-  lists the nineteen calls; and `GET /api/whoami`, the caller's view.
+  `release`, `defer`, `hold`, `resume`, `fail`, `reject`, `withdraw` and
+  `ask`, the conflict token in `If-Match`; `GET /api/declaration`, the
+  declaration, which lists the twenty calls; and `GET /api/whoami`, the
+  caller's view.
 - **MCP** at `POST /mcp`, JSON-RPC 2.0, answers `initialize` and `ping`, lists
-  the nineteen tools `dispatch_<call>`, and answers a `tools/call` of any other name
+  the twenty tools `dispatch_<call>`, and answers a `tools/call` of any other name
   as a call to an unknown tool. Present unless the build sets
   `kumbuka.local-mcp.enabled=false`.
 

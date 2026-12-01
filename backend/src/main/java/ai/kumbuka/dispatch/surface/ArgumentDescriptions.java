@@ -61,13 +61,31 @@ public interface ArgumentDescriptions {
     String deferNotBefore();
 
     @Message
-    String askQuestion();
+    String askQuestions(Bound min, Bound max);
 
     @Message
-    String askOptions();
+    String askIdentifier(Bound max);
+
+    @Message
+    String askText(Bound max);
+
+    @Message
+    String askSelection();
+
+    @Message
+    String askRequired();
+
+    @Message
+    String askOptions(Bound min, Bound max);
+
+    @Message
+    String askLabel(Bound max);
 
     @Message
     String askFreeText();
+
+    @Message
+    String askHumanRequired();
 
     @Message
     String answerOption();
