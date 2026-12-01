@@ -13,15 +13,24 @@ import ai.kumbuka.dispatch.domain.DefinitionView;
 import ai.kumbuka.dispatch.domain.DeliveryCall;
 import ai.kumbuka.dispatch.domain.DeliveryService;
 import ai.kumbuka.dispatch.domain.ExternalReference;
+import ai.kumbuka.dispatch.domain.FreeFieldsView;
 import ai.kumbuka.dispatch.domain.HoldingService;
 import ai.kumbuka.dispatch.domain.Instance;
 import ai.kumbuka.dispatch.domain.InstanceAddress;
+import ai.kumbuka.dispatch.domain.InstanceHeadView;
 import ai.kumbuka.dispatch.domain.InstanceService;
 import ai.kumbuka.dispatch.domain.InstanceView;
+import ai.kumbuka.dispatch.domain.Page;
+import ai.kumbuka.dispatch.domain.PageRequest;
 import ai.kumbuka.dispatch.domain.Provenance;
+import ai.kumbuka.dispatch.domain.ReadService;
 import ai.kumbuka.dispatch.domain.TaskAddress;
+import ai.kumbuka.dispatch.domain.TaskHeadView;
 import ai.kumbuka.dispatch.domain.TaskService;
 import ai.kumbuka.dispatch.domain.TaskView;
+import ai.kumbuka.dispatch.domain.TextPart;
+import ai.kumbuka.dispatch.domain.TextView;
+import ai.kumbuka.dispatch.domain.TraceEntryView;
 import ai.kumbuka.dispatch.domain.TransitionService;
 import ai.kumbuka.dispatch.platform.Access;
 import ai.kumbuka.dispatch.platform.ScopeDirectory;
@@ -44,7 +53,8 @@ import java.util.UUID;
  *
  * <p>Each call enters this class in the same change that declares it in
  * {@link ProcessVerb}; a call is never offered before it is bound here.
- * {@code read_definition} writes nothing, and so writes no log line of a
+ * {@code read_definition} and the five reads of a task and an instance write
+ * nothing, resolve their scope for reading, and so write no log line of a
  * completed write. Every act on an instance writes one, naming the call, the
  * instance's technical address and the scope's id, and every call on a task
  * one naming the task's technical address, and nothing a caller or a tenant
@@ -74,6 +84,7 @@ public class VerbSurface {
     @Inject HoldingService holdings;
     @Inject TransitionService transitions;
     @Inject DeliveryService deliveries;
+    @Inject ReadService reads;
     @Inject ScopeDirectory scopes;
 
     /**
@@ -296,6 +307,57 @@ public class VerbSurface {
             resolved.scopeId(), withdraw, provenance(actor, ProcessVerb.WITHDRAW)));
     }
 
+    /** {@code read} of a task: its head, without its texts and its free fields. */
+    @Transactional
+    public TaskHeadView readTask(Actor actor, TaskAddress address) {
+        return reads.task(actor, address, readable(actor, address.instance().scope()));
+    }
+
+    /** {@code read} of an instance: its head, without its texts and its free fields. */
+    @Transactional
+    public InstanceHeadView readInstance(Actor actor, InstanceAddress address) {
+        return reads.instance(actor, address, readable(actor, address.scope()));
+    }
+
+    /** {@code read_text} of a task: one part of its texts. */
+    @Transactional
+    public TextView readTaskText(Actor actor, TaskAddress address, TextPart part) {
+        return reads.taskText(address, readable(actor, address.instance().scope()), part);
+    }
+
+    /** {@code read_text} of an instance: its input or its return. */
+    @Transactional
+    public TextView readInstanceText(Actor actor, InstanceAddress address, TextPart part) {
+        return reads.instanceText(address, readable(actor, address.scope()), part);
+    }
+
+    /** {@code read_own_text}: one part of the texts of a task its caller holds or commissioned. */
+    @Transactional
+    public TextView readOwnText(Actor actor, TaskAddress address, TextPart part) {
+        return reads.ownTaskText(actor, address, readable(actor, address.instance().scope()),
+            part);
+    }
+
+    /** {@code read_free_fields} of a task: the documents of its commission and its return. */
+    @Transactional
+    public FreeFieldsView<TaskView> readTaskFreeFields(Actor actor, TaskAddress address) {
+        return reads.taskFreeFields(actor, address, readable(actor, address.instance().scope()));
+    }
+
+    /** {@code read_free_fields} of an instance: the documents of its start and its return. */
+    @Transactional
+    public FreeFieldsView<InstanceView> readInstanceFreeFields(Actor actor,
+                                                               InstanceAddress address) {
+        return reads.instanceFreeFields(actor, address, readable(actor, address.scope()));
+    }
+
+    /** {@code read_trace}: one page of the acts of an instance. */
+    @Transactional
+    public Page<TraceEntryView> readTrace(Actor actor, InstanceAddress address,
+                                          PageRequest page) {
+        return reads.trace(address, readable(actor, address.scope()), page);
+    }
+
     /**
      * Resolves a scope a call names, for reading, and makes no call: for the
      * check order, which answers a scope the caller may not see before the
@@ -327,6 +389,11 @@ public class VerbSurface {
      */
     private ScopeDirectory.ScopeAccess resolve(Actor actor, String scope, Access access) {
         return scopes.resolve(actor.subject(), scope, access);
+    }
+
+    /** The scope a read names, resolved for reading: a read writes nothing and logs no write. */
+    private UUID readable(Actor actor, String scope) {
+        return resolve(actor, scope, Access.READ).scopeId();
     }
 
     /** The line of a completed write, and the instance it wrote. */

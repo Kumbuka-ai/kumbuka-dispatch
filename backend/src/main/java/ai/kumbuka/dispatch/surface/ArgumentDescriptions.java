@@ -296,4 +296,19 @@ public interface ArgumentDescriptions {
 
     @Message
     String draftConflictToken();
+
+    @Message
+    String readAddress();
+
+    @Message
+    String tracePageSize();
+
+    @Message
+    String traceAfter();
+
+    @Message
+    String traceSort();
+
+    @Message
+    String traceDirection();
 }

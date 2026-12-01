@@ -36,11 +36,11 @@ class CallerActorTest {
     @Test
     void the_actor_holds_the_permissions_the_identity_holds_and_the_tokens_subject() {
         Actor actor = actorFor("an-agent", List.of("dispatch.task.execute",
-            "dispatch.instance.read", "dispatch.instance.read-text-as-holder"));
+            "dispatch.instance.read", "dispatch.instance.read-text-own"));
 
         assertThat(actor.permissions()).containsExactlyInAnyOrder(
             DispatchPermission.TASK_EXECUTE, DispatchPermission.INSTANCE_READ,
-            DispatchPermission.INSTANCE_READ_TEXT_AS_HOLDER);
+            DispatchPermission.INSTANCE_READ_TEXT_OWN);
         assertThat(actor.subject())
             .as("authorship is derived from the token's stable subject and never accepted "
                 + "from a caller, so a surface that read it from a body would let one "

@@ -391,3 +391,33 @@ other departure of a delivery is raised under a message the table names: `argume
 `argumentUnknownUnderFields`, `invalidString`, `invalidOneOf`, `invalidObject`,
 `contractFieldMistyped` and `contractValueUnenumerated`, each naming the path of the part, such as
 `fields.criteria[1].status` or `fields.values.amount`.
+
+## The amendment of 2026-12-01, fourth: the five reads (REA-0010 S5, tenth order)
+
+From REA-0010 D39 as the tracker recorded it on 2026-12-01 (platform-specs `9c7e683f`), with D13,
+D15, D17, D18 and D19, TAR-0004 2.9, ADR-0049 and C6.1 and C6.5 of the service contract: `read`
+under `dispatch.instance.read`, `read_text` under `dispatch.instance.read-text`, `read_own_text`
+under `dispatch.instance.read-text-own`, `read_free_fields` under
+`dispatch.instance.read-free-fields` and `read_trace` under `dispatch.instance.read` join the
+twenty-four calls; twenty-nine calls are declared. Section 3.2 states the descriptions of
+`dispatch_read` and `dispatch_read_text` adapted to D39 -- a task or an instance, no metadata, five
+parts with `input`, and `dispatch_read_own_text` for the holder and the commissioner -- and adds
+those of `dispatch_read_own_text`, `dispatch_read_free_fields` and `dispatch_read_trace`, each
+written with this surface and the service's proposal. Section 3.1 changes in the description of
+`dispatch_claim` alone: the commission comes from `dispatch_read_own_text`, or `dispatch_read_text`
+where the caller reads every text. Section 4 states the answers of the reads as D39 fixes
+them -- no `identity`, no metadata, no actor and no mark of self-acceptance in the head -- and the
+first entry of `next` after a claim with the name of the read the holder's permission admits, the
+sentence word for word; the read of the part `return` stands before `dispatch_rework` and
+`dispatch_accept` for whoever may confirm the task. The descriptions of `dispatch_query`,
+`dispatch_annotate`, `dispatch_relate` and `dispatch_unrelate` stay as they are, for the order
+that offers them. No code joins the catalogue. Four messages join the table, each written with
+this surface and the service's proposal, where none of the messages the table names states the
+rule: under `ADDRESS_MALFORMED` `invalidObjectAddress` for an address of `read`, `read_text` or
+`read_free_fields` in neither form; under `ARGUMENT_INVALID` `invalidAddressOfATask` for the
+address of a task where `read_trace` reads an instance, `invalidAddressOfAnInstance` for the
+address of an instance where `read_own_text` reads a task, and `invalidPartOfAnInstance` for a part
+an instance does not carry. Every other refusal of the reads is raised under a message the table
+names: `argumentMissing`, `argumentUnknown`, `invalidString`, `invalidOneOf`, `invalidAddress`,
+`invalidInstanceAddress`, `textHolderOther`, `textHolderNobody`, `textHolderLapsed`,
+`pageSizeRejected`, `cursorMalformed`, `cursorForeign` and `sortUndeclared`.

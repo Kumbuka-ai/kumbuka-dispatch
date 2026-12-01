@@ -47,10 +47,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Red probe, observed: with the suffix left out of {@code
  * TaskView.TextHead.fields}, both tests turn red on the head of {@code read}.
+ *
+ * <p>Rebuilt in T11: the class adds its addendum by {@code annotate} and reads
+ * the heads by {@code query}, both of which T11 builds; T10 builds the reads,
+ * and its tests plant addenda by SQL, so the class stays deactivated until
+ * that order.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-@Disabled("rebuilt in T10: an addendum is listed in the head of read and query and read in its part")
+@Disabled("rebuilt in T11: it needs annotate and query, which T11 builds; an addendum is listed "
+    + "in the head of read and query and read in its part")
 class AddendumVisibilityIT {
 
     private static final String COMMISSION = "the commission, before its addendum";

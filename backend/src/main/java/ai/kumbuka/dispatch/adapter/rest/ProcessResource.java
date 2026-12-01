@@ -12,7 +12,9 @@ import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
 import ai.kumbuka.dispatch.adapter.payload.DefinitionPayload;
 import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
+import ai.kumbuka.dispatch.adapter.payload.HeadPayload;
 import ai.kumbuka.dispatch.adapter.payload.InstancePayload;
+import ai.kumbuka.dispatch.adapter.payload.ReadCallForm;
 import ai.kumbuka.dispatch.adapter.payload.TaskPayload;
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.TaskAddress;
@@ -146,6 +148,75 @@ public class ProcessResource {
         Map<String, Object> arguments = new LinkedHashMap<>();
         arguments.put(SCOPE, scope);
         arguments.put(SELECTOR, at[0]);
+        queried(verb, call, arguments, uri);
+
+        CallForm.ReadDefinition read = CallForm.readDefinition(surface, arguments);
+        Actor actor = caller.current();
+        verbs.resolveScope(actor, read.scope());
+        return calls.readDefinition(actor, read);
+    }
+
+    /**
+     * GET on a task or an instance: {@code read} as the plain GET, and {@code
+     * read_text}, {@code read_own_text}, {@code read_free_fields} and {@code
+     * read_trace} with their colon verbs. The object is the one the path
+     * names; every other argument arrives in the query, once. {@code read} and
+     * {@code read_free_fields} answer with the object's conflict token as
+     * {@code ETag}.
+     */
+    @GET
+    @Path("{selector}/{id}")
+    public Response itemGet(@PathParam(SCOPE) String scope,
+                            @PathParam(SELECTOR) String selector,
+                            @PathParam(ID) String segment,
+                            @Context HttpHeaders http, @Context UriInfo uri) {
+        Surface surface = RefusalMapper.surfaceOf(http);
+        String[] at = CustomMethod.split(segment);
+        CustomMethod route = CustomMethod.find(HttpMethod.GET, CustomMethod.Depth.ITEM, at[1])
+            .orElseThrow(() -> notHere(surface, CustomMethod.Depth.ITEM));
+        ProcessVerb verb = route.verb();
+        Map<String, Object> arguments = new LinkedHashMap<>();
+        arguments.put(ADDRESS, address(scope, selector, at[0]));
+        queried(verb, VerbName.of(verb, surface), arguments, uri);
+        return switch (verb) {
+            case READ, READ_FREE_FIELDS -> {
+                ReadCallForm.Read read = ReadCallForm.read(verb, surface, arguments);
+                Actor actor = reader(read.target().scope());
+                HeadPayload head = verb == ProcessVerb.READ ? calls.read(actor, read, surface)
+                    : calls.readFreeFields(actor, read, surface);
+                yield Response.ok(head).tag(head.conflictToken()).build();
+            }
+            case READ_TEXT -> {
+                ReadCallForm.ReadText read = ReadCallForm.readText(surface, arguments);
+                yield Response.ok(calls.readText(reader(read.target().scope()), read)).build();
+            }
+            case READ_OWN_TEXT -> {
+                ReadCallForm.ReadOwnText read = ReadCallForm.readOwnText(surface, arguments);
+                yield Response.ok(calls.readOwnText(reader(read.address().instance().scope()),
+                    read)).build();
+            }
+            case READ_TRACE -> {
+                ReadCallForm.ReadTrace read = ReadCallForm.readTrace(surface, arguments);
+                yield Response.ok(calls.readTrace(reader(read.address().scope()), read)).build();
+            }
+            default -> throw notHere(surface, CustomMethod.Depth.ITEM);
+        };
+    }
+
+    /** The caller, once the scope a read names is resolved for reading. */
+    private Actor reader(String scope) {
+        Actor actor = caller.current();
+        verbs.resolveScope(actor, scope);
+        return actor;
+    }
+
+    /**
+     * Puts the arguments of a query beside those the path carries: each once,
+     * a whole number as a number. An argument the path carries as well, or one
+     * the query names twice, is refused as given twice.
+     */
+    private static void queried(ProcessVerb verb, VerbName call, Map<String, Object> arguments,
+                                UriInfo uri) {
         uri.getQueryParameters().forEach((name, values) -> {
             if (arguments.containsKey(name) || values.size() > 1) {
                 throw new SurfaceException(verb.argument(name)
@@ -155,11 +226,6 @@ public class ProcessResource {
             }
             arguments.put(name, number(values.get(0)));
         });
-
-        CallForm.ReadDefinition read = CallForm.readDefinition(surface, arguments);
-        Actor actor = caller.current();
-        verbs.resolveScope(actor, read.scope());
-        return calls.readDefinition(actor, read);
     }
 
     /**

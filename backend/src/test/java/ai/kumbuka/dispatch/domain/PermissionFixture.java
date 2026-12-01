@@ -24,14 +24,14 @@ public final class PermissionFixture {
         DispatchPermission.INSTANCE_WITHDRAW, DispatchPermission.TASK_COMMISSION,
         DispatchPermission.TASK_DECIDE, DispatchPermission.TASK_CONFIRM,
         DispatchPermission.TASK_WITHDRAW, DispatchPermission.TASK_TAG,
-        DispatchPermission.INSTANCE_READ, DispatchPermission.INSTANCE_READ_METADATA,
+        DispatchPermission.INSTANCE_READ, DispatchPermission.INSTANCE_READ_FREE_FIELDS,
         DispatchPermission.INSTANCE_READ_TEXT));
 
     /** What {@code dispatch-executor} stands for. */
     public static final Set<DispatchPermission> EXECUTOR = Set.copyOf(EnumSet.of(
         DispatchPermission.TASK_EXECUTE, DispatchPermission.TASK_TAG,
-        DispatchPermission.INSTANCE_READ, DispatchPermission.INSTANCE_READ_METADATA,
-        DispatchPermission.INSTANCE_READ_TEXT_AS_HOLDER));
+        DispatchPermission.INSTANCE_READ, DispatchPermission.INSTANCE_READ_FREE_FIELDS,
+        DispatchPermission.INSTANCE_READ_TEXT_OWN));
 
     /** Both roles: the union. */
     public static final Set<DispatchPermission> BOTH = union();

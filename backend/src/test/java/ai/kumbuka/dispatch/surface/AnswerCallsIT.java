@@ -171,8 +171,8 @@ class AnswerCallsIT {
         Response declaration = given().get("/api/declaration");
         List<Map<String, Object>> calls = declaration.jsonPath().getList("calls");
         assertThat(calls).extracting(call -> call.get("identity"))
-            .as("answer joins the twenty as the twenty-first; T9 adds three after it")
-            .hasSize(24).element(20).isEqualTo(ANSWER);
+            .as("answer joins the twenty as the twenty-first; T9 adds three after it, T10 five")
+            .hasSize(29).element(20).isEqualTo(ANSWER);
         Map<String, Object> answer = calls.get(20);
         assertThat(answer).containsEntry("rest_name", "answer")
             .containsEntry("effect_class", "ITEM_TRANSITION");

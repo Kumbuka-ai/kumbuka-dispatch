@@ -95,9 +95,10 @@ class DeclarationAccessIT {
                 + "test tree")
             .isEmpty();
         assertThat(declaration.get("calls"))
-            .as("with the twenty-four calls the service offers: read_definition, the acts on "
+            .as("with the twenty-nine calls the service offers: read_definition, the acts on "
                 + "an instance, the draft and the commission of a task, its holding, its "
-                + "interruption and closing, ask and answer, deliver, rework and accept")
+                + "interruption and closing, ask and answer, deliver, rework and accept, and "
+                + "the five reads")
             .asInstanceOf(InstanceOfAssertFactories.list(Map.class))
             .extracting(call -> call.get("identity"))
             .containsExactly("dispatch_read_definition", "dispatch_start", "dispatch_conclude",
@@ -106,7 +107,9 @@ class DeclarationAccessIT {
                 "dispatch_delete", "dispatch_send", "dispatch_claim", "dispatch_renew",
                 "dispatch_release", "dispatch_defer", "dispatch_hold", "dispatch_resume",
                 "dispatch_fail", "dispatch_reject", "dispatch_withdraw", "dispatch_ask",
-                "dispatch_answer", "dispatch_deliver", "dispatch_rework", "dispatch_accept");
+                "dispatch_answer", "dispatch_deliver", "dispatch_rework", "dispatch_accept",
+                "dispatch_read", "dispatch_read_text", "dispatch_read_own_text",
+                "dispatch_read_free_fields", "dispatch_read_trace");
     }
 
     private static String memberToken() {

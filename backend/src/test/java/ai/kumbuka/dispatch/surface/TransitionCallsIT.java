@@ -70,7 +70,9 @@ class TransitionCallsIT {
         PREFIX + "update", PREFIX + "delete", PREFIX + "send", PREFIX + "claim",
         PREFIX + "renew", PREFIX + "release", PREFIX + "defer", PREFIX + HOLD, PREFIX + RESUME,
         PREFIX + FAIL, PREFIX + REJECT, PREFIX + WITHDRAW, PREFIX + "ask", PREFIX + "answer",
-        PREFIX + "deliver", PREFIX + "rework", PREFIX + "accept");
+        PREFIX + "deliver", PREFIX + "rework", PREFIX + "accept", PREFIX + "read",
+        PREFIX + "read_text", PREFIX + "read_own_text", PREFIX + "read_free_fields",
+        PREFIX + "read_trace");
 
     private static final String TITLE = "zz-title-6114";
     private static final String ROLE = "zz-role-6114";
@@ -141,13 +143,13 @@ class TransitionCallsIT {
     void the_tool_list_and_the_declaration_name_exactly_the_calls_offered() {
         assertThat(InstanceWire.rpc("tools/list", Map.of()).jsonPath()
                 .getList("result.tools.name", String.class))
-            .as("tools/list offers the twenty-four tools: the fourteen of T2 to T5, the closing "
+            .as("tools/list offers the twenty-nine tools: the fourteen of T2 to T5, the closing "
                 + "of an instance as dispatch_instance_withdraw, the five of T6, ask and "
-                + "answer, deliver, rework and accept, and no other")
+                + "answer, deliver, rework and accept, the five reads of T10, and no other")
             .containsExactlyElementsOf(OFFERED);
         Response declaration = given().get("/api/declaration");
         assertThat(declaration.jsonPath().getList("calls.identity", String.class))
-            .as("and the declaration names the twenty-four calls, the two withdraws apart")
+            .as("and the declaration names the twenty-nine calls, the two withdraws apart")
             .containsExactlyElementsOf(OFFERED)
             .contains(PREFIX + "instance_withdraw", PREFIX + WITHDRAW);
         assertThat(declaration.jsonPath().getList("calls.effect_class", String.class)

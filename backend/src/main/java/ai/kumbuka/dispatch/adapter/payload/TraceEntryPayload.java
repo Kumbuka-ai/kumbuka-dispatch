@@ -1,0 +1,51 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.dispatch.adapter.payload;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.jspecify.annotations.Nullable;
+
+import java.time.Instant;
+
+/**
+ * One act of an instance as {@code read_trace} answers it, in the platform's
+ * vocabulary (D13, D17, D39): never a text and never free fields. A member of
+ * the control stands only on an act whose kind carries it.
+ *
+ * @param task           absent on an act on the instance alone
+ * @param refersTo       absent where the act refers to no other
+ * @param permission     absent on an act copied from a stock that recorded none
+ * @param path           absent as the permission is
+ * @param holdReason     absent but on a {@code hold}
+ * @param notBefore      absent but on a {@code defer}
+ * @param outcome        absent but on an {@code answer} and on a {@code deliver}
+ *                       that names a label
+ * @param verdict        absent but on a {@code deliver} that gives one
+ * @param leaseExpiresAt absent but on an act that started a lease
+ * @param referenceKind  absent but on a {@code refer} and an {@code unrefer}
+ * @param lapsedAt       absent but on a {@code claim} whose hold lapsed
+ */
+public record TraceEntryPayload(
+    @JsonProperty("sequence") int sequence,
+    @JsonProperty("kind") String kind,
+    @JsonProperty("task") @Nullable String task,
+    @JsonProperty("at") Instant at,
+    @JsonProperty("to_state") String toState,
+    @JsonProperty("refers_to") @Nullable Integer refersTo,
+    @JsonProperty("actor") String actor,
+    @JsonProperty("owner") String owner,
+    @JsonProperty("permission") @Nullable String permission,
+    @JsonProperty("path") @Nullable String path,
+    @JsonProperty("hold_reason") @Nullable String holdReason,
+    @JsonProperty("not_before") @Nullable Instant notBefore,
+    @JsonProperty("outcome") @Nullable String outcome,
+    @JsonProperty("verdict") @Nullable String verdict,
+    @JsonProperty("lease_expires_at") @Nullable Instant leaseExpiresAt,
+    @JsonProperty("reference_kind") @Nullable String referenceKind,
+    @JsonProperty("lapsed_at") @Nullable Instant lapsedAt) {
+}

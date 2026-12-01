@@ -33,7 +33,8 @@ import jakarta.inject.Inject;
  *
  * <p>An act on an instance answers the instance, and a call on a task the
  * task, each with the calls open on it named on the surface the caller came
- * through (C6.2); {@code delete} answers the address the draft had.
+ * through (C6.2); {@code delete} answers the address the draft had. A read
+ * answers what it reads, of a task or of an instance as its address names.
  */
 @ApplicationScoped
 public class DeclaredCalls {
@@ -189,5 +190,53 @@ public class DeclaredCalls {
     @PermissionsAllowed(DispatchPermission.Name.TASK_WITHDRAW)
     public TaskPayload withdraw(Actor actor, CallForm.Withdraw call, Surface surface) {
         return Payloads.task(verbs.withdraw(actor, call.address(), call.withdraw()), surface);
+    }
+
+    /** {@code read} of a task or an instance, under {@code dispatch.instance.read}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ)
+    public HeadPayload read(Actor actor, ReadCallForm.Read call, Surface surface) {
+        return switch (call.target()) {
+            case ReadCallForm.OnATask task ->
+                Payloads.head(verbs.readTask(actor, task.address()), surface);
+            case ReadCallForm.OnAnInstance instance ->
+                Payloads.head(verbs.readInstance(actor, instance.address()), surface);
+        };
+    }
+
+    /** {@code read_text} of a task or an instance, under {@code dispatch.instance.read-text}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ_TEXT)
+    public TextPayload readText(Actor actor, ReadCallForm.ReadText call) {
+        return Payloads.text(switch (call.target()) {
+            case ReadCallForm.OnATask task -> verbs.readTaskText(actor, task.address(),
+                call.part());
+            case ReadCallForm.OnAnInstance instance -> verbs.readInstanceText(actor,
+                instance.address(), call.part());
+        });
+    }
+
+    /** {@code read_own_text} of a task, under {@code dispatch.instance.read-text-own}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ_TEXT_OWN)
+    public TextPayload readOwnText(Actor actor, ReadCallForm.ReadOwnText call) {
+        return Payloads.text(verbs.readOwnText(actor, call.address(), call.part()));
+    }
+
+    /**
+     * {@code read_free_fields} of a task or an instance, under {@code
+     * dispatch.instance.read-free-fields}.
+     */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ_FREE_FIELDS)
+    public HeadPayload readFreeFields(Actor actor, ReadCallForm.Read call, Surface surface) {
+        return switch (call.target()) {
+            case ReadCallForm.OnATask task ->
+                Payloads.taskFreeFields(verbs.readTaskFreeFields(actor, task.address()), surface);
+            case ReadCallForm.OnAnInstance instance -> Payloads.instanceFreeFields(
+                verbs.readInstanceFreeFields(actor, instance.address()), surface);
+        };
+    }
+
+    /** {@code read_trace} of an instance, under {@code dispatch.instance.read}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ)
+    public TracePayload readTrace(Actor actor, ReadCallForm.ReadTrace call) {
+        return Payloads.trace(verbs.readTrace(actor, call.address(), call.page()));
     }
 }

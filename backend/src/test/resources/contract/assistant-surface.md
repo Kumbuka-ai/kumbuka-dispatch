@@ -2,7 +2,7 @@
 type: contract-copy
 title: "The dispatch service's verb surface: twenty-seven calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-11-14
+amended: 2026-12-01
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -17,6 +17,7 @@ sources:
   - "platform-specs 4978ca9, TAR-0004 sections 2 and 3, DEC-0014, REQ-0035: recall from open to draft up to the first take-up and never on a root with a task under it, an addendum only to a task whose work runs, take-up by claim naming the task and claim_next retiring"
   - "the commission of sprint/210 (tag system v1), 2026-11-10: tag_attach and tag_detach, the field tags, the filter tag, the platform contract platform.tag_access; the wording of the two calls and of the three refusal messages of a tag is the service's proposal"
   - "REA-0010 S2 as of 2026-11-12 (platform-specs, ratified): claim_next leaves the surface, with its description, its argument apparatus and the message of an unbounded pattern"
+  - "REA-0010 D39 as the tracker recorded it on 2026-12-01 (platform-specs 9c7e683f): the five reads read, read_text, read_own_text, read_free_fields and read_trace, their arguments and answers, and the first entry of next after a claim"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -105,8 +106,8 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > Returns a receipt and the end of your hold. Keep the receipt: every later call on this task needs
 > it.
 >
-> The task's text comes from dispatch_read_text, part "dispatch": read it next, before you start
-> working.
+> The task's text comes from dispatch_read_own_text, or dispatch_read_text where you read every
+> text, part "dispatch": read it next, before you start working.
 >
 > Your hold lasts 30 minutes, or the duration you state; extend it with dispatch_renew.
 
@@ -213,19 +214,40 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > The answer carries the address the draft had, and that alone.
 
 **`dispatch_read`**
-> Reads the head of one task: its state and attributes, whether you or another executor holds it,
-> its metadata, which texts it has, and the calls open to you with what each does, or what the task
-> waits for.
+> Reads the head of one task or one instance: its state and attributes, whether you or another
+> executor holds a task, which texts it has, and the calls open to you with what each does, or what
+> it waits for. A task adds its title, role, activity, lapses, criteria, the open bundle of
+> questions and its delivery; an instance its trigger, references and values in force.
 >
-> The task's text comes from dispatch_read_text.
+> The texts come from dispatch_read_text, the free fields from dispatch_read_free_fields.
 
 **`dispatch_read_text`**
-> Reads one part of a task's text: "dispatch" (the commission), "return" (the valid answer),
-> "thread" (questions, answers, remarks and earlier answers, in order) or "addenda". One part per
-> call.
+> Reads one part of the texts of a task or an instance: "dispatch" (the commission), "return" (the
+> answer in force), "thread" (questions, answers, remarks and earlier answers, in order), "addenda"
+> or "input" (the input text of the instance). An instance carries "input" and "return". One part
+> per call; the answer says how many addenda the texts read have.
 >
-> The commissioner reads every part in every state; an executor reads the parts of a task it holds.
-> For "dispatch" and "return" the answer says how many addenda the text has.
+> dispatch_read_own_text reads the same parts of a task for its holder and its commissioner.
+
+**`dispatch_read_own_text`**
+> Reads one part of the texts of a task you hold or commissioned, as dispatch_read_text does:
+> "dispatch", "return", "thread", "addenda" or "input". Call as its holder while your hold stands,
+> or as the identity that sent its commission, naming the task by its address. One part per call;
+> the answer says how many addenda the texts read have.
+
+**`dispatch_read_free_fields`**
+> Reads the documents of free fields of one task or one instance, as they were given: of a task the
+> commission's and the return's in force, of an instance the start's and the return's. A document
+> the object carries stands under its name in fields; one it lacks is absent. One object per call.
+
+**`dispatch_read_trace`**
+> Reads the acts of one instance, a page at a time, in the order of their sequence: per act its
+> kind, its task, its time, the state it led to, the act it refers to, who acted and on whose
+> behalf, by what permission and path, and the control of its kind; a claim whose hold lapsed
+> carries lapsed_at. Texts and free fields come from their reads.
+>
+> While next_cursor is in the answer, pass it as after, with the same other arguments, for the next
+> page.
 
 **`dispatch_query`**
 > Lists the tasks of one bracket kind in a scope, each with its head: its state, attributes, tags
@@ -282,12 +304,25 @@ whatever part it takes in the task. The tag travels under `fields`, as `fields.t
 
 A writing call answers lean: `address`, `fields` with the state and its attributes (`hold_reason`,
 `outcome`, `not_before`) and, for the holder, `lease_expires_at`; `conflict_token`; `next`.
-`dispatch_claim` adds `receipt`. `dispatch_read` and `dispatch_query`
-answer the full head: in addition `title`, `apparatus`, `identity` (the technical address),
-`holder` (`self`, `other` or `nobody`), `lapse_count`, the pending question's options, both
-metadata, `curated_in`, `texts`, the texts that exist by type and suffix, never their content, and
-`tags`, the tokens of the tags the task carries, ascending, withdrawn ones included, an empty list
-where it carries none. `dispatch_tag_attach` and `dispatch_tag_detach` answer lean with `tags`
+`dispatch_claim` adds `receipt`. `dispatch_read` answers the full head of a task (D39): in addition
+`title`, `apparatus`, `activity`, `holder` (`self`, `other` or `nobody`), `lapse_count`, `parked`,
+`criteria` (the identifiers of the criteria), on a task on hold for a question `bundle`, the
+control of the open bundle (`human_required`, and per question `id`, `selection`, `free_text`,
+`required` and `options` with `id` and `label`), the delivery waiting for its judgement or accepted
+as `delivery` (`verdict`, `outcome`, per criterion `criterion` and `status`, and the values by
+field name), and `texts`, the texts that exist by type and suffix, never their content. Of an
+instance it answers in addition `trigger`, `references` by `kind` and `value`, `values` in force
+with `field`, `value`, `written_at` and, where an acceptance put it in force, `accepted_at`, once
+closed the `outcome` of its return, and `texts` (`input`, `return`). No answer carries a uuid, an
+actor or a mark of self-acceptance; free fields come from `dispatch_read_free_fields` alone, in the
+same form under `fields` (`commission` and `return` of a task, `start` and `return` of an
+instance). `dispatch_read_trace` answers `{ "objects": [...], "next_cursor": "..." }`, one act per
+entry with `sequence`, `kind`, `task`, `at`, `to_state`, `refers_to`, `actor`, `owner`,
+`permission`, `path` and the control of its kind, and takes `page_size`, `after`, `sort` and
+`direction` as `dispatch_query` does; both sorts read the acts in the order of their sequence.
+`dispatch_query` answers the full head of a task as `dispatch_read` does and, in addition, `tags`,
+the tokens of the tags the task carries, ascending, withdrawn ones included, an empty list where it
+carries none. `dispatch_tag_attach` and `dispatch_tag_detach` answer lean with `tags`
 besides. `dispatch_query` narrowed by `tag` lists the tasks that carry it; a token the scope does
 not declare lists none and is no refusal.
 `dispatch_query` answers `{ "objects": [...], "next_cursor": "..." }`, one page; `next_cursor` is
@@ -300,19 +335,21 @@ described in the declaration. `id` sorts by the address, number and sub numerica
 handed it out: the same scope, selector, filter, sort and direction. `dispatch_delete` answers the address
 and nothing else. No answer names the identity of an actor.
 
-Text comes only from `dispatch_read_text`, one part per call. No other call, no listing and no
-refusal carries a text of a task.
+Text comes only from `dispatch_read_text` and `dispatch_read_own_text`, one part per call. No other
+call, no listing and no refusal carries a text of a task.
 
 `next` lists the transitions open to the caller, each with one sentence. Right after a claim, its
-first entry for the holder is (concept section 3.5, word for word):
+first entry for the holder is (concept section 3.5, word for word, the name of the call the one the
+holder's permission admits: `dispatch_read_text` with the permission to read every text,
+`dispatch_read_own_text` else):
 
 ```
-{ "call": "dispatch_read_text",
+{ "call": "dispatch_read_own_text",
   "does": "Reads the commission: the task's text, the work this claim takes on. Call it next, before you start the work." }
 ```
 
-and for the commissioner of a delivered task, before `dispatch_accept`, it is `dispatch_read_text`
-as well. Where nothing is open to the caller, `waiting_for` says what the task waits for; a
+and for whoever may confirm a delivered task, before `dispatch_rework` and `dispatch_accept`, it
+is the read of the part "return", `dispatch_read_text` for the commissioner. Where nothing is open to the caller, `waiting_for` says what the task waits for; a
 deferred task waits for "the instant in fields.not_before, and then an executor to take it up".
 The step `dispatch_accept` is offered to whoever holds the permission to confirm tasks: "Accepts
 the answer the holder delivered, and closes the task."; the holder's step `dispatch_deliver` says
@@ -547,6 +584,10 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidCriterionUnknown` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names a criterion of the commission in force by the identifier the service gave it, c1, c2 and so on.` |
 | `invalidCriterionRepeated` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an earlier entry of its list names the same criterion; a delivery reports on each criterion once.` |
 | `invalidTextEmpty` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a text of at least one character.` |
+| `invalidObjectAddress` | `ADDRESS_MALFORMED` | `{path} is not valid for {call}: a task's address is written dispatch://<scope>/<selector>/<number>.<sub>, an instance's dispatch://<scope>/<selector>/<number>.` |
+| `invalidAddressOfATask` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the call takes the address of an instance, dispatch://<scope>/<selector>/<number>, and this one names a task.` |
+| `invalidAddressOfAnInstance` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the call takes the address of a task, dispatch://<scope>/<selector>/<number>.<sub>, and this one names an instance.` |
+| `invalidPartOfAnInstance` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names a part a task carries, and an instance carries the parts input and return alone.` |
 
 ## 6. The declaration
 

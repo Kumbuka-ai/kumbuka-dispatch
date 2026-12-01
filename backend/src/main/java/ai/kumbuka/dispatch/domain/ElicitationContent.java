@@ -26,8 +26,9 @@ import java.util.UUID;
  * the text of one answer, hung on the act {@code answer} and on its answer,
  * each as plain text. The texts of a bundle and of its answer stand here and
  * never in {@code content}; an answer without a text writes none, not even an
- * empty one (D37). Addenda are the kind of another act and are mapped by the
- * change that writes them.
+ * empty one (D37). An addendum is the kind of another act, which no call of
+ * this service writes yet; the column that names the text it supplements is
+ * mapped for the reads alone (T10), and no constructor here sets it.
  */
 @Entity
 @Immutable
@@ -57,6 +58,10 @@ public class ElicitationContent extends RuntimeRow {
     /** Absent but on the text of an answer. */
     @Column(name = "answer_id", updatable = false)
     private @Nullable Long answerId;
+
+    /** Absent but on an addendum: the text of the complex it supplements. */
+    @Column(name = "supplements_content_id", updatable = false)
+    private @Nullable Long supplementsContentId;
 
     @Column(name = "media_type", nullable = false, updatable = false)
     private String mediaType;

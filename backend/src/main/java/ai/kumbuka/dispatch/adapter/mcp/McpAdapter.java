@@ -15,6 +15,7 @@ import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.EmptyPayload;
 import ai.kumbuka.dispatch.adapter.payload.InitializePayload;
 import ai.kumbuka.dispatch.adapter.payload.Payloads;
+import ai.kumbuka.dispatch.adapter.payload.ReadCallForm;
 import ai.kumbuka.dispatch.adapter.payload.RpcErrorBodyPayload;
 import ai.kumbuka.dispatch.adapter.payload.RpcErrorDataPayload;
 import ai.kumbuka.dispatch.adapter.payload.RpcErrorPayload;
@@ -241,7 +242,47 @@ public class McpAdapter {
             case CLAIM, RENEW, RELEASE, DEFER -> hold(verb, arguments);
             case HOLD, RESUME, FAIL, REJECT, WITHDRAW, ASK, ANSWER -> interrupt(verb, arguments);
             case DELIVER, REWORK, ACCEPT -> deliver(verb, arguments);
+            case READ, READ_TEXT, READ_OWN_TEXT, READ_FREE_FIELDS, READ_TRACE ->
+                read(verb, arguments);
         };
+    }
+
+    /**
+     * Makes one of the five reads, as {@link #make} makes every call: the
+     * scope it names resolved for reading, which neither a lock nor a missing
+     * write right refuses.
+     */
+    private Object read(ProcessVerb verb, Map<String, Object> arguments) {
+        return switch (verb) {
+            case READ -> {
+                ReadCallForm.Read read = ReadCallForm.read(verb, Surface.MCP, arguments);
+                yield calls.read(reader(read.target().scope()), read, Surface.MCP);
+            }
+            case READ_TEXT -> {
+                ReadCallForm.ReadText read = ReadCallForm.readText(Surface.MCP, arguments);
+                yield calls.readText(reader(read.target().scope()), read);
+            }
+            case READ_OWN_TEXT -> {
+                ReadCallForm.ReadOwnText read = ReadCallForm.readOwnText(Surface.MCP, arguments);
+                yield calls.readOwnText(reader(read.address().instance().scope()), read);
+            }
+            case READ_FREE_FIELDS -> {
+                ReadCallForm.Read read = ReadCallForm.read(verb, Surface.MCP, arguments);
+                yield calls.readFreeFields(reader(read.target().scope()), read, Surface.MCP);
+            }
+            case READ_TRACE -> {
+                ReadCallForm.ReadTrace read = ReadCallForm.readTrace(Surface.MCP, arguments);
+                yield calls.readTrace(reader(read.address().scope()), read);
+            }
+            default -> throw new IllegalArgumentException(verb.call() + " reads no object");
+        };
+    }
+
+    /** The caller, once the scope a read names is resolved for it. */
+    private Actor reader(String scope) {
+        Actor actor = caller.current();
+        verbs.resolveScope(actor, scope);
+        return actor;
     }
 
     /** Makes one of the calls that deliver a task and judge it, as {@link #make} makes every call. */

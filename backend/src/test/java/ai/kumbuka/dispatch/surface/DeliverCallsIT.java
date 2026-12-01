@@ -111,9 +111,11 @@ class DeliverCallsIT {
         String selector = plant("deliver-next", false, false, false);
         String task = sent(selector, List.of());
         Map<String, Object> claimed = claimed(task);
-        assertThat(steps(claimed)).as("the holder's calls on an active task, deliver among them")
-            .containsExactly(PREFIX + "renew", PREFIX + "release", PREFIX + "defer",
-                PREFIX + "hold", PREFIX + "ask", PREFIX + DELIVER, PREFIX + "fail");
+        assertThat(steps(claimed)).as("the read of the commission first (T10), then the "
+                + "holder's calls on an active task, deliver among them")
+            .containsExactly(PREFIX + "read_own_text", PREFIX + "renew", PREFIX + "release",
+                PREFIX + "defer", PREFIX + "hold", PREFIX + "ask", PREFIX + DELIVER,
+                PREFIX + "fail");
 
         Map<String, Object> delivered = deliver(task, claimed, Map.of(TEXT, "t"));
         assertThat(steps(delivered)).as("the holder of a delivered task has no call on it")
@@ -122,8 +124,10 @@ class DeliverCallsIT {
         Response read = InstanceWire.mcp(PREFIX + "withdraw", Map.of(InstanceWire.ADDRESS, task,
             InstanceWire.TOKEN, "2001-01-01T00:00:00Z"));
         assertThat(steps(InstanceWire.data(InstanceWire.refusal(read))))
-            .as("the console is offered rework and accept on the delivered task, and withdraw")
-            .containsExactly(PREFIX + REWORK, PREFIX + ACCEPT, PREFIX + "withdraw");
+            .as("the console is offered the read of the answer (T10), rework and accept on the "
+                + "delivered task, and withdraw")
+            .containsExactly(PREFIX + "read_text", PREFIX + REWORK, PREFIX + ACCEPT,
+                PREFIX + "withdraw");
     }
 
     // -----------------------------------------------------------------------
@@ -132,15 +136,18 @@ class DeliverCallsIT {
 
     @Test
     @SuppressWarnings("unchecked")
-    void the_tool_list_and_the_declaration_name_twenty_four_calls_and_describe_deliver() {
+    void the_tool_list_and_the_declaration_name_the_calls_and_describe_deliver() {
         List<String> tools = InstanceWire.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools.name", String.class);
-        assertThat(tools).as("twenty-four tools, the three of T9 the last").hasSize(24)
-            .endsWith(PREFIX + DELIVER, PREFIX + REWORK, PREFIX + ACCEPT);
+        assertThat(tools).as("twenty-nine tools since T10, the three of T9 the last of the "
+                + "first twenty-four").hasSize(29)
+            .containsSubsequence(PREFIX + DELIVER, PREFIX + REWORK, PREFIX + ACCEPT);
+        assertThat(tools.subList(0, 24)).endsWith(PREFIX + DELIVER, PREFIX + REWORK,
+            PREFIX + ACCEPT);
         Response declaration = given().get("/api/declaration");
         List<Map<String, Object>> calls = declaration.jsonPath().getList("calls");
         assertThat(calls).extracting(call -> call.get("identity"))
-            .as("and the declaration the same twenty-four").containsExactlyElementsOf(tools);
+            .as("and the declaration the same calls").containsExactlyElementsOf(tools);
 
         Map<String, Object> deliver = calls.get(21);
         assertThat(deliver).containsEntry("rest_name", DELIVER)

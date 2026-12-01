@@ -9,6 +9,8 @@ package ai.kumbuka.dispatch.adapter.payload;
 
 import ai.kumbuka.dispatch.domain.DispatchException;
 import ai.kumbuka.dispatch.domain.InstanceView;
+import ai.kumbuka.dispatch.surface.Argument;
+import ai.kumbuka.dispatch.surface.ArgumentName;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
 import ai.kumbuka.dispatch.surface.Form;
 import ai.kumbuka.dispatch.surface.NextList;
@@ -19,6 +21,7 @@ import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.UnexpectedFailures;
 import ai.kumbuka.dispatch.surface.VerbName;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -42,8 +45,11 @@ import java.util.Optional;
  * that its receipt is not the youngest, or that a deferral runs, with the task
  * as it stands and never the receipt; a lease that would end past what the
  * store keeps names the duration. A repeat under a spent key is said as such
- * and names nothing of the key. Every other reason is a defect of ours under
- * this call.
+ * and names nothing of the key. A read of one's own text by a caller who
+ * neither holds the task nor commissioned it is refused as a read of the text
+ * an executor holds, for the same three reasons. A page size, a cursor and a
+ * sort a trace does not take are said by their declared names, never their
+ * values. Every other reason is a defect of ours under this call.
  */
 public final class CallRefusals {
 
@@ -129,8 +135,32 @@ public final class CallRefusals {
             case RETURN_BASIS_UNLABELLED -> contract(call,
                 RefusalCode.Message.RETURN_BASIS_UNLABELLED, refused);
             case REFERENCE_ABSENT -> contract(call, RefusalCode.Message.REFERENCE_ABSENT, refused);
+            case PAGE_SIZE_REJECTED -> Refusal.pageSizeRejected(call, refused.offenders());
+            case CURSOR_MALFORMED -> Refusal.cursorMalformed(call, call, refused.offenders());
+            case CURSOR_FOREIGN -> foreign(refused, call, surface);
+            case SORT_UNDECLARED -> Refusal.sortUndeclared(call, refused.offenders());
             default -> UnexpectedFailures.refuse(call, refused);
         };
+    }
+
+    /**
+     * A cursor of another listing: the arguments whose values differ from the
+     * listing that handed it out, each by its declared name. The scope, the
+     * selector and the instance a trace continues are all named by its
+     * address, so a difference in any of them names {@code address}.
+     */
+    private static Refusal foreign(DispatchException refused, VerbName call, Surface surface) {
+        return ProcessVerb.byName(surface, call.toString())
+            .flatMap(verb -> verb.argument("after").map(after -> {
+                Argument address = verb.declared("address");
+                List<ArgumentName> differs = refused.offenders().stream()
+                    .map(name -> verb.argument(name).orElse(address))
+                    .distinct()
+                    .map(ArgumentName::of)
+                    .toList();
+                return Refusal.cursorForeign(call, differs, ArgumentPath.of(after));
+            }))
+            .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
     }
 
     private static Optional<InstanceView> standing(DispatchException refused) {
@@ -139,12 +169,17 @@ public final class CallRefusals {
 
     /**
      * A holder's call, or a claim, by a caller who does not hold the task: the
-     * task as it stands, its state and the calls open, and why.
+     * task as it stands, its state and the calls open, and why. A read of the
+     * caller's own text is worded as a read of the text an executor holds.
      */
     private static Refusal unheld(DispatchException refused, VerbName call, Surface surface,
                                   Refusal.Unheld why) {
+        boolean reading = ProcessVerb.byName(surface, call.toString())
+            .filter(ProcessVerb.READ_OWN_TEXT::equals)
+            .isPresent();
         return refused.task()
-            .map(task -> Refusal.notTheHolder(call, NextList.situation(task, surface), why, false))
+            .map(task -> Refusal.notTheHolder(call, NextList.situation(task, surface), why,
+                reading))
             .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
     }
 
