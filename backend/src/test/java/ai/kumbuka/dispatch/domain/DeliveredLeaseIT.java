@@ -59,7 +59,7 @@ class DeliveredLeaseIT {
         clock.set(START);
         DeliveryFixture.Held held = held("delivered-lease", null);
         TaskView delivered = DeliveryFixture.deliver(deliveries, held, held.token(),
-            DeliveryFixture.textOnly("t"));
+            DeliveryFixture.minimal("t"));
 
         clock.set(START.plus(Duration.ofHours(3)));
         Instant leaseEnd = ((Timestamp) InstanceWire.rows("SELECT max(l.expires_at) AS e "
@@ -103,7 +103,7 @@ class DeliveredLeaseIT {
             assertThat(leaseAfterAct(held.task(), "claim"))
                 .as("RED STATE, observed: the claim's lease lasts as it named").isEqualTo(named);
             TaskView delivered = DeliveryFixture.deliver(deliveries, held, held.token(),
-                DeliveryFixture.textOnly("first"));
+                DeliveryFixture.minimal("first"));
             clock.set(at.plus(Duration.ofMinutes(1)));
 
             TaskView reworked = DeliveryFixture.rework(deliveries, held.task(),
@@ -118,7 +118,7 @@ class DeliveredLeaseIT {
                 new HoldingService.Renew(held.receipt(), reworked.conflictToken(), null),
                 executing(EXECUTOR));
             TaskView again = DeliveryFixture.deliver(deliveries, held, renewed.conflictToken(),
-                DeliveryFixture.textOnly("second"));
+                DeliveryFixture.minimal("second"));
             assertThat(again.state())
                 .as("the holder renews and delivers again with the receipt it holds")
                 .isEqualTo("delivered");

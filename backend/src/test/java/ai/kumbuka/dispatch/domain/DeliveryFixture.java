@@ -130,6 +130,12 @@ final class DeliveryFixture {
         return new DeliveryService.Returned(text, null, null, null, none(), Map.of(), null);
     }
 
+    /** A return of its text and the one value the result contract of review requires. */
+    static DeliveryService.Returned minimal(String text) {
+        return new DeliveryService.Returned(text, null, null, null, none(), values(AMOUNT, 1),
+            null);
+    }
+
     /**
      * A return with every part: the verdict, the label with its basis, a
      * report of the status given on every criterion of the commission with its

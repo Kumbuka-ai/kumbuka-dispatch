@@ -61,7 +61,7 @@ class TaskJudgementIT {
     void rework_refers_to_the_delivery_keeps_the_hold_and_writes_a_lease_and_its_remark() {
         DeliveryFixture.Held held = held("rework-rows");
         TaskView delivered = DeliveryFixture.deliver(deliveries, held, held.token(),
-            DeliveryFixture.textOnly("first"));
+            DeliveryFixture.minimal("first"));
 
         TaskView reworked = DeliveryFixture.rework(deliveries, held.task(),
             delivered.conflictToken());
@@ -94,7 +94,7 @@ class TaskJudgementIT {
     void accept_refers_to_the_delivery_closes_the_task_and_ends_its_hold() {
         DeliveryFixture.Held held = held("accept-rows");
         TaskView delivered = DeliveryFixture.deliver(deliveries, held, held.token(),
-            DeliveryFixture.textOnly("the answer"));
+            DeliveryFixture.minimal("the answer"));
 
         TaskView accepted = DeliveryFixture.accept(deliveries, held.task(),
             delivered.conflictToken());
@@ -166,22 +166,22 @@ class TaskJudgementIT {
 
         assertRefused(() -> deliveries.deliver(OTHER, held.task(), InstanceWire.SCOPE,
                 new DeliveryService.Deliver(held.receipt(), held.token(),
-                    DeliveryFixture.textOnly("t")), executing(OTHER)),
+                    DeliveryFixture.minimal("t")), executing(OTHER)),
             DispatchException.Reason.CLAIM_HELD);
         assertRefused(() -> deliveries.deliver(EXECUTOR, held.task(), InstanceWire.SCOPE,
                 new DeliveryService.Deliver("zz-a-receipt-of-nobody", held.token(),
-                    DeliveryFixture.textOnly("t")), executing(EXECUTOR)),
+                    DeliveryFixture.minimal("t")), executing(EXECUTOR)),
             DispatchException.Reason.RECEIPT_MISMATCH);
         assertRefused(() -> DeliveryFixture.deliver(deliveries, held, null,
-                DeliveryFixture.textOnly("t")),
+                DeliveryFixture.minimal("t")),
             DispatchException.Reason.CONFLICT_TOKEN_MISSING);
         assertRefused(() -> DeliveryFixture.deliver(deliveries, held, STALE,
-                DeliveryFixture.textOnly("t")),
+                DeliveryFixture.minimal("t")),
             DispatchException.Reason.CONFLICT_TOKEN_STALE);
         HoldingFixture.lapse(held.task());
         Map<String, Long> lapsed = DefinitionFixture.rowCounts();
         assertRefused(() -> DeliveryFixture.deliver(deliveries, held, held.token(),
-                DeliveryFixture.textOnly("t")),
+                DeliveryFixture.minimal("t")),
             DispatchException.Reason.LEASE_LAPSED);
 
         assertThat(lapsed).as("no refusal wrote anything").isEqualTo(before)
@@ -223,7 +223,7 @@ class TaskJudgementIT {
     void rework_and_accept_are_refused_without_their_token_and_under_a_stale_one() {
         DeliveryFixture.Held held = held("judge-token");
         TaskView delivered = DeliveryFixture.deliver(deliveries, held, held.token(),
-            DeliveryFixture.textOnly("t"));
+            DeliveryFixture.minimal("t"));
         Map<String, Long> before = DefinitionFixture.rowCounts();
 
         for (String token : new String[] {null, STALE, held.token()}) {
@@ -250,7 +250,7 @@ class TaskJudgementIT {
     void a_delivered_task_takes_no_call_of_its_holder_no_answer_and_no_claim() {
         DeliveryFixture.Held held = held("delivered-calls");
         TaskView delivered = DeliveryFixture.deliver(deliveries, held, held.token(),
-            DeliveryFixture.textOnly("t"));
+            DeliveryFixture.minimal("t"));
         String token = delivered.conflictToken();
         String receipt = held.receipt();
         TaskAddress task = held.task();
@@ -285,7 +285,7 @@ class TaskJudgementIT {
             new TransitionService.Fail(receipt, token, "zz-a-remark"), executing(EXECUTOR)),
             DispatchException.Reason.TRANSITION_NOT_PERMITTED);
         assertRefused(() -> DeliveryFixture.deliver(deliveries, held, token,
-            DeliveryFixture.textOnly("again")), DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+            DeliveryFixture.minimal("again")), DispatchException.Reason.TRANSITION_NOT_PERMITTED);
         assertThat(DefinitionFixture.rowCounts()).as("no refusal wrote anything")
             .isEqualTo(before);
 
