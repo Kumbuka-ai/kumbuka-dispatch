@@ -108,7 +108,7 @@ class ReadCallsIT {
     @BeforeEach
     void stage() {
         PlatformFixture.grantDirectoryAccess();
-        SurfaceFixture.stage();
+        ReadWire.stage();
         SurfaceFixture.asConsole(identity);
         selector = ReadWire.plant("read-calls");
         instance = String.valueOf(ReadWire.started(selector, Map.of("title", "an instance"))

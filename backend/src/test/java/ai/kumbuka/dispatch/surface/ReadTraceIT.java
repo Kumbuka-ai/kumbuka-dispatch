@@ -115,7 +115,7 @@ class ReadTraceIT {
     @BeforeEach
     void stage() {
         PlatformFixture.grantDirectoryAccess();
-        SurfaceFixture.stage();
+        ReadWire.stage();
     }
 
     // -----------------------------------------------------------------------

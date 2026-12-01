@@ -66,7 +66,7 @@ class ReadOwnTextIT {
     @BeforeEach
     void stage() {
         PlatformFixture.grantDirectoryAccess();
-        SurfaceFixture.stage();
+        ReadWire.stage();
         SurfaceFixture.asConsole(identity);
         selector = ReadWire.plant("read-own-text");
         instance = address(ReadWire.started(selector,

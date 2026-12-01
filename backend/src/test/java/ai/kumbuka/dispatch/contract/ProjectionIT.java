@@ -53,7 +53,7 @@ class ProjectionIT {
     @BeforeEach
     void stage() {
         PlatformFixture.grantDirectoryAccess();
-        SurfaceFixture.stage();
+        ReadWire.stage();
         SurfaceFixture.asConsole(identity);
         String selector = ReadWire.plant("projected");
         String instance = String.valueOf(ReadWire.started(selector, Map.of("title", "projected"))

@@ -8,6 +8,8 @@
 package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.DefinitionFixture;
+import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import org.jspecify.annotations.Nullable;
@@ -44,6 +46,32 @@ public final class ReadWire {
     private static final String PREFIX = "dispatch_";
 
     private ReadWire() {
+    }
+
+    /**
+     * Grants the directory read and registers the identities of {@link
+     * SurfaceFixture} as active members of the tenant: the reads tell the
+     * holder from another executor, so they need more than the one probing
+     * member of the substrate.
+     *
+     * <p>Not {@link SurfaceFixture#stage}: that also plants a withdrawn
+     * selector in a column the store of V1 to V6 does not have, and the reads
+     * plant their own selectors.
+     */
+    public static void stage() {
+        PlatformFixture.grantDirectoryAccess();
+        for (String subject : new String[] {SurfaceFixture.CONSOLE,
+            SurfaceFixture.OTHER_CONSOLE, SurfaceFixture.EXECUTOR,
+            SurfaceFixture.OTHER_EXECUTOR, SurfaceFixture.BOTH}) {
+            PlatformFixture.run(
+                "SELECT set_config('app.tenant_id', '"
+                    + SubstrateDatabaseResource.TENANT_ID + "', false)",
+                "INSERT INTO public.user_account (tenant_id, subject) SELECT '"
+                    + SubstrateDatabaseResource.TENANT_ID + "', '" + subject + "' "
+                    + "WHERE NOT EXISTS (SELECT 1 FROM public.user_account WHERE subject = '"
+                    + subject + "')",
+                "RESET app.tenant_id");
+        }
     }
 
     /**
