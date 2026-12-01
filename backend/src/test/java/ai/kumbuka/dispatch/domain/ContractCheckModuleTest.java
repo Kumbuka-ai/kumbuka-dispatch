@@ -35,7 +35,12 @@ import static org.mockito.Mockito.when;
  * an optional boolean {@code urgent}, an optional date {@code due} and an
  * optional text {@code summary}; a field {@code internal} in the schema that
  * the start contract does not name; and the outcome labels {@code approved}
- * of the version and {@code reviewed} of an activity.
+ * of the version, {@code reviewed} of the activity 9 and {@code foreign} of
+ * the activity 10. The result contract of the activity 9 names the required
+ * {@code amount} and the optional {@code priority}, that of the activity 10
+ * the field {@code internal}. A delivery is held to the activity of its task
+ * as a closing is to the version (REA-0010 D38), and a translation basis
+ * without a label is refused by both.
  */
 class ContractCheckModuleTest {
 
@@ -49,7 +54,9 @@ class ContractCheckModuleTest {
     private static final String APPROVED = "approved";
     private static final String BASIS = "basis";
     private static final String GREEN = "green";
+    private static final String REVIEWED = "reviewed";
     private static final String OUTCOME_PATH = "fields.outcome";
+    private static final String BASIS_PATH = "fields.translation_basis";
     private static final String AMOUNT_PATH = "fields.values.amount";
     private static final String PRIORITY_PATH = "fields.values.priority";
     private static final String URGENT_PATH = "fields.values.urgent";
@@ -176,6 +183,103 @@ class ContractCheckModuleTest {
             .isEqualTo(new ContractCheck.Return(null, 41L));
     }
 
+    @Test
+    void a_translation_basis_without_a_label_is_refused_on_a_closing() {
+        assertRefused(() -> ContractCheck.closing(version(false, false), null, null, MARKED),
+            DispatchException.Reason.RETURN_BASIS_UNLABELLED, List.of(BASIS_PATH));
+
+        assertThat(ContractCheck.closing(version(false, false), GREEN, null, null))
+            .as("RED STATE, observed: the same return without the basis is taken")
+            .isEqualTo(new ContractCheck.Return(GREEN, null));
+    }
+
+    // -----------------------------------------------------------------------
+    // The return of a delivery, against the activity of its task
+    // -----------------------------------------------------------------------
+
+    @Test
+    void a_verdict_and_a_label_the_activity_requires_are_refused_by_their_part_where_missing() {
+        assertRefused(() -> ContractCheck.delivery(version(false, false), activity(true, false),
+                null, null, null),
+            DispatchException.Reason.RETURN_PART_MISSING, List.of("fields.verdict"));
+        assertRefused(() -> ContractCheck.delivery(version(false, false), activity(false, true),
+                GREEN, null, null),
+            DispatchException.Reason.RETURN_PART_MISSING, List.of(OUTCOME_PATH));
+        assertRefused(() -> ContractCheck.delivery(version(true, true), activity(false, false),
+                null, REVIEWED, null),
+            DispatchException.Reason.RETURN_PART_MISSING, List.of(BASIS_PATH));
+
+        assertThat(ContractCheck.delivery(version(false, false), activity(true, true), GREEN,
+                REVIEWED, MARKED))
+            .as("RED STATE, observed: the same return with both is taken, the label of the "
+                + "activity by its row")
+            .isEqualTo(new ContractCheck.Return(GREEN, 42L));
+        assertThat(ContractCheck.delivery(version(true, true), activity(false, false), null,
+                null, null))
+            .as("and what the version requires binds a delivery in nothing")
+            .isEqualTo(new ContractCheck.Return(null, null));
+    }
+
+    @Test
+    void a_label_is_one_of_the_activitys_own_and_a_basis_stands_with_a_label_alone() {
+        assertRefused(() -> ContractCheck.delivery(version(false, false), activity(false, false),
+                null, APPROVED, BASIS),
+            DispatchException.Reason.RETURN_OUTCOME_UNDECLARED, List.of(OUTCOME_PATH));
+        assertRefused(() -> ContractCheck.delivery(version(false, false), activity(false, false),
+                null, "foreign", BASIS),
+            DispatchException.Reason.RETURN_OUTCOME_UNDECLARED, List.of(OUTCOME_PATH));
+        assertRefused(() -> ContractCheck.delivery(version(false, false), activity(false, false),
+                null, MARKED, BASIS),
+            DispatchException.Reason.RETURN_OUTCOME_UNDECLARED, List.of(OUTCOME_PATH));
+        assertRefused(() -> ContractCheck.delivery(version(false, false), activity(false, false),
+                null, null, MARKED),
+            DispatchException.Reason.RETURN_BASIS_UNLABELLED, List.of(BASIS_PATH));
+
+        assertThat(ContractCheck.delivery(version(false, false), activity(false, false), null,
+                REVIEWED, MARKED))
+            .as("RED STATE, observed: a label of the activity with its basis is taken")
+            .isEqualTo(new ContractCheck.Return(null, 42L));
+    }
+
+    @Test
+    void a_task_without_an_activity_is_held_to_an_empty_contract() {
+        assertThat(ContractCheck.delivery(version(true, true), null, null, null, null))
+            .as("nothing is required").isEqualTo(new ContractCheck.Return(null, null));
+        assertRefused(() -> ContractCheck.delivery(version(false, false), null, null, REVIEWED,
+                BASIS),
+            DispatchException.Reason.RETURN_OUTCOME_UNDECLARED, List.of(OUTCOME_PATH));
+        assertRefused(() -> ContractCheck.resultValues(version(false, false), null,
+                Map.of(AMOUNT, 1)),
+            DispatchException.Reason.CONTRACT_FIELD_UNDECLARED, List.of());
+        assertThat(ContractCheck.resultValues(version(false, false), null, Map.of()))
+            .as("RED STATE, observed: no value is taken").isEmpty();
+    }
+
+    @Test
+    void the_values_of_a_delivery_are_held_to_the_result_contract_of_its_activity() {
+        assertRefused(() -> ContractCheck.resultValues(version(false, false),
+                activity(false, false), Map.of(PRIORITY, "low")),
+            DispatchException.Reason.CONTRACT_FIELD_MISSING, List.of(AMOUNT_PATH));
+        assertRefused(() -> ContractCheck.resultValues(version(false, false),
+                activity(false, false), Map.of(AMOUNT, 1, URGENT, true)),
+            DispatchException.Reason.CONTRACT_FIELD_UNDECLARED,
+            List.of(AMOUNT_PATH, PRIORITY_PATH));
+        assertRefused(() -> ContractCheck.resultValues(version(false, false),
+                activity(false, false), Map.of(AMOUNT, MARKED)),
+            DispatchException.Reason.CONTRACT_FIELD_MISTYPED, List.of(AMOUNT_PATH));
+        assertRefused(() -> ContractCheck.resultValues(version(false, false),
+                activity(false, false), Map.of(AMOUNT, 1, PRIORITY, MARKED)),
+            DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED, List.of(PRIORITY_PATH));
+
+        assertThat(ContractCheck.resultValues(version(false, false), activity(false, false),
+                Map.of(AMOUNT, 3, PRIORITY, "high")))
+            .as("RED STATE, observed: the values of the contract in their types are taken, in "
+                + "the order of the contract")
+            .extracting(ContractCheck.Checked::value)
+            .containsExactly(new TypedValue(null, BigDecimal.valueOf(3), null, null, null),
+                new TypedValue(null, null, null, null, 32L));
+    }
+
     // -----------------------------------------------------------------------
 
     private static void assertRefused(Runnable call, DispatchException.Reason reason,
@@ -204,9 +308,10 @@ class ContractCheckModuleTest {
             field(3, URGENT, "boolean", null), field(4, "due", "date", null),
             field(5, SUMMARY, "text", null), field(6, "internal", "text", null));
         List<ContractField> contract = List.of(start(1, true), start(2, false), start(3, false),
-            start(4, false), start(5, false));
+            start(4, false), start(5, false), result(9L, 1, true), result(9L, 2, false),
+            result(10L, 6, true));
         List<OutcomeLabel> labels = List.of(label(41L, null, APPROVED),
-            label(42L, 9L, "reviewed"));
+            label(42L, 9L, REVIEWED), label(43L, 10L, "foreign"));
         return new DefinitionRepository.Declared(version, List.of(), labels, List.of(levels),
             List.of(value(31L, "low"), value(32L, "high")), fields, contract);
     }
@@ -227,6 +332,24 @@ class ContractCheckModuleTest {
         when(row.controlFieldId()).thenReturn(field);
         when(row.required()).thenReturn(required);
         return row;
+    }
+
+    /** A row of the result contract of the activity named. */
+    private static ContractField result(long activity, long field, boolean required) {
+        ContractField row = Mockito.mock(ContractField.class);
+        when(row.activityId()).thenReturn(Optional.of(activity));
+        when(row.controlFieldId()).thenReturn(field);
+        when(row.required()).thenReturn(required);
+        return row;
+    }
+
+    /** The activity 9 of the version, with what a delivery of its tasks requires. */
+    private static Activity activity(boolean verdictRequired, boolean outcomeRequired) {
+        Activity activity = Mockito.mock(Activity.class);
+        when(activity.id()).thenReturn(9L);
+        when(activity.verdictRequired()).thenReturn(verdictRequired);
+        when(activity.outcomeRequired()).thenReturn(outcomeRequired);
+        return activity;
     }
 
     private static EnumerationValue value(long id, String text) {

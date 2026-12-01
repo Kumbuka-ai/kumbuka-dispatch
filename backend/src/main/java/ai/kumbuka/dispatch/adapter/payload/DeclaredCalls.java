@@ -167,6 +167,24 @@ public class DeclaredCalls {
         return Payloads.task(verbs.answer(actor, call.address(), call.answer()), surface);
     }
 
+    /** {@code deliver}, under {@code dispatch.task.execute}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
+    public TaskPayload deliver(Actor actor, DeliveryCallForm.Deliver call, Surface surface) {
+        return Payloads.task(verbs.deliver(actor, call.address(), call.deliver()), surface);
+    }
+
+    /** {@code rework}, under {@code dispatch.task.confirm}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_CONFIRM)
+    public TaskPayload rework(Actor actor, DeliveryCallForm.Rework call, Surface surface) {
+        return Payloads.task(verbs.rework(actor, call.address(), call.rework()), surface);
+    }
+
+    /** {@code accept}, under {@code dispatch.task.confirm}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_CONFIRM)
+    public TaskPayload accept(Actor actor, DeliveryCallForm.Accept call, Surface surface) {
+        return Payloads.task(verbs.accept(actor, call.address(), call.accept()), surface);
+    }
+
     /** {@code withdraw} of a task, under {@code dispatch.task.withdraw}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_WITHDRAW)
     public TaskPayload withdraw(Actor actor, CallForm.Withdraw call, Surface surface) {

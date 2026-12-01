@@ -71,6 +71,15 @@ public interface ValueDescriptions {
     String verdictQuestion();
 
     @Message
+    String criterionMet();
+
+    @Message
+    String criterionNotMet();
+
+    @Message
+    String criterionNotApplicable();
+
+    @Message
     String referenceKindItem();
 
     @Message

@@ -518,6 +518,16 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
                 data.offenders(paths));
             case RETURN_OUTCOME_UNDECLARED -> of(rule, refusals.returnOutcomeUndeclared(call),
                 data.offenders(paths));
+            case RETURN_BASIS_UNLABELLED -> of(rule, refusals.returnBasisUnlabelled(call),
+                data.offenders(paths));
+            case DELIVERY_PART_MISSING -> of(rule, refusals.deliveryPartMissing(call),
+                data.offenders(paths));
+            case DELIVERY_OUTCOME_UNDECLARED -> of(rule, refusals.deliveryOutcomeUndeclared(call),
+                data.offenders(paths));
+            case RESULT_FIELD_MISSING -> of(rule, refusals.resultFieldMissing(call),
+                data.offenders(paths));
+            case RESULT_FIELD_UNDECLARED -> of(rule, refusals.resultFieldUndeclared(call),
+                data.accepts(paths));
             case REFERENCE_ABSENT -> of(rule, refusals.referenceAbsent(call),
                 data.offenders(paths));
             default -> throw new IllegalArgumentException(rule + " is no rule of a contract");
@@ -657,6 +667,23 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
         return of(Message.ARGUMENT_MISSING_REQUIRED,
             Texts.refusals().argumentMissingRequired(call, answers, question),
             Data.attempted(call).offenders(List.of(answers)));
+    }
+
+    /**
+     * A delivery leaves a criterion of the commission without an entry where
+     * the activity requires a report on every one. The criterion is named by
+     * its place in the commission, as the path its draft sent it under,
+     * counted from zero (DEC-0043 R19), never by its identifier; {@code
+     * data.offenders} carries the criteria alone.
+     *
+     * @param criteria  the path of the reports on the criteria
+     * @param criterion the path of the criterion in the commission
+     */
+    public static Refusal criterionUnreported(VerbName call, ArgumentPath criteria,
+                                              ArgumentPath criterion) {
+        return of(Message.CRITERION_UNREPORTED,
+            Texts.refusals().criterionUnreported(call, criteria, criterion),
+            Data.attempted(call).offenders(List.of(criteria)));
     }
 
     /** One of two arguments, or a change, did not arrive. */
@@ -867,6 +894,10 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             case QUESTION_UNASKED -> refusals.invalidQuestionUnasked(call, at);
             case ANSWER_REPEATED -> refusals.invalidAnswerRepeated(call, at);
             case ANSWER_OPTIONS -> refusals.invalidAnswerOptions(call, at);
+            case CRITERIA -> refusals.invalidCriteria(call, at);
+            case CRITERION_UNKNOWN -> refusals.invalidCriterionUnknown(call, at);
+            case CRITERION_REPEATED -> refusals.invalidCriterionRepeated(call, at);
+            case TEXT_EMPTY -> refusals.invalidTextEmpty(call, at);
         };
     }
 }

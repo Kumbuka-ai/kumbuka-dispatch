@@ -112,9 +112,10 @@ class AskDeclarationTest {
                 }
             }
         }
-        assertThat(withElements).as("answer joins with T8 (D35, D36)")
-            .containsExactly("dispatch_ask questions", "dispatch_answer answers");
-        assertThat(ProcessVerb.values()).hasSize(21);
+        assertThat(withElements).as("answer joins with T8 (D35, D36), deliver with T9 (D38)")
+            .containsExactly("dispatch_ask questions", "dispatch_answer answers",
+                "dispatch_deliver criteria");
+        assertThat(ProcessVerb.values()).hasSize(24);
     }
 
     @Test

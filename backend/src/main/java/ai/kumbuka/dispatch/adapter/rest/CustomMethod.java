@@ -91,7 +91,10 @@ public enum CustomMethod {
     WITHDRAW("withdraw", HttpMethod.POST, Depth.ITEM, true),
 
     ASK("ask", HttpMethod.POST, Depth.ITEM, true),
-    ANSWER("answer", HttpMethod.POST, Depth.ITEM, true);
+    ANSWER("answer", HttpMethod.POST, Depth.ITEM, true),
+    DELIVER("deliver", HttpMethod.POST, Depth.ITEM, true),
+    REWORK("rework", HttpMethod.POST, Depth.ITEM, true),
+    ACCEPT("accept", HttpMethod.POST, Depth.ITEM, true);
 
     /** Where a route acts. */
     public enum Depth {

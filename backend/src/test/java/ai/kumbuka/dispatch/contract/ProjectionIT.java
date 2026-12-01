@@ -36,10 +36,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>RED STATE, observed 2026-10-16 with a violation planted for the run: the
  * end of the lease handed to every reader turned the first case red.
+ *
+ * <p>Rebuilt in T10: the class holds members of the answer of {@code read},
+ * which T10 builds; T9 binds no read of a task, so it stays deactivated until
+ * that order.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-@Disabled("rebuilt in T9: fields a caller may not see are absent, never present and empty")
+@Disabled("rebuilt in T10: the members it holds are those of the answer of read, which T10 "
+    + "builds; fields a caller may not see are absent, never present and empty")
 class ProjectionIT {
 
     @Inject TestIdentityAssociation identity;

@@ -11,6 +11,7 @@ import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallRefusals;
 import ai.kumbuka.dispatch.adapter.payload.CapabilitiesPayload;
 import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
+import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.EmptyPayload;
 import ai.kumbuka.dispatch.adapter.payload.InitializePayload;
 import ai.kumbuka.dispatch.adapter.payload.Payloads;
@@ -239,6 +240,30 @@ public class McpAdapter {
             }
             case CLAIM, RENEW, RELEASE, DEFER -> hold(verb, arguments);
             case HOLD, RESUME, FAIL, REJECT, WITHDRAW, ASK, ANSWER -> interrupt(verb, arguments);
+            case DELIVER, REWORK, ACCEPT -> deliver(verb, arguments);
+        };
+    }
+
+    /** Makes one of the calls that deliver a task and judge it, as {@link #make} makes every call. */
+    private Object deliver(ProcessVerb verb, Map<String, Object> arguments) {
+        return switch (verb) {
+            case DELIVER -> {
+                DeliveryCallForm.Deliver deliver = DeliveryCallForm.deliver(Surface.MCP,
+                    arguments);
+                yield calls.deliver(writer(deliver.address().instance().scope()), deliver,
+                    Surface.MCP);
+            }
+            case REWORK -> {
+                DeliveryCallForm.Rework rework = DeliveryCallForm.rework(Surface.MCP, arguments);
+                yield calls.rework(writer(rework.address().instance().scope()), rework,
+                    Surface.MCP);
+            }
+            case ACCEPT -> {
+                DeliveryCallForm.Accept accept = DeliveryCallForm.accept(Surface.MCP, arguments);
+                yield calls.accept(writer(accept.address().instance().scope()), accept,
+                    Surface.MCP);
+            }
+            default -> throw new IllegalArgumentException(verb.call() + " delivers no task");
         };
     }
 

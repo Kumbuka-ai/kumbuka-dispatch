@@ -112,6 +112,33 @@ public interface ArgumentDescriptions {
     String deliverMetadata();
 
     @Message
+    String deliverVerdict();
+
+    @Message
+    String deliverOutcome();
+
+    @Message
+    String deliverTranslationBasis();
+
+    @Message
+    String deliverCriteria();
+
+    @Message
+    String deliverCriterion();
+
+    @Message
+    String deliverStatus();
+
+    @Message
+    String deliverEvidence();
+
+    @Message
+    String deliverValues();
+
+    @Message
+    String deliverFreeFields();
+
+    @Message
     String createParent();
 
     @Message

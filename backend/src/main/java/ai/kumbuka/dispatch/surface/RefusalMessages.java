@@ -419,4 +419,34 @@ public interface RefusalMessages {
 
     @Message
     String draftIncomplete(VerbName call, VerbName update);
+
+    @Message
+    String returnBasisUnlabelled(VerbName call);
+
+    @Message
+    String deliveryPartMissing(VerbName call);
+
+    @Message
+    String deliveryOutcomeUndeclared(VerbName call);
+
+    @Message
+    String resultFieldMissing(VerbName call);
+
+    @Message
+    String resultFieldUndeclared(VerbName call);
+
+    @Message
+    String criterionUnreported(VerbName call, ArgumentPath path, ArgumentPath criterion);
+
+    @Message
+    String invalidCriteria(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidCriterionUnknown(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidCriterionRepeated(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidTextEmpty(VerbName call, ArgumentPath path);
 }

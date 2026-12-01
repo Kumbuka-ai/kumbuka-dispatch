@@ -7,10 +7,13 @@
  */
 package ai.kumbuka.dispatch.repository;
 
+import ai.kumbuka.dispatch.domain.Act;
+import ai.kumbuka.dispatch.domain.CommissionCriterion;
 import ai.kumbuka.dispatch.domain.Draft;
 import ai.kumbuka.dispatch.domain.DraftCriterion;
 import ai.kumbuka.dispatch.domain.DraftFreeFields;
 import ai.kumbuka.dispatch.domain.DraftText;
+import ai.kumbuka.dispatch.domain.FieldValue;
 import ai.kumbuka.dispatch.domain.IdempotencyRecord;
 import ai.kumbuka.dispatch.domain.Instance;
 import ai.kumbuka.dispatch.domain.Task;
@@ -32,7 +35,9 @@ import java.util.UUID;
  * Every statement the calls on a task in draft issue against {@code task},
  * the draft workspace -- {@code draft}, {@code draft_criterion}, {@code
  * draft_free_fields} and {@code draft_text} -- and the ledger of idempotency
- * keys, {@code idempotency_key}.
+ * keys, {@code idempotency_key} -- and the reads a delivery and its judgement
+ * make: the criteria of the commission in force, the delivery that waits for
+ * its judgement, and the field values it wrote.
  *
  * <p>JPA lives in this package, refusals stay above it, and an absent row is
  * an empty {@link Optional}. Every statement goes through the ORM, so the
@@ -341,6 +346,70 @@ public class TaskRepository {
             }
             throw refused;
         }
+    }
+
+    /**
+     * The criteria of the commission in force on a task, the one its youngest
+     * act {@code send} wrote, in their order; empty where the task carries no
+     * commission or its commission no criterion.
+     */
+    @Transactional
+    public List<CommissionCriterion> commissionCriteria(UUID scopeId, long taskId) {
+        List<Long> commissions = em.createQuery("""
+                SELECT c.id FROM Commission c, Act a
+                WHERE c.scopeId = :scope AND a.scopeId = :scope AND a.id = c.actId
+                  AND a.taskId = :task
+                ORDER BY a.sequence DESC
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .setMaxResults(1)
+            .getResultList();
+        if (commissions.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT cc FROM CommissionCriterion cc
+                WHERE cc.scopeId = :scope AND cc.commissionId = :commission
+                ORDER BY cc.ordinal
+                """, CommissionCriterion.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("commission", commissions.get(0))
+            .getResultList();
+    }
+
+    /**
+     * The delivery of a task that waits for its judgement: the youngest act
+     * {@code deliver} of the task to which no act {@code rework} refers (data
+     * model A.5, I7); empty where the task has none.
+     */
+    @Transactional
+    public Optional<Act> pendingDelivery(UUID scopeId, long taskId) {
+        return em.createQuery("""
+                SELECT a FROM Act a
+                WHERE a.scopeId = :scope AND a.taskId = :task AND a.kind = 'deliver'
+                  AND NOT EXISTS (SELECT r FROM Act r WHERE r.scopeId = :scope
+                                  AND r.refersToActId = a.id AND r.kind = 'rework')
+                ORDER BY a.sequence DESC
+                """, Act.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .setMaxResults(1)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** The field values an act wrote, in the order they were written. */
+    @Transactional
+    public List<FieldValue> writtenBy(UUID scopeId, long actId) {
+        return em.createQuery("""
+                SELECT v FROM FieldValue v WHERE v.scopeId = :scope AND v.actId = :act
+                ORDER BY v.id
+                """, FieldValue.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("act", actId)
+            .getResultList();
     }
 
     /**

@@ -349,3 +349,45 @@ path its ask sent it under, and never by its identifier. Every other departure o
 raised under a message the table names: `argumentMissing`, `argumentUnknownUnderFields`,
 `invalidString`, `invalidOneOf`, `invalidListOfStrings` and `invalidObject`, each naming the path
 of the part, such as `fields.answers[1].options[0]`.
+
+## The amendment of 2026-12-01, third: delivery, rework and acceptance (REA-0010 S5, ninth order)
+
+From REA-0010 D9, D13, D18, D27, D35 and D38 as the tracker recorded them on 2026-12-01
+(platform-specs `4ec02ba`), the data model A.5 "Delivery and return" and "Holding" and A.11,
+TAR-0004 2.4, REQ-0034 as amended 2026-11-17, and C5.4 and C4.7 of the service contract:
+`deliver` joins under `dispatch.task.execute`, the holder's, with its receipt and the conflict
+token, and `rework` and `accept` under `dispatch.task.confirm`, with the conflict token and no
+receipt; each a custom method on a task. Twenty-four calls are declared. The three descriptions in
+section 3.1 change: `dispatch_deliver` names the parts of the return -- text, verdict, outcome label
+with its translation basis, the status of each criterion, field values and free fields -- in place
+of "its text and your metadata", and the conflict token; `dispatch_rework` and `dispatch_accept`
+name the permission to confirm in place of "Call as the commissioner", since the call checks the
+one permission it declares and nothing else about its caller (ADR-0053/C10); neither points to
+`dispatch_read_text` part "return", which a later order offers; `dispatch_accept` no longer says
+that acceptance is the act of an identity other than the one that delivered (D13), names no
+confirmation of a bracket root, and says that the hold ends and the values of the answer come
+into force for the instance (D18, D27). Section 1 states D13 in place of the stamp
+`self_accepted`, which section 4 no longer lists among the attributes of an answer; the steps of
+`next` for `dispatch_deliver` and `dispatch_accept` in section 4 change with the bundle. The
+members of a report on a criterion, `criterion`, `status` and `evidence`, are declared under
+`items` of the argument `criteria` (D35); `status` declares `met`, `not_met` and `not_applicable`,
+and `verdict` `green`, `red` and `question`, each value with its description. No code joins the
+catalogue and no code of the refusals is new. Ten messages join the table, each written with this
+surface and the service's proposal, where none of the messages the table names states the rule:
+under `ARGUMENT_INVALID` `returnBasisUnlabelled` for a translation basis without an outcome label,
+raised by `deliver`, `conclude` and `instance_withdraw` alike (D38), `deliveryOutcomeUndeclared`
+for a label outside the labels of the task's activity, `invalidCriteria` for reports that are no
+list, `invalidCriterionUnknown` for an identifier no criterion of the commission in force carries,
+`invalidCriterionRepeated` for a criterion reported twice and `invalidTextEmpty` for a text, a
+basis or an evidence without a character; under `ARGUMENT_MISSING` `deliveryPartMissing` for a
+verdict, a label or a basis the activity requires, `resultFieldMissing` for a field the result
+contract requires and `criterionUnreported` for a criterion of the commission without a report
+where the activity requires criteria, which names the criterion by its place in the commission, as
+the path its draft sent it under, and never by its identifier; and under `ARGUMENT_UNKNOWN`
+`resultFieldUndeclared` for a field the result contract does not name. `returnPartMissing`,
+`returnOutcomeUndeclared`, `contractFieldMissing` and `contractFieldUndeclared` name the version
+and the start contract, and stay the messages of `start`, `conclude` and `instance_withdraw`. Every
+other departure of a delivery is raised under a message the table names: `argumentMissing`,
+`argumentUnknownUnderFields`, `invalidString`, `invalidOneOf`, `invalidObject`,
+`contractFieldMistyped` and `contractValueUnenumerated`, each naming the path of the part, such as
+`fields.criteria[1].status` or `fields.values.amount`.

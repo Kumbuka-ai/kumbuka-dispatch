@@ -39,8 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Every expectation is written here from the order and from D25, D35 and
  * D36: the console's realm role holds {@code dispatch.task.decide} and the
- * executor's does not, whether or not it holds the task; the twenty-one calls
- * are the twenty of T2 to T7 and {@code answer}; an answer is {@code answered}
+ * executor's does not, whether or not it holds the task; {@code answer} is the
+ * twenty-first call, after the twenty of T2 to T7; an answer is {@code answered}
  * or {@code declined}, its entries at most eight, each with {@code question},
  * {@code options} and {@code text}; and no refusal and no log line carries a
  * value the caller sent: no identifier of a question or an option, no label,
@@ -170,8 +170,9 @@ class AnswerCallsIT {
     void the_declaration_names_twenty_one_calls_and_answer_with_its_values_members_and_bounds() {
         Response declaration = given().get("/api/declaration");
         List<Map<String, Object>> calls = declaration.jsonPath().getList("calls");
-        assertThat(calls).extracting(call -> call.get("identity")).as("answer joins the twenty")
-            .hasSize(21).last().isEqualTo(ANSWER);
+        assertThat(calls).extracting(call -> call.get("identity"))
+            .as("answer joins the twenty as the twenty-first; T9 adds three after it")
+            .hasSize(24).element(20).isEqualTo(ANSWER);
         Map<String, Object> answer = calls.get(20);
         assertThat(answer).containsEntry("rest_name", "answer")
             .containsEntry("effect_class", "ITEM_TRANSITION");

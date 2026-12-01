@@ -11,6 +11,7 @@ import ai.kumbuka.dispatch.adapter.payload.AddressPayload;
 import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
 import ai.kumbuka.dispatch.adapter.payload.DefinitionPayload;
+import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.InstancePayload;
 import ai.kumbuka.dispatch.adapter.payload.TaskPayload;
 import ai.kumbuka.dispatch.domain.Actor;
@@ -117,7 +118,8 @@ public class ProcessResource {
     private static final java.util.Set<ProcessVerb> ON_A_SENT_TASK = EnumSet.of(
         ProcessVerb.CLAIM, ProcessVerb.RENEW, ProcessVerb.RELEASE, ProcessVerb.DEFER,
         ProcessVerb.HOLD, ProcessVerb.RESUME, ProcessVerb.FAIL, ProcessVerb.REJECT,
-        ProcessVerb.WITHDRAW, ProcessVerb.ASK, ProcessVerb.ANSWER);
+        ProcessVerb.WITHDRAW, ProcessVerb.ASK, ProcessVerb.ANSWER, ProcessVerb.DELIVER,
+        ProcessVerb.REWORK, ProcessVerb.ACCEPT);
 
     /** A body read as the arguments of a call: a JSON object. */
     private static final TypeReference<Map<String, Object>> OBJECT = new TypeReference<>() {
@@ -271,8 +273,9 @@ public class ProcessResource {
      * {@code instance_withdraw}, {@code reference_attach} and {@code
      * reference_detach}, and on a task {@code send}, {@code claim}, {@code
      * renew}, {@code release}, {@code defer}, {@code hold}, {@code resume},
-     * {@code fail}, {@code reject}, {@code withdraw}, {@code ask} and {@code
-     * answer}. The object is the one
+     * {@code fail}, {@code reject}, {@code withdraw}, {@code ask}, {@code
+     * answer}, {@code deliver}, {@code rework} and {@code accept}. The object
+     * is the one
      * the path names; every call that takes the conflict token takes it from
      * {@code If-Match} (C10.3). A call on a task at the address of an instance,
      * {@code withdraw} among them, is refused for its address, as every call
@@ -361,6 +364,18 @@ public class ProcessResource {
             case DEFER -> {
                 CallForm.Defer defer = CallForm.defer(surface, arguments);
                 yield calls.defer(writer(defer.address()), defer, surface);
+            }
+            case DELIVER -> {
+                DeliveryCallForm.Deliver deliver = DeliveryCallForm.deliver(surface, arguments);
+                yield calls.deliver(writer(deliver.address()), deliver, surface);
+            }
+            case REWORK -> {
+                DeliveryCallForm.Rework rework = DeliveryCallForm.rework(surface, arguments);
+                yield calls.rework(writer(rework.address()), rework, surface);
+            }
+            case ACCEPT -> {
+                DeliveryCallForm.Accept accept = DeliveryCallForm.accept(surface, arguments);
+                yield calls.accept(writer(accept.address()), accept, surface);
             }
             default -> interrupting(verb, surface, arguments);
         };

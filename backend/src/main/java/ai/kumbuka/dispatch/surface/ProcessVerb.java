@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  * about its caller, the form its HTTP request takes, what it answers and the
  * arguments it takes.
  *
- * <p><strong>Twenty-one calls are declared.</strong> The service is rebuilt on the
+ * <p><strong>Twenty-four calls are declared.</strong> The service is rebuilt on the
  * store line, and a call is declared in the same change that binds it to the
  * new kernel, never before: a call declared without a binding would be offered
  * and could not be made. {@code read_definition} came first; the acts on an
@@ -38,7 +38,9 @@ import java.util.function.Supplier;
  * {@code resume}, {@code fail}, {@code reject} and {@code withdraw} (catalogue
  * "Transitions of a task"), {@code ask}, which puts a task on hold for a
  * bundle of questions, and {@code answer}, which answers that bundle and gives
- * the task back to its holder. {@code withdraw} is the task's; the instance is
+ * the task back to its holder; {@code deliver}, which hands the return of a
+ * task in, and {@code rework} and {@code accept}, which judge it. {@code
+ * withdraw} is the task's; the instance is
  * withdrawn by {@code instance_withdraw}, whose act in the trail is {@code
  * withdraw} (D32).
  *
@@ -144,9 +146,9 @@ public enum ProcessVerb {
                 () -> Texts.arguments().createActivity()),
             Argument.field("concerns", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createConcerns()),
-            Argument.fieldList("criteria", Argument.REFERENCE_PATTERN,
+            Argument.fieldList(Name.CRITERIA, Argument.REFERENCE_PATTERN,
                 () -> Texts.arguments().createCriteria()),
-            Argument.field("free_fields", Argument.OBJECT, Argument.UNSET,
+            Argument.field(Name.FREE_FIELDS, Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().createFreeFields()),
             Argument.field(Name.TEXT, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createText()),
@@ -172,9 +174,9 @@ public enum ProcessVerb {
                 () -> Texts.arguments().updateActivity()),
             Argument.field("concerns", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateConcerns()),
-            Argument.fieldList("criteria", Argument.REFERENCE_PATTERN,
+            Argument.fieldList(Name.CRITERIA, Argument.REFERENCE_PATTERN,
                 () -> Texts.arguments().updateCriteria()),
-            Argument.field("free_fields", Argument.OBJECT, Argument.UNSET,
+            Argument.field(Name.FREE_FIELDS, Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().updateFreeFields()),
             Argument.field(Name.TEXT, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateText()))),
@@ -326,7 +328,57 @@ public enum ProcessVerb {
                         () -> Texts.arguments().answerOptions()),
                     Argument.member(Name.TEXT, Argument.STRING, false,
                         () -> Texts.arguments().answerText())),
-                () -> Texts.arguments().answerAnswers(Bound.ANSWERS_MAX))));
+                () -> Texts.arguments().answerAnswers(Bound.ANSWERS_MAX)))),
+
+    /**
+     * Delivers the holder's active task with its return, under its receipt and
+     * the conflict token: the text, the verdict, the outcome label with its
+     * translation basis, the status of each criterion of the commission, the
+     * values of control fields and free fields, checked against the result
+     * contract of the task's activity (REA-0010 D38). The members of a report
+     * on a criterion are declared as the elements of {@code criteria} (D35).
+     */
+    DELIVER("deliver", DispatchPermission.TASK_EXECUTE, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().deliver(),
+        asHolder(
+            Argument.field(Name.TEXT, Argument.STRING, () -> Texts.arguments().deliverText()),
+            verdict(() -> Texts.arguments().deliverVerdict()),
+            Argument.field(Name.OUTCOME, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().deliverOutcome()),
+            Argument.field(Name.TRANSLATION_BASIS, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().deliverTranslationBasis()),
+            Argument.optionalFieldObjects(Name.CRITERIA, List.of(
+                    Argument.member("criterion", Argument.STRING, true,
+                        () -> Texts.arguments().deliverCriterion()),
+                    Argument.memberOneOf("status", true, List.of(
+                            Argument.value("met", () -> Texts.values().criterionMet()),
+                            Argument.value("not_met", () -> Texts.values().criterionNotMet()),
+                            Argument.value("not_applicable",
+                                () -> Texts.values().criterionNotApplicable())),
+                        () -> Texts.arguments().deliverStatus()),
+                    Argument.member("evidence", Argument.STRING, false,
+                        () -> Texts.arguments().deliverEvidence())),
+                () -> Texts.arguments().deliverCriteria()),
+            Argument.field("values", Argument.OBJECT, Argument.UNSET,
+                () -> Texts.arguments().deliverValues()),
+            Argument.field(Name.FREE_FIELDS, Argument.OBJECT, Argument.UNSET,
+                () -> Texts.arguments().deliverFreeFields()))),
+
+    /**
+     * Sends the delivered answer back to its holder with a remark, under the
+     * conflict token and without a receipt; the holder continues with a fresh
+     * lease of thirty minutes (REA-0010 D38).
+     */
+    REWORK("rework", DispatchPermission.TASK_CONFIRM, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().rework(), onASentTask(remark(true))),
+
+    /**
+     * Accepts the delivered answer and closes the task as accepted, under the
+     * conflict token; the values of the delivery come into force for the
+     * instance (REA-0010 D18, D38).
+     */
+    ACCEPT("accept", DispatchPermission.TASK_CONFIRM, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().accept(), onASentTask());
 
     /** The prefix every call carries on the assistant surface. */
     public static final String PREFIX = "dispatch_";
@@ -343,6 +395,10 @@ public enum ProcessVerb {
         static final String RECEIPT = "receipt";
         static final String DURATION = "duration";
         static final String REMARK = "remark";
+        static final String OUTCOME = "outcome";
+        static final String TRANSLATION_BASIS = "translation_basis";
+        static final String CRITERIA = "criteria";
+        static final String FREE_FIELDS = "free_fields";
 
         /** The duration of a hold where a call names none (REA-0010, parameters of the wave). */
         static final String DEFAULT_DURATION = "PT30M";
@@ -377,15 +433,20 @@ public enum ProcessVerb {
             Argument.top("confirmation", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().instanceConfirmation()),
             Argument.field(Name.TEXT, Argument.STRING, () -> Texts.arguments().returnText()),
-            Argument.oneOf("verdict", Argument.Placement.FIELDS, Argument.UNSET, List.of(
-                    Argument.value("green", () -> Texts.values().verdictGreen()),
-                    Argument.value("red", () -> Texts.values().verdictRed()),
-                    Argument.value("question", () -> Texts.values().verdictQuestion())),
-                () -> Texts.arguments().returnVerdict()),
-            Argument.field("outcome", Argument.STRING, Argument.UNSET,
+            verdict(() -> Texts.arguments().returnVerdict()),
+            Argument.field(Name.OUTCOME, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().returnOutcome()),
-            Argument.field("translation_basis", Argument.STRING, Argument.UNSET,
+            Argument.field(Name.TRANSLATION_BASIS, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().returnTranslationBasis()));
+    }
+
+    /** The verdict of a return, of a closing or of a delivery: optional, one of three values. */
+    private static Argument verdict(Supplier<String> description) {
+        return Argument.oneOf("verdict", Argument.Placement.FIELDS, Argument.UNSET, List.of(
+                Argument.value("green", () -> Texts.values().verdictGreen()),
+                Argument.value("red", () -> Texts.values().verdictRed()),
+                Argument.value("question", () -> Texts.values().verdictQuestion())),
+            description);
     }
 
     /** The arguments of {@code delete} and {@code send}: the task's address and its token. */
@@ -547,7 +608,9 @@ public enum ProcessVerb {
      * the youngest one, and every holder's call but {@code release} besides
      * without a conflict token or with a stale one, as {@code reject} and
      * {@code withdraw} are. An answer is refused as those two are, and
-     * besides for an option or a text its question does not offer.
+     * besides for an option or a text its question does not offer; a {@code
+     * deliver} as a holder's call, and a {@code rework} and an {@code accept}
+     * as {@code withdraw} is.
      */
     public Set<RefusalCode> refusals() {
         Set<RefusalCode> refusals = EnumSet.of(
@@ -576,7 +639,7 @@ public enum ProcessVerb {
                 RefusalCode.CONFLICT_TOKEN_STALE, RefusalCode.CHILDREN_UNFINISHED);
             case CREATE -> EnumSet.of(RefusalCode.TRANSITION_REFUSED,
                 RefusalCode.IDEMPOTENCY_KEY_REUSED);
-            case UPDATE, DELETE, SEND, REJECT, WITHDRAW -> EnumSet.of(
+            case UPDATE, DELETE, SEND, REJECT, WITHDRAW, REWORK, ACCEPT -> EnumSet.of(
                 RefusalCode.TRANSITION_REFUSED, RefusalCode.CONFLICT_TOKEN_MISSING,
                 RefusalCode.CONFLICT_TOKEN_STALE);
             case ANSWER -> EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
@@ -585,8 +648,8 @@ public enum ProcessVerb {
                 RefusalCode.DEFERRAL_PENDING, RefusalCode.IDEMPOTENCY_KEY_REUSED);
             case RELEASE -> EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT,
                 RefusalCode.RECEIPT_WRONG);
-            case RENEW, DEFER, HOLD, RESUME, FAIL, ASK -> EnumSet.of(RefusalCode.CLAIM_HELD,
-                RefusalCode.CLAIM_ABSENT, RefusalCode.RECEIPT_WRONG,
+            case RENEW, DEFER, HOLD, RESUME, FAIL, ASK, DELIVER -> EnumSet.of(
+                RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT, RefusalCode.RECEIPT_WRONG,
                 RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT_TOKEN_STALE);
         };
     }

@@ -12,7 +12,6 @@ import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Timestamp;
@@ -26,7 +25,6 @@ import static ai.kumbuka.dispatch.domain.HoldingFixture.OTHER;
 import static ai.kumbuka.dispatch.domain.HoldingFixture.executing;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * The holding of a task against a running database under the service role
@@ -38,9 +36,10 @@ import static org.junit.jupiter.api.Assertions.fail;
  * into the past by the administrator, as the clock would let it run out.
  *
  * <p>The answer that hands a task back to its holder restarts thirty minutes
- * whatever the claim named (T8). The cases of this class that a later order
- * binds stay deactivated with that order: acceptance and rework (T9). The way
- * out of a parked hold by the withdraw of the task is T6's.
+ * whatever the claim named (T8). Acceptance and rework are T9's: the identity
+ * that delivered accepts as any other does, and nothing marks it (D13); a
+ * rework sends the delivery back, and the acceptance refers to the second
+ * delivery. The way out of a parked hold by the withdraw of the task is T6's.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -50,6 +49,7 @@ class TaskHoldingIT {
     @Inject TransitionService transitions;
     @Inject TaskService tasks;
     @Inject InstanceService instances;
+    @Inject DeliveryService deliveries;
 
     // -----------------------------------------------------------------------
     // claim
@@ -80,7 +80,7 @@ class TaskHoldingIT {
         assertThat(claimed.standing().receipt()).as("the answer carries the receipt").isNotBlank();
         assertThat(claimed.open()).as("the holder's calls are open to the holder")
             .containsExactly(TaskCall.RENEW, TaskCall.RELEASE, TaskCall.DEFER, TaskCall.HOLD,
-                TaskCall.ASK, TaskCall.FAIL);
+                TaskCall.ASK, TaskCall.DELIVER, TaskCall.FAIL);
     }
 
     @Test
@@ -428,23 +428,80 @@ class TaskHoldingIT {
     }
 
     @Test
-    @Disabled("rebuilt in T9: the identity that delivered accepts, holding both capacities, and "
-        + "the row is marked")
-    void the_identity_that_delivered_accepts_holding_both_capacities_and_the_row_is_marked() {
-        fail("rebuilt in T9");
+    void the_identity_that_delivered_accepts_holding_both_capacities_and_nothing_marks_it() {
+        Actor both = new Actor("both-one", DispatchPermission.TASK_EXECUTE,
+            DispatchPermission.TASK_CONFIRM);
+        TaskAddress task = HoldingFixture.sent(instances, tasks, "accept-self");
+        TaskView claimed = HoldingFixture.claim(holdings, both, task);
+        TaskView delivered = deliveries.deliver(both, task, InstanceWire.SCOPE,
+            new DeliveryCall.Deliver(claimed.standing().receipt(), claimed.conflictToken(),
+                DeliveryFixture.textOnly("mine")), executing(both));
+
+        TaskView accepted = deliveries.accept(both, task, InstanceWire.SCOPE,
+            new DeliveryCall.Accept(delivered.conflictToken()),
+            HoldingFixture.provenance(both, DispatchPermission.TASK_CONFIRM));
+
+        assertThat(accepted.resolution()).as("admitted as any acceptance (D13)")
+            .isEqualTo("accepted");
+        assertThat(actors(task)).as("the acts name their actor, the same identity, and nothing "
+                + "else marks the acceptance")
+            .containsExactly(Map.of("kind", "deliver", "actor_subject", "both-one"),
+                Map.of("kind", "accept", "actor_subject", "both-one"));
+        assertThat(HoldingFixture.holdingRows(task)).extracting(row -> row.get("ended_by_act_id"))
+            .as("its acceptance ends its own hold as any other does")
+            .containsExactly(HoldingFixture.actOf(task, "accept"));
     }
 
     @Test
-    @Disabled("rebuilt in T9: an acceptance by another commissioner leaves the row unmarked")
-    void an_acceptance_by_another_commissioner_leaves_the_row_unmarked() {
-        fail("rebuilt in T9");
+    void an_acceptance_by_another_identity_is_admitted_alike_and_nothing_marks_it() {
+        TaskAddress task = HoldingFixture.sent(instances, tasks, "accept-other");
+        TaskView claimed = HoldingFixture.claim(holdings, EXECUTOR, task);
+        TaskView delivered = deliveries.deliver(EXECUTOR, task, InstanceWire.SCOPE,
+            new DeliveryCall.Deliver(claimed.standing().receipt(), claimed.conflictToken(),
+                DeliveryFixture.textOnly("an answer")), executing(EXECUTOR));
+
+        TaskView accepted = DeliveryFixture.accept(deliveries, task, delivered.conflictToken());
+
+        assertThat(accepted.resolution()).isEqualTo("accepted");
+        assertThat(actors(task)).as("the acts name their actors, the two identities")
+            .containsExactly(Map.of("kind", "deliver", "actor_subject", "executor-one"),
+                Map.of("kind", "accept", "actor_subject", "confirmer-one"));
     }
 
     @Test
-    @Disabled("rebuilt in T9: rework sends the answer back and the second delivery is the valid "
-        + "one")
     void rework_sends_the_answer_back_and_the_second_delivery_is_the_valid_one() {
-        fail("rebuilt in T9");
+        TaskAddress task = HoldingFixture.sent(instances, tasks, "rework-second");
+        TaskView claimed = HoldingFixture.claim(holdings, EXECUTOR, task);
+        String receipt = claimed.standing().receipt();
+        TaskView first = deliveries.deliver(EXECUTOR, task, InstanceWire.SCOPE,
+            new DeliveryCall.Deliver(receipt, claimed.conflictToken(),
+                DeliveryFixture.textOnly("first")), executing(EXECUTOR));
+        TaskView reworked = DeliveryFixture.rework(deliveries, task, first.conflictToken());
+        TaskView second = deliveries.deliver(EXECUTOR, task, InstanceWire.SCOPE,
+            new DeliveryCall.Deliver(receipt, reworked.conflictToken(),
+                DeliveryFixture.textOnly("second")), executing(EXECUTOR));
+
+        DeliveryFixture.accept(deliveries, task, second.conflictToken());
+
+        List<Map<String, Object>> acts = InstanceWire.rows("SELECT id, kind, refers_to_act_id "
+            + "FROM dispatch.act WHERE task_id = ? AND kind IN ('deliver', 'rework', 'accept') "
+            + "ORDER BY sequence", HoldingFixture.taskId(task));
+        assertThat(acts).extracting(row -> row.get("kind"))
+            .containsExactly("deliver", "rework", "deliver", "accept");
+        assertThat(acts.get(1).get("refers_to_act_id")).as("rework refers to the first delivery")
+            .isEqualTo(acts.get(0).get("id"));
+        assertThat(acts.get(3).get("refers_to_act_id"))
+            .as("accept refers to the second delivery, the valid one")
+            .isEqualTo(acts.get(2).get("id"));
+        assertThat(InstanceWire.rows("SELECT body FROM dispatch.content WHERE act_id = ? "
+                + "AND kind = 'return'", acts.get(3).get("refers_to_act_id")))
+            .containsExactly(Map.of("body", "second"));
+    }
+
+    /** The acts deliver and accept of the task, each with its actor, as the store holds them. */
+    private static List<Map<String, Object>> actors(TaskAddress task) {
+        return InstanceWire.rows("SELECT kind, actor_subject FROM dispatch.act WHERE task_id = ? "
+            + "AND kind IN ('deliver', 'accept') ORDER BY sequence", HoldingFixture.taskId(task));
     }
 
     // -----------------------------------------------------------------------

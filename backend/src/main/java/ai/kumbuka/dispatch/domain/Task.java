@@ -39,8 +39,10 @@ import java.util.UUID;
  * release} makes it {@code open}, and {@code defer} {@code open} with the
  * instant before which it is not taken up. {@code hold} puts it {@code
  * on_hold} with its reason and {@code resume} makes it {@code active} again;
- * {@code fail}, {@code reject} and {@code withdraw} close it with their
- * resolution, emptying what withdrawing empties. A lapse is never written here: a
+ * {@code deliver} makes it {@code delivered} and {@code rework} {@code active}
+ * again; {@code accept}, {@code fail}, {@code reject} and {@code withdraw}
+ * close it with their resolution, emptying what withdrawing empties. A lapse
+ * is never written here: a
  * task whose lease lapsed stays stored {@code active} until an act writes
  * another state ({@link EffectiveState}).
  */
@@ -75,6 +77,9 @@ public class Task extends RuntimeRow {
 
     /** The resolution of a task withdrawn, as the store writes it. */
     static final String WITHDRAWN = "withdrawn";
+
+    /** The resolution of a task whose delivery was accepted, as the store writes it. */
+    static final String ACCEPTED = "accepted";
 
     @Column(name = "instance_id", nullable = false, updatable = false)
     private Long instanceId;
@@ -168,6 +173,14 @@ public class Task extends RuntimeRow {
         return Optional.ofNullable(title);
     }
 
+    /**
+     * The activity its commission names; empty until it is sent, and on a
+     * task the copy of the stock placed without one.
+     */
+    public Optional<Long> activityId() {
+        return Optional.ofNullable(activityId);
+    }
+
     /** The role its commission addresses; empty until it is sent, or where it names none. */
     public Optional<String> addressedRole() {
         return Optional.ofNullable(addressedRole);
@@ -219,6 +232,16 @@ public class Task extends RuntimeRow {
     void resume() {
         this.state = ACTIVE;
         this.holdReason = null;
+    }
+
+    /** Delivers the task: its holder keeps it, and no lease runs while it is delivered. */
+    void deliver() {
+        this.state = DELIVERED;
+    }
+
+    /** Sends the delivered task back to its holder: it is active again. */
+    void rework() {
+        this.state = ACTIVE;
     }
 
     /**

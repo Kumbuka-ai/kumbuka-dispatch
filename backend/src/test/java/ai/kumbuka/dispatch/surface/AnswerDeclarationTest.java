@@ -24,9 +24,9 @@ import static org.assertj.core.groups.Tuple.tuple;
  * What {@code dispatch_answer} declares, held against a list written here from
  * the order (D35, D36), never read from the declaration: one permission, the
  * address and the token on top, {@code outcome} with its two values and {@code
- * answers} with the members of an entry under {@code fields}; that the service
- * declares exactly twenty-one calls; and that the twenty before it keep their
- * names, permissions and arguments as T2 to T7 declared them.
+ * answers} with the members of an entry under {@code fields}; that it is the
+ * twenty-first call the service declares; and that the twenty before it keep
+ * their names, permissions and arguments as T2 to T7 declared them.
  *
  * <p>The texts live in the message bundles of the running service, so the
  * descriptions -- which name the bounds without a member of their own -- are
@@ -92,9 +92,10 @@ class AnswerDeclarationTest {
     }
 
     @Test
-    void the_service_declares_twenty_one_calls_and_the_twenty_before_answer_as_they_were() {
-        assertThat(ProcessVerb.names(Surface.MCP)).as("twenty-one calls, answer the last")
-            .hasSize(21).last().isEqualTo("dispatch_answer");
+    void answer_is_the_twenty_first_call_and_the_twenty_before_it_are_as_they_were() {
+        assertThat(ProcessVerb.names(Surface.MCP).get(20))
+            .as("answer the twenty-first call; how many follow it is DeliverDeclarationTest's")
+            .isEqualTo("dispatch_answer");
         Map<String, Tuple> declared = new LinkedHashMap<>();
         for (ProcessVerb verb : Arrays.copyOf(ProcessVerb.values(), 20)) {
             declared.put(verb.verb(), tuple(verb.permissions(),

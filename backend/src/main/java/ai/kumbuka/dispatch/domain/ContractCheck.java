@@ -24,8 +24,19 @@ import java.util.Optional;
 /**
  * The checks of what a call hands in against the version of its instance:
  * the field values of a start against the start contract and the schema
- * (DEC-0056/C7), and the return of a closing against what the version
- * requires of it.
+ * (DEC-0056/C7), the return of a closing against what the version requires
+ * of it, and the return of a delivery with its field values against the
+ * result contract of the activity of the task's commission (DEC-0056 C7, C21;
+ * TAR-0004 2.4; REA-0010 D9, D38).
+ *
+ * <p>One check of the values and one of the return serve all three: the
+ * values are typed against the fields of the contract they are given for,
+ * the start contract or a result contract, and the return is checked for its
+ * verdict, its outcome label and its translation basis against the
+ * requirements and the labels of the version for an instance, of the
+ * activity for a task. A task whose commission names no activity, as the
+ * copy of the stock may place one, is checked against an empty result
+ * contract: nothing is required, and no field and no label is declared.
  *
  * <p>Each check refuses with a typed refusal that names its rule by its
  * reason and the field by its path, and never the value (DEC-0056/C21). A
@@ -36,7 +47,7 @@ import java.util.Optional;
  */
 final class ContractCheck {
 
-    /** Where the field values of a start travel, as the declaration names it. */
+    /** Where the field values of a start and of a delivery travel, as the declaration names it. */
     static final String VALUES = "fields.values.";
 
     static final String VERDICT = "fields.verdict";
@@ -46,12 +57,20 @@ final class ContractCheck {
     private ContractCheck() {
     }
 
-    /** A field value of a start, checked: the field it is written for, and its typed value. */
+    /** A field value, checked: the field it is written for, and its typed value. */
     record Checked(ControlField field, TypedValue value) {
     }
 
-    /** The return of a closing, checked: its verdict and the label it names, each where given. */
+    /** A return, checked: its verdict and the label it names, each where given. */
     record Return(@Nullable String verdict, @Nullable Long outcomeLabelId) {
+    }
+
+    /**
+     * What a return is checked against: whether a verdict and an outcome label
+     * are required, and the labels it may name.
+     */
+    private record Asked(boolean verdictRequired, boolean outcomeRequired,
+                         List<OutcomeLabel> labels) {
     }
 
     /**
@@ -67,13 +86,36 @@ final class ContractCheck {
      */
     static List<Checked> startValues(DefinitionRepository.Declared declared,
                                      Map<String, Object> given) {
+        return values(declared, declared.contracts().stream()
+            .filter(row -> row.activityId().isEmpty())
+            .toList(), given);
+    }
+
+    /**
+     * The field values of a delivery, each checked against the result
+     * contract of the activity and the schema of the version, in the order of
+     * the contract, as the values of a start are against the start contract.
+     *
+     * @param activity the activity of the task's commission; absent where it
+     *                 names none, which checks against an empty contract
+     * @throws DispatchException as {@link #startValues} does
+     */
+    static List<Checked> resultValues(DefinitionRepository.Declared declared,
+                                      @Nullable Activity activity, Map<String, Object> given) {
+        List<ContractField> rows = activity == null ? List.of() : declared.contracts().stream()
+            .filter(row -> row.activityId().filter(activity.id()::equals).isPresent())
+            .toList();
+        return values(declared, rows, given);
+    }
+
+    /** The values given, checked against the rows of one contract, in the order of its rows. */
+    private static List<Checked> values(DefinitionRepository.Declared declared,
+                                        List<ContractField> rows, Map<String, Object> given) {
         Map<Long, ControlField> fields = new LinkedHashMap<>();
         declared.fields().forEach(field -> fields.put(field.id(), field));
         Map<String, ContractField> contract = new LinkedHashMap<>();
-        for (ContractField row : declared.contracts()) {
-            if (row.activityId().isEmpty()) {
-                contract.put(fieldOf(fields, row).name(), row);
-            }
+        for (ContractField row : rows) {
+            contract.put(fieldOf(fields, row).name(), row);
         }
 
         Map<String, Object> present = new LinkedHashMap<>();
@@ -84,7 +126,7 @@ final class ContractCheck {
         });
         if (!contract.keySet().containsAll(present.keySet())) {
             throw new DispatchException(DispatchException.Reason.CONTRACT_FIELD_UNDECLARED,
-                "a start carries a field its start contract does not name.",
+                "a call carries a field its contract does not name.",
                 contract.keySet().stream().map(name -> VALUES + name).toList());
         }
 
@@ -95,7 +137,7 @@ final class ContractCheck {
             if (value == null) {
                 if (named.getValue().required()) {
                     throw refused(DispatchException.Reason.CONTRACT_FIELD_MISSING, field,
-                        "the start contract requires this field.");
+                        "the contract requires this field.");
                 }
                 continue;
             }
@@ -177,31 +219,67 @@ final class ContractCheck {
     /**
      * The return of a closing, checked against the version of its instance: a
      * verdict where the version requires one, an outcome label where it
-     * requires one, a label only of the version's labels, and a label only
-     * with its translation basis.
+     * requires one, a label only of the version's labels, a label only with
+     * its translation basis, and a basis only with a label.
      *
-     * @throws DispatchException {@code RETURN_PART_MISSING} naming the part, or
-     *         {@code RETURN_OUTCOME_UNDECLARED}
+     * @throws DispatchException {@code RETURN_PART_MISSING} naming the part,
+     *         {@code RETURN_BASIS_UNLABELLED} or {@code RETURN_OUTCOME_UNDECLARED}
      */
     static Return closing(DefinitionRepository.Declared declared, @Nullable String verdict,
                           @Nullable String outcome, @Nullable String translationBasis) {
         DefinitionVersion version = declared.version();
-        if (verdict == null && version.verdictRequired()) {
-            throw missing(VERDICT, "the version requires a verdict.");
+        return returned(new Asked(version.verdictRequired(), version.outcomeRequired(),
+                declared.labels().stream().filter(l -> l.activityId().isEmpty()).toList()),
+            verdict, outcome, translationBasis);
+    }
+
+    /**
+     * The return of a delivery, checked against the activity of the task's
+     * commission as the return of a closing is against its version: the
+     * verdict and the label it requires, a label only of the activity's own
+     * labels -- a label of the version or of another activity is as foreign
+     * as one never declared (I4, D21) -- and the basis with the label and only
+     * with it.
+     *
+     * @param activity the activity of the task's commission; absent where it
+     *                 names none, which requires nothing and declares no label
+     * @throws DispatchException as {@link #closing} does
+     */
+    static Return delivery(DefinitionRepository.Declared declared, @Nullable Activity activity,
+                           @Nullable String verdict, @Nullable String outcome,
+                           @Nullable String translationBasis) {
+        Asked asked = activity == null ? new Asked(false, false, List.of())
+            : new Asked(activity.verdictRequired(), activity.outcomeRequired(),
+                declared.labels().stream()
+                    .filter(l -> l.activityId().filter(activity.id()::equals).isPresent())
+                    .toList());
+        return returned(asked, verdict, outcome, translationBasis);
+    }
+
+    /** A return against what it is asked for, in the order of its parts. */
+    private static Return returned(Asked asked, @Nullable String verdict,
+                                   @Nullable String outcome, @Nullable String translationBasis) {
+        if (verdict == null && asked.verdictRequired()) {
+            throw missing(VERDICT, "a verdict is required.");
         }
         if (outcome == null) {
-            if (version.outcomeRequired()) {
-                throw missing(OUTCOME, "the version requires an outcome label.");
+            if (asked.outcomeRequired()) {
+                throw missing(OUTCOME, "an outcome label is required.");
+            }
+            if (translationBasis != null) {
+                throw new DispatchException(DispatchException.Reason.RETURN_BASIS_UNLABELLED,
+                    "a translation basis stands with an outcome label.",
+                    List.of(TRANSLATION_BASIS));
             }
             return new Return(verdict, null);
         }
-        Long label = declared.labels().stream()
-            .filter(l -> l.activityId().isEmpty() && l.label().equals(outcome))
+        Long label = asked.labels().stream()
+            .filter(l -> l.label().equals(outcome))
             .findFirst()
             .map(OutcomeLabel::id)
             .orElseThrow(() -> new DispatchException(
                 DispatchException.Reason.RETURN_OUTCOME_UNDECLARED,
-                "an outcome label is one of the version's labels.", List.of(OUTCOME)));
+                "an outcome label is one of the declared labels.", List.of(OUTCOME)));
         if (translationBasis == null) {
             throw missing(TRANSLATION_BASIS, "an outcome label needs its translation basis.");
         }

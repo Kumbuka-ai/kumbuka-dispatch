@@ -207,7 +207,7 @@ public enum RefusalCode {
             case CONTRACT_FIELD_MISSING, RETURN_PART_MISSING -> ARGUMENT_MISSING;
             case CONTRACT_FIELD_UNDECLARED -> ARGUMENT_UNKNOWN;
             case CONTRACT_FIELD_MISTYPED, CONTRACT_VALUE_UNENUMERATED, RETURN_OUTCOME_UNDECLARED,
-                 REFERENCE_ABSENT -> ARGUMENT_INVALID;
+                 RETURN_BASIS_UNLABELLED, REFERENCE_ABSENT -> ARGUMENT_INVALID;
             case INSTANCE_CLOSED, DRAFT_INCOMPLETE -> TRANSITION_REFUSED;
             case ACTIVITY_MISSING -> ARGUMENT_MISSING;
             case ACTIVITY_UNDECLARED, CONCERNS_UNRELATED -> ARGUMENT_INVALID;
@@ -419,7 +419,17 @@ public enum RefusalCode {
         ACTIVITY_MISSING(RefusalCode.ARGUMENT_MISSING, "activityMissing"),
         ACTIVITY_UNDECLARED(RefusalCode.ARGUMENT_INVALID, "activityUndeclared"),
         CONCERNS_UNRELATED(RefusalCode.ARGUMENT_INVALID, "concernsUnrelated"),
-        DRAFT_INCOMPLETE(RefusalCode.TRANSITION_REFUSED, "draftIncomplete");
+        DRAFT_INCOMPLETE(RefusalCode.TRANSITION_REFUSED, "draftIncomplete"),
+        RETURN_BASIS_UNLABELLED(RefusalCode.ARGUMENT_INVALID, "returnBasisUnlabelled"),
+        DELIVERY_PART_MISSING(RefusalCode.ARGUMENT_MISSING, "deliveryPartMissing"),
+        DELIVERY_OUTCOME_UNDECLARED(RefusalCode.ARGUMENT_INVALID, "deliveryOutcomeUndeclared"),
+        RESULT_FIELD_MISSING(RefusalCode.ARGUMENT_MISSING, "resultFieldMissing"),
+        RESULT_FIELD_UNDECLARED(RefusalCode.ARGUMENT_UNKNOWN, "resultFieldUndeclared"),
+        CRITERION_UNREPORTED(RefusalCode.ARGUMENT_MISSING, "criterionUnreported"),
+        INVALID_CRITERIA(RefusalCode.ARGUMENT_INVALID, "invalidCriteria"),
+        INVALID_CRITERION_UNKNOWN(RefusalCode.ARGUMENT_INVALID, "invalidCriterionUnknown"),
+        INVALID_CRITERION_REPEATED(RefusalCode.ARGUMENT_INVALID, "invalidCriterionRepeated"),
+        INVALID_TEXT_EMPTY(RefusalCode.ARGUMENT_INVALID, "invalidTextEmpty");
 
         private final RefusalCode code;
         private final String key;

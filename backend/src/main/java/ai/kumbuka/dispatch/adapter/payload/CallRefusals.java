@@ -33,7 +33,9 @@ import java.util.Optional;
  * so are a locked scope and one the caller may only read. A refusal of an act
  * on an instance carries what the domain hands with it: the instance as it
  * stands, the paths of the fields or parts concerned, or the unfinished tasks
- * with the confirmation handed out now. A refusal of a call on a task carries
+ * with the confirmation handed out now; a refusal of the return of a {@code
+ * deliver} is worded against the result contract of the task's activity. A
+ * refusal of a call on a task carries
  * the task as it stands, or the paths of the fields of its draft concerned;
  * one of a claim or of a holder's call says why the caller does not hold the
  * task -- another holds it, nobody does, or the caller's lease lapsed -- or
@@ -108,18 +110,24 @@ public final class CallRefusals {
                     confirmation,
                     refused.reason() == DispatchException.Reason.CONFIRMATION_STALE))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
-            case CONTRACT_FIELD_MISSING -> contract(call, RefusalCode.Message.CONTRACT_FIELD_MISSING,
-                refused);
-            case CONTRACT_FIELD_UNDECLARED -> contract(call,
-                RefusalCode.Message.CONTRACT_FIELD_UNDECLARED, refused);
+            case CONTRACT_FIELD_MISSING -> contract(call, delivers(call, surface)
+                ? RefusalCode.Message.RESULT_FIELD_MISSING
+                : RefusalCode.Message.CONTRACT_FIELD_MISSING, refused);
+            case CONTRACT_FIELD_UNDECLARED -> contract(call, delivers(call, surface)
+                ? RefusalCode.Message.RESULT_FIELD_UNDECLARED
+                : RefusalCode.Message.CONTRACT_FIELD_UNDECLARED, refused);
             case CONTRACT_FIELD_MISTYPED -> contract(call,
                 RefusalCode.Message.CONTRACT_FIELD_MISTYPED, refused);
             case CONTRACT_VALUE_UNENUMERATED -> contract(call,
                 RefusalCode.Message.CONTRACT_VALUE_UNENUMERATED, refused);
-            case RETURN_PART_MISSING -> contract(call, RefusalCode.Message.RETURN_PART_MISSING,
-                refused);
-            case RETURN_OUTCOME_UNDECLARED -> contract(call,
-                RefusalCode.Message.RETURN_OUTCOME_UNDECLARED, refused);
+            case RETURN_PART_MISSING -> contract(call, delivers(call, surface)
+                ? RefusalCode.Message.DELIVERY_PART_MISSING
+                : RefusalCode.Message.RETURN_PART_MISSING, refused);
+            case RETURN_OUTCOME_UNDECLARED -> contract(call, delivers(call, surface)
+                ? RefusalCode.Message.DELIVERY_OUTCOME_UNDECLARED
+                : RefusalCode.Message.RETURN_OUTCOME_UNDECLARED, refused);
+            case RETURN_BASIS_UNLABELLED -> contract(call,
+                RefusalCode.Message.RETURN_BASIS_UNLABELLED, refused);
             case REFERENCE_ABSENT -> contract(call, RefusalCode.Message.REFERENCE_ABSENT, refused);
             default -> UnexpectedFailures.refuse(call, refused);
         };
@@ -143,6 +151,17 @@ public final class CallRefusals {
     private static Refusal contract(VerbName call, RefusalCode.Message rule,
                                     DispatchException refused) {
         return Refusal.ofContract(call, rule, refused.offenders());
+    }
+
+    /**
+     * Whether the refused call is {@code deliver}, whose return is held to the
+     * result contract of the task's activity, not to the start contract or
+     * the version, and is worded so.
+     */
+    private static boolean delivers(VerbName call, Surface surface) {
+        return ProcessVerb.byName(surface, call.toString())
+            .filter(ProcessVerb.DELIVER::equals)
+            .isPresent();
     }
 
     /** Where the instance stands, for the caller: its state and the calls open to it. */
