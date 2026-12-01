@@ -55,6 +55,9 @@ import java.util.UUID;
 @TenantBound
 public class InstanceService {
 
+    /** What holds of every instance the store keeps: the version it is bound to. */
+    private static final String BOUND = "an instance is bound to a version";
+
     private final InstanceRepository instances;
     private final DefinitionRepository definitions;
     private final ActRepository actRows;
@@ -200,7 +203,7 @@ public class InstanceService {
         Instance instance = running(actor, address, scopeId);
         DefinitionRepository.Declared declared = definitions.bound(scopeId,
                 instance.definitionVersionId())
-            .orElseThrow(() -> new IllegalStateException("an instance is bound to a version"));
+            .orElseThrow(() -> new IllegalStateException(BOUND));
         int version = declared.version().version();
         requireToken(actor, address, instance, version, closing.conflictToken());
         ContractCheck.Return checked = ContractCheck.closing(declared, closing.verdict(),
@@ -337,13 +340,13 @@ public class InstanceService {
     /** What the version an instance is bound to declares: the contracts a delivery is held to. */
     DefinitionRepository.Declared declared(UUID scopeId, Instance instance) {
         return definitions.bound(scopeId, instance.definitionVersionId())
-            .orElseThrow(() -> new IllegalStateException("an instance is bound to a version"));
+            .orElseThrow(() -> new IllegalStateException(BOUND));
     }
 
     private int versionOf(UUID scopeId, Instance instance) {
         return definitions.version(scopeId, instance.definitionVersionId())
             .map(DefinitionVersion::version)
-            .orElseThrow(() -> new IllegalStateException("an instance is bound to a version"));
+            .orElseThrow(() -> new IllegalStateException(BOUND));
     }
 
     /** The instance as it stands now, with its conflict token and the calls open to the actor. */

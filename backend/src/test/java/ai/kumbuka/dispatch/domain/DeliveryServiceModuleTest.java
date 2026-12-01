@@ -118,11 +118,11 @@ class DeliveryServiceModuleTest {
             .thenReturn(deliver);
         List<Boolean> requiredSeen = new ArrayList<>();
 
-        TaskView answered = service.deliver(ADA, ADDRESS, SCOPE, new DeliveryService.Deliver(
-            RECEIPT, TOKEN.toString(), new DeliveryService.Returned("the return", "green", null,
+        TaskView answered = service.deliver(ADA, ADDRESS, SCOPE, new DeliveryCall.Deliver(
+            RECEIPT, TOKEN.toString(), new DeliveryCall.Returned("the return", "green", null,
                 null, (commission, required) -> {
                     requiredSeen.add(required);
-                    return List.of(new DeliveryService.Reported(commission.get(0), "met",
+                    return List.of(new DeliveryCall.Reported(commission.get(0), "met",
                         "shown"));
                 }, Map.of("amount", 3), Map.of("k", "v"))), EXECUTING);
 
@@ -143,7 +143,7 @@ class DeliveryServiceModuleTest {
 
     @Test
     void deliver_is_refused_by_the_state_the_holder_and_the_token_before_its_return_is_checked() {
-        DeliveryService.Returned unchecked = new DeliveryService.Returned("t", null, null, null,
+        DeliveryCall.Returned unchecked = new DeliveryCall.Returned("t", null, null, null,
             (commission, required) -> {
                 throw new AssertionError("the reports were checked first");
             }, Map.of(), null);
@@ -184,7 +184,7 @@ class DeliveryServiceModuleTest {
             .thenReturn(rework);
 
         TaskView answered = service.rework(CORA, ADDRESS, SCOPE,
-            new DeliveryService.Rework(TOKEN.toString(), "change it"), CONFIRMING);
+            new DeliveryCall.Rework(TOKEN.toString(), "change it"), CONFIRMING);
 
         ArgumentCaptor<Object> written = ArgumentCaptor.forClass(Object.class);
         verify(tasks, Mockito.times(2)).insert(written.capture());
@@ -212,7 +212,7 @@ class DeliveryServiceModuleTest {
             .thenReturn(accept);
 
         TaskView answered = service.accept(CORA, ADDRESS, SCOPE,
-            new DeliveryService.Accept(TOKEN.toString()), CONFIRMING);
+            new DeliveryCall.Accept(TOKEN.toString()), CONFIRMING);
 
         verify(instances).project(SCOPE, 77L, value, accept);
         assertThat(holding.open()).as("the acceptance ends the hold").isFalse();
@@ -226,14 +226,14 @@ class DeliveryServiceModuleTest {
         holdBy("ada");
         task.claim();
         assertRefused(() -> service.rework(CORA, ADDRESS, SCOPE,
-                new DeliveryService.Rework(TOKEN.toString(), "r"), CONFIRMING),
+                new DeliveryCall.Rework(TOKEN.toString(), "r"), CONFIRMING),
             DispatchException.Reason.TRANSITION_NOT_PERMITTED);
         assertRefused(() -> service.accept(CORA, ADDRESS, SCOPE,
-                new DeliveryService.Accept(TOKEN.toString()), CONFIRMING),
+                new DeliveryCall.Accept(TOKEN.toString()), CONFIRMING),
             DispatchException.Reason.TRANSITION_NOT_PERMITTED);
         task.deliver();
         assertRefused(() -> service.accept(CORA, ADDRESS, SCOPE,
-                new DeliveryService.Accept(null), CONFIRMING),
+                new DeliveryCall.Accept(null), CONFIRMING),
             DispatchException.Reason.CONFLICT_TOKEN_MISSING);
 
         verify(tasks, never()).pendingDelivery(any(), anyLong());
@@ -242,9 +242,9 @@ class DeliveryServiceModuleTest {
 
     // -----------------------------------------------------------------------
 
-    private TaskView deliver(Actor actor, String token, DeliveryService.Returned returned) {
+    private TaskView deliver(Actor actor, String token, DeliveryCall.Returned returned) {
         return service.deliver(actor, ADDRESS, SCOPE,
-            new DeliveryService.Deliver(RECEIPT, token, returned), EXECUTING);
+            new DeliveryCall.Deliver(RECEIPT, token, returned), EXECUTING);
     }
 
     /** The version of the instance: the activity 9 and a result contract of one number. */

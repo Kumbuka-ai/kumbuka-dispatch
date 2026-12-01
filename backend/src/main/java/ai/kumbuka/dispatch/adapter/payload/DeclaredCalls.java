@@ -169,19 +169,19 @@ public class DeclaredCalls {
 
     /** {@code deliver}, under {@code dispatch.task.execute}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public TaskPayload deliver(Actor actor, CallForm.Deliver call, Surface surface) {
+    public TaskPayload deliver(Actor actor, DeliveryCallForm.Deliver call, Surface surface) {
         return Payloads.task(verbs.deliver(actor, call.address(), call.deliver()), surface);
     }
 
     /** {@code rework}, under {@code dispatch.task.confirm}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_CONFIRM)
-    public TaskPayload rework(Actor actor, CallForm.Rework call, Surface surface) {
+    public TaskPayload rework(Actor actor, DeliveryCallForm.Rework call, Surface surface) {
         return Payloads.task(verbs.rework(actor, call.address(), call.rework()), surface);
     }
 
     /** {@code accept}, under {@code dispatch.task.confirm}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_CONFIRM)
-    public TaskPayload accept(Actor actor, CallForm.Accept call, Surface surface) {
+    public TaskPayload accept(Actor actor, DeliveryCallForm.Accept call, Surface surface) {
         return Payloads.task(verbs.accept(actor, call.address(), call.accept()), surface);
     }
 

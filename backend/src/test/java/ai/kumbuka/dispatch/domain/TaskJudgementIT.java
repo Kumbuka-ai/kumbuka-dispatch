@@ -165,11 +165,11 @@ class TaskJudgementIT {
         Map<String, Long> before = DefinitionFixture.rowCounts();
 
         assertRefused(() -> deliveries.deliver(OTHER, held.task(), InstanceWire.SCOPE,
-                new DeliveryService.Deliver(held.receipt(), held.token(),
+                new DeliveryCall.Deliver(held.receipt(), held.token(),
                     DeliveryFixture.minimal("t")), executing(OTHER)),
             DispatchException.Reason.CLAIM_HELD);
         assertRefused(() -> deliveries.deliver(EXECUTOR, held.task(), InstanceWire.SCOPE,
-                new DeliveryService.Deliver("zz-a-receipt-of-nobody", held.token(),
+                new DeliveryCall.Deliver("zz-a-receipt-of-nobody", held.token(),
                     DeliveryFixture.minimal("t")), executing(EXECUTOR)),
             DispatchException.Reason.RECEIPT_MISMATCH);
         assertRefused(() -> DeliveryFixture.deliver(deliveries, held, null,
@@ -316,8 +316,8 @@ class TaskJudgementIT {
      * check of its reports the kernel must never reach.
      */
     private TaskView deliverUnchecked(TaskAddress task, String receipt) {
-        return deliveries.deliver(EXECUTOR, task, InstanceWire.SCOPE, new DeliveryService.Deliver(
-            receipt, HoldingFixture.token(holdings, task), new DeliveryService.Returned(
+        return deliveries.deliver(EXECUTOR, task, InstanceWire.SCOPE, new DeliveryCall.Deliver(
+            receipt, HoldingFixture.token(holdings, task), new DeliveryCall.Returned(
                 "t", null, "zz-never-declared", null, (commission, required) -> {
                     throw new AssertionError("the reports were checked before the state");
                 }, values("zz-undeclared", 1), null)), executing(EXECUTOR));

@@ -11,6 +11,7 @@ import ai.kumbuka.dispatch.adapter.payload.AddressPayload;
 import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
 import ai.kumbuka.dispatch.adapter.payload.DefinitionPayload;
+import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.InstancePayload;
 import ai.kumbuka.dispatch.adapter.payload.TaskPayload;
 import ai.kumbuka.dispatch.domain.Actor;
@@ -365,15 +366,15 @@ public class ProcessResource {
                 yield calls.defer(writer(defer.address()), defer, surface);
             }
             case DELIVER -> {
-                CallForm.Deliver deliver = CallForm.deliver(surface, arguments);
+                DeliveryCallForm.Deliver deliver = DeliveryCallForm.deliver(surface, arguments);
                 yield calls.deliver(writer(deliver.address()), deliver, surface);
             }
             case REWORK -> {
-                CallForm.Rework rework = CallForm.rework(surface, arguments);
+                DeliveryCallForm.Rework rework = DeliveryCallForm.rework(surface, arguments);
                 yield calls.rework(writer(rework.address()), rework, surface);
             }
             case ACCEPT -> {
-                CallForm.Accept accept = CallForm.accept(surface, arguments);
+                DeliveryCallForm.Accept accept = DeliveryCallForm.accept(surface, arguments);
                 yield calls.accept(writer(accept.address()), accept, surface);
             }
             default -> interrupting(verb, surface, arguments);

@@ -9,6 +9,7 @@ package ai.kumbuka.dispatch.tenancy;
 
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DefinitionFixture;
+import ai.kumbuka.dispatch.domain.DeliveryCall;
 import ai.kumbuka.dispatch.domain.DeliveryService;
 import ai.kumbuka.dispatch.domain.DispatchPermission;
 import ai.kumbuka.dispatch.domain.HoldingService;
@@ -203,19 +204,19 @@ class DeliveryTenancyIT {
             String receipt = claimed.standing().receipt();
             TaskView delivered = deliver(claimed, receipt, claimed.conflictToken());
             TaskView reworked = deliveries.rework(CONFIRMER, claimed.address(), scope,
-                new DeliveryService.Rework(delivered.conflictToken(), "again"), CONFIRMING);
+                new DeliveryCall.Rework(delivered.conflictToken(), "again"), CONFIRMING);
             TaskView again = deliver(claimed, receipt, reworked.conflictToken());
             deliveries.accept(CONFIRMER, claimed.address(), scope,
-                new DeliveryService.Accept(again.conflictToken()), CONFIRMING);
+                new DeliveryCall.Accept(again.conflictToken()), CONFIRMING);
         }
     }
 
     /** A delivery with a report and its evidence on every criterion, a value and free fields. */
     private TaskView deliver(TaskView task, String receipt, String token) {
-        return deliveries.deliver(EXECUTOR, task.address(), scope, new DeliveryService.Deliver(
-            receipt, token, new DeliveryService.Returned("the return", null, null, null,
+        return deliveries.deliver(EXECUTOR, task.address(), scope, new DeliveryCall.Deliver(
+            receipt, token, new DeliveryCall.Returned("the return", null, null, null,
                 (commission, required) -> commission.stream()
-                    .map(criterion -> new DeliveryService.Reported(criterion, "met", "shown"))
+                    .map(criterion -> new DeliveryCall.Reported(criterion, "met", "shown"))
                     .toList(),
                 Map.of("amount", 3), Map.of("k", "v"))), EXECUTING);
     }

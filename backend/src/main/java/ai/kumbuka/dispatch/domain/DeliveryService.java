@@ -8,7 +8,6 @@
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.repository.ActRepository;
-import ai.kumbuka.dispatch.repository.DefinitionRepository;
 import ai.kumbuka.dispatch.repository.HoldingRepository;
 import ai.kumbuka.dispatch.repository.InstanceRepository;
 import ai.kumbuka.dispatch.repository.TaskRepository;
@@ -20,10 +19,6 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -36,6 +31,8 @@ import java.util.UUID;
  * commission; {@code rework} sends the delivery back to the same holder with a
  * remark and a fresh lease; and {@code accept} closes the task as accepted,
  * ends its hold and puts the values of the delivery in force for its instance.
+ * What the three hand in is {@link DeliveryCall}'s; the check of a return and
+ * the rows of a delivery and of its acceptance are {@link DeliveryRows}'.
  *
  * <p><strong>Every call decides under the lock of the task's row</strong>,
  * taken after the lock of its instance's row and refreshed under it (C11.1),
@@ -74,9 +71,9 @@ public class DeliveryService {
 
     private final TaskRepository tasks;
     private final ActService acts;
-    private final InstanceService instances;
     private final Clock clock;
     private final TaskStanding standing;
+    private final DeliveryRows rows;
 
     @Inject
     DeliveryService(TaskRepository tasks, InstanceRepository instanceRows,
@@ -84,101 +81,9 @@ public class DeliveryService {
                     InstanceService instances, Clock clock) {
         this.tasks = tasks;
         this.acts = acts;
-        this.instances = instances;
         this.clock = clock;
         this.standing = new TaskStanding(tasks, instanceRows, holdings, actRows);
-    }
-
-    /**
-     * What a delivery hands in.
-     *
-     * @param receipt       the receipt the holder presents
-     * @param conflictToken the token of the caller's last answer; absent where
-     *                      none arrived, which is refused
-     * @param returned      the return, in the form the surface read it
-     */
-    public record Deliver(String receipt, @Nullable String conflictToken, Returned returned) {
-    }
-
-    /**
-     * The return of a delivery, in the form the surface read it: the parts the
-     * kernel holds against the result contract of the activity once the
-     * state, the holder and the token let the call through.
-     *
-     * @param text             the return, of at least one character
-     * @param verdict          the verdict; absent where none is given
-     * @param outcome          the outcome label; absent where none is given
-     * @param translationBasis the translation basis of the label; absent where none is given
-     * @param criteria         the check of the criteria the return reports
-     *                         against the commission in force
-     * @param values           the values of control fields, by field name; a
-     *                         value of {@code null} is a value not sent (C7.4)
-     * @param freeFields       the free fields of the return; absent where none arrived
-     */
-    public record Returned(String text, @Nullable String verdict, @Nullable String outcome,
-                           @Nullable String translationBasis, Criteria criteria,
-                           Map<String, Object> values, @Nullable Map<String, Object> freeFields) {
-
-        public Returned {
-            values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
-        }
-    }
-
-    /**
-     * A criterion of the commission in force, as a delivery reports on it.
-     *
-     * @param id         its surrogate
-     * @param identifier the identifier the service gave it: {@code c1}, {@code c2} and so on
-     * @param place      its place in the commission, from 1
-     */
-    public record Commissioned(long id, String identifier, int place) {
-    }
-
-    /**
-     * What a delivery reports for one criterion of the commission in force.
-     *
-     * @param criterion the criterion
-     * @param status    its status: {@code met}, {@code not_met} or {@code not_applicable}
-     * @param evidence  the evidence; absent where none was given
-     */
-    public record Reported(Commissioned criterion, String status, @Nullable String evidence) {
-    }
-
-    /**
-     * The check of the criteria a return reports against the commission in
-     * force, made under the task's lock once the state, the holder and the
-     * token let the call through (D21, I15).
-     */
-    @FunctionalInterface
-    public interface Criteria {
-
-        /**
-         * The reports, each resolved to its criterion, or the typed refusal of
-         * the first that breaks a rule.
-         *
-         * @param commission the criteria of the commission in force, in their order
-         * @param required   whether the activity requires a report on every one
-         */
-        List<Reported> against(List<Commissioned> commission, boolean required);
-    }
-
-    /**
-     * What a rework hands in.
-     *
-     * @param conflictToken the token of the caller's last answer; absent where
-     *                      none arrived, which is refused
-     * @param remark        what to change, kept as content of the act
-     */
-    public record Rework(@Nullable String conflictToken, String remark) {
-    }
-
-    /**
-     * What an acceptance hands in.
-     *
-     * @param conflictToken the token of the caller's last answer; absent where
-     *                      none arrived, which is refused
-     */
-    public record Accept(@Nullable String conflictToken) {
+        this.rows = new DeliveryRows(tasks, instances);
     }
 
     /** The rows a call decides on, locked, and where the task stood when the call began. */
@@ -219,8 +124,8 @@ public class DeliveryService {
      *         criteria against the commission are their check's
      */
     @Transactional
-    public TaskView deliver(Actor actor, TaskAddress address, UUID scopeId, Deliver deliver,
-                            Provenance provenance) {
+    public TaskView deliver(Actor actor, TaskAddress address, UUID scopeId,
+                            DeliveryCall.Deliver deliver, Provenance provenance) {
         Decided call = decide(scopeId, address);
         Task task = call.task();
         EffectiveState state = call.at().state();
@@ -233,51 +138,13 @@ public class DeliveryService {
         standing.requireToken(actor, scopeId, address, task, call.at(), call.now(),
             deliver.conflictToken());
 
-        Returned returned = deliver.returned();
-        DefinitionRepository.Declared declared = instances.declared(scopeId,
-            call.locked().instance());
-        Activity activity = task.activityId()
-            .flatMap(id -> declared.activities().stream().filter(a -> a.id().equals(id))
-                .findFirst())
-            .orElse(null);
-        ContractCheck.Return checked = ContractCheck.delivery(declared, activity,
-            returned.verdict(), returned.outcome(), returned.translationBasis());
-        List<Reported> reported = returned.criteria().against(commissioned(scopeId, task),
-            activity != null && activity.criteriaRequired());
-        List<ContractCheck.Checked> values = ContractCheck.resultValues(declared, activity,
-            returned.values());
-
+        DeliveryRows.Checked checked = rows.check(scopeId, call.locked().instance(), task,
+            deliver.returned());
         Act act = acts.write(scopeId, call.instanceId(), Act.Kind.DELIVER, Act.State.DELIVERED,
             task.id(), provenance);
-        Delivery delivery = tasks.insert(new Delivery(scopeId, act.id(), checked.verdict(),
-            checked.outcomeLabelId()));
-        tasks.insert(new Content(scopeId, act.id(), Content.Kind.RETURN, returned.text()));
-        if (returned.translationBasis() != null) {
-            tasks.insert(new Content(scopeId, act.id(), Content.Kind.TRANSLATION_BASIS,
-                returned.translationBasis()));
-        }
-        for (Reported report : reported) {
-            DeliveryCriterion row = tasks.insert(new DeliveryCriterion(scopeId, delivery.id(),
-                report.criterion().id(), report.status()));
-            if (report.evidence() != null) {
-                tasks.insert(Content.evidence(scopeId, act.id(), row.id(), report.evidence()));
-            }
-        }
-        for (ContractCheck.Checked value : values) {
-            tasks.insert(new FieldValue(scopeId, act.id(), value.field(), value.value()));
-        }
-        if (returned.freeFields() != null) {
-            tasks.insert(new FreeFields(scopeId, act.id(), returned.freeFields()));
-        }
+        rows.write(scopeId, act, checked);
         task.deliver();
         return answer(actor, scopeId, address, call);
-    }
-
-    /** The criteria of the commission in force on a task, as a delivery reports on them. */
-    private List<Commissioned> commissioned(UUID scopeId, Task task) {
-        return tasks.commissionCriteria(scopeId, task.id()).stream()
-            .map(row -> new Commissioned(row.id(), row.identifier(), row.ordinal()))
-            .toList();
     }
 
     // ======================================================================
@@ -298,8 +165,8 @@ public class DeliveryService {
      *         CONFLICT_TOKEN_STALE}
      */
     @Transactional
-    public TaskView rework(Actor actor, TaskAddress address, UUID scopeId, Rework rework,
-                           Provenance provenance) {
+    public TaskView rework(Actor actor, TaskAddress address, UUID scopeId,
+                           DeliveryCall.Rework rework, Provenance provenance) {
         Decided call = delivered(actor, scopeId, address, rework.conflictToken());
         Task task = call.task();
         Holding holding = Objects.requireNonNull(call.at().youngest(),
@@ -325,8 +192,8 @@ public class DeliveryService {
      *         CONFLICT_TOKEN_STALE}
      */
     @Transactional
-    public TaskView accept(Actor actor, TaskAddress address, UUID scopeId, Accept accept,
-                           Provenance provenance) {
+    public TaskView accept(Actor actor, TaskAddress address, UUID scopeId,
+                           DeliveryCall.Accept accept, Provenance provenance) {
         Decided call = delivered(actor, scopeId, address, accept.conflictToken());
         Task task = call.task();
         Act accepted = pending(scopeId, task);
@@ -334,9 +201,7 @@ public class DeliveryService {
         Act act = acts.write(scopeId, call.instanceId(), Act.Kind.ACCEPT, Act.State.CLOSED,
             task.id(), provenance, accepted.id());
         standing.close(scopeId, task, call.at(), act, Task.ACCEPTED, null);
-        for (FieldValue written : tasks.writtenBy(scopeId, accepted.id())) {
-            instances.project(scopeId, call.instanceId(), written, act);
-        }
+        rows.putInForce(scopeId, call.instanceId(), accepted, act);
         return answer(actor, scopeId, address, call);
     }
 

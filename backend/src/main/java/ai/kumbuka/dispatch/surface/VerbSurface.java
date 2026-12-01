@@ -10,6 +10,7 @@ package ai.kumbuka.dispatch.surface;
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DefinitionService;
 import ai.kumbuka.dispatch.domain.DefinitionView;
+import ai.kumbuka.dispatch.domain.DeliveryCall;
 import ai.kumbuka.dispatch.domain.DeliveryService;
 import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.HoldingService;
@@ -260,7 +261,7 @@ public class VerbSurface {
 
     /** {@code deliver}: delivers the holder's active task with its return. */
     @Transactional
-    public TaskView deliver(Actor actor, TaskAddress address, DeliveryService.Deliver deliver) {
+    public TaskView deliver(Actor actor, TaskAddress address, DeliveryCall.Deliver deliver) {
         ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
             Access.WRITE);
         return written(ProcessVerb.DELIVER, resolved, deliveries.deliver(actor, address,
@@ -269,7 +270,7 @@ public class VerbSurface {
 
     /** {@code rework}: sends a delivered task back to its holder, with a fresh lease. */
     @Transactional
-    public TaskView rework(Actor actor, TaskAddress address, DeliveryService.Rework rework) {
+    public TaskView rework(Actor actor, TaskAddress address, DeliveryCall.Rework rework) {
         ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
             Access.WRITE);
         return written(ProcessVerb.REWORK, resolved, deliveries.rework(actor, address,
@@ -278,7 +279,7 @@ public class VerbSurface {
 
     /** {@code accept}: accepts a delivered task and closes it. */
     @Transactional
-    public TaskView accept(Actor actor, TaskAddress address, DeliveryService.Accept accept) {
+    public TaskView accept(Actor actor, TaskAddress address, DeliveryCall.Accept accept) {
         ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
             Access.WRITE);
         return written(ProcessVerb.ACCEPT, resolved, deliveries.accept(actor, address,

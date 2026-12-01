@@ -91,7 +91,7 @@ class TaskDeliveryLockIT {
         DeliveryFixture.Held held = DeliveryFixture.held(holdings, tasks, planted,
             DeliveryFixture.started(instances, planted, Map.of()), List.of(), null);
         Callable<Object> delivery = () -> DeliveryFixture.deliver(deliveries, held, held.token(),
-            new DeliveryService.Returned("t", null, null, null, DeliveryFixture.none(),
+            new DeliveryCall.Returned("t", null, null, null, DeliveryFixture.none(),
                 DeliveryFixture.values(DeliveryFixture.AMOUNT, 1), null));
 
         Overlap overlap = overlap(delivery, "active", delivery);
@@ -118,7 +118,7 @@ class TaskDeliveryLockIT {
         DeliveryFixture.Held held = DeliveryFixture.held(holdings, tasks, planted,
             DeliveryFixture.started(instances, planted, Map.of()), List.of(), null);
         TaskView delivered = DeliveryFixture.deliver(deliveries, held, held.token(),
-            new DeliveryService.Returned("t", null, null, null, DeliveryFixture.none(),
+            new DeliveryCall.Returned("t", null, null, null, DeliveryFixture.none(),
                 DeliveryFixture.values(DeliveryFixture.AMOUNT, 1), null));
         return new Delivered(held, delivered.conflictToken());
     }

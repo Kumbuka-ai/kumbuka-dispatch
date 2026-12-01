@@ -173,7 +173,7 @@ class TaskDeliveryIT {
         assertThat(DefinitionFixture.rowCounts()).isEqualTo(before);
 
         TaskView delivered = DeliveryFixture.deliver(deliveries, held, held.token(),
-            new DeliveryService.Returned("t", null, null, null, DeliveryFixture.every("met", null),
+            new DeliveryCall.Returned("t", null, null, null, DeliveryFixture.every("met", null),
                 values(AMOUNT, 1), null));
         assertThat(delivered.state())
             .as("no verdict, no label and reports on criteria the activity does not require "
@@ -255,7 +255,7 @@ class TaskDeliveryIT {
         DeliveryFixture.Held held = DeliveryFixture.held(holdings, tasks, planted, instance,
             List.of("the one criterion"), null);
         DeliveryFixture.deliver(deliveries, held, held.token(),
-            new DeliveryService.Returned("t", null, null, null,
+            new DeliveryCall.Returned("t", null, null, null,
                 DeliveryFixture.every("met", null), values(AMOUNT, 1), null));
         Map<String, Object> reported = InstanceWire.rows("SELECT dc.delivery_id, "
             + "dc.commission_criterion_id FROM dispatch.delivery_criterion dc "
@@ -327,13 +327,13 @@ class TaskDeliveryIT {
         return DeliveryFixture.held(holdings, tasks, planted, instance, List.of(), null);
     }
 
-    private static DeliveryService.Returned returned(String verdict, String outcome,
+    private static DeliveryCall.Returned returned(String verdict, String outcome,
                                                      String basis, Map<String, Object> values) {
-        return new DeliveryService.Returned("zz-the-return", verdict, outcome, basis,
+        return new DeliveryCall.Returned("zz-the-return", verdict, outcome, basis,
             DeliveryFixture.none(), values, null);
     }
 
-    private void refused(DeliveryFixture.Held held, DeliveryService.Returned returned,
+    private void refused(DeliveryFixture.Held held, DeliveryCall.Returned returned,
                          DispatchException.Reason reason, String offender) {
         assertRefused(() -> DeliveryFixture.deliver(deliveries, held, held.token(), returned),
             reason, List.of(offender));

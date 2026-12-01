@@ -7,7 +7,6 @@
  */
 package ai.kumbuka.dispatch.adapter.payload;
 
-import ai.kumbuka.dispatch.domain.DeliveryService;
 import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.HoldingService;
 import ai.kumbuka.dispatch.domain.IdempotencyKey;
@@ -29,8 +28,6 @@ import ai.kumbuka.dispatch.surface.VerbName;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
-import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -88,21 +85,9 @@ public final class CallForm {
     private static final String HUMAN_REQUIRED = "human_required";
     private static final String OUTCOME = "outcome";
     private static final String ANSWERS = "answers";
-    private static final String VERDICT = "verdict";
-    private static final String TRANSLATION_BASIS = "translation_basis";
-    private static final String VALUES = "values";
-
-    /** The first instant the store keeps, as an instant a call names is bounded. */
-    private static final Instant FIRST_INSTANT = Instant.parse("0001-01-01T00:00:00Z");
-
-    /** The first instant past what the store keeps. */
-    private static final Instant BOUND_INSTANT = Instant.parse("+294276-01-01T00:00:00Z");
 
     /** An idempotency key: 1 to 255 printable ASCII characters, from the space to the tilde. */
     private static final Pattern KEY_FORM = Pattern.compile("[\\x20-\\x7E]{1,255}");
-
-    /** A role a task is addressed to, as the store's check holds it (D16, V4). */
-    private static final Pattern ROLE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,127}");
 
     private CallForm() {
     }
@@ -197,7 +182,7 @@ public final class CallForm {
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
-        Fields fields = fields(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present);
         boolean humanRequired = fields.flag(HUMAN_REQUIRED);
         return new Ask(address, new TransitionService.Ask(receipt, conflictToken, humanRequired,
             BundleForm.questions(call, verb.declaredField(QUESTIONS),
@@ -221,74 +206,13 @@ public final class CallForm {
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
-        Fields fields = fields(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present);
         Reply.Outcome outcome = Reply.Outcome.valueOf(
             fields.oneOf(OUTCOME).toUpperCase(Locale.ROOT));
         return new Answer(address, new TransitionService.Answer(conflictToken,
             AnswerForm.read(call, verb.declaredField(ANSWERS),
                 ProcessVerb.ASK.declaredField(QUESTIONS), outcome,
                 fields.members().get(ANSWERS))));
-    }
-
-    /** The arguments of {@code deliver}, read. */
-    public record Deliver(TaskAddress address, DeliveryService.Deliver deliver) {
-    }
-
-    /**
-     * Reads the arguments of {@code deliver}, or refuses their form: a text or
-     * a translation basis without a character, a verdict outside its set, a
-     * value or free fields that are no object, and every departure of the
-     * reports on criteria from their form, which {@link DeliveryForm} decides;
-     * the rules of the return against the result contract and of the reports
-     * against the commission are decided by the kernel under the task's lock,
-     * once the state, the holder and the token let the call through.
-     */
-    public static Deliver deliver(Surface surface, Map<String, Object> given) {
-        ProcessVerb verb = ProcessVerb.DELIVER;
-        VerbName call = VerbName.of(verb, surface);
-        Map<String, Object> present = closed(verb, call, given);
-        TaskAddress address = task(verb, call, present);
-        String receipt = receipt(verb, call, present);
-        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
-        Fields fields = fields(verb, call, present);
-        String text = fields.filled(TEXT);
-        String verdict = fields.optionalOneOf(VERDICT);
-        String outcome = fields.optionalText(OUTCOME);
-        String translationBasis = fields.optionalFilled(TRANSLATION_BASIS);
-        DeliveryForm criteria = DeliveryForm.read(call, verb.declaredField(CRITERIA),
-            ProcessVerb.CREATE.declaredField(CRITERIA), fields.members().get(CRITERIA));
-        return new Deliver(address, new DeliveryService.Deliver(receipt, conflictToken,
-            new DeliveryService.Returned(text, verdict, outcome, translationBasis, criteria,
-                fields.object(VALUES), fields.optionalObject(FREE_FIELDS))));
-    }
-
-    /** The arguments of {@code rework}, read. */
-    public record Rework(TaskAddress address, DeliveryService.Rework rework) {
-    }
-
-    /** Reads the arguments of {@code rework}, or refuses their form: its remark is required. */
-    public static Rework rework(Surface surface, Map<String, Object> given) {
-        ProcessVerb verb = ProcessVerb.REWORK;
-        VerbName call = VerbName.of(verb, surface);
-        Map<String, Object> present = closed(verb, call, given);
-        TaskAddress address = task(verb, call, present);
-        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
-        return new Rework(address, new DeliveryService.Rework(conflictToken,
-            fields(verb, call, present).text(REMARK)));
-    }
-
-    /** The arguments of {@code accept}, read. */
-    public record Accept(TaskAddress address, DeliveryService.Accept accept) {
-    }
-
-    /** Reads the arguments of {@code accept}, or refuses their form: its address and its token. */
-    public static Accept accept(Surface surface, Map<String, Object> given) {
-        ProcessVerb verb = ProcessVerb.ACCEPT;
-        VerbName call = VerbName.of(verb, surface);
-        Map<String, Object> present = closed(verb, call, given);
-        TaskAddress address = task(verb, call, present);
-        return new Accept(address, new DeliveryService.Accept(
-            optionalTop(verb, call, present, CONFLICT_TOKEN)));
     }
 
     /** Reads the arguments of {@code hold}, or refuses their form: a reason outside its set. */
@@ -299,7 +223,7 @@ public final class CallForm {
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
-        Fields fields = fields(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present);
         return new Hold(address, new TransitionService.Hold(receipt, conflictToken,
             fields.oneOf("reason"), fields.optionalText(REMARK)));
     }
@@ -327,7 +251,7 @@ public final class CallForm {
         String receipt = receipt(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
         return new Fail(address, new TransitionService.Fail(receipt, conflictToken,
-            fields(verb, call, present).text(REMARK)));
+            FieldsForm.read(verb, call, present).text(REMARK)));
     }
 
     /** Reads the arguments of {@code reject}, or refuses their form: its remark is required. */
@@ -338,7 +262,7 @@ public final class CallForm {
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
         return new Reject(address, new TransitionService.Reject(conflictToken,
-            fields(verb, call, present).text(REMARK)));
+            FieldsForm.read(verb, call, present).text(REMARK)));
     }
 
     /** Reads the arguments of {@code withdraw} of a task, or refuses their form. */
@@ -349,7 +273,7 @@ public final class CallForm {
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
         return new Withdraw(address, new TransitionService.Withdraw(conflictToken,
-            fields(verb, call, present).optionalText(REMARK)));
+            FieldsForm.read(verb, call, present).optionalText(REMARK)));
     }
 
     /**
@@ -384,7 +308,7 @@ public final class CallForm {
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
-        Fields fields = fields(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present);
         return new Release(address, new HoldingService.Release(receipt,
             fields.optionalText(REMARK)));
     }
@@ -401,7 +325,7 @@ public final class CallForm {
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
-        Fields fields = fields(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present);
         return new Defer(address, new HoldingService.Defer(receipt, conflictToken,
             fields.instant(NOT_BEFORE), fields.optionalText(REMARK)));
     }
@@ -426,7 +350,7 @@ public final class CallForm {
         String scope = name(verb, call, present, SCOPE, Form.SCOPE, AddressParser::scopeOf);
         String selector = name(verb, call, present, SELECTOR, Form.SELECTOR,
             AddressParser::selectorOf);
-        Fields fields = fields(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present);
         return new Start(scope, selector, new InstanceService.Start(
             fields.text(TITLE), fields.optionalText("input"), fields.optionalText(TRIGGER),
             fields.list("items"), fields.list(REFERENCES), fields.object("values")));
@@ -437,7 +361,7 @@ public final class CallForm {
         VerbName call = VerbName.of(verb, surface);
         Map<String, Object> present = closed(verb, call, given);
         InstanceAddress address = address(verb, call, present);
-        Fields fields = fields(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present);
         return new Close(verb, address, new InstanceService.Closing(
             optionalTop(verb, call, present, CONFLICT_TOKEN),
             optionalTop(verb, call, present, "confirmation"),
@@ -450,7 +374,7 @@ public final class CallForm {
         VerbName call = VerbName.of(verb, surface);
         Map<String, Object> present = closed(verb, call, given);
         InstanceAddress address = address(verb, call, present);
-        Fields fields = fields(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present);
         String kind = fields.oneOf("kind");
         return new Refer(address, ExternalReference.Kind.valueOf(kind.toUpperCase(Locale.ROOT)),
             fields.text("value"));
@@ -471,7 +395,7 @@ public final class CallForm {
             AddressParser::selectorOf);
         InstanceAddress parent = parent(verb, call, present, scope, selector);
         IdempotencyKey key = IdempotencyKey.of(idempotencyKey(verb, call, present));
-        Fields fields = fields(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present);
         TaskService.Drafting drafting = new TaskService.Drafting(fields.text(TITLE),
             fields.apparatus(), fields.optionalText(ACTIVITY), fields.task(CONCERNS),
             fields.list(CRITERIA), fields.optionalObject(FREE_FIELDS), fields.optionalText(TEXT));
@@ -499,7 +423,7 @@ public final class CallForm {
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         Set<TaskService.Clearable> clear = clear(verb, call, present);
-        Fields fields = fields(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present);
         for (TaskService.Clearable cleared : clear) {
             String name = cleared.name().toLowerCase(Locale.ROOT);
             if (fields.has(name)) {
@@ -590,7 +514,7 @@ public final class CallForm {
     }
 
     /** The complete address of a task, in the grammar of its address. */
-    private static TaskAddress task(ProcessVerb verb, VerbName call, Map<String, Object> present) {
+    static TaskAddress task(ProcessVerb verb, VerbName call, Map<String, Object> present) {
         Argument argument = verb.declared(ADDRESS);
         ArgumentPath path = ArgumentPath.of(argument);
         Object value = present.get(ADDRESS);
@@ -641,7 +565,7 @@ public final class CallForm {
     }
 
     /** The receipt a holder's call presents: required, and a string. */
-    private static String receipt(ProcessVerb verb, VerbName call, Map<String, Object> present) {
+    static String receipt(ProcessVerb verb, VerbName call, Map<String, Object> present) {
         String receipt = optionalTop(verb, call, present, RECEIPT);
         if (receipt == null) {
             throw new SurfaceException(Refusal.argumentMissing(call,
@@ -704,7 +628,7 @@ public final class CallForm {
     }
 
     /** An optional string at the top level; absent where none arrived. */
-    private static @Nullable String optionalTop(ProcessVerb verb, VerbName call,
+    static @Nullable String optionalTop(ProcessVerb verb, VerbName call,
                                                 Map<String, Object> present, String name) {
         Object value = present.get(name);
         if (value == null) {
@@ -736,215 +660,4 @@ public final class CallForm {
             ArgumentPath.of(verb.declared(VERSION)), Form.WHOLE_NUMBER_FROM_ONE));
     }
 
-    // ======================================================================
-    // Under fields
-    // ======================================================================
-
-    /**
-     * The members of {@code fields} that arrived with a value, after refusing
-     * a {@code fields} that is no object and a member the call does not
-     * declare there. An absent {@code fields} is an empty one, so that a
-     * required member of it is refused as missing.
-     */
-    private static Fields fields(ProcessVerb verb, VerbName call, Map<String, Object> present) {
-        Object raw = present.get(Argument.FIELDS);
-        Map<String, Object> members = new LinkedHashMap<>();
-        if (raw != null) {
-            if (!(raw instanceof Map<?, ?> map)) {
-                throw new SurfaceException(Refusal.argumentInvalid(call, ArgumentPath.FIELDS,
-                    Form.FIELDS_OBJECT));
-            }
-            for (Map.Entry<?, ?> member : map.entrySet()) {
-                if (member.getValue() == null) {
-                    continue;
-                }
-                String name = String.valueOf(member.getKey());
-                if (verb.field(name).isEmpty()) {
-                    throw new SurfaceException(Refusal.argumentUnknown(call, true,
-                        ArgumentPath.of(verb.fieldArguments())));
-                }
-                members.put(name, member.getValue());
-            }
-        }
-        return new Fields(verb, call, members);
-    }
-
-    /** The members of {@code fields} of one call, read one by one in their forms. */
-    private record Fields(ProcessVerb verb, VerbName call, Map<String, Object> members) {
-
-        /** A required string. */
-        String text(String name) {
-            ArgumentPath path = ArgumentPath.of(verb.declaredField(name));
-            String text = optionalText(name);
-            if (text == null) {
-                throw new SurfaceException(Refusal.argumentMissing(call, path));
-            }
-            return text;
-        }
-
-        /** A required string of at least one character. */
-        String filled(String name) {
-            String text = text(name);
-            requireCharacter(name, text);
-            return text;
-        }
-
-        /** An optional string of at least one character; absent where none arrived. */
-        @Nullable String optionalFilled(String name) {
-            String text = optionalText(name);
-            if (text != null) {
-                requireCharacter(name, text);
-            }
-            return text;
-        }
-
-        private void requireCharacter(String name, String text) {
-            if (text.isEmpty()) {
-                throw new SurfaceException(Refusal.argumentInvalid(call,
-                    ArgumentPath.of(verb.declaredField(name)), Form.TEXT_EMPTY));
-            }
-        }
-
-        /** An optional string; absent where none arrived. */
-        @Nullable String optionalText(String name) {
-            Object value = members.get(name);
-            if (value == null) {
-                return null;
-            }
-            if (!(value instanceof String text)) {
-                throw new SurfaceException(Refusal.argumentInvalid(call,
-                    ArgumentPath.of(verb.declaredField(name)), Form.STRING));
-            }
-            return text;
-        }
-
-        /** A required value of a closed set. */
-        String oneOf(String name) {
-            String value = optionalOneOf(name);
-            if (value == null) {
-                throw new SurfaceException(Refusal.argumentMissing(call,
-                    ArgumentPath.of(verb.declaredField(name))));
-            }
-            return value;
-        }
-
-        /** An optional value of a closed set; absent where none arrived. */
-        @Nullable String optionalOneOf(String name) {
-            Argument argument = verb.declaredField(name);
-            String value = optionalText(name);
-            if (value != null && !argument.valueNames().contains(value)) {
-                throw new SurfaceException(Refusal.argumentInvalid(call,
-                    ArgumentPath.of(argument), Form.ONE_OF));
-            }
-            return value;
-        }
-
-        /** A list of strings, each obeying the argument's pattern; empty where none arrived. */
-        List<String> list(String name) {
-            Argument argument = verb.declaredField(name);
-            Object value = members.get(name);
-            if (value == null) {
-                return List.of();
-            }
-            if (!(value instanceof List<?> list)) {
-                throw new SurfaceException(Refusal.argumentInvalid(call,
-                    ArgumentPath.of(argument), Form.LIST_OF_STRINGS));
-            }
-            Pattern element = Pattern.compile(String.valueOf(argument.itemPattern()));
-            List<String> read = new ArrayList<>();
-            for (int i = 0; i < list.size(); i++) {
-                if (!(list.get(i) instanceof String text) || !element.matcher(text).find()) {
-                    throw new SurfaceException(Refusal.argumentInvalid(call,
-                        ArgumentPath.of(argument, i), Form.LIST_OF_STRINGS));
-                }
-                read.add(text);
-            }
-            return List.copyOf(read);
-        }
-
-        /** An object of the caller's own keys; empty where none arrived. */
-        Map<String, Object> object(String name) {
-            Map<String, Object> read = optionalObject(name);
-            return read == null ? Map.of() : read;
-        }
-
-        /** An object of the caller's own keys; absent where none arrived. */
-        @Nullable Map<String, Object> optionalObject(String name) {
-            Object value = members.get(name);
-            if (value == null) {
-                return null;
-            }
-            if (!(value instanceof Map<?, ?> map)) {
-                throw new SurfaceException(Refusal.argumentInvalid(call,
-                    ArgumentPath.of(verb.declaredField(name)), Form.OBJECT));
-            }
-            Map<String, Object> read = new LinkedHashMap<>();
-            map.forEach((key, member) -> read.put(String.valueOf(key), member));
-            return read;
-        }
-
-        /** An optional flag; false where none arrived. */
-        boolean flag(String name) {
-            Object value = members.get(name);
-            if (value == null) {
-                return false;
-            }
-            if (!(value instanceof Boolean flag)) {
-                throw new SurfaceException(Refusal.argumentInvalid(call,
-                    ArgumentPath.of(verb.declaredField(name)), Form.BOOLEAN));
-            }
-            return flag;
-        }
-
-        /** A list of strings in the argument's pattern; absent where none arrived. */
-        @Nullable List<String> optionalList(String name) {
-            return has(name) ? list(name) : null;
-        }
-
-        /** Whether the member arrived with a value. */
-        boolean has(String name) {
-            return members.get(name) != null;
-        }
-
-        /** The role a task is addressed to, in the form the store holds; absent where none arrived. */
-        @Nullable String apparatus() {
-            String role = optionalText("apparatus");
-            if (role != null && !ROLE.matcher(role).matches()) {
-                throw new SurfaceException(Refusal.argumentInvalid(call,
-                    ArgumentPath.of(verb.declaredField("apparatus")), Form.APPARATUS));
-            }
-            return role;
-        }
-
-        /**
-         * A required instant: ISO-8601 with its offset, from the year 1 up to
-         * the year 294276, the range the store keeps.
-         */
-        Instant instant(String name) {
-            ArgumentPath path = ArgumentPath.of(verb.declaredField(name));
-            String text = text(name);
-            Instant instant;
-            try {
-                instant = OffsetDateTime.parse(text).toInstant();
-            } catch (DateTimeParseException unreadable) {
-                throw new SurfaceException(Refusal.argumentInvalid(call, path, Form.INSTANT));
-            }
-            if (instant.isBefore(FIRST_INSTANT) || !instant.isBefore(BOUND_INSTANT)) {
-                throw new SurfaceException(Refusal.argumentInvalid(call, path,
-                    Form.INSTANT_RANGE));
-            }
-            return instant;
-        }
-
-        /** The complete address of a task; absent where none arrived. */
-        @Nullable TaskAddress task(String name) {
-            String text = optionalText(name);
-            if (text == null) {
-                return null;
-            }
-            return AddressParser.taskOf(text).orElseThrow(() ->
-                new SurfaceException(Refusal.argumentInvalid(call,
-                    ArgumentPath.of(verb.declaredField(name)), Form.ADDRESS)));
-        }
-    }
 }

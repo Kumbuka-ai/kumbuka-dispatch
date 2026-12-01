@@ -146,9 +146,9 @@ public enum ProcessVerb {
                 () -> Texts.arguments().createActivity()),
             Argument.field("concerns", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createConcerns()),
-            Argument.fieldList("criteria", Argument.REFERENCE_PATTERN,
+            Argument.fieldList(Name.CRITERIA, Argument.REFERENCE_PATTERN,
                 () -> Texts.arguments().createCriteria()),
-            Argument.field("free_fields", Argument.OBJECT, Argument.UNSET,
+            Argument.field(Name.FREE_FIELDS, Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().createFreeFields()),
             Argument.field(Name.TEXT, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createText()),
@@ -174,9 +174,9 @@ public enum ProcessVerb {
                 () -> Texts.arguments().updateActivity()),
             Argument.field("concerns", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateConcerns()),
-            Argument.fieldList("criteria", Argument.REFERENCE_PATTERN,
+            Argument.fieldList(Name.CRITERIA, Argument.REFERENCE_PATTERN,
                 () -> Texts.arguments().updateCriteria()),
-            Argument.field("free_fields", Argument.OBJECT, Argument.UNSET,
+            Argument.field(Name.FREE_FIELDS, Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().updateFreeFields()),
             Argument.field(Name.TEXT, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateText()))),
@@ -347,7 +347,7 @@ public enum ProcessVerb {
                 () -> Texts.arguments().deliverOutcome()),
             Argument.field(Name.TRANSLATION_BASIS, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().deliverTranslationBasis()),
-            Argument.optionalFieldObjects("criteria", List.of(
+            Argument.optionalFieldObjects(Name.CRITERIA, List.of(
                     Argument.member("criterion", Argument.STRING, true,
                         () -> Texts.arguments().deliverCriterion()),
                     Argument.memberOneOf("status", true, List.of(
@@ -361,7 +361,7 @@ public enum ProcessVerb {
                 () -> Texts.arguments().deliverCriteria()),
             Argument.field("values", Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().deliverValues()),
-            Argument.field("free_fields", Argument.OBJECT, Argument.UNSET,
+            Argument.field(Name.FREE_FIELDS, Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().deliverFreeFields()))),
 
     /**
@@ -397,6 +397,8 @@ public enum ProcessVerb {
         static final String REMARK = "remark";
         static final String OUTCOME = "outcome";
         static final String TRANSLATION_BASIS = "translation_basis";
+        static final String CRITERIA = "criteria";
+        static final String FREE_FIELDS = "free_fields";
 
         /** The duration of a hold where a call names none (REA-0010, parameters of the wave). */
         static final String DEFAULT_DURATION = "PT30M";

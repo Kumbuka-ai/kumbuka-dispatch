@@ -434,11 +434,11 @@ class TaskHoldingIT {
         TaskAddress task = HoldingFixture.sent(instances, tasks, "accept-self");
         TaskView claimed = HoldingFixture.claim(holdings, both, task);
         TaskView delivered = deliveries.deliver(both, task, InstanceWire.SCOPE,
-            new DeliveryService.Deliver(claimed.standing().receipt(), claimed.conflictToken(),
+            new DeliveryCall.Deliver(claimed.standing().receipt(), claimed.conflictToken(),
                 DeliveryFixture.textOnly("mine")), executing(both));
 
         TaskView accepted = deliveries.accept(both, task, InstanceWire.SCOPE,
-            new DeliveryService.Accept(delivered.conflictToken()),
+            new DeliveryCall.Accept(delivered.conflictToken()),
             HoldingFixture.provenance(both, DispatchPermission.TASK_CONFIRM));
 
         assertThat(accepted.resolution()).as("admitted as any acceptance (D13)")
@@ -457,7 +457,7 @@ class TaskHoldingIT {
         TaskAddress task = HoldingFixture.sent(instances, tasks, "accept-other");
         TaskView claimed = HoldingFixture.claim(holdings, EXECUTOR, task);
         TaskView delivered = deliveries.deliver(EXECUTOR, task, InstanceWire.SCOPE,
-            new DeliveryService.Deliver(claimed.standing().receipt(), claimed.conflictToken(),
+            new DeliveryCall.Deliver(claimed.standing().receipt(), claimed.conflictToken(),
                 DeliveryFixture.textOnly("an answer")), executing(EXECUTOR));
 
         TaskView accepted = DeliveryFixture.accept(deliveries, task, delivered.conflictToken());
@@ -474,11 +474,11 @@ class TaskHoldingIT {
         TaskView claimed = HoldingFixture.claim(holdings, EXECUTOR, task);
         String receipt = claimed.standing().receipt();
         TaskView first = deliveries.deliver(EXECUTOR, task, InstanceWire.SCOPE,
-            new DeliveryService.Deliver(receipt, claimed.conflictToken(),
+            new DeliveryCall.Deliver(receipt, claimed.conflictToken(),
                 DeliveryFixture.textOnly("first")), executing(EXECUTOR));
         TaskView reworked = DeliveryFixture.rework(deliveries, task, first.conflictToken());
         TaskView second = deliveries.deliver(EXECUTOR, task, InstanceWire.SCOPE,
-            new DeliveryService.Deliver(receipt, reworked.conflictToken(),
+            new DeliveryCall.Deliver(receipt, reworked.conflictToken(),
                 DeliveryFixture.textOnly("second")), executing(EXECUTOR));
 
         DeliveryFixture.accept(deliveries, task, second.conflictToken());

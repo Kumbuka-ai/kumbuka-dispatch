@@ -124,7 +124,7 @@ class DeliveryProjectionIT {
 
     private TaskView deliver(DeliveryFixture.Held held, int amount) {
         return DeliveryFixture.deliver(deliveries, held, held.token(),
-            new DeliveryService.Returned("t", null, null, null, DeliveryFixture.none(),
+            new DeliveryCall.Returned("t", null, null, null, DeliveryFixture.none(),
                 values(AMOUNT, amount), null));
     }
 

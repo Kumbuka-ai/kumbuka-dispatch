@@ -11,6 +11,7 @@ import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallRefusals;
 import ai.kumbuka.dispatch.adapter.payload.CapabilitiesPayload;
 import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
+import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.EmptyPayload;
 import ai.kumbuka.dispatch.adapter.payload.InitializePayload;
 import ai.kumbuka.dispatch.adapter.payload.Payloads;
@@ -247,17 +248,18 @@ public class McpAdapter {
     private Object deliver(ProcessVerb verb, Map<String, Object> arguments) {
         return switch (verb) {
             case DELIVER -> {
-                CallForm.Deliver deliver = CallForm.deliver(Surface.MCP, arguments);
+                DeliveryCallForm.Deliver deliver = DeliveryCallForm.deliver(Surface.MCP,
+                    arguments);
                 yield calls.deliver(writer(deliver.address().instance().scope()), deliver,
                     Surface.MCP);
             }
             case REWORK -> {
-                CallForm.Rework rework = CallForm.rework(Surface.MCP, arguments);
+                DeliveryCallForm.Rework rework = DeliveryCallForm.rework(Surface.MCP, arguments);
                 yield calls.rework(writer(rework.address().instance().scope()), rework,
                     Surface.MCP);
             }
             case ACCEPT -> {
-                CallForm.Accept accept = CallForm.accept(Surface.MCP, arguments);
+                DeliveryCallForm.Accept accept = DeliveryCallForm.accept(Surface.MCP, arguments);
                 yield calls.accept(writer(accept.address().instance().scope()), accept,
                     Surface.MCP);
             }

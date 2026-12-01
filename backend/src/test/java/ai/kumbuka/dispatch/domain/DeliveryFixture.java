@@ -126,13 +126,13 @@ final class DeliveryFixture {
     }
 
     /** A return of its text alone. */
-    static DeliveryService.Returned textOnly(String text) {
-        return new DeliveryService.Returned(text, null, null, null, none(), Map.of(), null);
+    static DeliveryCall.Returned textOnly(String text) {
+        return new DeliveryCall.Returned(text, null, null, null, none(), Map.of(), null);
     }
 
     /** A return of its text and the one value the result contract of review requires. */
-    static DeliveryService.Returned minimal(String text) {
-        return new DeliveryService.Returned(text, null, null, null, none(), values(AMOUNT, 1),
+    static DeliveryCall.Returned minimal(String text) {
+        return new DeliveryCall.Returned(text, null, null, null, none(), values(AMOUNT, 1),
             null);
     }
 
@@ -141,15 +141,15 @@ final class DeliveryFixture {
      * report of the status given on every criterion of the commission with its
      * evidence, the values given and the free fields given.
      */
-    static DeliveryService.Returned full(String verdict, String outcome, String basis,
+    static DeliveryCall.Returned full(String verdict, String outcome, String basis,
                                          String status, Map<String, Object> values,
                                          Map<String, Object> freeFields) {
-        return new DeliveryService.Returned("zz-the-return", verdict, outcome, basis,
+        return new DeliveryCall.Returned("zz-the-return", verdict, outcome, basis,
             every(status, "zz-evidence"), values, freeFields);
     }
 
     /** No report on any criterion. */
-    static DeliveryService.Criteria none() {
+    static DeliveryCall.Criteria none() {
         return (commission, required) -> List.of();
     }
 
@@ -158,11 +158,11 @@ final class DeliveryFixture {
      * with the evidence given and its place appended. The rules of the
      * reports are the surface's, so this takes them as they are.
      */
-    static DeliveryService.Criteria every(String status, @Nullable String evidence) {
+    static DeliveryCall.Criteria every(String status, @Nullable String evidence) {
         return (commission, required) -> {
-            List<DeliveryService.Reported> reports = new ArrayList<>();
-            for (DeliveryService.Commissioned criterion : commission) {
-                reports.add(new DeliveryService.Reported(criterion, status,
+            List<DeliveryCall.Reported> reports = new ArrayList<>();
+            for (DeliveryCall.Commissioned criterion : commission) {
+                reports.add(new DeliveryCall.Reported(criterion, status,
                     evidence == null ? null : evidence + "-" + criterion.place()));
             }
             return reports;
@@ -180,20 +180,20 @@ final class DeliveryFixture {
 
     /** The holder's delivery of a held task. */
     static TaskView deliver(DeliveryService deliveries, Held held, String token,
-                            DeliveryService.Returned returned) {
+                            DeliveryCall.Returned returned) {
         return deliveries.deliver(EXECUTOR, held.task(), InstanceWire.SCOPE,
-            new DeliveryService.Deliver(held.receipt(), token, returned), executing(EXECUTOR));
+            new DeliveryCall.Deliver(held.receipt(), token, returned), executing(EXECUTOR));
     }
 
     /** The confirmer's rework of a delivered task. */
     static TaskView rework(DeliveryService deliveries, TaskAddress task, String token) {
         return deliveries.rework(CONFIRMER, task, InstanceWire.SCOPE,
-            new DeliveryService.Rework(token, "zz-change-this"), confirming());
+            new DeliveryCall.Rework(token, "zz-change-this"), confirming());
     }
 
     /** The confirmer's acceptance of a delivered task. */
     static TaskView accept(DeliveryService deliveries, TaskAddress task, String token) {
         return deliveries.accept(CONFIRMER, task, InstanceWire.SCOPE,
-            new DeliveryService.Accept(token), confirming());
+            new DeliveryCall.Accept(token), confirming());
     }
 }

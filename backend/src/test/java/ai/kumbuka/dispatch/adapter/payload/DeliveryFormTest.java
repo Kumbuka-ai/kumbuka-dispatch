@@ -7,7 +7,7 @@
  */
 package ai.kumbuka.dispatch.adapter.payload;
 
-import ai.kumbuka.dispatch.domain.DeliveryService;
+import ai.kumbuka.dispatch.domain.DeliveryCall;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.VerbName;
@@ -33,9 +33,9 @@ import static org.assertj.core.groups.Tuple.tuple;
 class DeliveryFormTest {
 
     private static final VerbName CALL = VerbName.of(ProcessVerb.DELIVER, Surface.MCP);
-    private static final List<DeliveryService.Commissioned> COMMISSION = List.of(
-        new DeliveryService.Commissioned(501L, "c1", 1),
-        new DeliveryService.Commissioned(502L, "c2", 2));
+    private static final List<DeliveryCall.Commissioned> COMMISSION = List.of(
+        new DeliveryCall.Commissioned(501L, "c1", 1),
+        new DeliveryCall.Commissioned(502L, "c2", 2));
 
     @Test
     void every_report_resolves_to_its_criterion_with_its_status_and_evidence() {
@@ -44,13 +44,13 @@ class DeliveryFormTest {
         second.put("status", "not_applicable");
         second.put("evidence", null);
 
-        List<DeliveryService.Reported> reports = form(List.of(second,
+        List<DeliveryCall.Reported> reports = form(List.of(second,
             Map.of("criterion", "c1", "status", "met", "evidence", "shown")))
             .against(COMMISSION, true);
 
         assertThat(reports)
-            .extracting(report -> report.criterion().id(), DeliveryService.Reported::status,
-                DeliveryService.Reported::evidence)
+            .extracting(report -> report.criterion().id(), DeliveryCall.Reported::status,
+                DeliveryCall.Reported::evidence)
             .as("in the order the reports came, a null evidence as none")
             .containsExactly(tuple(502L, "not_applicable", null), tuple(501L, "met", "shown"));
     }

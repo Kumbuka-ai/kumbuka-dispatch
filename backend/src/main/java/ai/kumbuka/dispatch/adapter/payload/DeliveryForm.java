@@ -7,7 +7,7 @@
  */
 package ai.kumbuka.dispatch.adapter.payload;
 
-import ai.kumbuka.dispatch.domain.DeliveryService;
+import ai.kumbuka.dispatch.domain.DeliveryCall;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
 import ai.kumbuka.dispatch.surface.Form;
@@ -50,7 +50,7 @@ import java.util.Set;
  * left without a report is named by its place in the commission, as the path
  * its draft sent it under. JSON {@code null} is a part not sent (C7.4).
  */
-final class DeliveryForm implements DeliveryService.Criteria {
+final class DeliveryForm implements DeliveryCall.Criteria {
 
     private static final String CRITERION = "criterion";
     private static final String STATUS = "status";
@@ -157,26 +157,26 @@ final class DeliveryForm implements DeliveryService.Criteria {
     // ======================================================================
 
     @Override
-    public List<DeliveryService.Reported> against(List<DeliveryService.Commissioned> commission,
+    public List<DeliveryCall.Reported> against(List<DeliveryCall.Commissioned> commission,
                                                   boolean required) {
-        Map<String, DeliveryService.Commissioned> byIdentifier = new LinkedHashMap<>();
+        Map<String, DeliveryCall.Commissioned> byIdentifier = new LinkedHashMap<>();
         commission.forEach(criterion -> byIdentifier.put(criterion.identifier(), criterion));
-        Set<DeliveryService.Commissioned> reported = new HashSet<>();
-        List<DeliveryService.Reported> reports = new ArrayList<>();
+        Set<DeliveryCall.Commissioned> reported = new HashSet<>();
+        List<DeliveryCall.Reported> reports = new ArrayList<>();
         for (Given report : given) {
             ArgumentPath criterionAt = report.at().member(elements.member(CRITERION));
-            DeliveryService.Commissioned criterion = byIdentifier.get(report.criterion());
+            DeliveryCall.Commissioned criterion = byIdentifier.get(report.criterion());
             if (criterion == null) {
                 throw invalid(criterionAt, Form.CRITERION_UNKNOWN);
             }
             if (!reported.add(criterion)) {
                 throw invalid(criterionAt, Form.CRITERION_REPEATED);
             }
-            reports.add(new DeliveryService.Reported(criterion, report.status(),
+            reports.add(new DeliveryCall.Reported(criterion, report.status(),
                 report.evidence()));
         }
         if (required) {
-            for (DeliveryService.Commissioned criterion : commission) {
+            for (DeliveryCall.Commissioned criterion : commission) {
                 if (!reported.contains(criterion)) {
                     throw new SurfaceException(Refusal.criterionUnreported(call, criteria,
                         ArgumentPath.of(commissioned, criterion.place() - 1)));
