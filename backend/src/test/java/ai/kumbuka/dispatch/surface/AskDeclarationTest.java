@@ -103,7 +103,7 @@ class AskDeclarationTest {
     }
 
     @Test
-    void no_call_but_ask_declares_elements_so_the_nineteen_keep_their_declaration() {
+    void no_call_but_ask_and_answer_declares_elements_so_the_nineteen_keep_their_declaration() {
         List<String> withElements = new ArrayList<>();
         for (ProcessVerb verb : ProcessVerb.values()) {
             for (Argument argument : verb.arguments()) {
@@ -112,8 +112,9 @@ class AskDeclarationTest {
                 }
             }
         }
-        assertThat(withElements).containsExactly("dispatch_ask questions");
-        assertThat(ProcessVerb.values()).hasSize(20);
+        assertThat(withElements).as("answer joins with T8 (D35, D36)")
+            .containsExactly("dispatch_ask questions", "dispatch_answer answers");
+        assertThat(ProcessVerb.values()).hasSize(21);
     }
 
     @Test

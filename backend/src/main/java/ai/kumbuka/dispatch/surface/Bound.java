@@ -47,7 +47,10 @@ public enum Bound {
     OPTION_LABEL_MAX(Question.MAX_LABEL),
 
     /** The most characters an identifier of a question or an option has (D34). */
-    IDENTIFIER_MAX(Question.MAX_IDENTIFIER);
+    IDENTIFIER_MAX(Question.MAX_IDENTIFIER),
+
+    /** The most entries an answer carries: one per question of its bundle at most (D36). */
+    ANSWERS_MAX(Question.MAX_QUESTIONS);
 
     private final int value;
 

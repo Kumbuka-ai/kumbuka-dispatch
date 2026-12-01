@@ -88,7 +88,16 @@ public interface ArgumentDescriptions {
     String askHumanRequired();
 
     @Message
-    String answerOption();
+    String answerOutcome();
+
+    @Message
+    String answerAnswers(Bound max);
+
+    @Message
+    String answerQuestion();
+
+    @Message
+    String answerOptions();
 
     @Message
     String answerText();

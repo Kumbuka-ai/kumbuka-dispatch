@@ -25,11 +25,11 @@ import java.util.stream.Stream;
  * open task, deferred or not; {@code renew}, {@code release}, {@code defer},
  * {@code hold}, {@code ask} and {@code fail} to an active task, for its
  * holder; {@code resume} to a task on hold for a dependency or something
- * external and {@code fail} to any task on hold, for its holder; and {@code
- * withdraw} to every task that is sent and not closed. A task on hold for a
- * question continues with {@code answer}, which a later order binds and which
- * is therefore not named yet. The calls a later order binds arrive with it.
- * The surface names them in its own vocabulary.
+ * external and {@code fail} to any task on hold, for its holder; {@code
+ * answer} to a task on hold for a question, for whoever holds its permission;
+ * and {@code withdraw} to every task that is sent and not closed. The calls a
+ * later order binds arrive with it. The surface names them in its own
+ * vocabulary.
  */
 public enum TaskCall {
 
@@ -42,6 +42,7 @@ public enum TaskCall {
     DEFER(DispatchPermission.TASK_EXECUTE),
     HOLD(DispatchPermission.TASK_EXECUTE),
     ASK(DispatchPermission.TASK_EXECUTE),
+    ANSWER(DispatchPermission.TASK_DECIDE),
     RESUME(DispatchPermission.TASK_EXECUTE),
     FAIL(DispatchPermission.TASK_EXECUTE),
     REJECT(DispatchPermission.TASK_EXECUTE),
@@ -97,12 +98,16 @@ public enum TaskCall {
         return open.filter(call -> actor.holds(call.permission)).toList();
     }
 
-    /** The calls on a task on hold: its holder's, and the withdraw. */
+    /**
+     * The calls on a task on hold: the answer to its question, its holder's,
+     * and the withdraw.
+     */
     private static Stream<TaskCall> onHold(@Nullable String holdReason, boolean holder) {
+        boolean question = QUESTION.equals(holdReason);
         if (!holder) {
-            return Stream.of(WITHDRAW);
+            return question ? Stream.of(ANSWER, WITHDRAW) : Stream.of(WITHDRAW);
         }
-        return QUESTION.equals(holdReason) ? Stream.of(FAIL, WITHDRAW)
+        return question ? Stream.of(ANSWER, FAIL, WITHDRAW)
             : Stream.of(RESUME, FAIL, WITHDRAW);
     }
 }

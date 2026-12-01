@@ -37,9 +37,10 @@ import static org.junit.jupiter.api.Assertions.fail;
  * them, never through the mapping under test; a lapse is a lease end written
  * into the past by the administrator, as the clock would let it run out.
  *
- * <p>The cases of this class that a later order binds stay deactivated with
- * that order: the answer that restarts a hold (T8), and acceptance and rework
- * (T9). The way out of a parked hold by the withdraw of the task is T6's.
+ * <p>The answer that hands a task back to its holder restarts thirty minutes
+ * whatever the claim named (T8). The cases of this class that a later order
+ * binds stay deactivated with that order: acceptance and rework (T9). The way
+ * out of a parked hold by the withdraw of the task is T6's.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -394,9 +395,36 @@ class TaskHoldingIT {
     }
 
     @Test
-    @Disabled("rebuilt in T8: an answer restarts thirty minutes, whatever the claim said")
     void an_answer_restarts_thirty_minutes_whatever_the_claim_said() {
-        fail("rebuilt in T8");
+        for (Duration named : List.of(Duration.ofHours(2), Duration.ofMinutes(5))) {
+            TaskAddress task = HoldingFixture.sent(instances, tasks, "answer-lease");
+            TaskView claimed = holdings.claim(EXECUTOR, task, InstanceWire.SCOPE,
+                new HoldingService.Claim(named, IdempotencyKey.NONE), executing(EXECUTOR));
+            assertThat(leaseAfterAct(task, "claim"))
+                .as("RED STATE, observed: the claim's lease lasts as it named").isEqualTo(named);
+            TaskAnswerIT.Asked asked = TaskAnswerIT.asked(transitions, task, claimed, false,
+                List.of(TaskAskIT.freeText("q")));
+
+            TaskView answered = transitions.answer(TaskAnswerIT.DECIDER, task,
+                InstanceWire.SCOPE, new TransitionService.Answer(asked.token(),
+                    TaskAnswerIT.declined()), TaskAnswerIT.deciding());
+
+            assertThat(leaseAfterAct(task, "answer")).as("after a claim of %s", named)
+                .isEqualTo(Duration.ofMinutes(30));
+            assertThat(answered.standing().receipt()).as("the answer hands out no receipt")
+                .isNull();
+            assertThat(HoldingFixture.rows("receipt", task)).as("and writes none").isEqualTo(1);
+            String receipt = claimed.standing().receipt();
+            TaskView renewed = holdings.renew(EXECUTOR, task, InstanceWire.SCOPE,
+                new HoldingService.Renew(receipt, answered.conflictToken(), null),
+                executing(EXECUTOR));
+            assertThat(renewed.state()).as("the holder renews with the receipt it holds")
+                .isEqualTo("active");
+            TaskView failed = transitions.fail(EXECUTOR, task, InstanceWire.SCOPE,
+                new TransitionService.Fail(receipt, renewed.conflictToken(), "zz-it-broke"),
+                executing(EXECUTOR));
+            assertThat(failed.resolution()).as("and fails the task with it").isEqualTo("failed");
+        }
     }
 
     @Test

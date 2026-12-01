@@ -643,6 +643,22 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             Data.attempted(call).offenders(List.of(path)));
     }
 
+    /**
+     * An answer leaves a question its bundle marks required without an entry.
+     * The question is named by its place in the bundle, as the path its ask
+     * sent it under, counted from zero (DEC-0043 R19), never by its
+     * identifier; {@code data.offenders} carries the answers alone.
+     *
+     * @param answers  the path of the answers
+     * @param question the path of the question in the ask that asked it
+     */
+    public static Refusal requiredUnanswered(VerbName call, ArgumentPath answers,
+                                             ArgumentPath question) {
+        return of(Message.ARGUMENT_MISSING_REQUIRED,
+            Texts.refusals().argumentMissingRequired(call, answers, question),
+            Data.attempted(call).offenders(List.of(answers)));
+    }
+
     /** One of two arguments, or a change, did not arrive. */
     public static Refusal argumentMissing(VerbName call, Missing which,
                                           List<ArgumentPath> offenders) {
@@ -845,6 +861,12 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             case OPTION_LABEL -> refusals.invalidOptionLabel(call, at, Bound.OPTION_LABEL_MAX);
             case SELECTION_NONE -> refusals.invalidSelectionNone(call, at);
             case REPEATED -> refusals.invalidRepeated(call, at);
+            case ANSWERS -> refusals.invalidAnswers(call, at, Bound.ANSWERS_MAX);
+            case ANSWER_TEXT -> refusals.invalidAnswerText(call, at);
+            case ANSWERS_DECLINED -> refusals.invalidAnswersDeclined(call, at);
+            case QUESTION_UNASKED -> refusals.invalidQuestionUnasked(call, at);
+            case ANSWER_REPEATED -> refusals.invalidAnswerRepeated(call, at);
+            case ANSWER_OPTIONS -> refusals.invalidAnswerOptions(call, at);
         };
     }
 }

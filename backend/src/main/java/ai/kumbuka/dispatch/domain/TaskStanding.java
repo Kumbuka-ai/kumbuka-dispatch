@@ -13,6 +13,7 @@ import ai.kumbuka.dispatch.repository.InstanceRepository;
 import ai.kumbuka.dispatch.repository.TaskRepository;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,7 +29,8 @@ import java.util.UUID;
  * <p>A plain object of the domain, made by each service that calls on a task
  * from the repositories it holds, so that it runs in that service's
  * transaction and under its tenant binding. It writes nothing but what a
- * closing writes, and it logs nothing (DEC-0051, C4).
+ * closing writes and the lease an act starts on the hold that stands, and it
+ * logs nothing (DEC-0051, C4).
  *
  * <p><strong>Where a task stands is derived, never written</strong> ({@link
  * EffectiveState}): from its stored projection, its holdings and the youngest
@@ -236,6 +238,21 @@ final class TaskStanding {
         endHold(at, act.id());
         task.close(resolution);
         remark(scopeId, act, remark);
+    }
+
+    /**
+     * Starts a lease on the holding that stands, from the time of the act on:
+     * the one way a task that waited goes back to its holder, by {@code
+     * resume} and {@code answer}. No new holding and no new receipt: the
+     * holder works on under the receipt it holds.
+     *
+     * @param duration how long the lease lasts; absent for thirty minutes
+     * @throws DispatchException {@code LEASE_END_INVALID} where it would reach
+     *         the year 294276
+     */
+    void lease(UUID scopeId, Holding holding, Act act, @Nullable Duration duration) {
+        tasks.insert(new Lease(scopeId, holding.id(), act.id(),
+            HoldingService.leaseEnd(act.at(), duration)));
     }
 
     /** Keeps a remark as content of its act; nothing where none arrived. */

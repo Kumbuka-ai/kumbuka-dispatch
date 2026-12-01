@@ -61,7 +61,13 @@ public enum Form {
     QUESTION_TEXT(RefusalCode.Message.INVALID_QUESTION_TEXT),
     OPTION_LABEL(RefusalCode.Message.INVALID_OPTION_LABEL),
     SELECTION_NONE(RefusalCode.Message.INVALID_SELECTION_NONE),
-    REPEATED(RefusalCode.Message.INVALID_REPEATED);
+    REPEATED(RefusalCode.Message.INVALID_REPEATED),
+    ANSWERS(RefusalCode.Message.INVALID_ANSWERS),
+    ANSWER_TEXT(RefusalCode.Message.INVALID_ANSWER_TEXT),
+    ANSWERS_DECLINED(RefusalCode.Message.INVALID_ANSWERS_DECLINED),
+    QUESTION_UNASKED(RefusalCode.Message.INVALID_QUESTION_UNASKED),
+    ANSWER_REPEATED(RefusalCode.Message.INVALID_ANSWER_REPEATED),
+    ANSWER_OPTIONS(RefusalCode.Message.INVALID_ANSWER_OPTIONS);
 
     private final RefusalCode.Message message;
 

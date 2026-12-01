@@ -37,8 +37,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Every expectation is written here from the order and from D25, D34 and
  * D35: the executor's realm role holds {@code dispatch.task.execute} and the
- * console's does not; the twenty calls are the nineteen of T2 to T6 and {@code
- * ask}; a bundle has one to eight questions, a question with a selection two
+ * console's does not; the calls are the nineteen of T2 to T6, {@code ask}, and
+ * since T8 {@code answer}; a bundle has one to eight questions, a question with a selection two
  * to twelve options, a text 1 to 2,000 and a label 1 to 200 characters counted
  * in code points, an identifier the form {@code [A-Za-z0-9][A-Za-z0-9._-]{0,63}};
  * and no refusal and no log line carries a value the caller sent (DEC-0042,
@@ -124,7 +124,8 @@ class AskCallsIT {
     void the_tool_schema_of_ask_projects_its_questions_as_a_closed_object() {
         List<String> tools = InstanceWire.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools.name", String.class);
-        assertThat(tools).as("twenty tools, ask the last").hasSize(20).endsWith(ASK);
+        assertThat(tools).as("twenty-one tools since T8, ask before answer")
+            .hasSize(21).endsWith(ASK, "dispatch_answer");
 
         Map<String, Object> schema = InstanceWire.object(InstanceWire.rpc("tools/list",
             Map.of()), "result.tools.find { it.name == 'dispatch_ask' }.inputSchema");
@@ -157,7 +158,7 @@ class AskCallsIT {
     void the_declaration_of_ask_names_its_members_values_and_bounds_and_the_nineteen_no_items() {
         Response declaration = given().get("/api/declaration");
         List<Map<String, Object>> calls = declaration.jsonPath().getList("calls");
-        assertThat(calls).hasSize(20);
+        assertThat(calls).as("twenty-one calls since T8").hasSize(21);
         Map<String, Object> ask = calls.get(19);
         assertThat(ask).containsEntry("identity", ASK).containsEntry("rest_name", "ask")
             .containsEntry("effect_class", "ITEM_TRANSITION");
@@ -400,8 +401,8 @@ class AskCallsIT {
         return InstanceWire.mcp(ASK, withAddress);
     }
 
-    /** A question answered in free text alone. */
-    private static Map<String, Object> none(String id, String text) {
+    /** A question answered in free text alone; {@code AnswerCallsIT} asks it too. */
+    static Map<String, Object> none(String id, String text) {
         Map<String, Object> question = new LinkedHashMap<>();
         question.put("id", id);
         question.put("text", text);
@@ -411,7 +412,7 @@ class AskCallsIT {
     }
 
     /** A question with a selection and its options, free text not allowed. */
-    private static Map<String, Object> choice(String id, String selection,
+    static Map<String, Object> choice(String id, String selection,
                                               List<Map<String, Object>> options) {
         Map<String, Object> question = new LinkedHashMap<>();
         question.put("id", id);
@@ -431,18 +432,18 @@ class AskCallsIT {
         return options;
     }
 
-    private static Map<String, Object> option(String id, String label) {
+    static Map<String, Object> option(String id, String label) {
         return Map.of("id", id, "label", label);
     }
 
-    private static Map<String, Object> with(Map<String, Object> question, String key,
+    static Map<String, Object> with(Map<String, Object> question, String key,
                                             Object value) {
         Map<String, Object> changed = new LinkedHashMap<>(question);
         changed.put(key, value);
         return changed;
     }
 
-    private static Map<String, Object> without(Map<String, Object> question, String key) {
+    static Map<String, Object> without(Map<String, Object> question, String key) {
         Map<String, Object> changed = new LinkedHashMap<>(question);
         changed.remove(key);
         return changed;

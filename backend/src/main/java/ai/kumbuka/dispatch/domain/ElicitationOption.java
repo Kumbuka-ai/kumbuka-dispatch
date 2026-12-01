@@ -66,4 +66,9 @@ public class ElicitationOption extends RuntimeRow {
     public int ordinal() {
         return ordinal;
     }
+
+    /** The asker's identifier of the option, unique in its question. */
+    public String identifier() {
+        return identifier;
+    }
 }

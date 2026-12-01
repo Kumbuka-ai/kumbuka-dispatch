@@ -388,6 +388,27 @@ public interface RefusalMessages {
     String invalidRepeated(VerbName call, ArgumentPath path);
 
     @Message
+    String invalidAnswers(VerbName call, ArgumentPath path, Bound max);
+
+    @Message
+    String invalidAnswerText(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAnswersDeclined(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidQuestionUnasked(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAnswerRepeated(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAnswerOptions(VerbName call, ArgumentPath path);
+
+    @Message
+    String argumentMissingRequired(VerbName call, ArgumentPath path, ArgumentPath question);
+
+    @Message
     String activityMissing(VerbName call);
 
     @Message

@@ -12,6 +12,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -77,5 +78,25 @@ public class ElicitationQuestion extends RuntimeRow {
     /** The place of the question in its bundle, from 1. */
     public int ordinal() {
         return ordinal;
+    }
+
+    /** The asker's identifier of the question, unique in its bundle. */
+    public String identifier() {
+        return identifier;
+    }
+
+    /** How many of its options an answer chooses, as the store writes it. */
+    public Question.Selection selection() {
+        return Question.Selection.valueOf(selection.toUpperCase(Locale.ROOT));
+    }
+
+    /** Whether an answer may be free text; always for a question without a selection. */
+    public boolean freeTextAdmitted() {
+        return freeTextAdmitted;
+    }
+
+    /** Whether the question needs an answer. */
+    public boolean required() {
+        return required;
     }
 }

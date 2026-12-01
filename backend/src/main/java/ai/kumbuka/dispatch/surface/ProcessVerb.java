@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  * about its caller, the form its HTTP request takes, what it answers and the
  * arguments it takes.
  *
- * <p><strong>Twenty calls are declared.</strong> The service is rebuilt on the
+ * <p><strong>Twenty-one calls are declared.</strong> The service is rebuilt on the
  * store line, and a call is declared in the same change that binds it to the
  * new kernel, never before: a call declared without a binding would be offered
  * and could not be made. {@code read_definition} came first; the acts on an
@@ -36,8 +36,9 @@ import java.util.function.Supplier;
  * of a task"), the holding of a task: {@code claim}, {@code renew}, {@code
  * release} and {@code defer}, and its interruption and closing: {@code hold},
  * {@code resume}, {@code fail}, {@code reject} and {@code withdraw} (catalogue
- * "Transitions of a task"), and {@code ask}, which puts a task on hold for a
- * bundle of questions. {@code withdraw} is the task's; the instance is
+ * "Transitions of a task"), {@code ask}, which puts a task on hold for a
+ * bundle of questions, and {@code answer}, which answers that bundle and gives
+ * the task back to its holder. {@code withdraw} is the task's; the instance is
  * withdrawn by {@code instance_withdraw}, whose act in the trail is {@code
  * withdraw} (D32).
  *
@@ -302,7 +303,30 @@ public enum ProcessVerb {
                         () -> Texts.arguments().askFreeText())),
                 () -> Texts.arguments().askQuestions(Bound.QUESTIONS_MIN, Bound.QUESTIONS_MAX)),
             Argument.field("human_required", Argument.BOOLEAN, "false",
-                () -> Texts.arguments().askHumanRequired())));
+                () -> Texts.arguments().askHumanRequired()))),
+
+    /**
+     * Answers the youngest bundle of a task on hold for a question, or
+     * declines it, under the conflict token; the task goes back to its holder
+     * with a fresh lease (D25, D36). Not a holder's call. The members of an
+     * entry of the answer are declared as the elements of {@code answers}
+     * (D35).
+     */
+    ANSWER("answer", DispatchPermission.TASK_DECIDE, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().answer(),
+        onASentTask(
+            Argument.oneOf("outcome", Argument.Placement.FIELDS, null, List.of(
+                    Argument.value("answered", () -> Texts.values().answerOutcomeAnswered()),
+                    Argument.value("declined", () -> Texts.values().answerOutcomeDeclined())),
+                () -> Texts.arguments().answerOutcome()),
+            Argument.optionalFieldObjects("answers", List.of(
+                    Argument.member("question", Argument.STRING, true,
+                        () -> Texts.arguments().answerQuestion()),
+                    Argument.member("options", Argument.ARRAY, false,
+                        () -> Texts.arguments().answerOptions()),
+                    Argument.member(Name.TEXT, Argument.STRING, false,
+                        () -> Texts.arguments().answerText())),
+                () -> Texts.arguments().answerAnswers(Bound.ANSWERS_MAX))));
 
     /** The prefix every call carries on the assistant surface. */
     public static final String PREFIX = "dispatch_";
@@ -522,7 +546,8 @@ public enum ProcessVerb {
      * task, where the caller holds it no longer, and for a receipt that is not
      * the youngest one, and every holder's call but {@code release} besides
      * without a conflict token or with a stale one, as {@code reject} and
-     * {@code withdraw} are.
+     * {@code withdraw} are. An answer is refused as those two are, and
+     * besides for an option or a text its question does not offer.
      */
     public Set<RefusalCode> refusals() {
         Set<RefusalCode> refusals = EnumSet.of(
@@ -554,6 +579,8 @@ public enum ProcessVerb {
             case UPDATE, DELETE, SEND, REJECT, WITHDRAW -> EnumSet.of(
                 RefusalCode.TRANSITION_REFUSED, RefusalCode.CONFLICT_TOKEN_MISSING,
                 RefusalCode.CONFLICT_TOKEN_STALE);
+            case ANSWER -> EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
+                RefusalCode.CONFLICT_TOKEN_STALE, RefusalCode.OPTION_UNOFFERED);
             case CLAIM -> EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT,
                 RefusalCode.DEFERRAL_PENDING, RefusalCode.IDEMPOTENCY_KEY_REUSED);
             case RELEASE -> EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT,

@@ -138,11 +138,10 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > where a person answers it.
 
 **`dispatch_answer`**
-> Answers the question the holder asked: name one of its options, or give text where free text is
-> admitted. Moves the task from on_hold to active (intermediate); the holder continues with a fresh
-> 30-minute hold. Call as the commissioner, with the conflict token of your last read.
->
-> Read the question first with dispatch_read_text, part "thread".
+> Answers the bundle of questions the holder asked: answered, with an entry per question naming its
+> options by their identifiers or giving text where the question admits it, or declined. Moves the
+> task from on_hold to active (intermediate); the holder continues with a fresh 30-minute hold. Call
+> with the conflict token of your last read.
 
 **`dispatch_hold`**
 > Pauses a task you hold while it waits on a dependency or on something external. Moves the task
@@ -531,6 +530,13 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidOptionLabel` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the label of an option has 1 to {max} characters.` |
 | `invalidSelectionNone` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a question with selection none is answered in free text alone, so it carries no options, and free_text is allowed or left out.` |
 | `invalidRepeated` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an earlier entry of its list carries the same value; the identifiers of the questions of a bundle, and the identifiers and the labels of the options of a question, differ from each other.` |
+| `invalidAnswers` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a list of at most {max} answers, each an object.` |
+| `invalidAnswerText` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the text of an answer has at least one character.` |
+| `invalidAnswersDeclined` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a declined bundle carries no answers, not even an empty list; leave fields.answers out.` |
+| `invalidQuestionUnasked` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names a question of the youngest bundle of the task by the identifier its ask gave it.` |
+| `invalidAnswerRepeated` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an earlier entry of its list carries the same value; an answer answers each question once and names each option once.` |
+| `invalidAnswerOptions` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an answer names exactly one option for a question with selection one, one or more for selection many, and none for a question answered in free text alone.` |
+| `argumentMissingRequired` | `ARGUMENT_MISSING` | `{call} needs an entry under {path} for every question the bundle marks required, and the question its ask sent as {question} has none.` |
 | `activityMissing` | `ARGUMENT_MISSING` | `{call} needs fields.activity: the version of the instance declares more than one activity, and the read of the definition lists them.` |
 | `activityUndeclared` | `ARGUMENT_INVALID` | `{call} names under fields.activity an activity the version of the instance does not declare; the read of the definition lists its activities.` |
 | `concernsUnrelated` | `ARGUMENT_INVALID` | `{call} names under fields.concerns a task that is no other task of the same instance.` |
