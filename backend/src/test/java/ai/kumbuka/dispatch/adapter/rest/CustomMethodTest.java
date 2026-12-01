@@ -18,6 +18,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CustomMethodTest {
 
     @Test
+    void a_get_on_an_item_is_read_and_a_get_on_it_with_a_colon_verb_is_one_of_the_reads() {
+        assertThat(CustomMethod.of("GET", "/api/probe/sprint/1.0"))
+            .as("the plain GET on a task is read").contains(CustomMethod.READ);
+        assertThat(CustomMethod.of("GET", "/api/probe/sprint/1"))
+            .as("and on an instance").contains(CustomMethod.READ);
+        assertThat(CustomMethod.of("GET", "/api/probe/sprint/1.0:read_text"))
+            .contains(CustomMethod.READ_TEXT);
+        assertThat(CustomMethod.of("GET", "/api/probe/sprint/1.0:read_own_text"))
+            .contains(CustomMethod.READ_OWN_TEXT);
+        assertThat(CustomMethod.of("GET", "/api/probe/sprint/1:read_free_fields"))
+            .contains(CustomMethod.READ_FREE_FIELDS);
+        assertThat(CustomMethod.of("GET", "/api/probe/sprint/1:read_trace"))
+            .contains(CustomMethod.READ_TRACE);
+        assertThat(CustomMethod.of("GET", "/api/probe/sprint/1.0:send"))
+            .as("a transition by GET, which no route takes").isEmpty();
+        assertThat(CustomMethod.of("POST", "/api/probe/sprint/1.0:read_text"))
+            .as("a read by POST, which no route takes").isEmpty();
+    }
+
+    @Test
     void a_get_on_a_collection_is_read_definition_and_nothing_else_is_a_route() {
         assertThat(CustomMethod.of("GET", "/api/probe/sprint"))
             .as("GET on a collection").contains(CustomMethod.READ_DEFINITION);
@@ -30,8 +50,6 @@ class CustomMethodTest {
             .as("another method on a collection").isEmpty();
         assertThat(CustomMethod.of("GET", "/api/probe/sprint:read_definition"))
             .as("the call in colon notation, which it does not take").isEmpty();
-        assertThat(CustomMethod.of("GET", "/api/probe/sprint/1.0"))
-            .as("GET on an item, which carries no call").isEmpty();
         assertThat(CustomMethod.of("GET", "/api/whoami")).as("a literal path").isEmpty();
         assertThat(CustomMethod.of("GET", "/mcp/probe/sprint")).as("a path outside the base")
             .isEmpty();

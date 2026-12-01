@@ -19,7 +19,10 @@ package ai.kumbuka.dispatch.domain;
  * <p>{@code instance.start}, {@code instance.conclude}, {@code
  * instance.withdraw} and {@code instance.refer} are checked by the acts on an
  * instance: its start, its two closings, and the setting and ending of its
- * references (REA-0010, catalogue "Acts on an instance").
+ * references (REA-0010, catalogue "Acts on an instance"). {@code
+ * instance.read}, {@code instance.read-free-fields}, {@code
+ * instance.read-text} and {@code instance.read-text-own} are checked by the
+ * reads (catalogue "Calls that are not transitions", D15, D39).
  */
 public enum DispatchPermission {
 
@@ -34,10 +37,9 @@ public enum DispatchPermission {
     INSTANCE_WITHDRAW(Name.INSTANCE_WITHDRAW),
     INSTANCE_REFER(Name.INSTANCE_REFER),
     INSTANCE_READ(Name.INSTANCE_READ),
-    INSTANCE_READ_METADATA(Name.INSTANCE_READ_METADATA),
+    INSTANCE_READ_FREE_FIELDS(Name.INSTANCE_READ_FREE_FIELDS),
     INSTANCE_READ_TEXT(Name.INSTANCE_READ_TEXT),
-    INSTANCE_READ_TEXT_AS_HOLDER(Name.INSTANCE_READ_TEXT_AS_HOLDER),
-    INSTANCE_READ_TEXT_AS_COMMISSIONER(Name.INSTANCE_READ_TEXT_AS_COMMISSIONER);
+    INSTANCE_READ_TEXT_OWN(Name.INSTANCE_READ_TEXT_OWN);
 
     /**
      * The names as constants, for the annotations that check them: an
@@ -56,12 +58,10 @@ public enum DispatchPermission {
         public static final String INSTANCE_WITHDRAW = "dispatch.instance.withdraw";
         public static final String INSTANCE_REFER = "dispatch.instance.refer";
         public static final String INSTANCE_READ = "dispatch.instance.read";
-        public static final String INSTANCE_READ_METADATA = "dispatch.instance.read-metadata";
+        public static final String INSTANCE_READ_FREE_FIELDS =
+            "dispatch.instance.read-free-fields";
         public static final String INSTANCE_READ_TEXT = "dispatch.instance.read-text";
-        public static final String INSTANCE_READ_TEXT_AS_HOLDER =
-            "dispatch.instance.read-text-as-holder";
-        public static final String INSTANCE_READ_TEXT_AS_COMMISSIONER =
-            "dispatch.instance.read-text-as-commissioner";
+        public static final String INSTANCE_READ_TEXT_OWN = "dispatch.instance.read-text-own";
 
         private Name() {
         }

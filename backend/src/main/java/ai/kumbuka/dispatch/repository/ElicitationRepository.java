@@ -18,7 +18,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
+import org.jspecify.annotations.Nullable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,7 +39,8 @@ import java.util.UUID;
  * binding has bound, so the row-level security of the store applies as well.
  * Every read names the scope beside the tenant the discriminator adds. Nothing
  * here locks: both calls read and write under the lock of their task's row,
- * which {@link TaskRepository#lockTask} takes.
+ * which {@link TaskRepository#lockTask} takes, and the reads of a task read
+ * the texts of the complex without a lock.
  */
 @ApplicationScoped
 @TenantBound
@@ -46,6 +49,81 @@ public class ElicitationRepository {
     private static final String P_SCOPE = "scope";
 
     @Inject EntityManager em;
+
+    /**
+     * One text of the complex an act wrote, as the reads of a task read it.
+     *
+     * @param id          the text's surrogate
+     * @param actId       the act that wrote it
+     * @param kind        its kind, as the store names it: question, answer or addendum
+     * @param body        the text
+     * @param supplements the text of the complex an addendum supplements; absent but on one
+     * @param question    the identifier of the question a question's text or an
+     *                    answer's text belongs to; absent on an addendum
+     */
+    public record TextRow(long id, long actId, String kind, String body,
+                          @Nullable Long supplements, @Nullable String question) {
+    }
+
+    /**
+     * One option a question offers, as the read of a task names it: by its
+     * identifier and its label.
+     *
+     * @param questionId the question that offers it
+     * @param identifier the asker's identifier of the option
+     * @param label      what the option says
+     */
+    public record OptionRow(long questionId, String identifier, String label) {
+    }
+
+    /** The options the questions of a bundle offer, by question and in their order. */
+    @Transactional
+    public List<OptionRow> optionsOf(UUID scopeId, Collection<Long> questionIds) {
+        if (questionIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT o.questionId, o.identifier, o.label FROM ElicitationOption o
+                WHERE o.scopeId = :scope AND o.questionId IN :questions
+                ORDER BY o.questionId, o.ordinal
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("questions", questionIds)
+            .getResultList()
+            .stream()
+            .map(row -> new OptionRow(((Number) row[0]).longValue(), (String) row[1],
+                (String) row[2]))
+            .toList();
+    }
+
+    /**
+     * The texts of the complex these acts wrote, in the order of their acts
+     * and of their writing, each with the identifier of its question.
+     */
+    @Transactional
+    public List<TextRow> textsOf(UUID scopeId, Collection<Long> actIds) {
+        if (actIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT e.id, e.actId, e.kind, e.body, e.supplementsContentId,
+                       q.identifier, aq.identifier
+                FROM ElicitationContent e JOIN Act a ON a.id = e.actId
+                LEFT JOIN ElicitationQuestion q ON q.id = e.questionId
+                LEFT JOIN ElicitationAnswer an ON an.id = e.answerId
+                LEFT JOIN ElicitationQuestion aq ON aq.id = an.questionId
+                WHERE e.scopeId = :scope AND e.actId IN :acts
+                ORDER BY a.sequence, e.id
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("acts", actIds)
+            .getResultList()
+            .stream()
+            .map(row -> new TextRow(((Number) row[0]).longValue(), ((Number) row[1]).longValue(),
+                (String) row[2], (String) row[3], (Long) row[4],
+                row[5] != null ? (String) row[5] : (String) row[6]))
+            .toList();
+    }
 
     /**
      * The youngest act {@code ask} of a task: the one whose bundle an {@code

@@ -41,6 +41,11 @@ public record InstanceView(long id, InstanceAddress address, int version,
         open = List.copyOf(open);
     }
 
+    /** Whether the instance runs: it is unfinished then, and waits where no call is open. */
+    public boolean running() {
+        return Instance.State.RUNNING.wireName().equals(state);
+    }
+
     /**
      * The fields of the answer, in their order: the one mapping of an
      * instance to the {@code fields} a caller reads (C7.1). A member without

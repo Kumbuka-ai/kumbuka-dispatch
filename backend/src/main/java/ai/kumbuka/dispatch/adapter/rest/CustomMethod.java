@@ -94,7 +94,16 @@ public enum CustomMethod {
     ANSWER("answer", HttpMethod.POST, Depth.ITEM, true),
     DELIVER("deliver", HttpMethod.POST, Depth.ITEM, true),
     REWORK("rework", HttpMethod.POST, Depth.ITEM, true),
-    ACCEPT("accept", HttpMethod.POST, Depth.ITEM, true);
+    ACCEPT("accept", HttpMethod.POST, Depth.ITEM, true),
+
+    /** The plain GET on the address of a task or an instance: its head. */
+    READ("read", HttpMethod.GET, Depth.ITEM, false),
+
+    /** The reads that are no plain GET: a custom method by GET on the address read. */
+    READ_TEXT("read_text", HttpMethod.GET, Depth.ITEM, true),
+    READ_OWN_TEXT("read_own_text", HttpMethod.GET, Depth.ITEM, true),
+    READ_FREE_FIELDS("read_free_fields", HttpMethod.GET, Depth.ITEM, true),
+    READ_TRACE("read_trace", HttpMethod.GET, Depth.ITEM, true);
 
     /** Where a route acts. */
     public enum Depth {

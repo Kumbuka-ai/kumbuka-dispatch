@@ -26,10 +26,11 @@ addressed as `dispatch://<scope>/<selector>/<number>.<sub>`; every change of
 its control is an **act**, appended and never changed, with who made it, by
 which permission and by which path (`interface` or `console`).
 
-**The service offers twenty-four calls: `read_definition`, the five acts on an
+**The service offers twenty-nine calls: `read_definition`, the five acts on an
 instance, the four calls of the draft and the commission of a task, the four
 calls that hold a task, the five that interrupt and close it, `ask` and
-`answer`, and `deliver`, `rework` and `accept`.** The
+`answer`, `deliver`, `rework` and `accept`, and the five reads `read`,
+`read_text`, `read_own_text`, `read_free_fields` and `read_trace`.** The
 calls are rebuilt one family at a time in the changes that
 follow, each declared, bound and offered together. `read_definition` reads a
 seeded version of the process a selector declares: the head of the version,
@@ -216,6 +217,37 @@ A translation basis without an outcome label is refused as `ARGUMENT_INVALID`
 on `fields.translation_basis` by `deliver`, `conclude` and
 `instance_withdraw` alike.
 
+Reading, each without a lock, writing no act and no row and leaving every token
+as it was; state, holder and lapses are derived as every call derives them:
+
+- `read` (`dispatch.instance.read`) answers the control of a task or an
+  instance by its `address`, without its texts and its free fields: of a task
+  as a transition answers it, and its title, role, activity, `holder` (`self`,
+  `other` or `nobody`), `lapse_count`, `parked`, the identifiers of its
+  criteria, on hold for a question the control of the open bundle, the
+  delivery waiting for its judgement or accepted (verdict, label, statuses and
+  values), and its texts by type and suffix; of an instance as an act on it
+  answers it, and its trigger, references, values in force with `written_at`
+  and `accepted_at`, the outcome of its return once closed, and its texts. A
+  draft answers with the token of its last change. No answer carries a uuid
+  or an actor.
+- `read_text` (`dispatch.instance.read-text`) answers one `part` of the texts:
+  of a task `dispatch`, `return`, `thread`, `addenda` or `input` (its
+  instance's), of an instance `input` or `return`; each text with its type,
+  its suffix where it is an addendum, and the time of the act that wrote it.
+- `read_own_text` (`dispatch.instance.read-text-own`) answers the same parts
+  of a task to its holder while its hold stands and to the identity that sent
+  its commission; every other caller is refused as `CLAIM_HELD` or
+  `CLAIM_ABSENT`.
+- `read_free_fields` (`dispatch.instance.read-free-fields`) answers the
+  documents of free fields of one object: `commission` and `return` of a task,
+  `start` and `return` of an instance.
+- `read_trace` (`dispatch.instance.read`) answers the acts of an instance a
+  page at a time (`page_size`, `after`, `sort`, `direction`; ADR-0049), each
+  with its sequence, kind, task, time, state, the act it refers to, its actor
+  and owner, permission, path and the control of its kind; a claim whose hold
+  lapsed carries `lapsed_at`.
+
 - **REST** under `/api` answers `GET /api/{scope}/{selector}` with the
   optional query `version`, which is `read_definition`; `POST
   /api/{scope}/{selector}:start`; `POST
@@ -228,10 +260,14 @@ on `fields.translation_basis` by `deliver`, `conclude` and
   `claim`, its key in the header `Idempotency-Key`, and for `renew`,
   `release`, `defer`, `hold`, `resume`, `fail`, `reject`, `withdraw`, `ask`,
   `answer`, `deliver`, `rework` and `accept`, the conflict token in `If-Match`;
-  `GET /api/declaration`, the declaration, which lists the twenty-four calls;
+  `GET /api/{scope}/{selector}/{id}`, which is `read`, and `GET
+  /api/{scope}/{selector}/{id}:<call>` for `read_text`, `read_own_text`,
+  `read_free_fields` and `read_trace`, their arguments in the query, where
+  `{id}` is `{number}.{sub}` for a task and `{number}` for an instance;
+  `GET /api/declaration`, the declaration, which lists the twenty-nine calls;
   and `GET /api/whoami`, the caller's view.
 - **MCP** at `POST /mcp`, JSON-RPC 2.0, answers `initialize` and `ping`, lists
-  the twenty-four tools `dispatch_<call>`, and answers a `tools/call` of any other name
+  the twenty-nine tools `dispatch_<call>`, and answers a `tools/call` of any other name
   as a call to an unknown tool. Present unless the build sets
   `kumbuka.local-mcp.enabled=false`.
 

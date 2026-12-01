@@ -133,16 +133,17 @@ class DeliverDeclarationTest {
     }
 
     @Test
-    void the_service_declares_twenty_four_calls_the_three_of_t9_the_last() {
-        assertThat(ProcessVerb.names(Surface.MCP)).as("twenty-four calls, in their order")
-            .containsExactly("dispatch_read_definition", "dispatch_start", "dispatch_conclude",
+    void the_twenty_four_calls_up_to_t9_keep_their_order_the_three_of_t9_their_last() {
+        assertThat(ProcessVerb.names(Surface.MCP))
+            .as("twenty-four calls up to T9, in their order; the five reads of T10 follow")
+            .startsWith("dispatch_read_definition", "dispatch_start", "dispatch_conclude",
                 "dispatch_instance_withdraw", "dispatch_reference_attach",
                 "dispatch_reference_detach", "dispatch_create", "dispatch_update",
                 "dispatch_delete", "dispatch_send", "dispatch_claim", "dispatch_renew",
                 "dispatch_release", "dispatch_defer", "dispatch_hold", "dispatch_resume",
                 "dispatch_fail", "dispatch_reject", "dispatch_withdraw", "dispatch_ask",
                 "dispatch_answer", "dispatch_deliver", "dispatch_rework", "dispatch_accept");
-        assertThat(ProcessVerb.names(Surface.REST)).as("the same names on REST, unprefixed")
-            .endsWith("deliver", "rework", "accept").hasSize(24);
+        assertThat(ProcessVerb.names(Surface.REST).subList(0, 24))
+            .as("the same names on REST, unprefixed").endsWith("deliver", "rework", "accept");
     }
 }

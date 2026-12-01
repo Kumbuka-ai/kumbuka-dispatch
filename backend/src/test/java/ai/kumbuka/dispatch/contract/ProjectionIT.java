@@ -7,7 +7,9 @@
  */
 package ai.kumbuka.dispatch.contract;
 
-import ai.kumbuka.dispatch.surface.Mcp;
+import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.surface.ReadWire;
 import ai.kumbuka.dispatch.surface.SurfaceFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -15,91 +17,101 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Fields a caller may not see are absent, never present and empty (C6.5,
- * DEC-0040).
+ * DEC-0040), in the answer of {@code read} (D39).
  *
  * <p>The end of a lease is the holder's to read: the holder's read carries
  * {@code lease_expires_at}, and the read of another executor and of the
- * commissioner carries no such member — not {@code null}, not an empty
- * string, no member. The options of a question are the commissioner's and the
- * holder's while the question stands, and no member before it is asked. Held
- * on both surfaces.
+ * console carries no such member -- not {@code null}, not an empty string, no
+ * member. The options of a question are absent until a bundle is asked, and
+ * then stand as the control of the bundle under {@code bundle} in every
+ * reader's {@code read}, never its text. Held on both surfaces.
  *
  * <p>RED STATE, observed 2026-10-16 with a violation planted for the run: the
  * end of the lease handed to every reader turned the first case red.
- *
- * <p>Rebuilt in T10: the class holds members of the answer of {@code read},
- * which T10 builds; T9 binds no read of a task, so it stays deactivated until
- * that order.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-@Disabled("rebuilt in T10: the members it holds are those of the answer of read, which T10 "
-    + "builds; fields a caller may not see are absent, never present and empty")
 class ProjectionIT {
+
+    private static final String LEASE_END = "lease_expires_at";
+    private static final String BUNDLE = "bundle";
+    private static final String RECEIPT = "receipt";
 
     @Inject TestIdentityAssociation identity;
 
+    private String task;
+
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
+        PlatformFixture.grantDirectoryAccess();
+        ReadWire.stage();
         SurfaceFixture.asConsole(identity);
+        String selector = ReadWire.plant("projected");
+        String instance = String.valueOf(ReadWire.started(selector, Map.of("title", "projected"))
+            .get(InstanceWire.ADDRESS));
+        task = String.valueOf(ReadWire.sent(selector, instance, Map.of("title", "a task"))
+            .get(InstanceWire.ADDRESS));
     }
 
     @Test
-    void the_end_of_a_lease_is_in_the_holder_s_read_and_absent_from_every_other() {
-        String id = SurfaceFixture.open("projected", "code");
-        String address = SurfaceFixture.address(id);
+    void the_end_of_a_lease_is_in_the_holders_read_and_absent_from_every_other() {
         SurfaceFixture.asExecutor(identity);
-        Mcp.answer(Mcp.call("dispatch_claim", Map.of("address", address)));
+        InstanceWire.answer(InstanceWire.mcp("dispatch_claim",
+            Map.of(InstanceWire.ADDRESS, task)));
 
-        assertThat(fieldsOverBoth(id, address)).as("the holder reads the end of its lease")
-            .allSatisfy(fields -> assertThat(fields).containsKey("lease_expires_at"));
+        assertThat(fieldsOverBoth()).as("the holder reads the end of its lease")
+            .allSatisfy(fields -> assertThat(fields.get(LEASE_END)).isNotNull());
 
         SurfaceFixture.asOtherExecutor(identity);
-        assertThat(fieldsOverBoth(id, address)).as("another executor reads no such member")
-            .allSatisfy(fields -> assertThat(fields).doesNotContainKey("lease_expires_at"));
+        assertThat(fieldsOverBoth()).as("another executor reads no such member")
+            .allSatisfy(fields -> assertThat(fields).doesNotContainKey(LEASE_END));
 
         SurfaceFixture.asConsole(identity);
-        assertThat(fieldsOverBoth(id, address)).as("nor does the commissioner")
-            .allSatisfy(fields -> assertThat(fields).doesNotContainKey("lease_expires_at")
-                .doesNotContainKey("question"));
+        assertThat(fieldsOverBoth()).as("nor does the console")
+            .allSatisfy(fields -> assertThat(fields).doesNotContainKey(LEASE_END)
+                .doesNotContainKey(BUNDLE));
     }
 
     @Test
-    void the_options_of_a_question_are_absent_until_it_is_asked() {
-        String id = SurfaceFixture.open("asked", "code");
-        String address = SurfaceFixture.address(id);
-        assertThat(fieldsOverBoth(id, address))
-            .allSatisfy(fields -> assertThat(fields).doesNotContainKey("question"));
+    void the_options_of_a_question_are_absent_until_it_is_asked_and_then_the_bundles_control() {
+        assertThat(fieldsOverBoth()).as("no bundle, and no empty one, before a question")
+            .allSatisfy(fields -> assertThat(fields).doesNotContainKey(BUNDLE));
 
         SurfaceFixture.asExecutor(identity);
-        String receipt = String.valueOf(Mcp.answer(Mcp.call("dispatch_claim",
-            Map.of("address", address))).get("receipt"));
-        Mcp.answer(Mcp.call("dispatch_ask", Map.of("address", address, "receipt", receipt,
-            "fields", Map.of("question", "which?", "options", java.util.List.of("a", "b")))));
+        Map<String, Object> claimed = InstanceWire.answer(InstanceWire.mcp("dispatch_claim",
+            Map.of(InstanceWire.ADDRESS, task)));
+        InstanceWire.answer(InstanceWire.mcp("dispatch_ask", Map.of(InstanceWire.ADDRESS, task,
+            RECEIPT, claimed.get(RECEIPT), InstanceWire.TOKEN, InstanceWire.token(claimed),
+            InstanceWire.FIELDS, Map.of("questions", List.of(Map.of("id", "which",
+                "text", "zz-which-one", "selection", "one", "required", true,
+                "free_text", "not_allowed", "options", List.of(Map.of("id", "a", "label", "A"),
+                    Map.of("id", "b", "label", "B"))))))));
 
         SurfaceFixture.asConsole(identity);
-        assertThat(fieldsOverBoth(id, address))
-            .allSatisfy(fields -> assertThat(fields).containsKey("question"));
+        assertThat(fieldsOverBoth()).as("the bundle's control, its options by id and label")
+            .allSatisfy(fields -> assertThat(fields.get(BUNDLE)).isEqualTo(Map.of(
+                "human_required", false, "questions", List.of(Map.of("id", "which",
+                    "selection", "one", "free_text", "not_allowed", "required", true,
+                    "options", List.of(Map.of("id", "a", "label", "A"),
+                        Map.of("id", "b", "label", "B")))))));
+        assertThat(fieldsOverBoth().toString()).as("and never the text of the question")
+            .doesNotContain("zz-which-one");
     }
 
-    /** The fields of one task as a read answers them, over MCP and over REST. */
-    @SuppressWarnings("unchecked")
-    private static java.util.List<Map<String, Object>> fieldsOverBoth(String id, String address) {
-        Map<String, Object> overMcp = (Map<String, Object>) Mcp.answer(Mcp.call("dispatch_read",
-            Map.of("address", address))).get("fields");
-        Map<String, Object> overRest = given().get(SurfaceFixture.item(id))
-            .jsonPath().getMap("fields");
-        return java.util.List.of(overMcp, overRest);
+    /** The fields of the task as a read answers them, over MCP and over REST. */
+    private List<Map<String, Object>> fieldsOverBoth() {
+        Map<String, Object> overMcp = ReadWire.fields(ReadWire.head(task));
+        Map<String, Object> overRest = ReadWire.rest(task, null, Map.of()).jsonPath()
+            .getMap(InstanceWire.FIELDS);
+        return List.of(overMcp, overRest);
     }
 }

@@ -429,7 +429,11 @@ public enum RefusalCode {
         INVALID_CRITERIA(RefusalCode.ARGUMENT_INVALID, "invalidCriteria"),
         INVALID_CRITERION_UNKNOWN(RefusalCode.ARGUMENT_INVALID, "invalidCriterionUnknown"),
         INVALID_CRITERION_REPEATED(RefusalCode.ARGUMENT_INVALID, "invalidCriterionRepeated"),
-        INVALID_TEXT_EMPTY(RefusalCode.ARGUMENT_INVALID, "invalidTextEmpty");
+        INVALID_TEXT_EMPTY(RefusalCode.ARGUMENT_INVALID, "invalidTextEmpty"),
+        INVALID_OBJECT_ADDRESS(RefusalCode.ADDRESS_MALFORMED, "invalidObjectAddress"),
+        INVALID_ADDRESS_OF_A_TASK(RefusalCode.ARGUMENT_INVALID, "invalidAddressOfATask"),
+        INVALID_ADDRESS_OF_AN_INSTANCE(RefusalCode.ARGUMENT_INVALID, "invalidAddressOfAnInstance"),
+        INVALID_PART_OF_AN_INSTANCE(RefusalCode.ARGUMENT_INVALID, "invalidPartOfAnInstance");
 
         private final RefusalCode code;
         private final String key;

@@ -66,8 +66,9 @@ class RestRouteFormTest {
             .as("RED STATE, observed: every call declared as ITEM_TRANSITION, for the check, "
                 + "turns it red on the three calls of a collection -- read_definition a GET on "
                 + "a collection, start a custom method on one, create the plain POST on one -- "
-                + "and on the plain PATCH and DELETE of a task; ITEM_TRANSITION is a custom "
-                + "method on an item, so the four calls on an instance and send pass")
+                + "on the plain PATCH and DELETE of a task, and on the five reads, a GET on an "
+                + "item with and without a colon verb; ITEM_TRANSITION is a custom method on an "
+                + "item by POST, so the four calls on an instance and send pass")
             .containsExactly(
                 "dispatch_read_definition is declared ITEM_TRANSITION and routed "
                     + "GET COLLECTION, where the class takes POST ITEM :call",
@@ -78,7 +79,17 @@ class RestRouteFormTest {
                 "dispatch_update is declared ITEM_TRANSITION and routed "
                     + "PATCH ITEM, where the class takes POST ITEM :call",
                 "dispatch_delete is declared ITEM_TRANSITION and routed "
-                    + "DELETE ITEM, where the class takes POST ITEM :call");
+                    + "DELETE ITEM, where the class takes POST ITEM :call",
+                "dispatch_read is declared ITEM_TRANSITION and routed "
+                    + "GET ITEM, where the class takes POST ITEM :call",
+                "dispatch_read_text is declared ITEM_TRANSITION and routed "
+                    + "GET ITEM :call, where the class takes POST ITEM :call",
+                "dispatch_read_own_text is declared ITEM_TRANSITION and routed "
+                    + "GET ITEM :call, where the class takes POST ITEM :call",
+                "dispatch_read_free_fields is declared ITEM_TRANSITION and routed "
+                    + "GET ITEM :call, where the class takes POST ITEM :call",
+                "dispatch_read_trace is declared ITEM_TRANSITION and routed "
+                    + "GET ITEM :call, where the class takes POST ITEM :call");
     }
 
     /**
@@ -194,13 +205,15 @@ class RestRouteFormTest {
             .as("an instance carries its two closings and the two calls on a reference, and a "
                 + "task update, delete, send, claim, renew, release and defer, and hold, "
                 + "resume, fail, reject, withdraw, ask and answer, and deliver, rework and "
-                + "accept")
+                + "accept; both carry the five reads")
             .containsExactly("accept", "answer", "ask", "claim", "conclude", "defer", "delete",
-                "deliver", "fail", "hold", "instance_withdraw", "reference_attach",
+                "deliver", "fail", "hold", "instance_withdraw", "read", "read_free_fields",
+                "read_own_text", "read_text", "read_trace", "reference_attach",
                 "reference_detach", "reject", "release", "renew", "resume", "rework", "send",
                 "update", "withdraw");
         assertThat(CustomMethod.allow(CustomMethod.Depth.ITEM))
-            .as("and is reached there with POST, PATCH and DELETE").contains("POST, PATCH, DELETE");
+            .as("and is reached there with POST, PATCH, DELETE and GET")
+            .contains("POST, PATCH, DELETE, GET");
     }
 
     @Test

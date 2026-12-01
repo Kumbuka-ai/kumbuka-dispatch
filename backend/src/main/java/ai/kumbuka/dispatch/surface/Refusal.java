@@ -898,6 +898,10 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             case CRITERION_UNKNOWN -> refusals.invalidCriterionUnknown(call, at);
             case CRITERION_REPEATED -> refusals.invalidCriterionRepeated(call, at);
             case TEXT_EMPTY -> refusals.invalidTextEmpty(call, at);
+            case OBJECT_ADDRESS -> refusals.invalidObjectAddress(call, at);
+            case ADDRESS_OF_A_TASK -> refusals.invalidAddressOfATask(call, at);
+            case ADDRESS_OF_AN_INSTANCE -> refusals.invalidAddressOfAnInstance(call, at);
+            case PART_OF_AN_INSTANCE -> refusals.invalidPartOfAnInstance(call, at);
         };
     }
 }

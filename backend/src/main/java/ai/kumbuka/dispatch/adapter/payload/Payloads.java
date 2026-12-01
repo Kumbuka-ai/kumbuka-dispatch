@@ -8,13 +8,20 @@
 package ai.kumbuka.dispatch.adapter.payload;
 
 import ai.kumbuka.dispatch.domain.DefinitionView;
+import ai.kumbuka.dispatch.domain.FreeFieldsView;
+import ai.kumbuka.dispatch.domain.InstanceHeadView;
 import ai.kumbuka.dispatch.domain.InstanceView;
+import ai.kumbuka.dispatch.domain.Page;
+import ai.kumbuka.dispatch.domain.TaskHeadView;
 import ai.kumbuka.dispatch.domain.TaskView;
+import ai.kumbuka.dispatch.domain.TextView;
+import ai.kumbuka.dispatch.domain.TraceEntryView;
 import ai.kumbuka.dispatch.surface.NextList;
 import ai.kumbuka.dispatch.surface.Refusal;
 import ai.kumbuka.dispatch.surface.Surface;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Every answer and every refusal of the verb surface, as the record both
@@ -23,8 +30,12 @@ import java.util.List;
  * <p>The answers of the calls are built here as each call is bound to the
  * kernel of the store line: {@code read_definition} answers a version, every
  * act on an instance answers the instance, a call on a task answers the task,
- * and {@code delete} the address the draft had. No answer names the identity
- * of an actor.
+ * and {@code delete} the address the draft had. {@code read} answers the head
+ * of a task or an instance, {@code read_free_fields} its documents in the same
+ * form, {@code read_text} and {@code read_own_text} one part of its texts, the
+ * one answer that carries a text, and {@code read_trace} one page of the acts
+ * of an instance. No answer but the trace's names the identity of an actor,
+ * and the trace names the subjects of the acts (D13, D17).
  */
 public final class Payloads {
 
@@ -96,6 +107,71 @@ public final class Payloads {
     /** The address a deleted draft had, as {@code delete} answers it. */
     public static AddressPayload deleted(TaskView view) {
         return new AddressPayload(view.address().complete());
+    }
+
+    /** The head of a task, as {@code read} answers it (D39). */
+    public static HeadPayload head(TaskHeadView head, Surface surface) {
+        return task(head.view(), head.fields(), surface);
+    }
+
+    /** The head of an instance, as {@code read} answers it (D39). */
+    public static HeadPayload head(InstanceHeadView head, Surface surface) {
+        return instance(head.view(), head.fields(), surface);
+    }
+
+    /** The documents of free fields of a task, as {@code read_free_fields} answers them. */
+    public static HeadPayload taskFreeFields(FreeFieldsView<TaskView> read, Surface surface) {
+        return task(read.object(), read.fields(), surface);
+    }
+
+    /** The documents of free fields of an instance, as {@code read_free_fields} answers them. */
+    public static HeadPayload instanceFreeFields(FreeFieldsView<InstanceView> read,
+                                                 Surface surface) {
+        return instance(read.object(), read.fields(), surface);
+    }
+
+    /** One part of the texts of an object, as {@code read_text} and {@code read_own_text} answer it. */
+    public static TextPayload text(TextView read) {
+        return new TextPayload(read.address(), read.part().wireName(), read.entries().stream()
+            .map(entry -> new TextEntryPayload(entry.type(), entry.suffix(), entry.text(),
+                entry.createdAt(), entry.criterion(), entry.question(), entry.act()))
+            .toList(), read.addenda());
+    }
+
+    /** One page of the acts of an instance, as {@code read_trace} answers it (C9.2). */
+    public static TracePayload trace(Page<TraceEntryView> page) {
+        return new TracePayload(page.objects().stream().map(Payloads::traceEntry).toList(),
+            page.nextCursor().orElse(null));
+    }
+
+    private static TraceEntryPayload traceEntry(TraceEntryView entry) {
+        TraceEntryView.Control control = entry.control();
+        return new TraceEntryPayload(entry.sequence(), entry.kind(), entry.task(), entry.at(),
+            entry.toState(), entry.refersTo(), entry.actor(), entry.owner(), entry.permission(),
+            entry.path(), control.holdReason(), control.notBefore(), control.outcome(),
+            control.verdict(), control.leaseExpiresAt(), control.referenceKind(),
+            control.lapsedAt());
+    }
+
+    /**
+     * A task under the fields a read answers, with the calls open to the
+     * caller named on its surface and what the task waits for where none is.
+     */
+    private static HeadPayload task(TaskView view, Map<String, Object> fields, Surface surface) {
+        List<NextList.Step> next = NextList.ofTask(view.open(), surface);
+        return new HeadPayload(view.address().complete(), fields, view.conflictToken(),
+            next(next), NextList.waitingFor(view, next));
+    }
+
+    /**
+     * An instance under the fields a read answers, with the calls open to the
+     * caller named on its surface and what it waits for where none is.
+     */
+    private static HeadPayload instance(InstanceView view, Map<String, Object> fields,
+                                        Surface surface) {
+        List<NextList.Step> next = NextList.of(view.open(), surface);
+        return new HeadPayload(view.address().complete(), fields, view.conflictToken(),
+            next(next), NextList.waitingFor(view, next));
     }
 
     private static List<EnumerationPayload> enumerations(List<DefinitionView.NamedValues> named) {

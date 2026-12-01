@@ -147,18 +147,26 @@ public final class TargetSurface {
             + "active (intermediate). Call as an executor, naming the task by its address.\n\n"
             + "Returns a receipt and the end of your hold. Keep the receipt: every later "
             + "call on this task needs it.\n\n"
-            + "The task's text comes from dispatch_read_text, part \"dispatch\": read it next, "
+            + "The task's text comes from dispatch_read_own_text, or dispatch_read_text where "
+            + "you read every text, part \"dispatch\": read it next, "
             + "before you start working.\n\n"
             + "Your hold lasts 30 minutes, or the duration you state; extend it with "
             + "dispatch_renew.";
 
-    /** The sentence about the text in the description of a take-up. */
+    /** The sentence about the text in the description of a take-up (D39). */
     public static final String THE_TEXT_SENTENCE =
-        "The task's text comes from dispatch_read_text, part \"dispatch\": read it next, "
+        "The task's text comes from dispatch_read_own_text, or dispatch_read_text where you "
+            + "read every text, part \"dispatch\": read it next, "
             + "before you start working.";
 
-    /** The first entry of {@code next} after a claim. */
-    public static final String FIRST_NEXT_CALL = "dispatch_read_text";
+    /**
+     * The first entry of {@code next} after a claim, for a holder that reads
+     * its own texts (D39): the executor of the interim mapping.
+     */
+    public static final String FIRST_NEXT_CALL = "dispatch_read_own_text";
+
+    /** The first entry of {@code next} after a claim, for a holder that reads every text. */
+    public static final String FIRST_NEXT_CALL_EVERY_TEXT = "dispatch_read_text";
     public static final String FIRST_NEXT_DOES =
         "Reads the commission: the task's text, the work this claim takes on. Call it next, "
             + "before you start the work.";

@@ -449,4 +449,16 @@ public interface RefusalMessages {
 
     @Message
     String invalidTextEmpty(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidObjectAddress(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAddressOfATask(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAddressOfAnInstance(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidPartOfAnInstance(VerbName call, ArgumentPath path);
 }

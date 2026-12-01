@@ -25,9 +25,12 @@ import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import org.hibernate.exception.ConstraintViolationException;
+import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -37,7 +40,9 @@ import java.util.UUID;
  * draft_free_fields} and {@code draft_text} -- and the ledger of idempotency
  * keys, {@code idempotency_key} -- and the reads a delivery and its judgement
  * make: the criteria of the commission in force, the delivery that waits for
- * its judgement, and the field values it wrote.
+ * its judgement, and the field values it wrote; and those the reads of a task
+ * make: the texts its acts wrote in {@code content}, the free fields an act
+ * attached, and the verdict, label and reports of a delivery. No read locks.
  *
  * <p>JPA lives in this package, refusals stay above it, and an absent row is
  * an empty {@link Optional}. Every statement goes through the ORM, so the
@@ -63,7 +68,48 @@ public class TaskRepository {
     /** The constraint of the store that holds one key per caller and scope. */
     private static final String KEY_OF_THE_CALLER = "uq_idempotency_key_caller_key";
 
+    private static final String P_ACTS = "acts";
+    private static final String P_ACT = "act";
+
     @Inject EntityManager em;
+
+    /**
+     * One text an act wrote, as the reads of a task and an instance read it.
+     *
+     * @param id                  the text's surrogate
+     * @param actId               the act that wrote it
+     * @param kind                its kind, as the store names it
+     * @param body                the text
+     * @param supplementsContent  the text an addendum supplements; absent but on one
+     * @param supplementsAct      the act an addendum supplements, an answer given by
+     *                            its options alone; absent but on one
+     * @param criterion           the identifier of the criterion of the commission a
+     *                            criterion's text or an evidence belongs to; absent
+     *                            on every other text
+     */
+    public record ContentRow(long id, long actId, String kind, String body,
+                             @Nullable Long supplementsContent, @Nullable Long supplementsAct,
+                             @Nullable String criterion) {
+    }
+
+    /**
+     * The delivery an act made: its verdict and its outcome label.
+     *
+     * @param actId          the act {@code deliver}
+     * @param verdict        the verdict; absent where none was given
+     * @param outcomeLabelId the outcome label; absent where none was given
+     */
+    public record DeliveryRow(long actId, @Nullable String verdict, @Nullable Long outcomeLabelId) {
+    }
+
+    /**
+     * The status a delivery reports on one criterion of the commission.
+     *
+     * @param criterion the identifier of the criterion, c1, c2 and so on
+     * @param status    the status reported
+     */
+    public record CriterionStatus(String criterion, String status) {
+    }
 
     /** The instance of a selector by its number, without a lock; empty where the scope holds none. */
     @Transactional
@@ -398,6 +444,117 @@ public class TaskRepository {
             .getResultList()
             .stream()
             .findFirst();
+    }
+
+    /**
+     * The youngest act of a kind on a task: the send of its commission in
+     * force, or the accept of its delivery. Empty where the task has none.
+     *
+     * @param kind the kind as the store writes it
+     */
+    @Transactional
+    public Optional<Act> youngestOfKind(UUID scopeId, long taskId, String kind) {
+        return em.createQuery("""
+                SELECT a FROM Act a
+                WHERE a.scopeId = :scope AND a.taskId = :task AND a.kind = :kind
+                ORDER BY a.sequence DESC
+                """, Act.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .setParameter("kind", kind)
+            .setMaxResults(1)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /**
+     * The texts these acts wrote in {@code content}, in the order of their
+     * acts and of their writing, each with the identifier of the criterion it
+     * belongs to where it is a criterion's text or an evidence.
+     */
+    @Transactional
+    public List<ContentRow> contentOf(UUID scopeId, Collection<Long> actIds) {
+        if (actIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT c.id, c.actId, c.kind, c.body, c.supplementsContentId,
+                       c.supplementsActId, cc.identifier, ec.identifier
+                FROM Content c JOIN Act a ON a.id = c.actId
+                LEFT JOIN CommissionCriterion cc ON cc.id = c.commissionCriterionId
+                LEFT JOIN DeliveryCriterion dc ON dc.id = c.deliveryCriterionId
+                LEFT JOIN CommissionCriterion ec ON ec.id = dc.commissionCriterionId
+                WHERE c.scopeId = :scope AND c.actId IN :acts
+                ORDER BY a.sequence, c.id
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_ACTS, actIds)
+            .getResultList()
+            .stream()
+            .map(row -> new ContentRow(((Number) row[0]).longValue(),
+                ((Number) row[1]).longValue(), (String) row[2], (String) row[3],
+                (Long) row[4], (Long) row[5], row[6] != null ? (String) row[6] : (String) row[7]))
+            .toList();
+    }
+
+    /**
+     * The document of free fields an act attached, as it was attached;
+     * empty where it attached none.
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Optional<Map<String, Object>> freeFieldsOf(UUID scopeId, long actId) {
+        return em.createQuery("""
+                SELECT f.document FROM FreeFields f WHERE f.scopeId = :scope AND f.actId = :act
+                """, Object.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_ACT, actId)
+            .getResultList()
+            .stream()
+            .findFirst()
+            .map(document -> (Map<String, Object>) document);
+    }
+
+    /** The deliveries these acts made, each with its verdict and its label. */
+    @Transactional
+    public List<DeliveryRow> deliveriesOf(UUID scopeId, Collection<Long> actIds) {
+        if (actIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT d.actId, d.verdict, d.outcomeLabelId FROM Delivery d
+                WHERE d.scopeId = :scope AND d.actId IN :acts
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_ACTS, actIds)
+            .getResultList()
+            .stream()
+            .map(row -> new DeliveryRow(((Number) row[0]).longValue(), (String) row[1],
+                (Long) row[2]))
+            .toList();
+    }
+
+    /**
+     * The statuses the delivery of an act reports on the criteria of the
+     * commission, in the order of the criteria.
+     */
+    @Transactional
+    public List<CriterionStatus> reported(UUID scopeId, long actId) {
+        return em.createQuery("""
+                SELECT cc.identifier, dc.status
+                FROM DeliveryCriterion dc
+                JOIN Delivery d ON d.id = dc.deliveryId
+                JOIN CommissionCriterion cc ON cc.id = dc.commissionCriterionId
+                WHERE dc.scopeId = :scope AND d.actId = :act
+                ORDER BY cc.ordinal
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_ACT, actId)
+            .getResultList()
+            .stream()
+            .map(row -> new CriterionStatus((String) row[0], (String) row[1]))
+            .toList();
     }
 
     /** The field values an act wrote, in the order they were written. */

@@ -27,9 +27,10 @@ import java.util.UUID;
  * criterion by its column -- the remark a {@code release} or a {@code
  * defer} may carry, and the three a {@code deliver} writes: the return, the
  * translation basis of its outcome label, and the evidence of a criterion it
- * reports, hung on the row of that report by its column. Each is plain text;
- * supplements are the kind of another act and are mapped by the change that
- * writes them.
+ * reports, hung on the row of that report by its column. Each is plain text.
+ * An addendum is the kind of another act, which no call of this service
+ * writes yet; the two columns that name what it supplements are mapped for
+ * the reads alone (T10), and no constructor here sets them.
  */
 @Entity
 @Immutable
@@ -63,6 +64,17 @@ public class Content extends RuntimeRow {
     /** Absent but on the evidence of a criterion a delivery reports. */
     @Column(name = "delivery_criterion_id", updatable = false)
     private @Nullable Long deliveryCriterionId;
+
+    /** Absent but on an addendum that supplements another text: the text it supplements. */
+    @Column(name = "supplements_content_id", updatable = false)
+    private @Nullable Long supplementsContentId;
+
+    /**
+     * Absent but on an addendum that supplements an act without a text of its
+     * own: an answer given by its options alone.
+     */
+    @Column(name = "supplements_act_id", updatable = false)
+    private @Nullable Long supplementsActId;
 
     @Column(name = "media_type", nullable = false, updatable = false)
     private String mediaType;

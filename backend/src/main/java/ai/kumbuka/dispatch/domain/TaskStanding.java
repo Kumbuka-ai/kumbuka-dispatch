@@ -265,7 +265,8 @@ final class TaskStanding {
     /**
      * The task as a reader is told it, with its token, the calls open to the
      * actor, the attributes of its state, and for the holder the end of the
-     * lease that runs.
+     * lease that runs. The answer of a claim, the one that hands out a receipt,
+     * names the read of the commission first (D39).
      *
      * @param receipt the receipt handed out now; absent on every answer but a claim's
      */
@@ -277,9 +278,11 @@ final class TaskStanding {
         boolean pending = notBefore != null && now.isBefore(notBefore);
         TaskView.Standing standing = new TaskView.Standing(state.holdReason(), state.parked(),
             notBefore, pending, holder && state.held() ? at.leaseEnd() : null, receipt);
+        List<TaskCall> open = TaskCall.openTo(actor, state.state(), state.holdReason(), holder,
+            pending);
         return new TaskView(task.id(), address, state.state(), task.resolution().orElse(null),
-            token(scopeId, task), TaskCall.openTo(actor, state.state(), state.holdReason(),
-                holder, pending), standing);
+            token(scopeId, task), receipt == null ? open : TaskCall.afterClaim(actor, open),
+            standing);
     }
 
     /** The task's conflict token: the time of its last act (D29). */

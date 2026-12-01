@@ -92,4 +92,19 @@ public interface ToolDescriptions {
 
     @Message
     String accept();
+
+    @Message
+    String read();
+
+    @Message
+    String readText();
+
+    @Message
+    String readOwnText();
+
+    @Message
+    String readFreeFields();
+
+    @Message
+    String readTrace();
 }

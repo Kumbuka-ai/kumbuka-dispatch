@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  * about its caller, the form its HTTP request takes, what it answers and the
  * arguments it takes.
  *
- * <p><strong>Twenty-four calls are declared.</strong> The service is rebuilt on the
+ * <p><strong>Twenty-nine calls are declared.</strong> The service is rebuilt on the
  * store line, and a call is declared in the same change that binds it to the
  * new kernel, never before: a call declared without a binding would be offered
  * and could not be made. {@code read_definition} came first; the acts on an
@@ -42,7 +42,11 @@ import java.util.function.Supplier;
  * task in, and {@code rework} and {@code accept}, which judge it. {@code
  * withdraw} is the task's; the instance is
  * withdrawn by {@code instance_withdraw}, whose act in the trail is {@code
- * withdraw} (D32).
+ * withdraw} (D32). The five reads close the list (D39): {@code read}, the
+ * control of a task or an instance without text and free fields; {@code
+ * read_text} and {@code read_own_text}, one named part of the texts; {@code
+ * read_free_fields}, the documents of free fields of one object; and {@code
+ * read_trace}, the acts of an instance a page at a time. No read writes.
  *
  * <p><strong>This is the single source of the surface.</strong> The MCP tool
  * list, the input schemas, the closure of every call's arguments and the
@@ -378,7 +382,57 @@ public enum ProcessVerb {
      * instance (REA-0010 D18, D38).
      */
     ACCEPT("accept", DispatchPermission.TASK_CONFIRM, EffectClass.ITEM_TRANSITION,
-        AnswerShape.TASK, () -> Texts.tools().accept(), onASentTask());
+        AnswerShape.TASK, () -> Texts.tools().accept(), onASentTask()),
+
+    /**
+     * Reads the control of a task or of an instance, without its texts and
+     * its free fields: its state and attributes, its holder as the caller
+     * stands to it, the texts it has by type, and the calls open (D39).
+     */
+    READ("read", DispatchPermission.INSTANCE_READ, EffectClass.ITEM_READ, AnswerShape.HEAD,
+        () -> Texts.tools().read(),
+        List.of(Argument.top(Name.ADDRESS, Argument.STRING,
+            () -> Texts.arguments().readAddress()))),
+
+    /** Reads one named part of the texts of a task or of an instance (D19, D39). */
+    READ_TEXT("read_text", DispatchPermission.INSTANCE_READ_TEXT, EffectClass.ITEM_READ_CALL,
+        AnswerShape.TEXT, () -> Texts.tools().readText(),
+        List.of(Argument.top(Name.ADDRESS, Argument.STRING,
+            () -> Texts.arguments().readAddress()), part())),
+
+    /**
+     * Reads one named part of the texts of a task its caller holds or
+     * commissioned, the holder or the commissioner decided after the
+     * permission (ADR-0053/C5, D39).
+     */
+    READ_OWN_TEXT("read_own_text", DispatchPermission.INSTANCE_READ_TEXT_OWN,
+        EffectClass.ITEM_READ_CALL, AnswerShape.TEXT, () -> Texts.tools().readOwnText(),
+        List.of(taskAddress(), part())),
+
+    /** Reads the documents of free fields of one task or one instance (D15, D39). */
+    READ_FREE_FIELDS("read_free_fields", DispatchPermission.INSTANCE_READ_FREE_FIELDS,
+        EffectClass.ITEM_READ_CALL, AnswerShape.FREE_FIELDS,
+        () -> Texts.tools().readFreeFields(),
+        List.of(Argument.top(Name.ADDRESS, Argument.STRING,
+            () -> Texts.arguments().readAddress()))),
+
+    /** Reads the acts of an instance a page at a time, by ADR-0049 (D13, D17, D39). */
+    READ_TRACE("read_trace", DispatchPermission.INSTANCE_READ, EffectClass.ITEM_READ_CALL,
+        AnswerShape.TRACE, () -> Texts.tools().readTrace(),
+        List.of(
+            Argument.top(Name.ADDRESS, Argument.STRING, () -> Texts.arguments().instanceAddress()),
+            Argument.top("page_size", Argument.INTEGER, Name.DEFAULT_PAGE_SIZE,
+                () -> Texts.arguments().tracePageSize()),
+            Argument.top("after", Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().traceAfter()),
+            Argument.oneOf("sort", Argument.Placement.TOP, "id", List.of(
+                    Argument.value("id", () -> Texts.values().traceSortId()),
+                    Argument.value("created_at", () -> Texts.values().traceSortCreatedAt())),
+                () -> Texts.arguments().traceSort()),
+            Argument.oneOf("direction", Argument.Placement.TOP, "asc", List.of(
+                    Argument.value("asc", () -> Texts.values().directionAsc()),
+                    Argument.value("desc", () -> Texts.values().directionDesc())),
+                () -> Texts.arguments().traceDirection())));
 
     /** The prefix every call carries on the assistant surface. */
     public static final String PREFIX = "dispatch_";
@@ -402,6 +456,9 @@ public enum ProcessVerb {
 
         /** The duration of a hold where a call names none (REA-0010, parameters of the wave). */
         static final String DEFAULT_DURATION = "PT30M";
+
+        /** The page size of a trace that names none (ADR-0049). */
+        static final String DEFAULT_PAGE_SIZE = "50";
 
         private Name() {
         }
@@ -493,6 +550,20 @@ public enum ProcessVerb {
             ? Argument.field(Name.REMARK, Argument.STRING, () -> Texts.arguments().remarkRequired())
             : Argument.field(Name.REMARK, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().remarkOptional());
+    }
+
+    /**
+     * The part of the texts a read names: one of the five a task carries, of
+     * which an instance carries {@code input} and {@code return} (D19, D39).
+     */
+    private static Argument part() {
+        return Argument.oneOf("part", Argument.Placement.TOP, null, List.of(
+                Argument.value("dispatch", () -> Texts.values().readTextPartDispatch()),
+                Argument.value("return", () -> Texts.values().readTextPartReturn()),
+                Argument.value("thread", () -> Texts.values().readTextPartThread()),
+                Argument.value("addenda", () -> Texts.values().readTextPartAddenda()),
+                Argument.value("input", () -> Texts.values().readTextPartInput())),
+            () -> Texts.arguments().readTextPart());
     }
 
     /** The arguments of the two calls on a reference: the address, its kind and its value. */
@@ -610,7 +681,12 @@ public enum ProcessVerb {
      * {@code withdraw} are. An answer is refused as those two are, and
      * besides for an option or a text its question does not offer; a {@code
      * deliver} as a holder's call, and a {@code rework} and an {@code accept}
-     * as {@code withdraw} is.
+     * as {@code withdraw} is. A read writes nothing and carries no body, so it
+     * is refused neither for a locked scope, nor for one the caller may only
+     * read, nor for a body; {@code read_own_text} is refused besides where
+     * another holds the task, and where the caller neither holds it nor
+     * commissioned it; {@code read_trace} besides for a page size, a cursor
+     * and a sort it does not take.
      */
     public Set<RefusalCode> refusals() {
         Set<RefusalCode> refusals = EnumSet.of(
@@ -619,7 +695,7 @@ public enum ProcessVerb {
             RefusalCode.HEADER_INVALID, RefusalCode.ROLE_INSUFFICIENT, RefusalCode.NOT_FOUND,
             RefusalCode.VERB_NOT_CARRIED, RefusalCode.SCOPE_KIND_UNSUPPORTED,
             RefusalCode.UNEXPECTED_FAILURE);
-        if (this != READ_DEFINITION) {
+        if (!reads()) {
             refusals.addAll(EnumSet.of(RefusalCode.PAYLOAD_MALFORMED, RefusalCode.SCOPE_LOCKED,
                 RefusalCode.SCOPE_READ_ONLY));
         }
@@ -633,8 +709,12 @@ public enum ProcessVerb {
     /** The reasons a refusal of this call may name beyond those every call of its kind shares. */
     private Set<RefusalCode> own() {
         return switch (this) {
-            case READ_DEFINITION, START, REFERENCE_ATTACH, REFERENCE_DETACH ->
-                EnumSet.noneOf(RefusalCode.class);
+            case READ_DEFINITION, START, REFERENCE_ATTACH, REFERENCE_DETACH, READ, READ_TEXT,
+                 READ_FREE_FIELDS -> EnumSet.noneOf(RefusalCode.class);
+            case READ_OWN_TEXT -> EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT);
+            case READ_TRACE -> EnumSet.of(RefusalCode.PAGE_SIZE_REJECTED,
+                RefusalCode.CURSOR_MALFORMED, RefusalCode.CURSOR_FOREIGN,
+                RefusalCode.SORT_UNDECLARED);
             case CONCLUDE, INSTANCE_WITHDRAW -> EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
                 RefusalCode.CONFLICT_TOKEN_STALE, RefusalCode.CHILDREN_UNFINISHED);
             case CREATE -> EnumSet.of(RefusalCode.TRANSITION_REFUSED,
@@ -652,6 +732,12 @@ public enum ProcessVerb {
                 RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT, RefusalCode.RECEIPT_WRONG,
                 RefusalCode.CONFLICT_TOKEN_MISSING, RefusalCode.CONFLICT_TOKEN_STALE);
         };
+    }
+
+    /** Whether this call reads and writes nothing: a GET on the REST surface. */
+    public boolean reads() {
+        return effectClass == EffectClass.ITEM_READ || effectClass == EffectClass.ITEM_READ_CALL
+            || effectClass == EffectClass.COLLECTION_READ;
     }
 
     /** The call of this name on one surface; empty when no call goes by it. */

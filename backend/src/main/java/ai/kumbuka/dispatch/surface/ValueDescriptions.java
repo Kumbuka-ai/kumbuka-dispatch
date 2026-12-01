@@ -35,6 +35,15 @@ public interface ValueDescriptions {
     String readTextPartAddenda();
 
     @Message
+    String readTextPartInput();
+
+    @Message
+    String traceSortId();
+
+    @Message
+    String traceSortCreatedAt();
+
+    @Message
     String annotatePartDispatch();
 
     @Message

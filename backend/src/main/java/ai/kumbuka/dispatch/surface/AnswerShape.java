@@ -64,7 +64,43 @@ public enum AnswerShape {
         Member.WAITING_FOR, "receipt"), Member.TASK_FIELDS),
 
     /** The address a deleted draft had, and nothing else. */
-    ADDRESS(List.of(Member.ADDRESS), List.of());
+    ADDRESS(List.of(Member.ADDRESS), List.of()),
+
+    /**
+     * A task or an instance as {@code read} answers it (C6.1, D39): as a
+     * transition answers it, and besides the members of its control. A task
+     * adds its title, its role, its activity, how the caller stands to its
+     * holder, its lapses, whether it is parked, the identifiers of its
+     * criteria, the control of the open bundle while it waits for a question,
+     * the delivery that waits or holds, and its texts by type and suffix; an
+     * instance its trigger, its references, its values in force with when
+     * each was written and accepted, the outcome of its return once closed,
+     * and its texts by type. No text, no free field, no uuid and no actor.
+     */
+    HEAD(List.of(Member.ADDRESS, Member.FIELDS, Member.CONFLICT_TOKEN, Member.NEXT,
+        Member.WAITING_FOR), List.of(Member.SELECTOR, Member.NUMBER, "sub", Member.VERSION,
+            "title", Member.STATE, "hold_reason", "not_before", "lease_expires_at",
+            Member.RESOLUTION, "apparatus", "activity", "holder", "lapse_count", "parked",
+            "criteria", "bundle", "delivery", "trigger", "references", "values", "outcome",
+            "texts")),
+
+    /**
+     * One named part of the texts of a task or an instance, the one answer
+     * that carries a text: the address, the part, its texts in their order
+     * and the number of addenda of the texts read.
+     */
+    TEXT(List.of(Member.ADDRESS, "part", "texts", "addenda"), List.of()),
+
+    /**
+     * The documents of free fields of a task or an instance (C6.1, D15): a
+     * task's commission and the return in force, an instance's start and
+     * return; a document there is none of is absent.
+     */
+    FREE_FIELDS(List.of(Member.ADDRESS, Member.FIELDS, Member.CONFLICT_TOKEN, Member.NEXT,
+        Member.WAITING_FOR), List.of("commission", "start", "return")),
+
+    /** One page of the acts of an instance (ADR-0049, C9.2): the acts and the next cursor. */
+    TRACE(List.of("objects", "next_cursor"), List.of());
 
     /** The names of the members several answers carry, each written once. */
     private static final class Member {

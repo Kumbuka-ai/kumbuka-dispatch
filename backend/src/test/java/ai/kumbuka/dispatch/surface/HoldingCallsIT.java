@@ -137,9 +137,11 @@ class HoldingCallsIT {
             InstanceWire.TOKEN, InstanceWire.NEXT, RECEIPT);
         assertThat(fields(claimed)).containsEntry(InstanceWire.STATE, "active")
             .containsKey("lease_expires_at");
-        assertThat(steps(claimed)).as("next names the holder's calls the service offers")
-            .containsExactly(PREFIX + RENEW, PREFIX + RELEASE, PREFIX + DEFER, PREFIX + "hold",
-                PREFIX + "ask", PREFIX + "deliver", PREFIX + "fail");
+        assertThat(steps(claimed)).as("next names the read of the commission first (T10), then "
+                + "the holder's calls the service offers")
+            .containsExactly(PREFIX + "read_own_text", PREFIX + RENEW, PREFIX + RELEASE,
+                PREFIX + DEFER, PREFIX + "hold", PREFIX + "ask", PREFIX + "deliver",
+                PREFIX + "fail");
         assertThat(String.valueOf(claimed.get(RECEIPT))).matches("[A-Za-z0-9_-]{43}");
     }
 

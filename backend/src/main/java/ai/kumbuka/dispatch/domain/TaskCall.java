@@ -31,6 +31,13 @@ import java.util.stream.Stream;
  * and {@code withdraw} to every task that is sent and not closed. The calls a
  * later order binds arrive with it. The surface names them in its own
  * vocabulary.
+ *
+ * <p>Two reads stand among them, each as the step it is offered as (D39):
+ * the read of the commission stands first in the answer of a {@code claim},
+ * for its holder, and the read of the delivered answer stands before {@code
+ * rework} and {@code accept}, for whoever may confirm the task. Each is the
+ * read the caller's permission admits: {@code read_text} for a caller holding
+ * {@code instance.read-text}, else {@code read_own_text}.
  */
 public enum TaskCall {
 
@@ -50,7 +57,19 @@ public enum TaskCall {
     ACCEPT(DispatchPermission.TASK_CONFIRM),
     FAIL(DispatchPermission.TASK_EXECUTE),
     REJECT(DispatchPermission.TASK_EXECUTE),
-    WITHDRAW(DispatchPermission.TASK_WITHDRAW);
+    WITHDRAW(DispatchPermission.TASK_WITHDRAW),
+
+    /** {@code read_text} of the part {@code dispatch}, the step after a claim. */
+    READ_COMMISSION(DispatchPermission.INSTANCE_READ_TEXT),
+
+    /** {@code read_own_text} of the part {@code dispatch}, the step after a claim. */
+    READ_OWN_COMMISSION(DispatchPermission.INSTANCE_READ_TEXT_OWN),
+
+    /** {@code read_text} of the part {@code return}, the step before a judgement. */
+    READ_RETURN(DispatchPermission.INSTANCE_READ_TEXT),
+
+    /** {@code read_own_text} of the part {@code return}, the step before a judgement. */
+    READ_OWN_RETURN(DispatchPermission.INSTANCE_READ_TEXT_OWN);
 
     /** The hold reason that {@code ask} sets and {@code answer} ends (T7, T8). */
     static final String QUESTION = "question";
@@ -97,10 +116,33 @@ public enum TaskCall {
                 ? Stream.of(RENEW, RELEASE, DEFER, HOLD, ASK, DELIVER, FAIL, WITHDRAW)
                 : Stream.of(WITHDRAW);
             case Task.ON_HOLD -> onHold(holdReason, holder);
-            case Task.DELIVERED -> Stream.of(REWORK, ACCEPT, WITHDRAW);
+            case Task.DELIVERED -> Stream.concat(
+                actor.holds(DispatchPermission.TASK_CONFIRM)
+                    ? readOf(actor, READ_RETURN, READ_OWN_RETURN) : Stream.empty(),
+                Stream.of(REWORK, ACCEPT, WITHDRAW));
             default -> Stream.empty();
         };
         return open.filter(call -> actor.holds(call.permission)).toList();
+    }
+
+    /**
+     * The calls open to the holder in the answer of its claim: the read of the
+     * commission its permission admits first, then the calls open on the task.
+     *
+     * @param open the calls open to the holder on the task it claimed
+     */
+    static List<TaskCall> afterClaim(Actor actor, List<TaskCall> open) {
+        return Stream.concat(readOf(actor, READ_COMMISSION, READ_OWN_COMMISSION), open.stream())
+            .filter(call -> actor.holds(call.permission))
+            .toList();
+    }
+
+    /** The read the actor's permission admits: of every text, else of its own; none else. */
+    private static Stream<TaskCall> readOf(Actor actor, TaskCall every, TaskCall own) {
+        if (actor.holds(every.permission)) {
+            return Stream.of(every);
+        }
+        return actor.holds(own.permission) ? Stream.of(own) : Stream.empty();
     }
 
     /**

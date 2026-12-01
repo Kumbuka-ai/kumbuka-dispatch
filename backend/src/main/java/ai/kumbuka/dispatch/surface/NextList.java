@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.InstanceCall;
+import ai.kumbuka.dispatch.domain.InstanceView;
 import ai.kumbuka.dispatch.domain.TaskCall;
 import ai.kumbuka.dispatch.domain.TaskView;
 import org.jspecify.annotations.Nullable;
@@ -64,7 +65,27 @@ public final class NextList {
             case REJECT -> new Step(VerbName.of(ProcessVerb.REJECT, surface), texts.reject());
             case WITHDRAW -> new Step(VerbName.of(ProcessVerb.WITHDRAW, surface),
                 texts.withdraw());
+            case READ_COMMISSION -> new Step(VerbName.of(ProcessVerb.READ_TEXT, surface),
+                texts.readTheCommission());
+            case READ_OWN_COMMISSION -> new Step(VerbName.of(ProcessVerb.READ_OWN_TEXT, surface),
+                texts.readTheCommission());
+            case READ_RETURN -> new Step(VerbName.of(ProcessVerb.READ_TEXT, surface),
+                texts.readTheAnswer());
+            case READ_OWN_RETURN -> new Step(VerbName.of(ProcessVerb.READ_OWN_TEXT, surface),
+                texts.readTheAnswer());
         }).toList();
+    }
+
+    /**
+     * What an instance waits for where no call is open to the caller on it
+     * and it runs (C6.1): the work on its tasks, then its closing; absent
+     * where a call is open or the instance is closed and finished.
+     */
+    public static @Nullable String waitingFor(InstanceView instance, List<Step> next) {
+        if (!next.isEmpty() || !instance.running()) {
+            return null;
+        }
+        return Texts.notices().waitingRunning();
     }
 
     /**

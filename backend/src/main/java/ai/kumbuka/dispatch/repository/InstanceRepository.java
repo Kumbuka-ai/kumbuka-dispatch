@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.repository;
 
 import ai.kumbuka.dispatch.domain.ExternalReference;
+import ai.kumbuka.dispatch.domain.FieldValue;
 import ai.kumbuka.dispatch.domain.Instance;
 import ai.kumbuka.dispatch.domain.InstanceFieldValue;
 import ai.kumbuka.dispatch.domain.Selector;
@@ -18,7 +19,10 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.transaction.Transactional;
+import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,7 +32,9 @@ import java.util.UUID;
  * {@code instance}, {@code task} and the rows an act writes beside itself:
  * its return, its references, its field values with their projection, and
  * its content -- and the read of the value of a field in force, which an
- * acceptance carries forward.
+ * acceptance carries forward; and the reads of an instance: its references,
+ * the values in force with when each was written and accepted, and the
+ * return of a closing.
  *
  * <p>JPA lives in this package, refusals stay above it, and an absent row is
  * an empty {@link Optional}. Every statement goes through the ORM, so the
@@ -49,6 +55,126 @@ public class InstanceRepository {
     private static final String P_SELECTOR = "selector";
 
     @Inject EntityManager em;
+
+    /**
+     * A reference an instance carries, by its kind and its value.
+     *
+     * @param kind  the kind, as the store names it
+     * @param value the value, as it was given
+     */
+    public record ReferenceRow(String kind, String value) {
+    }
+
+    /**
+     * The value of a field in force for an instance, with when it was
+     * written and when it was accepted (D18).
+     *
+     * @param written    the field value the projection names
+     * @param writtenAt  the time of the act that wrote it
+     * @param acceptedAt the time of the act that put it in force by an
+     *                   acceptance; absent for a value the start wrote
+     */
+    public record ValueRow(FieldValue written, Instant writtenAt, @Nullable Instant acceptedAt) {
+    }
+
+    /**
+     * The return a closing act gave an instance: its verdict and its label.
+     *
+     * @param verdict        the verdict; absent where none was given
+     * @param outcomeLabelId the outcome label; absent where none was given
+     */
+    public record ReturnRow(@Nullable String verdict, @Nullable Long outcomeLabelId) {
+    }
+
+    /**
+     * A reference an act set or ended, by its kind.
+     *
+     * @param setBy   the act that set it
+     * @param endedBy the act that ended it; absent while it holds
+     * @param kind    the kind, as the store names it
+     */
+    public record ReferenceAct(long setBy, @Nullable Long endedBy, String kind) {
+    }
+
+    /**
+     * The references of an instance that hold, ended by no act, in the order
+     * they were set: its trigger, its items and its other references.
+     */
+    @Transactional
+    public List<ReferenceRow> currentReferences(UUID scopeId, long instanceId) {
+        return em.createQuery("""
+                SELECT r.kind, r.value FROM ExternalReference r
+                WHERE r.scopeId = :scope AND r.instanceId = :instance AND r.endedByActId IS NULL
+                ORDER BY r.id
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_INSTANCE, instanceId)
+            .getResultList()
+            .stream()
+            .map(row -> new ReferenceRow((String) row[0], (String) row[1]))
+            .toList();
+    }
+
+    /**
+     * The values in force for an instance, one per field, in the order the
+     * projection took the fields up, each with the time of the act that wrote
+     * it and of the act that accepted it.
+     */
+    @Transactional
+    public List<ValueRow> valuesInForce(UUID scopeId, long instanceId) {
+        return em.createQuery("""
+                SELECT fv, w.at, ac.at
+                FROM InstanceFieldValue v
+                JOIN FieldValue fv ON fv.id = v.fieldValueId
+                JOIN Act w ON w.id = fv.actId
+                LEFT JOIN Act ac ON ac.id = v.acceptedByActId
+                WHERE v.scopeId = :scope AND v.instanceId = :instance
+                ORDER BY v.id
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_INSTANCE, instanceId)
+            .getResultList()
+            .stream()
+            .map(row -> new ValueRow((FieldValue) row[0], (Instant) row[1], (Instant) row[2]))
+            .toList();
+    }
+
+    /** The return a closing act gave its instance; empty where the act gave none. */
+    @Transactional
+    public Optional<ReturnRow> returnOf(UUID scopeId, long actId) {
+        return em.createQuery("""
+                SELECT r.verdict, r.outcomeLabelId FROM InstanceReturn r
+                WHERE r.scopeId = :scope AND r.actId = :act
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("act", actId)
+            .getResultList()
+            .stream()
+            .findFirst()
+            .map(row -> new ReturnRow((String) row[0], (Long) row[1]));
+    }
+
+    /** The references of an instance these acts set or ended, by their kind. */
+    @Transactional
+    public List<ReferenceAct> referencesOf(UUID scopeId, long instanceId,
+                                           Collection<Long> actIds) {
+        if (actIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT r.setByActId, r.endedByActId, r.kind FROM ExternalReference r
+                WHERE r.scopeId = :scope AND r.instanceId = :instance
+                  AND (r.setByActId IN :acts OR r.endedByActId IN :acts)
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_INSTANCE, instanceId)
+            .setParameter("acts", actIds)
+            .getResultList()
+            .stream()
+            .map(row -> new ReferenceAct(((Number) row[0]).longValue(), (Long) row[1],
+                (String) row[2]))
+            .toList();
+    }
 
     /**
      * The selector of this name in a scope, locked for the caller's
