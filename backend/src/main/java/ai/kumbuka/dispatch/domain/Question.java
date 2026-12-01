@@ -58,7 +58,7 @@ public record Question(String identifier, String text, Selection selection, bool
     public static final int MAX_IDENTIFIER = 64;
 
     /** The form of an identifier of a question or an option (D34). */
-    public static final Pattern IDENTIFIER =
+    public static final Pattern IDENTIFIER_FORM =
         Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0," + (MAX_IDENTIFIER - 1) + "}");
 
     /** How many of its options an answer to a question chooses. */

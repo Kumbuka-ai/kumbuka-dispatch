@@ -94,12 +94,12 @@ class AskDeclarationTest {
                 Bound.OPTION_LABEL_MAX, Bound.IDENTIFIER_MAX)).extracting(Bound::value)
             .as("the texts name the bounds the service enforces")
             .containsExactly(8, 12, 2000, 200, 64);
-        assertThat(Question.IDENTIFIER.matcher("a").matches()).isTrue();
-        assertThat(Question.IDENTIFIER.matcher("A0._-z").matches()).isTrue();
-        assertThat(Question.IDENTIFIER.matcher("x".repeat(64)).matches()).isTrue();
-        assertThat(Question.IDENTIFIER.matcher("x".repeat(65)).matches()).isFalse();
-        assertThat(Question.IDENTIFIER.matcher("-a").matches()).isFalse();
-        assertThat(Question.IDENTIFIER.matcher("").matches()).isFalse();
+        assertThat(Question.IDENTIFIER_FORM.matcher("a").matches()).isTrue();
+        assertThat(Question.IDENTIFIER_FORM.matcher("A0._-z").matches()).isTrue();
+        assertThat(Question.IDENTIFIER_FORM.matcher("x".repeat(64)).matches()).isTrue();
+        assertThat(Question.IDENTIFIER_FORM.matcher("x".repeat(65)).matches()).isFalse();
+        assertThat(Question.IDENTIFIER_FORM.matcher("-a").matches()).isFalse();
+        assertThat(Question.IDENTIFIER_FORM.matcher("").matches()).isFalse();
     }
 
     @Test

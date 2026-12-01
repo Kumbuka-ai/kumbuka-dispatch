@@ -187,7 +187,7 @@ final class BundleForm {
     /** A required identifier of a question or an option, in the form of D34. */
     private String identifier(ArgumentPath at, @Nullable Object value) {
         String text = string(at, value);
-        if (!Question.IDENTIFIER.matcher(text).matches()) {
+        if (!Question.IDENTIFIER_FORM.matcher(text).matches()) {
             throw invalid(at, Form.IDENTIFIER);
         }
         return text;
