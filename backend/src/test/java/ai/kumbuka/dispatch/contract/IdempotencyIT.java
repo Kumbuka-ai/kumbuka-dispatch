@@ -19,7 +19,6 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -28,7 +27,6 @@ import java.util.Map;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * The idempotency key of {@code create}, on the surface (C10.4, REA-0010 D30,
@@ -53,7 +51,9 @@ import static org.junit.jupiter.api.Assertions.fail;
  * and writes one row {@code receipt} and nothing else; with other arguments,
  * or under a key spent on {@code create}, it is refused as a reuse; an empty
  * key, and an empty header, are refused as outside the key's form. {@code
- * annotate} takes a key with the order that binds it.
+ * annotate} takes a key the same way: a repeat with the same arguments
+ * answers the task and attaches nothing second, with other arguments it is
+ * refused as a reuse, and an empty key is outside the form.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -64,6 +64,7 @@ class IdempotencyIT {
     private static final String KEY_ARGUMENT = "idempotency_key";
     private static final String REUSED = "IDEMPOTENCY_KEY_REUSED";
     private static final String CLAIM = "dispatch_claim";
+    private static final String ANNOTATE = "dispatch_annotate";
     private static final String RECEIPT = "receipt";
 
     @Inject TestIdentityAssociation identity;
@@ -370,10 +371,57 @@ class IdempotencyIT {
     }
 
     @Test
-    @Disabled("rebuilt in T11: a repeated addendum attaches nothing second on either surface, "
-        + "and an empty key on annotate is refused")
     void a_repeated_addendum_attaches_nothing_second_on_either_surface() {
-        fail("rebuilt in T11");
+        InstanceWire.as(identity, InstanceWire.CONSOLE, InstanceWire.EXECUTOR);
+        Map<String, Object> overMcp = TaskWire.on(runningTask("annotated over mcp"),
+            Map.of(KEY_ARGUMENT, fresh("addendum-mcp"), InstanceWire.FIELDS,
+                addendum("zz-the-addendum")));
+        Map<String, Object> first = InstanceWire.answer(InstanceWire.mcp(ANNOTATE, overMcp));
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+
+        Map<String, Object> again = InstanceWire.answer(InstanceWire.mcp(ANNOTATE, overMcp));
+        assertThat(address(again)).isEqualTo(address(first));
+        assertThat(again.get(InstanceWire.TOKEN)).as("the task as the first left it")
+            .isEqualTo(first.get(InstanceWire.TOKEN));
+        assertThat(DefinitionFixture.rowCounts()).as("the repeat attached nothing second")
+            .isEqualTo(before);
+
+        Map<String, Object> other = new LinkedHashMap<>(overMcp);
+        other.put(InstanceWire.TOKEN, first.get(InstanceWire.TOKEN));
+        other.put(InstanceWire.FIELDS, addendum("zz-another-addendum"));
+        Response reused = InstanceWire.mcp(ANNOTATE, other);
+        assertThat(InstanceWire.refusal(reused).get("reason")).isEqualTo(REUSED);
+        assertThat(reused.asString()).as("the refusal repeats nothing of the call")
+            .doesNotContain("zz-another-addendum").doesNotContain(String.valueOf(
+                overMcp.get(KEY_ARGUMENT)));
+        assertThat(DefinitionFixture.rowCounts()).as("and it wrote nothing").isEqualTo(before);
+
+        Map<String, Object> running = runningTask("annotated over rest");
+        String key = fresh("addendum-rest");
+        Response firstOverRest = restAnnotate(running, key);
+        Map<String, Long> beforeRest = DefinitionFixture.rowCounts();
+        Response againOverRest = restAnnotate(running, key);
+        assertThat(firstOverRest.statusCode()).as(firstOverRest.asString()).isEqualTo(200);
+        assertThat(againOverRest.statusCode()).as(againOverRest.asString()).isEqualTo(200);
+        assertThat(againOverRest.jsonPath().getString(InstanceWire.ADDRESS))
+            .isEqualTo(address(running));
+        assertThat(DefinitionFixture.rowCounts()).as("the repeat over rest attached nothing second")
+            .isEqualTo(beforeRest);
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.act WHERE task_id = ? "
+                + "AND kind = 'annotate'", TaskWire.taskId(address(running))))
+            .as("one addendum act").isEqualTo(1);
+
+        Map<String, Object> empty = InstanceWire.refusal(InstanceWire.mcp(ANNOTATE,
+            TaskWire.on(again, Map.of(KEY_ARGUMENT, "", InstanceWire.FIELDS,
+                addendum("an addendum under an empty key")))));
+        assertThat(empty.get("reason")).isEqualTo("ARGUMENT_INVALID");
+        assertThat(InstanceWire.data(empty).get("offenders")).isEqualTo(List.of(KEY_ARGUMENT));
+        Response emptyOverRest = restAnnotate(running, "");
+        assertThat(emptyOverRest.statusCode()).as(emptyOverRest.asString()).isEqualTo(400);
+        assertThat(emptyOverRest.jsonPath().getList("data.offenders", String.class))
+            .containsExactly(KEY_ARGUMENT);
+        assertThat(DefinitionFixture.rowCounts()).as("no refused addendum was attached")
+            .isEqualTo(beforeRest);
     }
 
     // -----------------------------------------------------------------------
@@ -384,6 +432,32 @@ class IdempotencyIT {
             TaskWire.create(planted.selector(), instance, Map.of("title", title))));
         return address(InstanceWire.answer(InstanceWire.mcp(TaskWire.SEND,
             TaskWire.on(draft, Map.of()))));
+    }
+
+    /**
+     * A task with a commission text, created and sent by the probing member
+     * and claimed by it, so its work runs; answers the claim's answer.
+     */
+    private Map<String, Object> runningTask(String title) {
+        Map<String, Object> draft = InstanceWire.answer(InstanceWire.mcp(TaskWire.CREATE,
+            TaskWire.create(planted.selector(), instance, Map.of("title", title,
+                "text", "the commission of " + title))));
+        String task = address(InstanceWire.answer(InstanceWire.mcp(TaskWire.SEND,
+            TaskWire.on(draft, Map.of()))));
+        return InstanceWire.answer(InstanceWire.mcp(CLAIM, Map.of(InstanceWire.ADDRESS, task)));
+    }
+
+    /** The fields of an addendum to the commission. */
+    private static Map<String, Object> addendum(String text) {
+        return Map.of("part", "dispatch", "text", text);
+    }
+
+    /** An addendum over REST: the token as If-Match, the key as the header. */
+    private static Response restAnnotate(Map<String, Object> answer, String key) {
+        return given().contentType(ContentType.JSON).header(KEY, key)
+            .header("If-Match", "\"" + answer.get(InstanceWire.TOKEN) + "\"")
+            .body(Map.of(InstanceWire.FIELDS, addendum("the addendum over rest")))
+            .post(InstanceWire.path(address(answer)) + ":annotate");
     }
 
     private static Response restClaim(String task, String key) {

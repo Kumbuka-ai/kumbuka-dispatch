@@ -534,23 +534,25 @@ public class InstanceRepository {
     /**
      * One page's rows of the second part of a listing of instances sorted by
      * a control field: the instances without a value in force of the field, by
-     * their number in the direction of the sort, after the number given.
-     * Walks the index of the address of V1.
+     * their number in the direction of the sort, after the number given. An
+     * instance whose row of the field carries nothing in the sorted column,
+     * which the first part passes over, stands here, so that each instance
+     * is listed once. Walks the index of the address of V1.
      *
-     * @param field the name of the field
-     * @param rows  how many rows to read at most
-     * @param after the number the rows continue after; absent for the first rows
+     * @param sorted the field and the column the first part sorts by
+     * @param rows   how many rows to read at most
+     * @param after  the number the rows continue after; absent for the first rows
      */
     @Transactional
     public List<Instance> unvalued(UUID scopeId, Narrowing narrowing, PageRequest page,
-                                   String field, int rows, @Nullable Long after) {
+                                   SortedBy sorted, int rows, @Nullable Long after) {
         KeysetClause keyset = KeysetClause.ofUnvalued(page);
         Statement statement = instances(scopeId, narrowing);
-        statement.line("""
-              AND NOT EXISTS (SELECT w FROM InstanceFieldValue w WHERE w.scopeId = :scope
-                              AND w.instanceId = i.id AND w.fieldName = :sorted)
-            """);
-        statement.put(P_SORTED, field);
+        statement.line("  AND NOT EXISTS (SELECT w FROM InstanceFieldValue w"
+            + " WHERE w.scopeId = :scope\n"
+            + "                  AND w.instanceId = i.id AND w.fieldName = :sorted"
+            + " AND w." + sorted.column() + " IS NOT NULL)\n");
+        statement.put(P_SORTED, sorted.field());
         if (after != null) {
             statement.line(keyset.after());
         }

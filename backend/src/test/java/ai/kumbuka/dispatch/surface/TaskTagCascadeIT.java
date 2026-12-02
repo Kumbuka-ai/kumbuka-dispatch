@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.domain.DefinitionFixture;
 import ai.kumbuka.dispatch.platform.PlatformFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -14,108 +15,101 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
+import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Deleting a draft takes its tag relations along (V24, sprint/210).
+ * A draft takes no tag, and deleting a draft leaves the tags of other tasks
+ * standing (REA-0010 D5, D29).
  *
- * <p>V24 promises that the delete of a draft, the one path that removes a task
- * row, removes the draft's rows in {@code dispatch.task_tag} through the
- * cascade of {@code fk_task_tag_task_tenant}, so that the image before V24,
- * which knows nothing of the relation, deletes a tagged draft unchanged. This
- * test observes that promise: the draft is created, tagged and deleted over
- * the assistant surface, under the service's runtime role, and the relation
- * is then read as the administrator, who sees past row-level security.
+ * <p>On the store line a tag is a reference of a task set by an act, and a
+ * draft has no act: a tag is taken from the first send on, so the delete of
+ * a draft, the one path that removes a task row, has no tag of its own to
+ * take along. This test observes both halves over the assistant surface,
+ * under the service's runtime role, and reads the references as the
+ * administrator, who sees past row-level security.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-@Disabled("rebuilt in T11: deleting a tagged draft removes its tag relations and keeps those of others")
 class TaskTagCascadeIT {
 
     @Inject TestIdentityAssociation identity;
 
+    private String selector;
+    private String instance;
+    private String token;
+
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
+        ReadWire.stage();
         SurfaceFixture.asConsole(identity);
-    }
-
-    @Test
-    void deleting_a_tagged_draft_removes_its_tag_relations_and_leaves_those_of_other_tasks() {
-        String token = "it" + UUID.randomUUID().toString().substring(0, 8) + "-component:cascade";
+        selector = ReadWire.plant("tag-cascade");
+        instance = String.valueOf(ReadWire.started(selector, Map.of("title", "an instance"))
+            .get(InstanceWire.ADDRESS));
+        token = "it" + InstanceWire.suffix() + "-component:cascade";
         PlatformFixture.run("INSERT INTO platform.tag (tenant_id, scope_id, token, created_by) "
             + "VALUES ('" + SubstrateDatabaseResource.TENANT_ID + "', '"
             + SubstrateDatabaseResource.SCOPE_ID + "', '" + token + "', 'platform-fixture')");
+    }
 
-        Map<String, Object> created = Mcp.answer(Mcp.call("dispatch_create", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "fields", Map.of("title", "a tagged draft to delete", "apparatus", "code"))));
-        String draft = String.valueOf(created.get("address"));
-        String kept = SurfaceFixture.address(SurfaceFixture.open("a tagged task to keep", "code"));
-        Mcp.answer(attach(draft, token));
-        Mcp.answer(attach(kept, token));
+    @Test
+    void a_draft_takes_no_tag_and_nothing_is_written() {
+        Map<String, Object> draft = ReadWire.drafted(selector, instance,
+            Map.of("title", "a draft to tag"));
+        Map<String, Long> before = DefinitionFixture.rowCounts();
 
-        long draftId = taskId(draft);
-        long keptId = taskId(kept);
-        assertThat(relations(draftId)).as("the draft carries the tag before the delete")
+        Map<String, Object> refusal = InstanceWire.refusal(attach(address(draft)));
+
+        assertThat(refusal.get(InstanceWire.REASON)).isEqualTo(InstanceWire.TRANSITION_REFUSED);
+        assertThat(InstanceWire.data(refusal)).containsEntry(InstanceWire.STATE, "draft");
+        assertThat(DefinitionFixture.rowCounts()).as("no reference and no act").isEqualTo(before);
+        Map<String, Object> sent = ReadWire.on(TaskWire.SEND, draft, Map.of());
+        assertThat(InstanceWire.answer(attach(address(sent))))
+            .as("RED STATE: once sent, the same task takes the tag")
+            .containsEntry(InstanceWire.ADDRESS, address(draft));
+    }
+
+    @Test
+    void deleting_a_draft_leaves_the_tags_of_other_tasks_standing() {
+        String kept = address(ReadWire.sent(selector, instance,
+            Map.of("title", "a tagged task to keep")));
+        InstanceWire.answer(attach(kept));
+        Map<String, Object> draft = ReadWire.drafted(selector, instance,
+            Map.of("title", "a draft to delete"));
+        long keptId = TaskWire.taskId(kept);
+        long draftId = TaskWire.taskId(address(draft));
+        assertThat(references(keptId)).as("the kept task carries the tag before the delete")
             .isEqualTo(1);
 
-        Map<String, Object> deleted = Mcp.answer(Mcp.call("dispatch_delete", Map.of(
-            "address", draft, "conflict_token", created.get("conflict_token"))));
-        assertThat(deleted.get("address")).isEqualTo(draft);
-        assertThat(Mcp.reason(Mcp.call("dispatch_read", Map.of("address", draft))))
-            .as("the draft is gone").isEqualTo("NOT_FOUND");
+        Map<String, Object> deleted = ReadWire.on(TaskWire.DELETE, draft, Map.of());
 
-        assertThat(relations(draftId)).as("no row of dispatch.task_tag names the deleted draft")
-            .isZero();
-        assertThat(relations(keptId)).as("the relation of the other task stands").isEqualTo(1);
+        assertThat(deleted.get(InstanceWire.ADDRESS)).isEqualTo(address(draft));
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.task WHERE id = ?",
+            draftId)).as("the draft is gone").isZero();
+        assertThat(references(draftId)).as("no reference names the deleted draft").isZero();
+        assertThat(references(keptId)).as("the reference of the other task stands")
+            .isEqualTo(1);
+        assertThat(ReadWire.fields(ReadWire.head(kept))).as("and its read lists the tag")
+            .containsEntry("tags", List.of(token));
     }
 
-    private static Response attach(String address, String token) {
-        return Mcp.call("dispatch_tag_attach",
-            Map.of("address", address, "fields", Map.of("tag", token)));
+    private Response attach(String address) {
+        return InstanceWire.mcp("dispatch_tag_attach", Map.of(InstanceWire.ADDRESS, address,
+            InstanceWire.FIELDS, Map.of("tag", token)));
     }
 
-    /** The surrogate of a task, by the technical address a read answers, as the administrator. */
-    private static long taskId(String address) {
-        String uuid = Mcp.field(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", address))),
-            "identity").substring("dispatch://".length());
-        return single("SELECT id FROM dispatch.task WHERE uuid = '" + uuid + "'");
+    /** The references of the kind tag that run on one task, as the administrator. */
+    private static long references(long taskId) {
+        return InstanceWire.single("SELECT count(*) FROM dispatch.external_reference "
+            + "WHERE task_id = ? AND kind = 'tag' AND ended_by_act_id IS NULL", taskId);
     }
 
-    /** The rows of dispatch.task_tag for one task, as the administrator. */
-    private static long relations(long taskId) {
-        return single("SELECT count(*) FROM dispatch.task_tag WHERE task_id = " + taskId);
-    }
-
-    /** The one number a query answers, read as the administrator. */
-    private static long single(String query) {
-        var config = ConfigProvider.getConfig();
-        try (Connection c = DriverManager.getConnection(
-                config.getValue("test.db.url", String.class),
-                config.getValue("test.db.admin.username", String.class),
-                config.getValue("test.db.admin.password", String.class));
-             Statement s = c.createStatement();
-             ResultSet rs = s.executeQuery(query)) {
-            if (!rs.next()) {
-                throw new IllegalStateException("no row for " + query);
-            }
-            return rs.getLong(1);
-        } catch (SQLException e) {
-            throw new IllegalStateException(e);
-        }
+    private static String address(Map<String, Object> answer) {
+        return String.valueOf(answer.get(InstanceWire.ADDRESS));
     }
 }

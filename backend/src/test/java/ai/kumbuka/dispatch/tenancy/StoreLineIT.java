@@ -179,8 +179,10 @@ class StoreLineIT {
         Map.entry("draft_criterion", Set.of("identifier", "ordinal")),
         Map.entry("draft_free_fields", Set.of("document")),
         Map.entry("draft_text", Set.of("media_type", "body")),
+        // V7 adds choice_ordinal, the place of the choice in force in its enumeration.
         Map.entry("instance_field_value", Set.of("field_value_id", "accepted_by_act_id",
-            "boolean_value", "number_value", "date_value", "text_value", "choice_value_id")));
+            "boolean_value", "number_value", "date_value", "text_value", "choice_value_id",
+            "choice_ordinal")));
 
     private static MigrationHarness harness;
     private static String url;
@@ -220,8 +222,8 @@ class StoreLineIT {
         try (Connection c = harness.adminConnection(url)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "
                     + "dispatch." + HISTORY + " WHERE success AND version IS NOT NULL"))
-                .as("the line's six migrations are recorded as applied, V1 to V6 in order")
-                .isEqualTo("1,2,3,4,5,6");
+                .as("the line's seven migrations are recorded as applied, V1 to V7 in order")
+                .isEqualTo("1,2,3,4,5,6,7");
         }
         Map<String, Long> expected = new TreeMap<>();
         TABLES.forEach(table -> expected.put(table, 0L));

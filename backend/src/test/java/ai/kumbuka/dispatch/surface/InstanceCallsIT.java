@@ -130,11 +130,13 @@ class InstanceCallsIT {
             .containsExactlyElementsOf(FOURTEEN);
         assertThat(declaration.jsonPath().getList("calls.effect_class", String.class)
                 .subList(0, 14))
-            .as("each in the form its effect class names: the start a custom method on a "
+            .as("each in the form its effect class names: read_definition a custom method on "
+                + "a collection that reads (D41), the start a custom method on a "
                 + "collection, the four calls on an instance custom methods on it, create the "
                 + "plain POST on a collection, update a PATCH and delete a DELETE on a task, "
                 + "and send, claim, renew, release and defer custom methods on it")
-            .containsExactly("COLLECTION_READ", "COLLECTION_COMPOUND", TRANSITION, TRANSITION,
+            .containsExactly("COLLECTION_READ_CALL", "COLLECTION_COMPOUND", TRANSITION,
+                TRANSITION,
                 TRANSITION, TRANSITION, "CREATE", "FIELD_WRITE", "ITEM_DELETE", TRANSITION,
                 TRANSITION, TRANSITION, TRANSITION, TRANSITION);
         assertThat(declaration.jsonPath().getList("calls.rest_name", String.class).subList(0, 14))

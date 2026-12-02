@@ -12,7 +12,6 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.http.ContentType;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -48,12 +47,19 @@ class HealthEndpointIT {
     }
 
     @Test
-    @Disabled("rebuilt in T11: every route of the verb surface answers the challenge without a token")
     void every_other_route_answers_the_challenge_without_a_token() {
         for (String path : List.of("/api/whoami", "/api/declaration", "/api/probe/sprint",
-                "/api/probe/sprint/1.0")) {
+                "/api/probe/sprint:read_definition", "/api/probe/sprint/1.0",
+                "/api/probe/sprint/1:read_trace")) {
             var answer = given().when().get(path);
-            assertThat(answer.statusCode()).as("%s without a token", path).isEqualTo(401);
+            assertThat(answer.statusCode()).as("GET %s without a token", path).isEqualTo(401);
+            assertThat(answer.asString()).as("%s: the challenge, no envelope", path)
+                .doesNotContain("\"reason\"");
+        }
+        for (String path : List.of("/api/probe/sprint", "/api/probe/sprint/1.0:annotate",
+                "/api/probe/sprint/1.0:tag_attach", "/api/probe/sprint/1.0:relate")) {
+            var answer = given().contentType(ContentType.JSON).body(Map.of()).when().post(path);
+            assertThat(answer.statusCode()).as("POST %s without a token", path).isEqualTo(401);
             assertThat(answer.asString()).as("%s: the challenge, no envelope", path)
                 .doesNotContain("\"reason\"");
         }

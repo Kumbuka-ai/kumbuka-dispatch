@@ -133,6 +133,75 @@ class PageCursorTest {
     }
 
     @Test
+    void a_cursor_of_a_field_sort_comes_back_as_handed_out_with_a_value_and_without() {
+        PageCursor.Binding listing = PageCursor.Binding.of(SCOPE, "sprint", "object=instance",
+            FIRST, "estimate");
+        PageCursor.FieldPosition valued = new PageCursor.FieldPosition(7L, "12.5");
+        PageCursor.FieldPosition unvalued = new PageCursor.FieldPosition(9L, null);
+
+        PageCursor withValue = PageCursor.decode(new PageCursor(listing, valued).encode());
+        PageCursor withoutValue = PageCursor.decode(new PageCursor(listing, unvalued).encode());
+
+        assertThat(listing.sort()).as("the sort travels as the wire names it")
+            .isEqualTo("fields.estimate");
+        assertThat(withValue.continuingField(PageCursor.Binding.of(SCOPE, "sprint",
+                "object=instance", FIRST, "estimate"), FILTERS))
+            .as("the last instance listed with a value of the field comes back with it")
+            .isEqualTo(valued);
+        assertThat(withoutValue.continuingField(PageCursor.Binding.of(SCOPE, "sprint",
+                "object=instance", FIRST, "estimate"), FILTERS))
+            .as("the last instance listed without a value comes back among those without one")
+            .isEqualTo(unvalued);
+        assertThat(withoutValue.field().valued()).isFalse();
+        assertThat(withoutValue.position()).as("a cursor carries one position").isNull();
+    }
+
+    @Test
+    void a_v2_cursor_of_another_sort_and_a_v1_cursor_of_a_field_sort_are_malformed() {
+        List<String> unwritten = List.of(
+            raw("v2|scope|sprint|filter|id|asc|1|value|3"),
+            raw("v2|scope|sprint|filter|created_at|asc|1|none|"),
+            raw("v1|scope|sprint|filter|fields.estimate|asc|1|0|2026-11-22T10:15:30Z"),
+            raw("v2|scope|sprint|filter|fields.Estimate|asc|1|value|3"),
+            raw("v2|scope|sprint|filter|fields.estimate|asc|0|value|3"),
+            raw("v2|scope|sprint|filter|fields.estimate|asc|1|value|"),
+            raw("v2|scope|sprint|filter|fields.estimate|asc|1|none|3"),
+            raw("v2|scope|sprint|filter|fields.estimate|asc|1|some|3"));
+
+        for (String cursor : unwritten) {
+            assertThatThrownBy(() -> PageCursor.decode(cursor))
+                .as("a cursor of a form this service never writes is malformed: %s", cursor)
+                .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                    assertThat(refused.reason())
+                        .isEqualTo(DispatchException.Reason.CURSOR_MALFORMED);
+                    assertThat(refused.offenders()).containsExactly("after");
+                });
+        }
+    }
+
+    @Test
+    void a_cursor_of_a_field_sort_continues_that_field_alone_naming_the_sort_otherwise() {
+        PageCursor handedOut = new PageCursor(
+            PageCursor.Binding.of(SCOPE, "sprint", "object=instance", FIRST, "estimate"),
+            new PageCursor.FieldPosition(3L, "5"));
+        PageCursor.Binding otherField = PageCursor.Binding.of(SCOPE, "sprint", "object=instance",
+            FIRST, "due");
+        PageCursor.Binding byId = PageCursor.Binding.of(SCOPE, "sprint", "object=instance",
+            FIRST);
+
+        assertThatThrownBy(() -> handedOut.continuingField(otherField, FILTERS))
+            .as("another field is another sort")
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason()).isEqualTo(DispatchException.Reason.CURSOR_FOREIGN);
+                assertThat(refused.offenders()).containsExactly("sort");
+            });
+        assertThatThrownBy(() -> handedOut.continuing(byId, FILTERS))
+            .as("a sort by the address is another sort")
+            .isInstanceOfSatisfying(DispatchException.class, refused ->
+                assertThat(refused.offenders()).containsExactly("sort"));
+    }
+
+    @Test
     void a_page_holds_its_objects_as_handed_and_says_where_the_listing_goes_on() {
         Page<String> page = new Page<>(new java.util.ArrayList<>(List.of("a", "b")),
             Optional.of("next"));

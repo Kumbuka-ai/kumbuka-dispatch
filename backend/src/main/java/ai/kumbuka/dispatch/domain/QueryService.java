@@ -397,7 +397,7 @@ public class QueryService {
         }
         if (read.size() < rows) {
             Long from = after == null || after.valued() ? null : after.number();
-            for (Instance instance : instances.unvalued(at.scopeId(), narrowing, page, field,
+            for (Instance instance : instances.unvalued(at.scopeId(), narrowing, page, sorted,
                     rows - read.size(), from)) {
                 read.add(new Positioned(instance, null));
             }

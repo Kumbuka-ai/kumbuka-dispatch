@@ -263,17 +263,17 @@ class ReadDefinitionIT {
             .isEqualTo("ADDRESS_MALFORMED");
 
         Response verb = given().get(collection(SLUG, selector) + ":query");
-        assertThat(verb.statusCode()).as("a colon verb a collection does not carry")
-            .isEqualTo(405);
+        assertThat(verb.statusCode()).as("a colon verb a collection does not carry: query is "
+                + "its plain GET").isEqualTo(405);
         assertThat(reason(verb)).isEqualTo("VERB_NOT_CARRIED");
         assertThat(verb.jsonPath().getList("data.accepts"))
-            .containsExactly(CALL, "start", "create");
+            .containsExactly(CALL, "query", "start", "create");
         assertThat(verb.header("Allow")).isEqualTo("GET, POST");
         Response method = given().put(collection(SLUG, selector));
         assertThat(method.statusCode()).as("a method no route at a collection takes")
             .isEqualTo(405);
         assertThat(method.jsonPath().getList("data.accepts"))
-            .containsExactly(CALL, "start", "create");
+            .containsExactly(CALL, "query", "start", "create");
 
         assertThat(mcpReason(Map.of(SELECTOR_ARG, selector))).as("a scope missing")
             .isEqualTo("ARGUMENT_MISSING");
@@ -284,13 +284,13 @@ class ReadDefinitionIT {
         assertThat(mcpReason(Map.of(SCOPE_ARG, SLUG, SELECTOR_ARG, selector, VERSION_ARG, 1.5)))
             .as("a version that is no whole number").isEqualTo(ARGUMENT_INVALID);
 
-        assertThat(reason(given().get(collection("no-such-scope", selector))))
+        assertThat(reason(given().get(collection("no-such-scope", selector) + ":" + CALL)))
             .as("a scope the caller cannot see").isEqualTo(NOT_FOUND);
         assertThat(reason(given().get(collection(SubstrateDatabaseResource.PRIVATE_SCOPE_SLUG,
-                selector))))
+                selector) + ":" + CALL)))
             .as("a scope of a kind this service does not serve")
             .isEqualTo("SCOPE_KIND_UNSUPPORTED");
-        assertThat(rpc("tools/call", Map.of(NAME, "dispatch_query", "arguments", Map.of()))
+        assertThat(rpc("tools/call", Map.of(NAME, "dispatch_recall", "arguments", Map.of()))
                 .jsonPath().getInt("error.code"))
             .as("a tool the service does not declare is a fault of the protocol")
             .isEqualTo(-32602);
@@ -312,7 +312,8 @@ class ReadDefinitionIT {
         assertThat(declaration.jsonPath().getList("calls[0].arguments.name"))
             .as("with its arguments").containsExactly(SCOPE_ARG, SELECTOR_ARG, VERSION_ARG);
         assertThat(declaration.jsonPath().getString("calls[0].effect_class"))
-            .as("as a read of a collection").isEqualTo("COLLECTION_READ");
+            .as("as a read of a collection at its colon verb (D41)")
+            .isEqualTo("COLLECTION_READ_CALL");
     }
 
     // -----------------------------------------------------------------------
@@ -608,8 +609,9 @@ class ReadDefinitionIT {
         return "/api/" + scope + "/" + selector;
     }
 
+    /** The read on REST, at its colon verb on the collection (D41). */
     private static Response rest(String selector, String query) {
-        return given().get(collection(SLUG, selector) + query);
+        return given().get(collection(SLUG, selector) + ":" + CALL + query);
     }
 
     /** The arguments that name a selector of the probing scope, and no version. */

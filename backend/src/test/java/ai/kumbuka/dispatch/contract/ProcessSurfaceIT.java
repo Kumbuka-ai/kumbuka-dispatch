@@ -20,7 +20,6 @@ import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -63,9 +62,7 @@ class ProcessSurfaceIT {
     private static final String STATE = "state";
     private static final String DISPATCH = "dispatch";
     private static final String CLAIM = "dispatch_claim";
-
-    private static final String T11 = "rebuilt in T11: relate and unrelate are built in T11, and "
-        + "a closed task is related to what it was curated into through them";
+    private static final String CURATED_IN = "curated_in";
 
     @Inject TestIdentityAssociation identity;
 
@@ -250,30 +247,31 @@ class ProcessSurfaceIT {
     }
 
     @Test
-    @Disabled(T11)
     void a_closed_task_is_related_to_what_it_was_curated_into_and_back() {
-        String target = SurfaceFixture.address(SurfaceFixture.open("the record", "code"));
-        String done = SurfaceFixture.address(SurfaceFixture.open("curated", "code"));
-        Mcp.answer(Mcp.call("dispatch_withdraw", Map.of("address", done,
-            "conflict_token", token(Mcp.call("dispatch_read", Map.of("address", done))))));
+        String target = sent("the record");
+        String done = sent("curated");
+        Map<String, Object> withdrawn = Mcp.answer(Mcp.call("dispatch_withdraw",
+            Map.of(InstanceWire.ADDRESS, done, InstanceWire.TOKEN,
+                token(Mcp.call(ReadWire.READ, Map.of(InstanceWire.ADDRESS, done))))));
+        assertThat(Mcp.nextCalls(withdrawn)).as("a closed task is open to the curation")
+            .contains("dispatch_relate", "dispatch_unrelate");
 
-        Response self = Mcp.call("dispatch_relate", Map.of("address", done,
-            "conflict_token", token(Mcp.call("dispatch_read", Map.of("address", done))),
-            "fields", Map.of("curated_in", done)));
+        Response self = Mcp.call("dispatch_relate", TaskWire.on(withdrawn,
+            Map.of(InstanceWire.FIELDS, Map.of(CURATED_IN, done))));
         assertThat(Mcp.reason(self)).as("never the task itself").isEqualTo("ARGUMENT_INVALID");
 
-        Mcp.answer(Mcp.call("dispatch_relate", Map.of("address", done,
-            "conflict_token", token(Mcp.call("dispatch_read", Map.of("address", done))),
-            "fields", Map.of("curated_in", target))));
-        Map<String, Object> related = Mcp.answer(Mcp.call("dispatch_read",
-            Map.of("address", done)));
-        assertThat(Mcp.field(related, "curated_in")).isEqualTo(target);
-        assertThat(Mcp.field(related, "state")).as("the task stays closed").isEqualTo("closed");
+        Map<String, Object> relating = Mcp.answer(Mcp.call("dispatch_relate",
+            TaskWire.on(withdrawn, Map.of(InstanceWire.FIELDS, Map.of(CURATED_IN, target)))));
+        assertThat(ReadWire.fields(relating)).as("the answer of the relate is lean, as every "
+            + "call's").doesNotContainKey(CURATED_IN);
+        Map<String, Object> related = Mcp.answer(Mcp.call(ReadWire.READ,
+            Map.of(InstanceWire.ADDRESS, done)));
+        assertThat(Mcp.field(related, CURATED_IN)).isEqualTo(target);
+        assertThat(Mcp.field(related, STATE)).as("the task stays closed").isEqualTo("closed");
 
-        Mcp.answer(Mcp.call("dispatch_unrelate", Map.of("address", done,
-            "conflict_token", related.get("conflict_token"))));
-        assertThat(Mcp.field(Mcp.answer(Mcp.call("dispatch_read",
-            Map.of("address", done))), "curated_in")).isNull();
+        Mcp.answer(Mcp.call("dispatch_unrelate", TaskWire.on(related, Map.of())));
+        assertThat(Mcp.field(Mcp.answer(Mcp.call(ReadWire.READ,
+            Map.of(InstanceWire.ADDRESS, done))), CURATED_IN)).isNull();
     }
 
     @Test
