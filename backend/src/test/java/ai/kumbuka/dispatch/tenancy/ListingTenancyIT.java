@@ -111,6 +111,8 @@ class ListingTenancyIT {
 
     @BeforeEach
     void plant() throws Exception {
+        // The service role reads the platform's views, as a deployment grants it.
+        PlatformFixture.grantDirectoryAccess();
         tenantA = UUID.randomUUID();
         tenantB = UUID.randomUUID();
         String run = "t" + UUID.randomUUID().toString().substring(0, 8);
