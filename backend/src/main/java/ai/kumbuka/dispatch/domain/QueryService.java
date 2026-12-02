@@ -255,7 +255,21 @@ public class QueryService {
                 return false;
             }
             return filter.outcome() == null || filter.outcome().equals(
-                outcomeOf(at, task, delivery.get(), declared));
+                outcomeOf(task, delivery.get()));
+        }
+
+        /** The name of the outcome label of a delivery; absent where it names none. */
+        private @Nullable String outcomeOf(Task task, TaskRepository.DeliveryRow delivery) {
+            Long label = delivery.outcomeLabelId();
+            if (label == null) {
+                return null;
+            }
+            Instance instance = tasks.instance(at.scopeId(), task.instanceId())
+                .orElseThrow(() -> new IllegalStateException("a task belongs to an instance"));
+            DefinitionRepository.Declared version = declared.computeIfAbsent(
+                instance.definitionVersionId(),
+                id -> instanceService.declared(at.scopeId(), instance));
+            return ReadService.labelName(version, label);
         }
 
         PageCursor.@Nullable Position after() {
@@ -322,20 +336,6 @@ public class QueryService {
     static String like(String pattern) {
         return pattern.replace("!", "!!").replace("_", "!_").replace("%", "!%")
             .replace("*", "%");
-    }
-
-    /** The name of the outcome label of a delivery; absent where it names none. */
-    private @Nullable String outcomeOf(Located at, Task task, TaskRepository.DeliveryRow delivery,
-                                       Map<Long, DefinitionRepository.Declared> declared) {
-        Long label = delivery.outcomeLabelId();
-        if (label == null) {
-            return null;
-        }
-        Instance instance = tasks.instance(at.scopeId(), task.instanceId())
-            .orElseThrow(() -> new IllegalStateException("a task belongs to an instance"));
-        DefinitionRepository.Declared version = declared.computeIfAbsent(
-            instance.definitionVersionId(), id -> instanceService.declared(at.scopeId(), instance));
-        return ReadService.labelName(version, label);
     }
 
     // ======================================================================

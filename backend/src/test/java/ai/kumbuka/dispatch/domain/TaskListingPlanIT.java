@@ -110,9 +110,8 @@ class TaskListingPlanIT {
     private static final Pattern TUPLE = Pattern.compile("\\(\\s*([\\w.]+(?:\\s*,\\s*[\\w.]+)+)"
         + "\\s*\\)\\s*(<=|>=|<|>)\\s*\\(\\s*(\\?(?:\\s*,\\s*\\?)+)\\s*\\)",
         Pattern.CASE_INSENSITIVE);
-    private static final Pattern COMPARISON = Pattern.compile(
-        "(?<![\\w.])([\\w.]++)\\s*+(=|<>|!=|<=|>=|<|>)\\s*+(cast\\s*+\\(\\s*+)?\\?",
-        Pattern.CASE_INSENSITIVE);
+    /** The operators a comparison of a column with a parameter takes, in the order tried. */
+    private static final List<String> OPERATORS = List.of("=", "<>", "!=", "<=", ">=", "<", ">");
     private static final Pattern ROWS_READ = Pattern.compile("(fetch\\s+(?:first|next)|limit)\\s+\\?",
         Pattern.CASE_INSENSITIVE);
     private static final Pattern OFFSET = Pattern.compile("offset\\s+\\?", Pattern.CASE_INSENSITIVE);
@@ -550,18 +549,108 @@ class TaskListingPlanIT {
         tuple.appendTail(tuples);
 
         StringBuilder compared = new StringBuilder();
-        Matcher comparison = COMPARISON.matcher(tuples.toString());
-        while (comparison.find()) {
-            String cast = comparison.group(3) == null ? "" : comparison.group(3);
-            comparison.appendReplacement(compared, Matcher.quoteReplacement(comparison.group(1)
-                + comparison.group(2) + cast + constant(comparison.group(1), constants, sql)));
+        String text = tuples.toString();
+        int from = 0;
+        for (Comparison comparison : comparisons(text)) {
+            compared.append(text, from, comparison.start()).append(comparison.column())
+                .append(comparison.operator()).append(comparison.cast())
+                .append(constant(comparison.column(), constants, sql));
+            from = comparison.end();
         }
-        comparison.appendTail(compared);
+        compared.append(text, from, text.length());
 
         String paged = ROWS_READ.matcher(compared.toString()).replaceAll("$1 51");
         String bound = OFFSET.matcher(paged).replaceAll("offset 0");
         assertThat(bound).as("every parameter placed by its column: %s", sql).doesNotContain("?");
         return bound;
+    }
+
+    /**
+     * A column compared with a parameter: where it stands in the statement,
+     * the column, the operator, and the opening of a cast around the
+     * parameter, empty where there is none.
+     */
+    record Comparison(int start, int end, String column, String operator, String cast) {
+    }
+
+    /**
+     * Every comparison of a column with a parameter, left to right: a column
+     * name of word characters and dots, an operator, and a parameter, perhaps
+     * inside a cast, with any white space between them. A scan over the
+     * characters, so each is read a bounded number of times.
+     */
+    static List<Comparison> comparisons(String sql) {
+        List<Comparison> found = new ArrayList<>();
+        int at = 0;
+        while (at < sql.length()) {
+            if (!columnCharacter(sql.charAt(at))) {
+                at++;
+                continue;
+            }
+            int end = at;
+            while (end < sql.length() && columnCharacter(sql.charAt(end))) {
+                end++;
+            }
+            Comparison comparison = comparisonAfter(sql, at, end);
+            if (comparison == null) {
+                at = end;
+            } else {
+                found.add(comparison);
+                at = comparison.end();
+            }
+        }
+        return found;
+    }
+
+    /** The comparison whose column runs from start to end; absent where none follows it. */
+    private static @Nullable Comparison comparisonAfter(String sql, int start, int end) {
+        int operatorAt = blanksFrom(sql, end);
+        String operator = OPERATORS.stream().filter(op -> sql.startsWith(op, operatorAt))
+            .findFirst().orElse(null);
+        if (operator == null) {
+            return null;
+        }
+        int parameterAt = blanksFrom(sql, operatorAt + operator.length());
+        int castEnd = castFrom(sql, parameterAt);
+        if (castEnd >= 0 && castEnd < sql.length() && sql.charAt(castEnd) == '?') {
+            return new Comparison(start, castEnd + 1, sql.substring(start, end), operator,
+                sql.substring(parameterAt, castEnd));
+        }
+        if (parameterAt < sql.length() && sql.charAt(parameterAt) == '?') {
+            return new Comparison(start, parameterAt + 1, sql.substring(start, end), operator, "");
+        }
+        return null;
+    }
+
+    /** Where the opening {@code cast(} at the position given ends, with its blanks; -1 where none. */
+    private static int castFrom(String sql, int at) {
+        if (!sql.regionMatches(true, at, "cast", 0, 4)) {
+            return -1;
+        }
+        int open = blanksFrom(sql, at + 4);
+        if (open >= sql.length() || sql.charAt(open) != '(') {
+            return -1;
+        }
+        return blanksFrom(sql, open + 1);
+    }
+
+    /** The first position from the one given that is no white space. */
+    private static int blanksFrom(String sql, int at) {
+        int next = at;
+        while (next < sql.length() && blank(sql.charAt(next))) {
+            next++;
+        }
+        return next;
+    }
+
+    /** White space as a regular expression's {@code \s} reads it: blank, tab, line breaks, feeds. */
+    private static boolean blank(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == 0x0B || c == '\f' || c == '\r';
+    }
+
+    private static boolean columnCharacter(char c) {
+        return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
+            || c == '_' || c == '.';
     }
 
     private static String constant(String column, Map<String, String> constants, String sql) {
