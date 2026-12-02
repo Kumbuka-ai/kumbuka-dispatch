@@ -28,9 +28,13 @@ import java.util.stream.Stream;
  * something external and {@code fail} to any task on hold, for its holder;
  * {@code answer} to a task on hold for a question, and {@code rework} and
  * {@code accept} to a delivered task, for whoever holds their permission;
- * and {@code withdraw} to every task that is sent and not closed. The calls a
- * later order binds arrive with it. The surface names them in its own
- * vocabulary.
+ * and {@code withdraw} to every task that is sent and not closed. After the
+ * transitions stand the calls that are none (REA-0010, catalogue "Calls that
+ * are not transitions"): {@code annotate} on an active task and a task on
+ * hold, for the identity that sent its commission alone; {@code relate} and
+ * {@code unrelate} on a closed task; and {@code tag_attach} on every task
+ * from its first send on, a closed one included. The surface names them in
+ * its own vocabulary.
  *
  * <p>Two reads stand among them, each as the step it is offered as (D39):
  * the read of the commission stands first in the answer of a {@code claim},
@@ -59,6 +63,18 @@ public enum TaskCall {
     REJECT(DispatchPermission.TASK_EXECUTE),
     WITHDRAW(DispatchPermission.TASK_WITHDRAW),
 
+    /** An addendum to the commission or to an answer, for the commissioner of a running task. */
+    ANNOTATE(DispatchPermission.TASK_COMMISSION),
+
+    /** The curation of a closed task. */
+    RELATE(DispatchPermission.TASK_COMMISSION),
+
+    /** The end of the curation of a closed task. */
+    UNRELATE(DispatchPermission.TASK_COMMISSION),
+
+    /** A tag of the scope, on a task from its first send on. */
+    TAG_ATTACH(DispatchPermission.TASK_TAG),
+
     /** {@code read_text} of the part {@code dispatch}, the step after a claim. */
     READ_COMMISSION(DispatchPermission.INSTANCE_READ_TEXT),
 
@@ -86,6 +102,15 @@ public enum TaskCall {
     }
 
     /**
+     * Whether the call stands beside the work rather than moving it on: an
+     * addendum, a curation or a tag. A task on which only such calls are open
+     * to a caller still waits for what moves it on (C6.1).
+     */
+    public boolean besideTheWork() {
+        return this == ANNOTATE || this == RELATE || this == UNRELATE || this == TAG_ATTACH;
+    }
+
+    /**
      * The calls open to an actor on a task that is not on hold: a draft, or a
      * task just sent.
      *
@@ -99,7 +124,7 @@ public enum TaskCall {
     }
 
     /**
-     * The calls open to an actor on a task.
+     * The calls open to an actor on a task that is not the commissioner's.
      *
      * @param state           the task's state as a reader is told it
      * @param holdReason      why the task is on hold; absent where it is not
@@ -108,7 +133,53 @@ public enum TaskCall {
      */
     static List<TaskCall> openTo(Actor actor, String state, @Nullable String holdReason,
                                  boolean holder, boolean deferralPending) {
-        Stream<TaskCall> open = switch (state) {
+        return openTo(actor, state, holdReason, new Part(holder, false), deferralPending);
+    }
+
+    /**
+     * The part an actor takes in a task, beside its permissions.
+     *
+     * @param holder       whether the actor holds the task
+     * @param commissioner whether the actor sent the commission in force (D17)
+     */
+    record Part(boolean holder, boolean commissioner) {
+    }
+
+    /**
+     * The calls open to an actor on a task: those of its state, then the
+     * calls on a task that are no transition -- the addendum for the
+     * commissioner while the work runs, the curation of a closed task, and a
+     * tag on every task that was sent.
+     *
+     * @param state           the task's state as a reader is told it
+     * @param holdReason      why the task is on hold; absent where it is not
+     * @param part            the part the actor takes in the task
+     * @param deferralPending whether the task is deferred until an instant that has not come
+     */
+    static List<TaskCall> openTo(Actor actor, String state, @Nullable String holdReason,
+                                 Part part, boolean deferralPending) {
+        return Stream.concat(transitions(actor, state, holdReason, part.holder(),
+                deferralPending), notTransitions(state, part.commissioner()))
+            .filter(call -> actor.holds(call.permission))
+            .toList();
+    }
+
+    /** The calls on a task that are no transition, open in its state. */
+    private static Stream<TaskCall> notTransitions(String state, boolean commissioner) {
+        return switch (state) {
+            case Task.DRAFT -> Stream.empty();
+            case Task.ACTIVE, Task.ON_HOLD -> commissioner ? Stream.of(ANNOTATE, TAG_ATTACH)
+                : Stream.of(TAG_ATTACH);
+            case Task.CLOSED -> Stream.of(RELATE, UNRELATE, TAG_ATTACH);
+            default -> Stream.of(TAG_ATTACH);
+        };
+    }
+
+    /** The transitions open to an actor on a task, and the reads that stand among them. */
+    private static Stream<TaskCall> transitions(Actor actor, String state,
+                                                @Nullable String holdReason, boolean holder,
+                                                boolean deferralPending) {
+        return switch (state) {
             case Task.DRAFT -> Stream.of(UPDATE, DELETE, SEND);
             case Task.OPEN -> deferralPending ? Stream.of(REJECT, WITHDRAW)
                 : Stream.of(CLAIM, REJECT, WITHDRAW);
@@ -122,7 +193,6 @@ public enum TaskCall {
                 Stream.of(REWORK, ACCEPT, WITHDRAW));
             default -> Stream.empty();
         };
-        return open.filter(call -> actor.holds(call.permission)).toList();
     }
 
     /**

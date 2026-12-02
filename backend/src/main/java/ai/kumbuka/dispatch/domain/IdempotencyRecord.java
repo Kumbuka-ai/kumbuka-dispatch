@@ -22,8 +22,9 @@ import java.util.UUID;
  * dispatch.idempotency_key} of the store line (C10.4, data model "Idempotency
  * keys", REA-0010 D30).
  *
- * <p>Mapped with what a {@code create} and a {@code claim} write: the caller,
- * the key, the task a create created or the act {@code claim} a claim wrote,
+ * <p>Mapped with what a {@code create}, a {@code claim} and an {@code annotate}
+ * write: the caller, the key, the task a create created or the act a claim or
+ * an addendum wrote,
  * the digest of the call's canonical arguments and the instant it was first
  * spent. A row is never changed. It hangs on the task and
  * not on its draft, so a repeat after the send still finds the task; the
@@ -90,12 +91,22 @@ public class IdempotencyRecord extends RuntimeRow {
         return claimKey;
     }
 
+    /**
+     * The key of an addendum, hung on the act {@code annotate} the first call
+     * wrote (D30, I17), with the digest of its arguments: a key names at most
+     * one such act per caller.
+     */
+    static IdempotencyRecord ofAddendum(UUID scopeId, String callerSubject, String key,
+                                        long actId, String argumentDigest, Instant createdAt) {
+        return ofClaim(scopeId, callerSubject, key, actId, argumentDigest, createdAt);
+    }
+
     /** The task the first call created; empty once that draft was deleted, and for a claim. */
     public Optional<Long> taskId() {
         return Optional.ofNullable(taskId);
     }
 
-    /** The act {@code claim} the first call wrote; empty but on the key of a claim. */
+    /** The act the first call wrote, a claim or an addendum; empty on the key of a create. */
     public Optional<Long> actId() {
         return Optional.ofNullable(actId);
     }

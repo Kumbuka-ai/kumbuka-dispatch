@@ -7,10 +7,14 @@
  */
 package ai.kumbuka.dispatch.repository;
 
+import ai.kumbuka.dispatch.domain.ControlField;
+import ai.kumbuka.dispatch.domain.EnumerationValue;
 import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.FieldValue;
 import ai.kumbuka.dispatch.domain.Instance;
 import ai.kumbuka.dispatch.domain.InstanceFieldValue;
+import ai.kumbuka.dispatch.domain.PageCursor;
+import ai.kumbuka.dispatch.domain.PageRequest;
 import ai.kumbuka.dispatch.domain.Selector;
 import ai.kumbuka.dispatch.domain.Task;
 import ai.kumbuka.dispatch.tenancy.TenantBound;
@@ -18,10 +22,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -53,6 +59,8 @@ public class InstanceRepository {
     private static final String P_SCOPE = "scope";
     private static final String P_INSTANCE = "instance";
     private static final String P_SELECTOR = "selector";
+    private static final String P_FIELD = "field";
+    private static final String P_SORTED = "sorted";
 
     @Inject EntityManager em;
 
@@ -284,6 +292,324 @@ public class InstanceRepository {
             .getResultList()
             .stream()
             .findFirst();
+    }
+
+    /** An instance by its surrogate, without a lock; empty where the scope holds none. */
+    @Transactional
+    public Optional<Instance> instance(UUID scopeId, long instanceId) {
+        return em.createQuery("""
+                SELECT i FROM Instance i WHERE i.scopeId = :scope AND i.id = :instance
+                """, Instance.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_INSTANCE, instanceId)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** The name of a control field, which a value in force copies (V7). */
+    @Transactional
+    public String fieldName(UUID scopeId, long controlFieldId) {
+        return em.createQuery("""
+                SELECT f.name FROM ControlField f WHERE f.scopeId = :scope AND f.id = :field
+                """, String.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_FIELD, controlFieldId)
+            .getSingleResult();
+    }
+
+    /** The place of a value in its enumeration, which a choice in force copies (V7, D42). */
+    @Transactional
+    public int choiceOrdinal(UUID scopeId, long enumerationValueId) {
+        return em.createQuery("""
+                SELECT ev.ordinal FROM EnumerationValue ev
+                WHERE ev.scopeId = :scope AND ev.id = :value
+                """, Integer.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("value", enumerationValueId)
+            .getSingleResult();
+    }
+
+    /** The selector of a name in a scope, without a lock; empty where the scope declares none. */
+    @Transactional
+    public Optional<Selector> selector(UUID scopeId, String selector) {
+        return em.createQuery("""
+                SELECT s FROM Selector s WHERE s.scopeId = :scope AND s.name = :selector
+                """, Selector.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_SELECTOR, selector)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /**
+     * The control fields every version of a selector declares, in the order
+     * of the versions and of their declaration.
+     */
+    @Transactional
+    public List<ControlField> declaredFields(UUID scopeId, long selectorId) {
+        return em.createQuery("""
+                SELECT f FROM ControlField f, DefinitionVersion v
+                WHERE f.scopeId = :scope AND v.scopeId = :scope
+                  AND f.definitionVersionId = v.id AND v.selectorId = :selector
+                ORDER BY v.version, f.id
+                """, ControlField.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_SELECTOR, selectorId)
+            .getResultList();
+    }
+
+    /** The values of the enumerations given, by enumeration and place. */
+    @Transactional
+    public List<EnumerationValue> enumerationValues(UUID scopeId, Collection<Long> enumerations) {
+        if (enumerations.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT ev FROM EnumerationValue ev
+                WHERE ev.scopeId = :scope AND ev.enumerationId IN :enumerations
+                ORDER BY ev.enumerationId, ev.ordinal
+                """, EnumerationValue.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("enumerations", enumerations)
+            .getResultList();
+    }
+
+    // ======================================================================
+    // The listing of the instances of a selector
+    // ======================================================================
+
+    /**
+     * What the store narrows a listing of instances by (D40, D42).
+     *
+     * @param selectorId the selector the instances belong to, by its surrogate
+     * @param state      the state of a listed instance; absent for both
+     * @param reference  a reference a listed instance carries; absent for every instance
+     * @param fields     the values in force a listed instance carries, one
+     *                   entry per field, each matched by any of its alternatives
+     */
+    public record Narrowing(long selectorId, @Nullable String state,
+                            @Nullable Reference reference, List<FieldMatch> fields) {
+
+        public Narrowing {
+            fields = List.copyOf(fields);
+        }
+    }
+
+    /** A reference of an instance by its kind and its value. */
+    public record Reference(String kind, String value) {
+    }
+
+    /**
+     * A control field a listing narrows by, by the name its value in force
+     * copies, and the values it is compared with, one per type the versions
+     * declare the name with, any one of which matches.
+     */
+    public record FieldMatch(String name, List<Typed> alternatives) {
+
+        public FieldMatch {
+            alternatives = List.copyOf(alternatives);
+        }
+    }
+
+    /**
+     * A value in the column of its type.
+     *
+     * @param column the typed column, as {@link #COLUMNS} names it
+     * @param value  the value, of the column's Java type
+     */
+    public record Typed(String column, Object value) {
+
+        public Typed {
+            if (!COLUMNS.contains(column)) {
+                throw new IllegalArgumentException("no typed column " + column);
+            }
+        }
+    }
+
+    /**
+     * The typed columns of a value in force a listing compares or sorts by,
+     * below the alias of the row: the five of V4, and the place of a choice of V7.
+     */
+    public static final List<String> COLUMNS = List.of("value.booleanValue",
+        "value.numberValue", "value.dateValue", "value.textValue", "value.choiceId",
+        "choiceOrdinal");
+
+    /**
+     * An instance of a page sorted by a control field, with the value of the
+     * field it was listed by.
+     *
+     * @param value the value, of the column's Java type
+     */
+    public record Valued(Instance instance, Object value) {
+    }
+
+    /**
+     * One page's rows of a listing of instances by the address or by
+     * creation, after the position the page names: one row more than the page
+     * holds. Walks the index of its order, which begins with the tenant, the
+     * scope and the selector and ends on the number (V1, V7).
+     *
+     * @param after the position the page continues after; absent for the first rows
+     */
+    @Transactional
+    public List<Instance> listed(UUID scopeId, Narrowing narrowing, PageRequest page,
+                                 PageCursor.@Nullable Position after) {
+        KeysetClause keyset = KeysetClause.ofInstances(page);
+        Statement statement = instances(scopeId, narrowing);
+        if (after != null) {
+            statement.line(keyset.after());
+        }
+        statement.line(keyset.orderBy());
+        TypedQuery<Instance> query = statement.query(em, Instance.class)
+            .setMaxResults(KeysetClause.rowsRead(page));
+        if (after != null) {
+            keyset.bind(query, after);
+        }
+        return query.getResultList();
+    }
+
+    /**
+     * The control field a listing of instances is sorted by.
+     *
+     * @param field  the name of the field, as its value in force copies it
+     * @param column the typed column the field's type sorts by, of {@link #COLUMNS}
+     */
+    public record SortedBy(String field, String column) {
+
+        public SortedBy {
+            if (!COLUMNS.contains(column)) {
+                throw new IllegalArgumentException("no typed column " + column);
+            }
+        }
+    }
+
+    /**
+     * Where the first part of a page sorted by a control field continues:
+     * after the instance of this number, listed with this value.
+     *
+     * @param number the number of the instance
+     * @param value  the value it was listed with, of the column's Java type
+     */
+    public record ValuedAfter(long number, Object value) {
+    }
+
+    /**
+     * One page's rows of the first part of a listing of instances sorted by a
+     * control field: the instances with a value in force of the field, by the
+     * value and then the number, after the position given. Walks the index of
+     * the field's type, which begins with the tenant, the scope, the selector
+     * and the field's name and ends on the number (V7).
+     *
+     * @param rows  how many rows to read at most
+     * @param after the position the rows continue after; absent for the first rows
+     */
+    @Transactional
+    public List<Valued> valued(UUID scopeId, Narrowing narrowing, PageRequest page,
+                               SortedBy sorted, int rows, @Nullable ValuedAfter after) {
+        KeysetClause keyset = KeysetClause.ofValued(page, sorted.column());
+        Statement statement = new Statement("SELECT i, v." + sorted.column()
+            + " FROM InstanceFieldValue v, Instance i\n"
+            + "WHERE v.scopeId = :scope AND v.selectorId = :selector AND v.fieldName = :sorted\n"
+            + "  AND i.scopeId = :scope AND i.id = v.instanceId\n"
+            + "  AND v." + sorted.column() + " IS NOT NULL\n");
+        statement.put(P_SCOPE, scopeId);
+        statement.put(P_SELECTOR, narrowing.selectorId());
+        statement.put(P_SORTED, sorted.field());
+        narrowInstances(statement, narrowing);
+        if (after != null) {
+            statement.line(keyset.after());
+        }
+        statement.line(keyset.orderBy());
+        TypedQuery<Object[]> query = statement.query(em, Object[].class).setMaxResults(rows);
+        if (after != null) {
+            keyset.bind(query, after.number(), after.value());
+        }
+        return query.getResultList().stream()
+            .map(row -> new Valued((Instance) row[0], row[1]))
+            .toList();
+    }
+
+    /**
+     * One page's rows of the second part of a listing of instances sorted by
+     * a control field: the instances without a value in force of the field, by
+     * their number in the direction of the sort, after the number given.
+     * Walks the index of the address of V1.
+     *
+     * @param field the name of the field
+     * @param rows  how many rows to read at most
+     * @param after the number the rows continue after; absent for the first rows
+     */
+    @Transactional
+    public List<Instance> unvalued(UUID scopeId, Narrowing narrowing, PageRequest page,
+                                   String field, int rows, @Nullable Long after) {
+        KeysetClause keyset = KeysetClause.ofUnvalued(page);
+        Statement statement = instances(scopeId, narrowing);
+        statement.line("""
+              AND NOT EXISTS (SELECT w FROM InstanceFieldValue w WHERE w.scopeId = :scope
+                              AND w.instanceId = i.id AND w.fieldName = :sorted)
+            """);
+        statement.put(P_SORTED, field);
+        if (after != null) {
+            statement.line(keyset.after());
+        }
+        statement.line(keyset.orderBy());
+        TypedQuery<Instance> query = statement.query(em, Instance.class).setMaxResults(rows);
+        if (after != null) {
+            keyset.bind(query, after, null);
+        }
+        return query.getResultList();
+    }
+
+    /** The head of a statement on the instances of a selector, narrowed. */
+    private static Statement instances(UUID scopeId, Narrowing narrowing) {
+        Statement statement = new Statement("""
+            SELECT i FROM Instance i WHERE i.scopeId = :scope AND i.selectorId = :selector
+            """);
+        statement.put(P_SCOPE, scopeId);
+        statement.put(P_SELECTOR, narrowing.selectorId());
+        narrowInstances(statement, narrowing);
+        return statement;
+    }
+
+    private static void narrowInstances(Statement statement, Narrowing narrowing) {
+        if (narrowing.state() != null) {
+            statement.line("  AND i.state = :state\n");
+            statement.put("state", narrowing.state());
+        }
+        Reference reference = narrowing.reference();
+        if (reference != null) {
+            statement.line("""
+                  AND EXISTS (SELECT r FROM ExternalReference r WHERE r.scopeId = :scope
+                              AND r.instanceId = i.id AND r.kind = :referenceKind
+                              AND r.value = :referenceValue AND r.endedByActId IS NULL)
+                """);
+            statement.put("referenceKind", reference.kind());
+            statement.put("referenceValue", reference.value());
+        }
+        for (int f = 0; f < narrowing.fields().size(); f++) {
+            narrowByField(statement, narrowing.fields().get(f), "x" + f);
+        }
+    }
+
+    /**
+     * The condition that an instance carries a value in force of one field,
+     * equal to any of the alternatives given, under the alias given.
+     */
+    private static void narrowByField(Statement statement, FieldMatch match, String alias) {
+        List<String> alternatives = new ArrayList<>();
+        for (int a = 0; a < match.alternatives().size(); a++) {
+            Typed typed = match.alternatives().get(a);
+            String parameter = alias + "v" + a;
+            alternatives.add(alias + "." + typed.column() + " = :" + parameter);
+            statement.put(parameter, typed.value());
+        }
+        statement.line("  AND EXISTS (SELECT " + alias + " FROM InstanceFieldValue " + alias
+            + " WHERE " + alias + ".scopeId = :scope AND " + alias + ".instanceId = i.id AND "
+            + alias + ".fieldName = :" + alias + "n AND (" + String.join(" OR ", alternatives)
+            + "))\n");
+        statement.put(alias + "n", match.name());
     }
 
     /**

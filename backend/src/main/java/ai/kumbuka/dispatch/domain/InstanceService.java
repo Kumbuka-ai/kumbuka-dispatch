@@ -16,6 +16,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Clock;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -63,15 +64,18 @@ public class InstanceService {
     private final ActRepository actRows;
     private final ActService acts;
     private final TransitionService transitions;
+    private final Clock clock;
 
     @Inject
     InstanceService(InstanceRepository instances, DefinitionRepository definitions,
-                    ActRepository actRows, ActService acts, TransitionService transitions) {
+                    ActRepository actRows, ActService acts, TransitionService transitions,
+                    Clock clock) {
         this.instances = instances;
         this.definitions = definitions;
         this.actRows = actRows;
         this.acts = acts;
         this.transitions = transitions;
+        this.clock = clock;
     }
 
     /**
@@ -136,7 +140,8 @@ public class InstanceService {
             .orElseThrow(InstanceService::absent);
         long number = counter.takeNumber();
         Instance instance = instances.insert(Instance.started(scopeId, declared.version()
-            .selectorId(), number, declared.version().id(), start.title()));
+            .selectorId(), number, declared.version().id(), start.title(),
+            ActService.timeAfter(clock.instant(), null)));
 
         Act act = acts.write(scopeId, instance.id, Act.Kind.START, Act.State.RUNNING, null,
             provenance);
@@ -156,7 +161,7 @@ public class InstanceService {
         for (ContractCheck.Checked checked : values) {
             FieldValue written = instances.insert(new FieldValue(scopeId, act.id(),
                 checked.field(), checked.value()));
-            project(scopeId, instance.id, written, null);
+            inForce(scopeId, instance, written, null);
         }
         return view(actor, new InstanceAddress(scope, selector, number), instance,
             declared.version().version());
@@ -169,22 +174,43 @@ public class InstanceService {
      * without a value in force takes a row of the projection; a field with
      * one, which only an acceptance meets, has the row carried forward to the
      * value written, the accepting act and the copy of its typed value, so the
-     * value accepted last is the one in force. No row is deleted.
+     * value accepted last is the one in force. No row is deleted. The row
+     * carries in the same transaction what the listing walks (V7, D18): the
+     * selector and the number of its instance, the name of its field, and the
+     * place in its enumeration of the value a choice names.
      *
      * @param accepting the act that accepted the delivery that wrote the
      *                  value; absent for a value the start wrote
      */
     void project(UUID scopeId, long instanceId, FieldValue written, @Nullable Act accepting) {
+        Integer ordinal = ordinalOf(scopeId, written);
         if (accepting != null) {
             Optional<InstanceFieldValue> inForce = instances.fieldInForce(scopeId, instanceId,
                 written.controlFieldId());
             if (inForce.isPresent()) {
-                inForce.get().acceptedFrom(written, accepting.id());
+                inForce.get().acceptedFrom(written, accepting.id(), ordinal);
                 return;
             }
         }
-        instances.insert(new InstanceFieldValue(scopeId, instanceId, written,
+        inForce(scopeId, instances.instance(scopeId, instanceId)
+                .orElseThrow(() -> new IllegalStateException("a value is put in force for its "
+                    + "instance")),
+            written, accepting);
+    }
+
+    /** A row of the projection for a field without one, with its copies (V7). */
+    private void inForce(UUID scopeId, Instance instance, FieldValue written,
+                         @Nullable Act accepting) {
+        instances.insert(new InstanceFieldValue(scopeId, instance, written,
+            new InstanceFieldValue.Copy(instances.fieldName(scopeId, written.controlFieldId()),
+                ordinalOf(scopeId, written)),
             accepting == null ? null : accepting.id()));
+    }
+
+    /** The place in its enumeration of the value a choice names; absent for every other type. */
+    private @Nullable Integer ordinalOf(UUID scopeId, FieldValue written) {
+        Long choice = written.value().choiceId();
+        return choice == null ? null : instances.choiceOrdinal(scopeId, choice);
     }
 
     /**

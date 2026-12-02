@@ -12,6 +12,7 @@ import ai.kumbuka.dispatch.repository.DefinitionRepository;
 import ai.kumbuka.dispatch.repository.ElicitationRepository;
 import ai.kumbuka.dispatch.repository.HoldingRepository;
 import ai.kumbuka.dispatch.repository.InstanceRepository;
+import ai.kumbuka.dispatch.repository.TagRepository;
 import ai.kumbuka.dispatch.repository.TaskRepository;
 import ai.kumbuka.dispatch.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -93,6 +94,12 @@ public class ReadService {
     private final Clock clock;
     private final TaskStanding standing;
 
+    /**
+     * The platform's vocabulary and the tags a task carries, which the head
+     * of a task names; injected beside the constructor's seven.
+     */
+    @Inject TagRepository tags;
+
     @Inject
     ReadService(TaskRepository tasks, InstanceRepository instances, HoldingRepository holdings,
                 ActRepository acts, ElicitationRepository elicitations,
@@ -114,6 +121,9 @@ public class ReadService {
     /**
      * The head of a task: as a transition answers it, and its control.
      *
+     * <p>The tokens of the tags it carries, read as a page of {@code query}
+     * reads them, and the task it was curated into close the head (D39, D40).
+     *
      * @throws DispatchException {@code NOT_FOUND} where the scope holds no such task
      */
     @Transactional
@@ -132,7 +142,8 @@ public class ReadService {
                 state.lapses(), state.parked(), tasks.criteria(scopeId, draft.id()).stream()
                     .map(DraftCriterion::identifier).toList(),
                 null, null, draftTexts(scopeId, draft).stream()
-                    .map(entry -> new TaskHeadView.TextHead(entry.type(), null)).toList());
+                    .map(entry -> new TaskHeadView.TextHead(entry.type(), null)).toList(),
+                TaskHeadView.References.NONE);
         }
         Written written = written(scopeId, task);
         return new TaskHeadView(read.view(), task.title().orElse(null),
@@ -141,9 +152,13 @@ public class ReadService {
             state.parked(), tasks.commissionCriteria(scopeId, task.id()).stream()
                 .map(CommissionCriterion::identifier).toList(),
             bundle(scopeId, task, state),
-            deliveryInForce(scopeId, task, state).map(act -> deliveryHead(scopeId, act, declared))
+            deliveryInForce(scopeId, task, state.state())
+                .map(act -> deliveryHead(scopeId, act, declared))
                 .orElse(null),
-            written.heads());
+            written.heads(), new TaskHeadView.References(
+                tags.tokens(scopeId, List.of(task.id())).getOrDefault(task.id(), List.of()),
+                tasks.currentReferences(scopeId, task.id(), ExternalReference.Kind.CURATION)
+                    .stream().map(ExternalReference::value).findFirst().orElse(null)));
     }
 
     /**
@@ -261,7 +276,7 @@ public class ReadService {
             : tasks.youngestOfKind(scopeId, read.task().id(), Act.Kind.SEND.wireName())
                 .flatMap(send -> tasks.freeFieldsOf(scopeId, send.id()));
         commission.ifPresent(document -> documents.put("commission", document));
-        deliveryInForce(scopeId, read.task(), read.at().state())
+        deliveryInForce(scopeId, read.task(), read.at().state().state())
             .flatMap(delivered -> tasks.freeFieldsOf(scopeId, delivered.id()))
             .ifPresent(document -> documents.put(RETURN, document));
         return new FreeFieldsView<>(read.view(), documents);
@@ -374,13 +389,31 @@ public class ReadService {
         Located at = locate(scopeId, address);
         Instant now = clock.instant();
         TaskStanding.Situation situation = standing.situation(scopeId, at.task(), now);
-        TaskView view = standing.view(actor, scopeId, address, at.task(), situation, now, null);
-        Draft draft = at.draft();
+        return new Read(at, situation,
+            viewed(actor, scopeId, address, at.task(), at.draft(), situation, now));
+    }
+
+    /**
+     * A task as a call on it answers it, at the instant given: for {@code
+     * query}, which lists the tasks it read by its own statement, with the
+     * derivation every call on a task makes and the token of a draft's last
+     * change while it is one (D29, D40).
+     */
+    TaskView entry(Actor actor, UUID scopeId, TaskAddress address, Task task, Instant now) {
+        Draft draft = task.draft() ? tasks.draft(scopeId, task.id()).orElse(null) : null;
+        return viewed(actor, scopeId, address, task, draft,
+            standing.situation(scopeId, task, now), now);
+    }
+
+    private TaskView viewed(Actor actor, UUID scopeId, TaskAddress address, Task task,
+                            @Nullable Draft draft, TaskStanding.Situation situation,
+                            Instant now) {
+        TaskView view = standing.view(actor, scopeId, address, task, situation, now, null);
         if (draft != null) {
             view = new TaskView(view.id(), view.address(), view.state(), view.resolution(),
                 draft.changedAt().toString(), view.open(), view.standing());
         }
-        return new Read(at, situation, view);
+        return view;
     }
 
     /** How the caller stands to the holder: it holds the task, another does, or none does. */
@@ -420,9 +453,12 @@ public class ReadService {
      * The delivery of a task in force: the one that waits for its judgement
      * on a delivered task, the one its acceptance refers to on a task closed
      * as accepted (data model "Delivery and return"); empty on every other.
+     * Read as well by {@code query}, which narrows by its verdict and its label.
+     *
+     * @param state the task's state as a reader is told it
      */
-    private Optional<Act> deliveryInForce(UUID scopeId, Task task, EffectiveState state) {
-        if (Task.DELIVERED.equals(state.state())) {
+    Optional<Act> deliveryInForce(UUID scopeId, Task task, String state) {
+        if (Task.DELIVERED.equals(state)) {
             return tasks.pendingDelivery(scopeId, task.id());
         }
         if (task.resolution().filter(Task.ACCEPTED::equals).isPresent()) {
@@ -474,7 +510,8 @@ public class ReadService {
             case DISPATCH -> written.commission(tasks.youngestOfKind(scopeId, at.task().id(),
                 Act.Kind.SEND.wireName()).orElse(null));
             case RETURN -> written.returned(deliveryInForce(scopeId, at.task(),
-                standing.situation(scopeId, at.task(), clock.instant()).state()).orElse(null));
+                standing.situation(scopeId, at.task(), clock.instant()).state().state())
+                .orElse(null));
             case THREAD -> written.thread();
             case ADDENDA -> written.addenda();
             case INPUT -> throw new IllegalStateException("the input is read above");
@@ -867,7 +904,7 @@ public class ReadService {
             .map(Activity::name).findFirst().orElse(null);
     }
 
-    private static String labelName(DefinitionRepository.Declared declared, long labelId) {
+    static String labelName(DefinitionRepository.Declared declared, long labelId) {
         return declared.labels().stream().filter(label -> label.id() == labelId)
             .map(OutcomeLabel::label).findFirst()
             .orElseThrow(() -> new IllegalStateException("a label belongs to its version"));

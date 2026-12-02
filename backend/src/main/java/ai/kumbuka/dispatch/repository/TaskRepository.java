@@ -13,9 +13,12 @@ import ai.kumbuka.dispatch.domain.Draft;
 import ai.kumbuka.dispatch.domain.DraftCriterion;
 import ai.kumbuka.dispatch.domain.DraftFreeFields;
 import ai.kumbuka.dispatch.domain.DraftText;
+import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.FieldValue;
 import ai.kumbuka.dispatch.domain.IdempotencyRecord;
 import ai.kumbuka.dispatch.domain.Instance;
+import ai.kumbuka.dispatch.domain.PageCursor;
+import ai.kumbuka.dispatch.domain.PageRequest;
 import ai.kumbuka.dispatch.domain.Task;
 import ai.kumbuka.dispatch.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -23,11 +26,13 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceException;
+import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -70,6 +75,7 @@ public class TaskRepository {
 
     private static final String P_ACTS = "acts";
     private static final String P_ACT = "act";
+    private static final String P_KIND = "kind";
 
     @Inject EntityManager em;
 
@@ -566,6 +572,243 @@ public class TaskRepository {
                 """, FieldValue.class)
             .setParameter(P_SCOPE, scopeId)
             .setParameter("act", actId)
+            .getResultList();
+    }
+
+    // ======================================================================
+    // The references of a task: its tags and its curation
+    // ======================================================================
+
+    /**
+     * The reference of a task of a kind and value that holds, ended by no
+     * act; empty where the task carries none. At most one holds, by a unique
+     * index of the store.
+     */
+    @Transactional
+    public Optional<ExternalReference> currentReference(UUID scopeId, long taskId,
+                                                        ExternalReference.Kind kind,
+                                                        String value) {
+        return em.createQuery("""
+                SELECT r FROM ExternalReference r
+                WHERE r.scopeId = :scope AND r.taskId = :task AND r.kind = :kind
+                  AND r.value = :value AND r.endedByActId IS NULL
+                """, ExternalReference.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .setParameter(P_KIND, kind.wireName())
+            .setParameter("value", value)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /**
+     * The references of a task of one kind that hold, ended by no act, in the
+     * order they were set: of a curation at most one, which {@code relate}
+     * keeps so.
+     */
+    @Transactional
+    public List<ExternalReference> currentReferences(UUID scopeId, long taskId,
+                                                     ExternalReference.Kind kind) {
+        return em.createQuery("""
+                SELECT r FROM ExternalReference r
+                WHERE r.scopeId = :scope AND r.taskId = :task AND r.kind = :kind
+                  AND r.endedByActId IS NULL
+                ORDER BY r.id
+                """, ExternalReference.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .setParameter(P_KIND, kind.wireName())
+            .getResultList();
+    }
+
+    // ======================================================================
+    // The texts an addendum supplements
+    // ======================================================================
+
+    /** The text of the commission an act {@code send} wrote; empty where it wrote none. */
+    @Transactional
+    public Optional<Long> commissionText(UUID scopeId, long sendActId) {
+        return em.createQuery("""
+                SELECT c.id FROM Content c
+                WHERE c.scopeId = :scope AND c.actId = :act AND c.kind = 'commission'
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_ACT, sendActId)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** The text of a criterion of a commission; empty where it has none. */
+    @Transactional
+    public Optional<Long> criterionText(UUID scopeId, long commissionCriterionId) {
+        return em.createQuery("""
+                SELECT c.id FROM Content c
+                WHERE c.scopeId = :scope AND c.commissionCriterionId = :criterion
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("criterion", commissionCriterionId)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** How many addenda supplement a text of {@code content}. */
+    @Transactional
+    public long addendaTo(UUID scopeId, long contentId) {
+        return em.createQuery("""
+                SELECT COUNT(c) FROM Content c
+                WHERE c.scopeId = :scope AND c.supplementsContentId = :content
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("content", contentId)
+            .getSingleResult();
+    }
+
+    // ======================================================================
+    // The listing of the tasks of a selector
+    // ======================================================================
+
+    /**
+     * What the store narrows a listing of tasks by: every condition a
+     * column of the task, its draft or its references answers. What only the
+     * kernel's derivation answers -- where a task stands, the delivery in
+     * force -- is decided above, over the rows this narrowing reads.
+     *
+     * @param selectorId   the selector the tasks belong to, by its surrogate
+     * @param storedStates the states the store may hold a listed task in;
+     *                     empty for every state
+     * @param apparatus    the patterns of the role a task is addressed to, in
+     *                     the form of {@code LIKE} with {@code !} as its escape,
+     *                     any one of which matches; empty for every role
+     * @param brackets     the numbers of the instances; empty for every one
+     * @param addresses    the addresses of the tasks; empty for every task
+     * @param tag          the value of a tag reference a listed task carries;
+     *                     absent for every task
+     * @param activities   the activities a listed task names; empty for every one
+     * @param delivered    whether a listed task is delivered or accepted, the
+     *                     two that have a delivery in force
+     */
+    public record Narrowing(long selectorId, List<String> storedStates, List<String> apparatus,
+                            List<Long> brackets, List<Address> addresses, @Nullable String tag,
+                            List<Long> activities, boolean delivered) {
+
+        public Narrowing {
+            storedStates = List.copyOf(storedStates);
+            apparatus = List.copyOf(apparatus);
+            brackets = List.copyOf(brackets);
+            addresses = List.copyOf(addresses);
+            activities = List.copyOf(activities);
+        }
+    }
+
+    /** The address of a task, by the number of its instance and its sub. */
+    public record Address(long number, int sub) {
+    }
+
+    /**
+     * One page's rows of a listing of tasks, in the order and after the
+     * position the page names (ADR-0049, C9.3): one row more than the page
+     * holds. Walks the index of its order, which begins with the tenant, the
+     * scope and the selector and ends on the address (V7).
+     *
+     * @param after the position the page continues after; absent for the first rows
+     */
+    @Transactional
+    public List<Task> listed(UUID scopeId, Narrowing narrowing, PageRequest page,
+                             PageCursor.@Nullable Position after) {
+        KeysetClause keyset = KeysetClause.ofTasks(page);
+        Statement statement = new Statement("""
+            SELECT t FROM Task t WHERE t.scopeId = :scope AND t.selectorId = :selector
+            """);
+        statement.put(P_SCOPE, scopeId);
+        statement.put("selector", narrowing.selectorId());
+        narrowTasks(statement, narrowing);
+        if (after != null) {
+            statement.line(keyset.after());
+        }
+        statement.line(keyset.orderBy());
+        TypedQuery<Task> query = statement.query(em, Task.class)
+            .setMaxResults(KeysetClause.rowsRead(page));
+        if (after != null) {
+            keyset.bind(query, after);
+        }
+        return query.getResultList();
+    }
+
+    private static void narrowTasks(Statement statement, Narrowing narrowing) {
+        if (!narrowing.storedStates().isEmpty()) {
+            statement.line("  AND t.state IN :states\n");
+            statement.put("states", narrowing.storedStates());
+        }
+        if (!narrowing.apparatus().isEmpty()) {
+            statement.line("  AND (" + likeAny("t.addressedRole", narrowing.apparatus(), statement)
+                + " OR EXISTS (SELECT d FROM Draft d WHERE d.scopeId = :scope "
+                + "AND d.taskId = t.id AND ("
+                + likeAny("d.addressedRole", narrowing.apparatus(), statement) + ")))\n");
+        }
+        if (!narrowing.brackets().isEmpty()) {
+            statement.line("  AND t.instanceNumber IN :brackets\n");
+            statement.put("brackets", narrowing.brackets());
+        }
+        if (!narrowing.addresses().isEmpty()) {
+            List<String> alternatives = new ArrayList<>();
+            for (int i = 0; i < narrowing.addresses().size(); i++) {
+                Address address = narrowing.addresses().get(i);
+                alternatives.add("(t.instanceNumber = :an" + i + " AND t.sub = :as" + i + ")");
+                statement.put("an" + i, address.number());
+                statement.put("as" + i, address.sub());
+            }
+            statement.line("  AND (" + String.join(" OR ", alternatives) + ")\n");
+        }
+        if (narrowing.tag() != null) {
+            statement.line("""
+                  AND EXISTS (SELECT r FROM ExternalReference r WHERE r.scopeId = :scope
+                              AND r.taskId = t.id AND r.kind = 'tag' AND r.value = :tag
+                              AND r.endedByActId IS NULL)
+                """);
+            statement.put("tag", narrowing.tag());
+        }
+        if (!narrowing.activities().isEmpty()) {
+            statement.line("""
+                  AND (t.activityId IN :activities
+                       OR EXISTS (SELECT d FROM Draft d WHERE d.scopeId = :scope
+                                  AND d.taskId = t.id AND d.activityId IN :activities))
+                """);
+            statement.put("activities", narrowing.activities());
+        }
+        if (narrowing.delivered()) {
+            statement.line("  AND (t.state = 'delivered' OR t.resolution = 'accepted')\n");
+        }
+    }
+
+    /** Any of several patterns of {@code LIKE} on one column, each bound once. */
+    private static String likeAny(String column, List<String> patterns, Statement statement) {
+        List<String> alternatives = new ArrayList<>();
+        for (int i = 0; i < patterns.size(); i++) {
+            alternatives.add(column + " LIKE :ap" + i + " ESCAPE '!'");
+            statement.put("ap" + i, patterns.get(i));
+        }
+        return String.join(" OR ", alternatives);
+    }
+
+    /**
+     * The surrogates of the activities of one name that the versions of a
+     * selector declare; empty where none declares it.
+     */
+    @Transactional
+    public List<Long> activitiesNamed(UUID scopeId, long selectorId, String name) {
+        return em.createQuery("""
+                SELECT a.id FROM Activity a, DefinitionVersion v
+                WHERE a.scopeId = :scope AND v.scopeId = :scope
+                  AND a.definitionVersionId = v.id AND v.selectorId = :selector
+                  AND a.name = :name
+                ORDER BY a.id
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("selector", selectorId)
+            .setParameter("name", name)
             .getResultList();
     }
 

@@ -311,4 +311,31 @@ public interface ArgumentDescriptions {
 
     @Message
     String traceDirection();
+
+    @Message
+    String queryObject();
+
+    @Message
+    String queryActivity();
+
+    @Message
+    String queryVerdict();
+
+    @Message
+    String queryOutcome();
+
+    @Message
+    String queryReference();
+
+    @Message
+    String queryReferenceKind();
+
+    @Message
+    String queryFields();
+
+    @Message
+    String annotateCriterion();
+
+    @Message
+    String annotateQuestion();
 }

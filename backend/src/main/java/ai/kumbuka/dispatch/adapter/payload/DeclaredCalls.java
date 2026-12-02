@@ -239,4 +239,47 @@ public class DeclaredCalls {
     public TracePayload readTrace(Actor actor, ReadCallForm.ReadTrace call) {
         return Payloads.trace(verbs.readTrace(actor, call.address(), call.page()));
     }
+
+    /**
+     * {@code query}, under {@code dispatch.instance.read}: the listing itself
+     * holds the control of the instances it answers, so a filter or a sort
+     * by a control field asks for nothing more (DEC-0056/C23 in this wave).
+     */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ)
+    public ListingPayload query(Actor actor, QueryCallForm.Query call, Surface surface) {
+        return Payloads.listing(verbs.query(actor, call.scope(), call.selector(), call.query()),
+            surface);
+    }
+
+    /** {@code tag_attach}, under {@code dispatch.task.tag}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_TAG)
+    public TaskPayload tagAttach(Actor actor, CallForm.Tag call, Surface surface) {
+        return Payloads.task(verbs.tagAttach(actor, call.address(), call.token()), surface);
+    }
+
+    /** {@code tag_detach}, under {@code dispatch.task.tag}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_TAG)
+    public TaskPayload tagDetach(Actor actor, CallForm.Tag call, Surface surface) {
+        return Payloads.task(verbs.tagDetach(actor, call.address(), call.token()), surface);
+    }
+
+    /** {@code annotate}, under {@code dispatch.task.commission}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
+    public TaskPayload annotate(Actor actor, CallForm.Annotate call, Surface surface) {
+        return Payloads.task(verbs.annotate(actor, call.address(), call.annotate()), surface);
+    }
+
+    /** {@code relate}, under {@code dispatch.task.commission}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
+    public TaskPayload relate(Actor actor, CallForm.Relate call, Surface surface) {
+        return Payloads.task(verbs.relate(actor, call.address(), call.conflictToken(),
+            call.curatedIn()), surface);
+    }
+
+    /** {@code unrelate}, under {@code dispatch.task.commission}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
+    public TaskPayload unrelate(Actor actor, CallForm.OnADraft call, Surface surface) {
+        return Payloads.task(verbs.unrelate(actor, call.address(), call.conflictToken()),
+            surface);
+    }
 }

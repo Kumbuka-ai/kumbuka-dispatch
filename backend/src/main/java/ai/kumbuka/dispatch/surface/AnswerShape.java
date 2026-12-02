@@ -72,7 +72,8 @@ public enum AnswerShape {
      * adds its title, its role, its activity, how the caller stands to its
      * holder, its lapses, whether it is parked, the identifiers of its
      * criteria, the control of the open bundle while it waits for a question,
-     * the delivery that waits or holds, and its texts by type and suffix; an
+     * the delivery that waits or holds, the tokens of its tags and the task
+     * it was curated into, and its texts by type and suffix; an
      * instance its trigger, its references, its values in force with when
      * each was written and accepted, the outcome of its return once closed,
      * and its texts by type. No text, no free field, no uuid and no actor.
@@ -81,8 +82,8 @@ public enum AnswerShape {
         Member.WAITING_FOR), List.of(Member.SELECTOR, Member.NUMBER, "sub", Member.VERSION,
             "title", Member.STATE, "hold_reason", "not_before", "lease_expires_at",
             Member.RESOLUTION, "apparatus", "activity", "holder", "lapse_count", "parked",
-            "criteria", "bundle", "delivery", "trigger", "references", "values", "outcome",
-            "texts")),
+            "criteria", "bundle", "delivery", "tags", "curated_in", "trigger", "references",
+            "values", "outcome", "texts")),
 
     /**
      * One named part of the texts of a task or an instance, the one answer
@@ -100,7 +101,15 @@ public enum AnswerShape {
         Member.WAITING_FOR), List.of("commission", "start", "return")),
 
     /** One page of the acts of an instance (ADR-0049, C9.2): the acts and the next cursor. */
-    TRACE(List.of("objects", "next_cursor"), List.of());
+    TRACE(List.of(Member.OBJECTS, Member.NEXT_CURSOR), List.of()),
+
+    /**
+     * One page of a listing (ADR-0049, C9.2): the objects and the next
+     * cursor. Each object is an entry of C6.1 with the head a call on it
+     * answers -- a task with its tags, an instance with its title -- and no
+     * text, free field, uuid or actor (D40).
+     */
+    LISTING(List.of(Member.OBJECTS, Member.NEXT_CURSOR), List.of());
 
     /** The names of the members several answers carry, each written once. */
     private static final class Member {
@@ -115,6 +124,8 @@ public enum AnswerShape {
         static final String STATE = "state";
         static final String RESOLUTION = "resolution";
         static final String WAITING_FOR = "waiting_for";
+        static final String OBJECTS = "objects";
+        static final String NEXT_CURSOR = "next_cursor";
 
         /** What {@code fields} of a task carries, in its order. */
         static final List<String> TASK_FIELDS = List.of(SELECTOR, NUMBER, "sub", STATE,

@@ -121,6 +121,8 @@ class RawSqlArchitectureTest {
         "repository.ScopeAccessRepository", new NativeUse(4, "reads the platform's "
             + "subject-filtered scope directory, a view no entity of this service maps, and "
             + "binds and reads the session settings app.subject and app.tenant_id"),
+        "repository.TagRepository", new NativeUse(2, "reads the platform's tag vocabulary, "
+            + "the view platform.tag_access, which no entity of this service maps"),
         "tenancy.TenantDatabaseBinding", new NativeUse(1, "binds app.tenant_id for the "
             + "transaction with set_config: a session setting has no entity"),
         "tenancy.TenantMigrationCallback", new NativeUse(1, "binds app.tenant_id on the "

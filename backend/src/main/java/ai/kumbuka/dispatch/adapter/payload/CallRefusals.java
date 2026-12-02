@@ -9,6 +9,7 @@ package ai.kumbuka.dispatch.adapter.payload;
 
 import ai.kumbuka.dispatch.domain.DispatchException;
 import ai.kumbuka.dispatch.domain.InstanceView;
+import ai.kumbuka.dispatch.domain.TaskView;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ArgumentName;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
@@ -83,8 +84,23 @@ public final class CallRefusals {
                         at.address().complete(), at.fields(), at.conflictToken(), SERVICE)))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case TRANSITION_NOT_PERMITTED -> refused.task()
-                .map(task -> Refusal.ofState(call, NextList.situation(task, surface),
-                    task.closed()))
+                .map(task -> ofState(call, task, surface))
+                .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
+            case RATIFICATION_NOT_PERMITTED -> refused.task()
+                .map(task -> Refusal.ofRole(call, NextList.situation(task, surface),
+                    Refusal.Part.AUTHOR))
+                .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
+            case TAG_UNKNOWN -> field(refused, call, surface, "tag", Form.TAG_UNKNOWN);
+            case TAG_WITHDRAWN -> field(refused, call, surface, "tag", Form.TAG_WITHDRAWN);
+            case CURATION_TARGET_SELF -> field(refused, call, surface, "curated_in",
+                Form.CURATION_TARGET);
+            case ADDENDUM_SUFFIX_EXHAUSTED -> field(refused, call, surface, "part",
+                Form.ADDENDA_EXHAUSTED);
+            case FILTER_FIELD_UNKNOWN -> Refusal.filterFieldUndeclared(call, refused.offenders());
+            case FILTER_VALUE_REFUSED -> ProcessVerb.byName(surface, call.toString())
+                .flatMap(verb -> verb.argument(Argument.FIELDS))
+                .map(fields -> Refusal.argumentInvalid(call, ArgumentPath.of(fields),
+                    Form.FIELD_VALUE, refused.offenders()))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case CLAIM_HELD -> unheld(refused, call, surface, Refusal.Unheld.OTHER);
             case CLAIM_REQUIRED -> unheld(refused, call, surface, Refusal.Unheld.NOBODY);
@@ -134,13 +150,51 @@ public final class CallRefusals {
                 : RefusalCode.Message.RETURN_OUTCOME_UNDECLARED, refused);
             case RETURN_BASIS_UNLABELLED -> contract(call,
                 RefusalCode.Message.RETURN_BASIS_UNLABELLED, refused);
-            case REFERENCE_ABSENT -> contract(call, RefusalCode.Message.REFERENCE_ABSENT, refused);
+            case REFERENCE_ABSENT -> is(call, surface, ProcessVerb.ANNOTATE)
+                ? field(refused, call, surface, "part", Form.ADDENDUM_TARGET)
+                : contract(call, RefusalCode.Message.REFERENCE_ABSENT, refused);
             case PAGE_SIZE_REJECTED -> Refusal.pageSizeRejected(call, refused.offenders());
             case CURSOR_MALFORMED -> Refusal.cursorMalformed(call, call, refused.offenders());
             case CURSOR_FOREIGN -> foreign(refused, call, surface);
-            case SORT_UNDECLARED -> Refusal.sortUndeclared(call, refused.offenders());
+            case SORT_UNDECLARED -> is(call, surface, ProcessVerb.QUERY)
+                ? Refusal.sortUndeclaredOfAListing(call, refused.offenders())
+                : Refusal.sortUndeclared(call, refused.offenders());
             default -> UnexpectedFailures.refuse(call, refused);
         };
+    }
+
+    /**
+     * A refusal by state: of an addendum to a delivered task, worded as the
+     * rework that sends the answer back (TAR-0004 section 2.5); of every other
+     * call by its situation.
+     */
+    private static Refusal ofState(VerbName call, TaskView task, Surface surface) {
+        Refusal.Situation at = NextList.situation(task, surface);
+        if (is(call, surface, ProcessVerb.ANNOTATE) && "delivered".equals(task.state())) {
+            return Refusal.addendumOutsideTheWork(call, at, false,
+                VerbName.of(ProcessVerb.REWORK, surface), VerbName.of(ProcessVerb.WITHDRAW,
+                    surface));
+        }
+        return Refusal.ofState(call, at, task.closed());
+    }
+
+    /**
+     * A kernel refusal of the value of one declared argument under {@code
+     * fields}, worded by the form it takes; the paths the kernel gives travel
+     * in {@code data.offenders}.
+     */
+    private static Refusal field(DispatchException refused, VerbName call, Surface surface,
+                                 String name, Form form) {
+        return ProcessVerb.byName(surface, call.toString())
+            .flatMap(verb -> verb.field(name))
+            .map(argument -> Refusal.argumentInvalid(call, ArgumentPath.of(argument), form,
+                refused.offenders()))
+            .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
+    }
+
+    /** Whether the refused call is the one named. */
+    private static boolean is(VerbName call, Surface surface, ProcessVerb verb) {
+        return ProcessVerb.byName(surface, call.toString()).filter(verb::equals).isPresent();
     }
 
     /**

@@ -107,4 +107,22 @@ public interface ToolDescriptions {
 
     @Message
     String readTrace();
+
+    @Message
+    String query();
+
+    @Message
+    String annotate();
+
+    @Message
+    String relate();
+
+    @Message
+    String unrelate();
+
+    @Message
+    String tagAttach();
+
+    @Message
+    String tagDetach();
 }

@@ -461,4 +461,22 @@ public interface RefusalMessages {
 
     @Message
     String invalidPartOfAnInstance(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidObjectFilter(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidReferencePair(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidFieldValue(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidPartMember(VerbName call, ArgumentPath path);
+
+    @Message
+    String filterFieldUndeclared(VerbName call);
+
+    @Message
+    String sortUndeclaredOfAListing(VerbName call);
 }

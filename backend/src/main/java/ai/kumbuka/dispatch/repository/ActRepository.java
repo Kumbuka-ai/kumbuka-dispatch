@@ -120,13 +120,16 @@ public class ActRepository {
     }
 
     /**
-     * The time of the last act on a task: its conflict token from its first
-     * send on (D29). Empty where the task has no act, as a draft never sent.
+     * The time of the last act on a task but a {@code tag} or an {@code
+     * untag}: its conflict token from its first send on (D29 with the line of
+     * the catalogue on tags, which leave the token as it stands). Empty where
+     * the task has no such act, as a draft never sent.
      */
     @Transactional
     public Optional<Instant> lastTaskAt(UUID scopeId, long taskId) {
         return Optional.ofNullable(em.createQuery("""
                 SELECT MAX(a.at) FROM Act a WHERE a.taskId = :task AND a.scopeId = :scope
+                  AND a.kind NOT IN ('tag', 'untag')
                 """, Instant.class)
             .setParameter("task", taskId)
             .setParameter(P_SCOPE, scopeId)

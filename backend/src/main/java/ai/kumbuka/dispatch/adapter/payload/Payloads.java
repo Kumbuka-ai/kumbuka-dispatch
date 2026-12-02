@@ -11,6 +11,7 @@ import ai.kumbuka.dispatch.domain.DefinitionView;
 import ai.kumbuka.dispatch.domain.FreeFieldsView;
 import ai.kumbuka.dispatch.domain.InstanceHeadView;
 import ai.kumbuka.dispatch.domain.InstanceView;
+import ai.kumbuka.dispatch.domain.Listing;
 import ai.kumbuka.dispatch.domain.Page;
 import ai.kumbuka.dispatch.domain.TaskHeadView;
 import ai.kumbuka.dispatch.domain.TaskView;
@@ -22,6 +23,7 @@ import ai.kumbuka.dispatch.surface.Surface;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Every answer and every refusal of the verb surface, as the record both
@@ -99,9 +101,9 @@ public final class Payloads {
      * open, and the receipt a claim handed out (C6.3).
      */
     public static TaskPayload task(TaskView view, Surface surface) {
-        List<NextList.Step> next = NextList.ofTask(view.open(), surface);
         return new TaskPayload(view.address().complete(), view.fields(), view.conflictToken(),
-            next(next), NextList.waitingFor(view, next), view.standing().receipt());
+            next(NextList.ofTask(view.open(), surface)), NextList.waitingFor(view),
+            view.standing().receipt());
     }
 
     /** The address a deleted draft had, as {@code delete} answers it. */
@@ -144,6 +146,22 @@ public final class Payloads {
             page.nextCursor().orElse(null));
     }
 
+    /**
+     * One page of {@code query} (C9.2): each object as a call on it answers
+     * it, with the calls open to the caller named on its surface (C6.1, C6.2).
+     */
+    public static ListingPayload listing(Page<Listing.Entry> page, Surface surface) {
+        return new ListingPayload(page.objects().stream()
+            .map(entry -> entry(entry, surface))
+            .toList(), page.nextCursor().orElse(null));
+    }
+
+    private static HeadPayload entry(Listing.Entry entry, Surface surface) {
+        TaskView task = entry.task();
+        return task != null ? task(task, entry.fields(), surface)
+            : instance(Objects.requireNonNull(entry.instance()), entry.fields(), surface);
+    }
+
     private static TraceEntryPayload traceEntry(TraceEntryView entry) {
         TraceEntryView.Control control = entry.control();
         return new TraceEntryPayload(entry.sequence(), entry.kind(), entry.task(), entry.at(),
@@ -158,9 +176,8 @@ public final class Payloads {
      * caller named on its surface and what the task waits for where none is.
      */
     private static HeadPayload task(TaskView view, Map<String, Object> fields, Surface surface) {
-        List<NextList.Step> next = NextList.ofTask(view.open(), surface);
         return new HeadPayload(view.address().complete(), fields, view.conflictToken(),
-            next(next), NextList.waitingFor(view, next));
+            next(NextList.ofTask(view.open(), surface)), NextList.waitingFor(view));
     }
 
     /**

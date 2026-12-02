@@ -31,7 +31,9 @@ import java.util.UUID;
  * elicitation_question}, {@code elicitation_option} and the texts of its
  * questions in {@code elicitation_content}; {@code answer} reads the youngest
  * bundle of its task and writes {@code elicitation_answer}, {@code
- * elicitation_answer_option} and the texts of its answers.
+ * elicitation_answer_option} and the texts of its answers; {@code annotate}
+ * finds the text an addendum to an answer supplements, and writes it with
+ * {@link #insertText}.
  *
  * <p>JPA lives in this package, refusals stay above it, and an absent row is
  * an empty {@link Optional}. Every statement goes through the ORM, so the
@@ -47,6 +49,7 @@ import java.util.UUID;
 public class ElicitationRepository {
 
     private static final String P_SCOPE = "scope";
+    private static final String P_QUESTION = "question";
 
     @Inject EntityManager em;
 
@@ -141,6 +144,74 @@ public class ElicitationRepository {
             .getResultList()
             .stream()
             .findFirst();
+    }
+
+    /**
+     * The act {@code ask} whose bundle an act {@code answer} of a task
+     * answered: the youngest one before it (data model A.5); empty where the
+     * task has none.
+     *
+     * @param sequence the sequence of the act {@code answer}
+     */
+    @Transactional
+    public Optional<Act> askBefore(UUID scopeId, long taskId, int sequence) {
+        return em.createQuery("""
+                SELECT a FROM Act a WHERE a.scopeId = :scope AND a.taskId = :task
+                AND a.kind = 'ask' AND a.sequence < :sequence ORDER BY a.sequence DESC
+                """, Act.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("task", taskId)
+            .setParameter("sequence", sequence)
+            .setMaxResults(1)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /**
+     * The text an act {@code answer} gave one question; empty where it gave
+     * the question no answer, or an answer without a text (D37).
+     */
+    @Transactional
+    public Optional<Long> answerText(UUID scopeId, long answerActId, long questionId) {
+        return em.createQuery("""
+                SELECT e.id FROM ElicitationContent e, ElicitationAnswer an
+                WHERE e.scopeId = :scope AND an.scopeId = :scope AND e.answerId = an.id
+                  AND an.answerActId = :act AND an.questionId = :question
+                  AND e.kind = 'answer'
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("act", answerActId)
+            .setParameter(P_QUESTION, questionId)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** The text of a question; empty where the store holds none. */
+    @Transactional
+    public Optional<Long> questionText(UUID scopeId, long questionId) {
+        return em.createQuery("""
+                SELECT e.id FROM ElicitationContent e
+                WHERE e.scopeId = :scope AND e.questionId = :question AND e.kind = 'question'
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_QUESTION, questionId)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** How many addenda supplement a text of the complex. */
+    @Transactional
+    public long addendaTo(UUID scopeId, long contentId) {
+        return em.createQuery("""
+                SELECT COUNT(e) FROM ElicitationContent e
+                WHERE e.scopeId = :scope AND e.supplementsContentId = :content
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("content", contentId)
+            .getSingleResult();
     }
 
     /** The questions of the bundle an act {@code ask} carries, in their order. */

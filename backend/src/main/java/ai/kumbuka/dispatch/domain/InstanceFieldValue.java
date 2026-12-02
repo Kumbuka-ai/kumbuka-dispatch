@@ -34,7 +34,7 @@ import java.util.UUID;
  *
  * <p>The instance and the field stay; the update names the changed columns of
  * the projection alone, the ones on which the runtime role holds {@code UPDATE}
- * (V4), and no row is ever deleted.
+ * (V4, and the place of a choice of V7), and no row is ever deleted.
  */
 @Entity
 @DynamicUpdate
@@ -64,34 +64,75 @@ public class InstanceFieldValue extends RuntimeRow {
     })
     private TypedValue value;
 
+    /**
+     * The selector of the instance, copied for the listing (V7). Absent on a
+     * row the service did not write, until the fill of V7 runs over it.
+     */
+    @Column(name = "selector_id", updatable = false)
+    private @Nullable Long selectorId;
+
+    /** The number of the instance, copied for the listing (V7); absent as above. */
+    @Column(name = "instance_number", updatable = false)
+    private @Nullable Long instanceNumber;
+
+    /** The name of the control field, copied for the listing (V7); absent as above. */
+    @Column(name = "field_name", updatable = false)
+    private @Nullable String fieldName;
+
+    /**
+     * The place in its enumeration of the value a choice names, copied for
+     * the listing's order (V7, D42); absent for every other type, and as above.
+     */
+    @Column(name = "choice_ordinal")
+    private @Nullable Integer choiceOrdinal;
+
     /** For the persistence provider only. */
     protected InstanceFieldValue() {
         // The provider fills every column from the row it reads.
     }
 
     /**
-     * The value written for an instance, in force for it.
+     * The value written for an instance, in force for it, with the copies the
+     * listing walks: the selector and the number of the instance, the name of
+     * the field, and the place of a choice in its enumeration (V7).
      *
+     * @param copy       the field's name and the place of the value's choice
      * @param acceptedBy the act that accepted the delivery that wrote it;
      *                   absent for a value the start wrote
      */
-    InstanceFieldValue(UUID scopeId, long instanceId, FieldValue written,
+    InstanceFieldValue(UUID scopeId, Instance instance, FieldValue written, Copy copy,
                        @Nullable Long acceptedBy) {
         super(scopeId);
-        this.instanceId = instanceId;
+        this.instanceId = instance.id;
         this.controlFieldId = written.controlFieldId();
         this.fieldValueId = written.id();
         this.acceptedByActId = acceptedBy;
         this.value = written.value();
+        this.selectorId = instance.selectorId();
+        this.instanceNumber = instance.number();
+        this.fieldName = copy.fieldName();
+        this.choiceOrdinal = copy.choiceOrdinal();
+    }
+
+    /**
+     * What a value in force copies of its definition for the listing.
+     *
+     * @param fieldName     the name of the value's control field
+     * @param choiceOrdinal the place in its enumeration of the value a choice
+     *                      names; absent for every other type
+     */
+    record Copy(String fieldName, @Nullable Integer choiceOrdinal) {
     }
 
     /**
      * Carries the projection forward to a value an acceptance puts in force:
-     * the value written, the act that accepted it, and its typed copy.
+     * the value written, the act that accepted it, its typed copy, and the
+     * place of a choice in its enumeration.
      */
-    void acceptedFrom(FieldValue written, long acceptedBy) {
+    void acceptedFrom(FieldValue written, long acceptedBy, @Nullable Integer choiceOrdinal) {
         this.fieldValueId = written.id();
         this.acceptedByActId = acceptedBy;
         this.value = written.value();
+        this.choiceOrdinal = choiceOrdinal;
     }
 }

@@ -40,7 +40,14 @@ import java.util.Optional;
  */
 public enum CustomMethod {
 
-    READ_DEFINITION("read_definition", HttpMethod.GET, Depth.COLLECTION, false),
+    /**
+     * A read on the collection in colon notation (D33, D41): the plain GET on
+     * it is {@code query}.
+     */
+    READ_DEFINITION("read_definition", HttpMethod.GET, Depth.COLLECTION, true),
+
+    /** The plain GET on the collection: the listing of its tasks or its instances. */
+    QUERY("query", HttpMethod.GET, Depth.COLLECTION, false),
 
     /**
      * A custom method on the collection: the plain POST on it is {@code
@@ -103,7 +110,18 @@ public enum CustomMethod {
     READ_TEXT("read_text", HttpMethod.GET, Depth.ITEM, true),
     READ_OWN_TEXT("read_own_text", HttpMethod.GET, Depth.ITEM, true),
     READ_FREE_FIELDS("read_free_fields", HttpMethod.GET, Depth.ITEM, true),
-    READ_TRACE("read_trace", HttpMethod.GET, Depth.ITEM, true);
+    READ_TRACE("read_trace", HttpMethod.GET, Depth.ITEM, true),
+
+    /**
+     * The calls on a task that are no transition: an act each, a custom
+     * method on the task rather than a POST or DELETE on a collection of its
+     * tags or its curation, since an ended reference stays with its act.
+     */
+    ANNOTATE("annotate", HttpMethod.POST, Depth.ITEM, true),
+    RELATE("relate", HttpMethod.POST, Depth.ITEM, true),
+    UNRELATE("unrelate", HttpMethod.POST, Depth.ITEM, true),
+    TAG_ATTACH("tag_attach", HttpMethod.POST, Depth.ITEM, true),
+    TAG_DETACH("tag_detach", HttpMethod.POST, Depth.ITEM, true);
 
     /** Where a route acts. */
     public enum Depth {

@@ -114,4 +114,13 @@ public interface ValueDescriptions {
 
     @Message
     String answerOutcomeDeclined();
+
+    @Message
+    String objectTask();
+
+    @Message
+    String objectInstance();
+
+    @Message
+    String sortField();
 }

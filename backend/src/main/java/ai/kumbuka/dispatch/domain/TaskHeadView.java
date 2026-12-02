@@ -39,15 +39,36 @@ import java.util.Map;
  *                    on every other task
  * @param texts       the texts it has, by type and suffix, in the order of the
  *                    acts that wrote them
+ * @param references  the tags it carries and the task it was curated into (D40)
  */
 public record TaskHeadView(TaskView view, @Nullable String title, @Nullable String apparatus,
                            @Nullable String activity, Holder holder, int lapseCount,
                            boolean parked, List<String> criteria, @Nullable Bundle bundle,
-                           @Nullable DeliveryHead delivery, List<TextHead> texts) {
+                           @Nullable DeliveryHead delivery, List<TextHead> texts,
+                           References references) {
 
     public TaskHeadView {
         criteria = List.copyOf(criteria);
         texts = List.copyOf(texts);
+    }
+
+    /**
+     * The references a task carries that its head names (D40): the tokens of
+     * its tags, in the order of their characters, and the complete address of
+     * the task it was curated into.
+     *
+     * @param tags      the tokens of its tags; empty where it carries none
+     * @param curatedIn the complete address of the task it was curated into;
+     *                  absent where it carries no curation
+     */
+    public record References(List<String> tags, @Nullable String curatedIn) {
+
+        /** No tag and no curation. */
+        public static final References NONE = new References(List.of(), null);
+
+        public References {
+            tags = List.copyOf(tags);
+        }
     }
 
     /** How the caller stands to the holder of a task: it holds it, another does, or none does. */
@@ -159,6 +180,10 @@ public record TaskHeadView(TaskView view, @Nullable String title, @Nullable Stri
         if (delivery != null) {
             fields.put("delivery", deliveryFields(delivery));
         }
+        if (!references.tags().isEmpty()) {
+            fields.put("tags", references.tags());
+        }
+        putPresent(fields, "curated_in", references.curatedIn());
         fields.put("texts", texts.stream().map(TextHead::fields).toList());
         return Collections.unmodifiableMap(fields);
     }

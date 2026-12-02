@@ -89,6 +89,7 @@ class ReadServiceModuleTest {
         instances = Mockito.mock(InstanceService.class);
         service = new ReadService(tasks, instanceRows, holdings, acts, elicitations, instances,
             Clock.fixed(NOW, ZoneOffset.UTC));
+        service.tags = Mockito.mock(ai.kumbuka.dispatch.repository.TagRepository.class);
         instance = Instance.started(SCOPE, 1L, 4L, 21L, "a title");
         instance.id = 77L;
         when(tasks.instance(SCOPE, "sprint", 4L)).thenReturn(Optional.of(instance));

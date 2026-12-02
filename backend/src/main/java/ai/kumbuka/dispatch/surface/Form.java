@@ -75,7 +75,11 @@ public enum Form {
     OBJECT_ADDRESS(RefusalCode.Message.INVALID_OBJECT_ADDRESS),
     ADDRESS_OF_A_TASK(RefusalCode.Message.INVALID_ADDRESS_OF_A_TASK),
     ADDRESS_OF_AN_INSTANCE(RefusalCode.Message.INVALID_ADDRESS_OF_AN_INSTANCE),
-    PART_OF_AN_INSTANCE(RefusalCode.Message.INVALID_PART_OF_AN_INSTANCE);
+    PART_OF_AN_INSTANCE(RefusalCode.Message.INVALID_PART_OF_AN_INSTANCE),
+    OBJECT_FILTER(RefusalCode.Message.INVALID_OBJECT_FILTER),
+    REFERENCE_PAIR(RefusalCode.Message.INVALID_REFERENCE_PAIR),
+    FIELD_VALUE(RefusalCode.Message.INVALID_FIELD_VALUE),
+    PART_MEMBER(RefusalCode.Message.INVALID_PART_MEMBER);
 
     private final RefusalCode.Message message;
 
