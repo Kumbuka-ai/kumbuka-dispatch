@@ -293,6 +293,32 @@ class ReadServiceModuleTest {
             .isEqualTo(2);
     }
 
+    /**
+     * The sequence of an act is a whole number of four bytes: a cursor of the
+     * trace that carries a larger one was not handed out by it, and is refused
+     * as malformed before any act is read, as before the number of a position
+     * grew to the store's BIGINT.
+     */
+    @Test
+    void a_trace_cursor_with_a_sequence_beyond_four_bytes_is_malformed_and_reads_no_act() {
+        PageRequest first = new PageRequest(2, SortKey.ID, SortKey.Direction.ASC,
+            Optional.empty());
+        PageCursor.Binding listing = PageCursor.Binding.of(SCOPE, "sprint", "instance 4", first);
+        String beyond = new PageCursor(listing,
+            new PageCursor.Position(Integer.MAX_VALUE + 1L, 0, at(1))).encode();
+        String within = new PageCursor(listing, new PageCursor.Position(2, 0, at(1))).encode();
+
+        assertRefused(() -> service.trace(INSTANCE, SCOPE, new PageRequest(2, SortKey.ID,
+            SortKey.Direction.ASC, Optional.of(beyond))), DispatchException.Reason.CURSOR_MALFORMED);
+        Mockito.verify(acts, Mockito.never()).trace(any(), Mockito.anyLong(), any(), any());
+
+        assertThat(service.trace(INSTANCE, SCOPE, new PageRequest(2, SortKey.ID,
+                SortKey.Direction.ASC, Optional.of(within))).objects())
+            .as("RED STATE, observed: the same cursor with a sequence of four bytes is read")
+            .isEmpty();
+        Mockito.verify(acts).trace(eq(SCOPE), eq(77L), any(), any());
+    }
+
     // -----------------------------------------------------------------------
     // The head of an instance
     // -----------------------------------------------------------------------

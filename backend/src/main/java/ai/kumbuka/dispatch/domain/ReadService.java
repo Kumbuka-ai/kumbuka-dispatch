@@ -352,6 +352,11 @@ public class ReadService {
         PageCursor.Position after = page.after()
             .map(raw -> PageCursor.decode(raw).continuing(binding, List.of("address")))
             .orElse(null);
+        if (after != null && after.number() > Integer.MAX_VALUE) {
+            // The sequence of an act is a whole number of four bytes: no cursor
+            // this listing handed out carries a larger one.
+            throw PageCursor.malformed();
+        }
         List<Act> read = acts.trace(scopeId, instance.id, page, after);
         boolean more = read.size() > page.pageSize();
         List<Act> shown = more ? read.subList(0, page.pageSize()) : read;

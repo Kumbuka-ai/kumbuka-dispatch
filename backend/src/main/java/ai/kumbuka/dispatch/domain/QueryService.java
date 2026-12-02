@@ -182,8 +182,8 @@ public class QueryService {
 
     /** The keyset of a task: the number of its instance, its sub, its time of creation. */
     private static PageCursor.Position positionOf(Task task) {
-        return new PageCursor.Position(Math.toIntExact(task.instanceNumber().orElseThrow()),
-            task.sub(), task.createdAt().orElse(Instant.EPOCH));
+        return new PageCursor.Position(task.instanceNumber().orElseThrow(), task.sub(),
+            task.createdAt().orElse(Instant.EPOCH));
     }
 
     /**
@@ -363,7 +363,7 @@ public class QueryService {
         if (more) {
             Instance last = shown.get(shown.size() - 1);
             next = Optional.of(new PageCursor(binding, new PageCursor.Position(
-                Math.toIntExact(last.number()), 0, last.createdAt().orElse(Instant.EPOCH)))
+                last.number(), 0, last.createdAt().orElse(Instant.EPOCH)))
                 .encode());
         }
         return new Page<>(entries(at, shown), next);

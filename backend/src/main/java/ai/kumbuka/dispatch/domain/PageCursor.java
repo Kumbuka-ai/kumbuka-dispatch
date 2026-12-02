@@ -162,8 +162,11 @@ public record PageCursor(Binding binding, @Nullable Position position,
     /**
      * The sort values of the last object of a page sorted by the address or
      * by creation: what the next page starts after.
+     *
+     * @param number the number of the instance, of the type the store holds
+     *               it in; of an act, its sequence
      */
-    public record Position(int number, int sub, Instant createdAt) {
+    public record Position(long number, int sub, Instant createdAt) {
 
         public Position {
             Objects.requireNonNull(createdAt, "createdAt");
@@ -251,7 +254,7 @@ public record PageCursor(Binding binding, @Nullable Position position,
             throw malformed();
         }
         Binding binding = binding(f);
-        int number = Integer.parseInt(f[6]);
+        long number = Long.parseLong(f[6]);
         int sub = Integer.parseInt(f[7]);
         if (number < 1 || sub < 0) {
             throw malformed();
@@ -336,7 +339,7 @@ public record PageCursor(Binding binding, @Nullable Position position,
      * The refusal names the argument and not the cursor sent: a refusal
      * repeats nothing the caller sent (DEC-0042, DEC-0043 R18).
      */
-    private static DispatchException malformed() {
+    static DispatchException malformed() {
         return new DispatchException(DispatchException.Reason.CURSOR_MALFORMED,
             "the cursor is not one this service handed out.", List.of(AFTER));
     }

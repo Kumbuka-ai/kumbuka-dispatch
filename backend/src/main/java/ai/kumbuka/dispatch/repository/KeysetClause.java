@@ -158,9 +158,10 @@ final class KeysetClause {
      */
     void bind(Query query, PageCursor.Position position) {
         if (listed == Listed.ACTS) {
-            query.setParameter(NUMBER, position.number());
+            // The read of the trace refuses a sequence beyond four bytes first.
+            query.setParameter(NUMBER, Math.toIntExact(position.number()));
         } else {
-            query.setParameter(NUMBER, (long) position.number());
+            query.setParameter(NUMBER, position.number());
         }
         if (listed == Listed.TASKS) {
             query.setParameter(SUB, position.sub());

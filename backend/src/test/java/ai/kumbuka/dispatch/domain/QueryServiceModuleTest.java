@@ -339,6 +339,62 @@ class QueryServiceModuleTest {
     }
 
     // -----------------------------------------------------------------------
+    // Numbers beyond four bytes
+    // -----------------------------------------------------------------------
+
+    /**
+     * The store holds the number of an instance as a BIGINT; a listing keeps
+     * it so through its keyset, its cursor and its entries. RED STATE,
+     * observed: with the number narrowed to an int on its way into the
+     * cursor, both pages below failed with an ArithmeticException, which the
+     * surface answers as UNEXPECTED_FAILURE.
+     */
+    @Test
+    void a_listing_of_instances_keeps_a_number_beyond_four_bytes_in_its_keyset_and_cursor() {
+        long beyond = Integer.MAX_VALUE + 2L;
+        when(instances.listed(eq(SCOPE), any(), any(), any())).thenReturn(List.of(
+            instance(11L, beyond), instance(12L, beyond + 1), instance(13L, beyond + 2)));
+
+        Page<Listing.Entry> page = service.query(CAROL, "probe", SCOPE, "sprint",
+            instanceQuery(Map.of(), null));
+
+        assertThat(page.objects()).extracting(entry -> entry.instance().address().number())
+            .as("the entries carry the numbers as the store holds them")
+            .containsExactly(beyond, beyond + 1);
+        String next = page.nextCursor().orElseThrow();
+        assertThat(PageCursor.decode(next).position().number())
+            .as("the cursor carries the last number shown").isEqualTo(beyond + 1);
+
+        service.query(CAROL, "probe", SCOPE, "sprint", new Listing.Query(
+            Listing.Listed.INSTANCE, Listing.TaskFilter.none(), Listing.InstanceFilter.none(),
+            new PageRequest(2, SortKey.ID, SortKey.Direction.ASC, Optional.of(next)), null));
+        ArgumentCaptor<PageCursor.Position> after = ArgumentCaptor.forClass(
+            PageCursor.Position.class);
+        verify(instances, times(2)).listed(eq(SCOPE), any(), any(), after.capture());
+        assertThat(after.getAllValues().get(1).number())
+            .as("and the next page's keyset starts after it").isEqualTo(beyond + 1);
+    }
+
+    @Test
+    void a_listing_of_tasks_keeps_the_number_of_their_instance_beyond_four_bytes() {
+        long beyond = Integer.MAX_VALUE + 2L;
+        Instance far = instance(78L, beyond);
+        stateOfSub.putAll(Map.of(1, "open", 2, "open", 3, "open"));
+        List<Task> read = List.of(task(far, 1, 401L), task(far, 2, 402L), task(far, 3, 403L));
+        when(tasks.listed(eq(SCOPE), any(), any(), any())).thenReturn(read);
+
+        Page<Listing.Entry> page = service.query(CAROL, "probe", SCOPE, "sprint",
+            taskQuery(Listing.TaskFilter.none()));
+
+        assertThat(PageCursor.decode(page.nextCursor().orElseThrow()).position())
+            .as("the cursor of the page carries the instance's number whole")
+            .isEqualTo(new PageCursor.Position(beyond, 2, NOW));
+        assertThat(page.objects()).extracting(entry -> entry.task().address().instance().number())
+            .as("and its entries the address of each task with it")
+            .containsExactly(beyond, beyond);
+    }
+
+    // -----------------------------------------------------------------------
 
     private Listing.Query taskQuery(Listing.TaskFilter filter) {
         return new Listing.Query(Listing.Listed.TASK, filter, Listing.InstanceFilter.none(),
@@ -370,7 +426,15 @@ class QueryServiceModuleTest {
     }
 
     private Task task(int sub, long id) {
-        Task task = Task.drafted(SCOPE, instance, sub, NOW.minusSeconds(300));
+        return task(instance, sub, id, NOW.minusSeconds(300));
+    }
+
+    private static Task task(Instance of, int sub, long id) {
+        return task(of, sub, id, NOW);
+    }
+
+    private static Task task(Instance of, int sub, long id, Instant createdAt) {
+        Task task = Task.drafted(SCOPE, of, sub, createdAt);
         try {
             Field field = RuntimeRow.class.getDeclaredField("id");
             field.setAccessible(true);

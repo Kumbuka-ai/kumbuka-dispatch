@@ -126,6 +126,27 @@ class PageCursorTest {
         }
     }
 
+    /**
+     * A v1 cursor carries the number of an instance whole, as the store holds
+     * it, beyond four bytes too; one written in the form the earlier kernel
+     * wrote, a number of four bytes, is read as before.
+     */
+    @Test
+    void a_v1_cursor_carries_a_number_beyond_four_bytes_and_reads_the_earlier_form() {
+        PageCursor.Binding listing = PageCursor.Binding.of(SCOPE, "sprint", "", FIRST);
+        Instant at = Instant.parse("2026-11-22T10:15:30Z");
+        PageCursor.Position beyond = new PageCursor.Position(Integer.MAX_VALUE + 5L, 3, at);
+
+        assertThat(PageCursor.decode(new PageCursor(listing, beyond).encode()).position())
+            .as("the number comes back whole").isEqualTo(beyond);
+
+        String earlier = raw(String.join("|", "v1", listing.scope(), listing.selector(),
+            listing.filter(), "id", "asc", "12", "0", at.toString()));
+        assertThat(PageCursor.decode(earlier))
+            .as("a cursor handed out before, with a number of four bytes, continues as it did")
+            .isEqualTo(new PageCursor(listing, new PageCursor.Position(12L, 0, at)));
+    }
+
     /** A cursor's plain form as it travels, base64url without padding. */
     private static String raw(String plain) {
         return java.util.Base64.getUrlEncoder().withoutPadding()
