@@ -63,7 +63,12 @@ class StoreLineV7IT {
     private static final String SERVICE_ROLE = "kumbuka_dispatch";
     private static final String SERVICE_PASSWORD = "change-me-kumbuka-dispatch";
 
-    private static final UUID TENANT = UUID.fromString("00000000-0000-0000-0000-00000000d701");
+    /**
+     * The tenant of the deployment: {@code TenantMigrationCallback} binds it
+     * before every migration, as the test configuration names it, so the
+     * fill of V7 passes the policies for its rows and for no other tenant's.
+     */
+    private static final UUID TENANT = UUID.fromString("00000000-0000-0000-0000-000000000001");
     private static final UUID OTHER_TENANT =
         UUID.fromString("00000000-0000-0000-0000-00000000d702");
     private static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-00000000d7a1");
@@ -86,6 +91,7 @@ class StoreLineV7IT {
     private static MigrationHarness harness;
     private static String url;
     private static Planted planted;
+    private static Planted otherPlanted;
 
     /** What the fill before V7 planted, by its surrogates. */
     private record Planted(long selector, long started, long imported, long sentTask,
@@ -104,7 +110,7 @@ class StoreLineV7IT {
             assertThat(columnsOf(c, "task")).as("the state before V7: none of its columns")
                 .doesNotContain("created_at", "selector_id", "instance_number");
             planted = fill(c, TENANT);
-            fill(c, OTHER_TENANT);
+            otherPlanted = fill(c, OTHER_TENANT);
         }
         harness.migrateLine(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, new TenantMigrationCallback());
     }
@@ -185,6 +191,12 @@ class StoreLineV7IT {
                     + "FROM dispatch.instance_field_value WHERE id = ?", planted.choiceValue()))
                 .as("a choice in force: its copies, and the place of high, the second value")
                 .containsExactly(planted.selector(), 1L, "priority", 2);
+
+            assertThat(row(c, "SELECT created_at, selector_id, instance_number FROM dispatch.task "
+                    + "WHERE id = ?", otherPlanted.sentTask()))
+                .as("the rows of another tenant stay as they were: the migration passes the "
+                    + "policies for the tenant it binds alone")
+                .containsExactly(null, null, null);
         }
     }
 
@@ -195,6 +207,9 @@ class StoreLineV7IT {
         try (Connection c = harness.adminConnection(url)) {
             c.setAutoCommit(false);
             try {
+                // As the migration runs: the owner, the policies forced, the tenant bound.
+                exec(c, "SET ROLE " + MIGRATOR);
+                bind(c, TENANT);
                 List<String> before = snapshot(c);
                 for (String statement : fill) {
                     exec(c, statement);
@@ -499,13 +514,15 @@ class StoreLineV7IT {
         return defects;
     }
 
-    /** The tenants whose tasks the connection reads, with their new columns. */
+    /**
+     * The tenants whose tasks the connection reads, by a statement that names
+     * the columns of V7, so that it reads them under the table's policy.
+     */
     private static List<String> tenantsSeen(Connection c) throws SQLException {
         List<String> seen = new ArrayList<>();
         try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
-                "SELECT DISTINCT tenant_id::text FROM dispatch.task "
-                    + "WHERE created_at IS NOT NULL AND instance_number IS NOT NULL "
-                    + "ORDER BY 1")) {
+                "SELECT DISTINCT tenant_id::text, count(created_at), count(instance_number) "
+                    + "FROM dispatch.task GROUP BY tenant_id ORDER BY 1")) {
             while (rs.next()) {
                 seen.add(rs.getString(1));
             }

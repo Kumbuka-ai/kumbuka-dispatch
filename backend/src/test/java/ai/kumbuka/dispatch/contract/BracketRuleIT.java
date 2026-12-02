@@ -118,6 +118,26 @@ class BracketRuleIT {
     }
 
     /**
+     * As {@link #assertClosed}, for a closed task: open on it are the calls
+     * beside the work alone, the curation and the tag (T11), by their names
+     * on the surface asked.
+     */
+    @SuppressWarnings("unchecked")
+    private static void assertClosedTask(Map<String, Object> refusal, String call,
+                                         List<String> open) {
+        assertThat(refusal.get(InstanceWire.REASON)).as(String.valueOf(refusal))
+            .isEqualTo(InstanceWire.TRANSITION_REFUSED);
+        Map<String, Object> data = InstanceWire.data(refusal);
+        assertThat(data).as("the call, the state, and the calls beside the work")
+            .containsOnlyKeys(InstanceWire.ATTEMPTED, InstanceWire.STATE, InstanceWire.NEXT)
+            .containsEntry(InstanceWire.ATTEMPTED, call)
+            .containsEntry(InstanceWire.STATE, CLOSED);
+        assertThat(((List<Map<String, Object>>) data.get(InstanceWire.NEXT)).stream()
+                .map(step -> step.get("call")).toList())
+            .isEqualTo(open);
+    }
+
+    /**
      * A task is created only in a running instance: under a closed one the
      * create is {@code TRANSITION_REFUSED} 409 on both surfaces, with the
      * instance's state and no call open, and nothing is created.
@@ -169,7 +189,8 @@ class BracketRuleIT {
     /**
      * A draft whose instance was closed was withdrawn with it, and is no
      * draft any more: its delete is {@code TRANSITION_REFUSED} 409 on both
-     * surfaces, with the state {@code closed} and no call open, and nothing is
+     * surfaces, with the state {@code closed} and no call of the work open --
+     * the curation and the tag beside it alone (T11) -- and nothing is
      * deleted.
      */
     @Test
@@ -180,12 +201,14 @@ class BracketRuleIT {
         close(address);
         String task = String.valueOf(draft.get(InstanceWire.ADDRESS));
 
-        assertClosed(InstanceWire.refusal(InstanceWire.mcp(TaskWire.DELETE,
-            TaskWire.on(draft, Map.of()))), TaskWire.DELETE);
+        assertClosedTask(InstanceWire.refusal(InstanceWire.mcp(TaskWire.DELETE,
+            TaskWire.on(draft, Map.of()))), TaskWire.DELETE,
+            List.of("dispatch_relate", "dispatch_unrelate", "dispatch_tag_attach"));
         Response overRest = TaskWire.rest("DELETE", task, null, Map.of(),
             String.valueOf(draft.get(InstanceWire.TOKEN)));
         assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(409);
-        assertClosed(InstanceWire.object(overRest, "$"), "delete");
+        assertClosedTask(InstanceWire.object(overRest, "$"), "delete",
+            List.of("relate", "unrelate", "tag_attach"));
         assertThat(InstanceWire.rows("SELECT state, resolution FROM dispatch.task WHERE id = ?",
                 TaskWire.taskId(task)))
             .as("the task stands, withdrawn with its instance")

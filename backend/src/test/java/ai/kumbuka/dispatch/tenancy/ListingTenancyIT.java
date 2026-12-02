@@ -22,6 +22,7 @@ import ai.kumbuka.dispatch.domain.TaskService;
 import ai.kumbuka.dispatch.domain.TaskView;
 import ai.kumbuka.dispatch.domain.TransitionService;
 import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.repository.ScopeAccessRepository;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -99,6 +100,7 @@ class ListingTenancyIT {
     @Inject TransitionService transitions;
     @Inject QueryService queries;
     @Inject TenantContext tenantContext;
+    @Inject ScopeAccessRepository directory;
 
     private final UUID scope = UUID.randomUUID();
     private UUID tenantA;
@@ -114,14 +116,26 @@ class ListingTenancyIT {
         String run = "t" + UUID.randomUUID().toString().substring(0, 8);
         tagA = run + "-a";
         tagB = run + "-b";
-        declare(tenantA, tagA);
-        declare(tenantB, tagB);
+        // The platform's side: A's scope with the caller a member of it, so the
+        // vocabulary of the scope answers A; B's tag in a scope of B's own, since
+        // a scope of the platform belongs to one tenant.
+        UUID scopeOfB = UUID.randomUUID();
+        directoryOf(tenantA, scope, run + "-a");
+        directoryOf(tenantB, scopeOfB, run + "-b");
+        declare(tenantA, scope, tagA);
+        UUID tagOfB = declare(tenantB, scopeOfB, tagB);
         tokenA = sent(tenantA, MARK_A, INSTANCE).conflictToken();
         sent(tenantB, MARK_B, INSTANCE);
         sent(tenantB, MARK_B, ONLY_B);
-        try (AutoCloseable ignored = tenantContext.bind(tenantB)) {
-            tasks.tagAttach(CALLER, TASK, scope, tagB, TenantTasks.PROVENANCE);
-        }
+        // B's task 1.1 carries B's tag, written as the copy and a tag act write
+        // a reference of a task: kind tag, the platform's identifier as its value.
+        PlatformFixture.run("INSERT INTO dispatch.external_reference (tenant_id, scope_id, "
+            + "task_id, kind, value, set_by_act_id) SELECT t.tenant_id, t.scope_id, t.id, "
+            + "'tag', '" + tagOfB + "', a.id FROM dispatch.task t JOIN dispatch.instance i "
+            + "ON i.id = t.instance_id JOIN dispatch.act a ON a.tenant_id = t.tenant_id "
+            + "AND a.scope_id = t.scope_id AND a.instance_id = t.instance_id "
+            + "AND a.sequence = 1 WHERE t.tenant_id = '" + tenantB + "' AND t.scope_id = '"
+            + scope + "' AND i.number = 1 AND t.sub = 1");
     }
 
     @Test
@@ -244,10 +258,16 @@ class ListingTenancyIT {
             .satisfies(thrown -> assertThat(refusal(thrown).reason()).isEqualTo(reason));
     }
 
-    /** A call bound to tenant A, in a transaction of its own. */
+    /**
+     * A call bound to tenant A and to the caller's subject, in a transaction
+     * of its own, as the surface binds both before it reaches the kernel.
+     */
     private <T> T asA(Callable<T> call) throws Exception {
         try (AutoCloseable ignored = tenantContext.bind(tenantA)) {
-            return QuarkusTransaction.requiringNew().call(call);
+            return QuarkusTransaction.requiringNew().call(() -> {
+                directory.bindSubject(TenantTasks.ACTOR.subject());
+                return call.call();
+            });
         }
     }
 
@@ -284,11 +304,24 @@ class ListingTenancyIT {
         }
     }
 
-    /** Declares a tag of the test's scope in the tenant's vocabulary, as the platform does. */
-    private void declare(UUID tenant, String token) {
+    /**
+     * A project scope of the tenant on the platform, and the caller an active
+     * member of the tenant, as the directory publishes them.
+     */
+    private static void directoryOf(UUID tenant, UUID scopeId, String slug) {
+        PlatformFixture.run("INSERT INTO public.scope (id, tenant_id, slug, kind) VALUES ('"
+            + scopeId + "', '" + tenant + "', '" + slug + "', 'project')");
+        PlatformFixture.run("INSERT INTO public.user_account (tenant_id, subject) VALUES ('"
+            + tenant + "', '" + TenantTasks.ACTOR.subject() + "')");
+    }
+
+    /** Declares a tag of a scope in the tenant's vocabulary, as the platform does; its id. */
+    private static UUID declare(UUID tenant, UUID scopeId, String token) {
+        UUID id = UUID.randomUUID();
         PlatformFixture.run("INSERT INTO platform.tag (id, tenant_id, scope_id, token, "
-            + "created_by) VALUES ('" + UUID.randomUUID() + "', '" + tenant + "', '" + scope
+            + "created_by) VALUES ('" + id + "', '" + tenant + "', '" + scopeId
             + "', '" + token + "', 'platform-fixture')");
+        return id;
     }
 
     /** Puts the row-level security of every table the calls read in force, or takes it out. */

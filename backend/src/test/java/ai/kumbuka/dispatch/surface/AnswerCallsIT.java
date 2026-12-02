@@ -128,15 +128,18 @@ class AnswerCallsIT {
         Map<String, Object> refusal = InstanceWire.refusal(InstanceWire.mcp(ANSWER, Map.of(
             InstanceWire.ADDRESS, asked.task(), InstanceWire.TOKEN, "2001-01-01T00:00:00Z",
             InstanceWire.FIELDS, Map.of(OUTCOME, DECLINED))));
-        assertThat(calls(InstanceWire.data(refusal))).as("the console may answer or withdraw")
-            .containsExactly(ANSWER, "dispatch_withdraw");
+        assertThat(calls(InstanceWire.data(refusal))).as("the console may answer or withdraw, "
+                + "and as the commissioner add an addendum or a tag beside the work (T11)")
+            .containsExactly(ANSWER, "dispatch_withdraw", "dispatch_annotate",
+                "dispatch_tag_attach");
 
         InstanceWire.as(identity, InstanceWire.CONSOLE);
         Map<String, Object> answered = InstanceWire.answer(InstanceWire.mcp(ANSWER, Map.of(
             InstanceWire.ADDRESS, asked.task(), InstanceWire.TOKEN, asked.token(),
             InstanceWire.FIELDS, Map.of(OUTCOME, DECLINED))));
-        assertThat(calls(answered)).as("on the active task the console may withdraw")
-            .containsExactly("dispatch_withdraw");
+        assertThat(calls(answered)).as("on the active task the console may withdraw, and add "
+                + "an addendum or a tag beside the work (T11)")
+            .containsExactly("dispatch_withdraw", "dispatch_annotate", "dispatch_tag_attach");
     }
 
     // -----------------------------------------------------------------------

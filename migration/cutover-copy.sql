@@ -9,7 +9,7 @@
 --
 -- The copy of the stock: reads the old store dispatch_legacy (line
 -- db/migration, V1 to V25, renamed by cutover-rename.sql) and writes the new
--- store dispatch (line db/store, V1 to V5). Not a migration; no build and no
+-- store dispatch (line db/store, V1 to V7). Not a migration; no build and no
 -- service runs it. The operator runs it with psql:
 --
 --     psql -v ON_ERROR_STOP=1 -U <role reading every tenant> -d <database> \
@@ -118,8 +118,9 @@ BEGIN
      WHERE h.version IS NOT NULL AND h.success
      ORDER BY h.installed_rank DESC
      LIMIT 1;
-    IF latest IS NULL OR latest::numeric < 5 THEN
-        RAISE EXCEPTION 'cutover copy refused: the store line stands at version %, expected 5 or later',
+    -- From V7 on: the copy writes the time of creation and the listing keys V7 adds.
+    IF latest IS NULL OR latest::numeric < 7 THEN
+        RAISE EXCEPTION 'cutover copy refused: the store line stands at version %, expected 7 or later',
             coalesce(latest, 'none')
             USING ERRCODE = 'KC001';
     END IF;
@@ -155,7 +156,7 @@ SELECT t.id AS legacy_id, t.tenant_id, t.scope_id, t.selector_id AS legacy_selec
        t.state_changed_at, t.state_changed_by, t.question_options, t.not_before,
        t.lapse_count, t.holder_subject, t.holder_receipt_hash, t.lease_expires_at,
        t.curated_in_id, t.title, t.apparatus, t.dispatch_metadata, t.return_metadata,
-       t.first_taken_at,
+       t.first_taken_at, t.created_at,
        t.scope_id::text || '/' || s.name || '/' || t.number || '.' || t.sub AS address,
        NULL::BIGINT AS instance_id,
        NULL::BIGINT AS task_id
@@ -341,17 +342,23 @@ SELECT v.tenant_id, v.scope_id, v.id, 'default', false, false, false, 'text', tr
  ORDER BY v.id;
 
 -- ---------------------------------------------------------------------------
--- 6. Instances, one per root task, and the tasks with their addresses.
+-- 6. Instances, one per root task, and the tasks with their addresses. The
+-- time of creation (V7) is the old store's: an instance was created with its
+-- root, a task when the old store created it; never the time of the run, so a
+-- second run writes the same rows. A task copies the selector and the number
+-- of its instance, as the service writes them (V7).
 -- ---------------------------------------------------------------------------
 INSERT INTO dispatch.instance (tenant_id, scope_id, selector_id, number, title,
-                               definition_version_id, next_sub, state, resolution)
+                               definition_version_id, next_sub, state, resolution,
+                               created_at)
 SELECT r.tenant_id, r.scope_id, n.id, r.number, r.title, v.id,
        (SELECT max(c.sub) FROM pg_temp.cutover_task c
          WHERE c.legacy_selector_id = r.legacy_selector_id AND c.number = r.number) + 1,
        CASE WHEN r.state = 'closed' THEN 'closed' ELSE 'running' END,
        CASE WHEN r.state <> 'closed' THEN NULL
             WHEN r.outcome = 'accepted' THEN 'concluded'
-            ELSE 'withdrawn' END
+            ELSE 'withdrawn' END,
+       r.created_at
   FROM pg_temp.cutover_task r
   JOIN dispatch_legacy.selector l ON l.tenant_id = r.tenant_id AND l.id = r.legacy_selector_id
   JOIN dispatch.selector n
@@ -372,13 +379,15 @@ UPDATE pg_temp.cutover_task c
  WHERE l.tenant_id = c.tenant_id AND l.id = c.legacy_selector_id AND i.number = c.number;
 
 INSERT INTO dispatch.task (tenant_id, scope_id, instance_id, sub, title, activity_id, state,
-                           hold_reason, resolution, not_before, parked, addressed_role)
+                           hold_reason, resolution, not_before, parked, addressed_role,
+                           created_at, selector_id, instance_number)
 SELECT c.tenant_id, c.scope_id, c.instance_id, c.sub, c.title, NULL, c.state,
        c.hold_reason, c.outcome, c.not_before,
        c.state = 'on_hold' AND c.hold_reason = 'external' AND c.holder_subject IS NULL
            AND c.lapse_count >= 3,
-       c.apparatus
+       c.apparatus, c.created_at, i.selector_id, i.number
   FROM pg_temp.cutover_task c
+  JOIN dispatch.instance i ON i.id = c.instance_id
  ORDER BY c.instance_id, c.sub;
 
 UPDATE pg_temp.cutover_task c

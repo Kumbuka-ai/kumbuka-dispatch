@@ -350,7 +350,10 @@ on 2026-10-17. Never against production.
 # The cut-over to the store line db/store
 
 Three scripts move the stock of the old store (line `db/migration`, V1 to V25)
-into the new store (line `db/store`, V1 to V5) once, at the cut-over:
+into the new store (line `db/store`, V1 to V7) once, at the cut-over. The copy
+takes a line from V7 on and writes the columns V7 adds itself: an instance and a
+task carry the time the old store created them as `created_at`, never the time
+of the run, and a task the selector and the number of its instance:
 
     cutover-rename.sql           schema dispatch -> dispatch_legacy, plus the
                                  table dispatch_legacy.cutover with one row
