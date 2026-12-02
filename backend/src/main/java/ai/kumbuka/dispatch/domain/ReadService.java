@@ -12,6 +12,7 @@ import ai.kumbuka.dispatch.repository.DefinitionRepository;
 import ai.kumbuka.dispatch.repository.ElicitationRepository;
 import ai.kumbuka.dispatch.repository.HoldingRepository;
 import ai.kumbuka.dispatch.repository.InstanceRepository;
+import ai.kumbuka.dispatch.repository.ScopeAccessRepository;
 import ai.kumbuka.dispatch.repository.TagRepository;
 import ai.kumbuka.dispatch.repository.TaskRepository;
 import ai.kumbuka.dispatch.tenancy.TenantBound;
@@ -100,6 +101,12 @@ public class ReadService {
      */
     @Inject TagRepository tags;
 
+    /**
+     * The platform's directory as the bound subject sees it, which decides
+     * whether the head names the task a task was curated into (C6.5).
+     */
+    @Inject ScopeAccessRepository directory;
+
     @Inject
     ReadService(TaskRepository tasks, InstanceRepository instances, HoldingRepository holdings,
                 ActRepository acts, ElicitationRepository elicitations,
@@ -157,8 +164,29 @@ public class ReadService {
                 .orElse(null),
             written.heads(), new TaskHeadView.References(
                 tags.tokens(scopeId, List.of(task.id())).getOrDefault(task.id(), List.of()),
-                tasks.currentReferences(scopeId, task.id(), ExternalReference.Kind.CURATION)
-                    .stream().map(ExternalReference::value).findFirst().orElse(null)));
+                curatedIn(scopeId, task)));
+    }
+
+    /**
+     * The complete address of the task a task was curated into, where the
+     * caller sees its scope; absent where the task carries no curation, and
+     * where the caller may not see the scope the address names, whose name the
+     * address would tell (C6.5).
+     */
+    private @Nullable String curatedIn(UUID scopeId, Task task) {
+        return tasks.currentReferences(scopeId, task.id(), ExternalReference.Kind.CURATION)
+            .stream()
+            .map(ExternalReference::value)
+            .filter(address -> directory.findBySlug(scopeOf(address)).isPresent())
+            .findFirst()
+            .orElse(null);
+    }
+
+    /** The scope a complete address names: its part between the scheme and the selector. */
+    private static String scopeOf(String address) {
+        String path = address.substring(address.indexOf("://") + "://".length());
+        int slash = path.indexOf('/');
+        return slash < 0 ? path : path.substring(0, slash);
     }
 
     /**
