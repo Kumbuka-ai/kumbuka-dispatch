@@ -85,7 +85,7 @@ public final class QueryCallForm {
     private static final Pattern ROLE_PATTERN = Pattern.compile("[A-Za-z0-9._*-]{1,128}");
 
     /** The number of an instance. */
-    private static final Pattern NUMBER = Pattern.compile("[1-9][0-9]{0,17}");
+    private static final Pattern NUMBER = Pattern.compile("[1-9]\\d{0,17}");
 
     /** A token of a tag, as the platform's check holds it (ADR-0054). */
     private static final Pattern TOKEN = Pattern.compile("[a-z0-9][a-z0-9:-]{0,62}");
@@ -166,8 +166,7 @@ public final class QueryCallForm {
         }
 
         Listing.TaskFilter tasks(String scope, String selector) {
-            List<String> states = list(STATE, Form.STATE_FILTER,
-                value -> TASK_STATES.contains(value));
+            List<String> states = list(STATE, Form.STATE_FILTER, TASK_STATES::contains);
             List<String> apparatus = list(APPARATUS, Form.APPARATUS_PATTERN,
                 value -> ROLE_PATTERN.matcher(value).matches());
             List<Long> brackets = list(BRACKET, Form.BRACKET_FILTER,

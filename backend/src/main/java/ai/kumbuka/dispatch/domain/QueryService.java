@@ -79,11 +79,14 @@ public class QueryService {
 
     private static final String SORT = "sort";
     private static final String FIELDS = "fields.";
+    private static final String NUMBER_COLUMN = "value.numberValue";
+    private static final String DATE_COLUMN = "value.dateValue";
+    private static final String BOOLEAN_COLUMN = "value.booleanValue";
 
     /** The column of the projection each sortable type sorts by (D41, D42). */
     private static final Map<String, String> SORTED_BY = Map.of(
-        "number", "value.numberValue", "date", "value.dateValue",
-        "choice", "choiceOrdinal", "boolean", "value.booleanValue");
+        "number", NUMBER_COLUMN, "date", DATE_COLUMN,
+        "choice", "choiceOrdinal", "boolean", BOOLEAN_COLUMN);
 
     private final TaskRepository tasks;
     private final InstanceRepository instances;
@@ -218,7 +221,7 @@ public class QueryService {
                     .orElseThrow(() -> new IllegalStateException("a listed task has its copy"))),
                     task.sub());
                 TaskView view = reads.entry(at.actor(), at.scopeId(), address, task, at.now());
-                if (admitted(at, filter, task, view, declared)) {
+                if (admitted(task, view)) {
                     if (shown.size() == page.pageSize()) {
                         return true;
                     }
@@ -227,6 +230,32 @@ public class QueryService {
                 after = positionOf(task);
             }
             return false;
+        }
+
+        /**
+         * Whether a task the store read is one the filter lists, by what only the
+         * derivation answers: where it stands, and the verdict and the outcome of
+         * its delivery in force.
+         */
+        private boolean admitted(Task task, TaskView view) {
+            if (!filter.states().isEmpty() && !filter.states().contains(view.state())) {
+                return false;
+            }
+            if (filter.verdict() == null && filter.outcome() == null) {
+                return true;
+            }
+            Optional<TaskRepository.DeliveryRow> delivery = reads.deliveryInForce(at.scopeId(),
+                    task, view.state())
+                .flatMap(act -> tasks.deliveriesOf(at.scopeId(), List.of(act.id())).stream()
+                    .findFirst());
+            if (delivery.isEmpty()) {
+                return false;
+            }
+            if (filter.verdict() != null && !filter.verdict().equals(delivery.get().verdict())) {
+                return false;
+            }
+            return filter.outcome() == null || filter.outcome().equals(
+                outcomeOf(at, task, delivery.get(), declared));
         }
 
         PageCursor.@Nullable Position after() {
@@ -293,33 +322,6 @@ public class QueryService {
     static String like(String pattern) {
         return pattern.replace("!", "!!").replace("_", "!_").replace("%", "!%")
             .replace("*", "%");
-    }
-
-    /**
-     * Whether a task the store read is one the filter lists, by what only the
-     * derivation answers: where it stands, and the verdict and the outcome of
-     * its delivery in force.
-     */
-    private boolean admitted(Located at, Listing.TaskFilter filter, Task task, TaskView view,
-                             Map<Long, DefinitionRepository.Declared> declared) {
-        if (!filter.states().isEmpty() && !filter.states().contains(view.state())) {
-            return false;
-        }
-        if (filter.verdict() == null && filter.outcome() == null) {
-            return true;
-        }
-        Optional<TaskRepository.DeliveryRow> delivery = reads.deliveryInForce(at.scopeId(), task,
-                view.state())
-            .flatMap(act -> tasks.deliveriesOf(at.scopeId(), List.of(act.id())).stream()
-                .findFirst());
-        if (delivery.isEmpty()) {
-            return false;
-        }
-        if (filter.verdict() != null && !filter.verdict().equals(delivery.get().verdict())) {
-            return false;
-        }
-        return filter.outcome() == null || filter.outcome().equals(
-            outcomeOf(at, task, delivery.get(), declared));
     }
 
     /** The name of the outcome label of a delivery; absent where it names none. */
@@ -493,11 +495,11 @@ public class QueryService {
         String text = value instanceof String string ? string : null;
         return switch (field.type()) {
             case "boolean" -> flag(value).map(flag ->
-                new InstanceRepository.Typed("value.booleanValue", flag));
+                new InstanceRepository.Typed(BOOLEAN_COLUMN, flag));
             case "number" -> number(value).map(number ->
-                new InstanceRepository.Typed("value.numberValue", number));
+                new InstanceRepository.Typed(NUMBER_COLUMN, number));
             case "date" -> date(text).map(date ->
-                new InstanceRepository.Typed("value.dateValue", date));
+                new InstanceRepository.Typed(DATE_COLUMN, date));
             case "text" -> Optional.ofNullable(text).map(string ->
                 new InstanceRepository.Typed("value.textValue", string));
             case "choice" -> choice(scopeId, field, text).map(choice ->
@@ -574,10 +576,10 @@ public class QueryService {
     private static Object typed(String column, String text) {
         try {
             return switch (column) {
-                case "value.numberValue" -> new BigDecimal(text);
-                case "value.dateValue" -> LocalDate.parse(text);
+                case NUMBER_COLUMN -> new BigDecimal(text);
+                case DATE_COLUMN -> LocalDate.parse(text);
                 case "choiceOrdinal" -> Integer.valueOf(text);
-                case "value.booleanValue" -> typedFlag(text);
+                case BOOLEAN_COLUMN -> typedFlag(text);
                 default -> throw new IllegalArgumentException("no sorted column " + column);
             };
         } catch (NumberFormatException | DateTimeParseException unreadable) {

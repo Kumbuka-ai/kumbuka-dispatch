@@ -111,7 +111,8 @@ class TaskListingPlanIT {
         + "\\s*\\)\\s*(<=|>=|<|>)\\s*\\(\\s*(\\?(?:\\s*,\\s*\\?)+)\\s*\\)",
         Pattern.CASE_INSENSITIVE);
     private static final Pattern COMPARISON = Pattern.compile(
-        "([\\w.]+)\\s*(=|<>|!=|<=|>=|<|>)\\s*(cast\\s*\\(\\s*)?\\?", Pattern.CASE_INSENSITIVE);
+        "(?<![\\w.])([\\w.]++)\\s*+(=|<>|!=|<=|>=|<|>)\\s*+(cast\\s*+\\(\\s*+)?\\?",
+        Pattern.CASE_INSENSITIVE);
     private static final Pattern ROWS_READ = Pattern.compile("(fetch\\s+(?:first|next)|limit)\\s+\\?",
         Pattern.CASE_INSENSITIVE);
     private static final Pattern OFFSET = Pattern.compile("offset\\s+\\?", Pattern.CASE_INSENSITIVE);

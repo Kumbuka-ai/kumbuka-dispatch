@@ -148,12 +148,12 @@ public enum ProcessVerb {
             Argument.top(Name.SELECTOR, Argument.STRING, () -> Texts.arguments().selector()),
             Argument.top("parent", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createParent()),
-            Argument.top("idempotency_key", Argument.STRING, Argument.UNSET,
+            Argument.top(Name.IDEMPOTENCY_KEY, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createIdempotencyKey()),
             Argument.field(Name.TITLE, Argument.STRING, () -> Texts.arguments().createTitle()),
-            Argument.field("apparatus", Argument.STRING, Argument.UNSET,
+            Argument.field(Name.APPARATUS, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createApparatus()),
-            Argument.field("activity", Argument.STRING, Argument.UNSET,
+            Argument.field(Name.ACTIVITY, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createActivity()),
             Argument.field("concerns", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createConcerns()),
@@ -179,9 +179,9 @@ public enum ProcessVerb {
                 () -> Texts.arguments().updateClear()),
             Argument.field(Name.TITLE, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateTitle()),
-            Argument.field("apparatus", Argument.STRING, Argument.UNSET,
+            Argument.field(Name.APPARATUS, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateApparatus()),
-            Argument.field("activity", Argument.STRING, Argument.UNSET,
+            Argument.field(Name.ACTIVITY, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateActivity()),
             Argument.field("concerns", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateConcerns()),
@@ -211,7 +211,7 @@ public enum ProcessVerb {
             Argument.top(Name.ADDRESS, Argument.STRING, () -> Texts.arguments().address()),
             Argument.top(Name.DURATION, Argument.STRING, Name.DEFAULT_DURATION,
                 () -> Texts.arguments().duration()),
-            Argument.top("idempotency_key", Argument.STRING, Argument.UNSET,
+            Argument.top(Name.IDEMPOTENCY_KEY, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().claimIdempotencyKey()))),
 
     /** Extends the holder's lease, under its receipt and the conflict token. */
@@ -333,7 +333,7 @@ public enum ProcessVerb {
                     Argument.value("declined", () -> Texts.values().answerOutcomeDeclined())),
                 () -> Texts.arguments().answerOutcome()),
             Argument.optionalFieldObjects("answers", List.of(
-                    Argument.member("question", Argument.STRING, true,
+                    Argument.member(Name.QUESTION, Argument.STRING, true,
                         () -> Texts.arguments().answerQuestion()),
                     Argument.member("options", Argument.ARRAY, false,
                         () -> Texts.arguments().answerOptions()),
@@ -458,7 +458,7 @@ public enum ProcessVerb {
                 () -> Texts.arguments().queryObject()),
             Argument.top(Name.STATE, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().queryState()),
-            Argument.top("apparatus", Argument.STRING, Argument.UNSET,
+            Argument.top(Name.APPARATUS, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().queryApparatus()),
             Argument.top("bracket", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().queryBracket()),
@@ -466,7 +466,7 @@ public enum ProcessVerb {
                 () -> Texts.arguments().queryAddress()),
             Argument.top(Name.TAG, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().queryTag()),
-            Argument.top("activity", Argument.STRING, Argument.UNSET,
+            Argument.top(Name.ACTIVITY, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().queryActivity()),
             verdict(Argument.Placement.TOP, () -> Texts.arguments().queryVerdict()),
             Argument.top(Name.OUTCOME, Argument.STRING, Argument.UNSET,
@@ -498,7 +498,7 @@ public enum ProcessVerb {
     ANNOTATE("annotate", DispatchPermission.TASK_COMMISSION, EffectClass.ITEM_TRANSITION,
         AnswerShape.TASK, () -> Texts.tools().annotate(),
         List.of(taskAddress(), taskToken(),
-            Argument.top("idempotency_key", Argument.STRING, Argument.UNSET,
+            Argument.top(Name.IDEMPOTENCY_KEY, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().annotateIdempotencyKey()),
             Argument.oneOf("part", Argument.Placement.FIELDS, null, List.of(
                     Argument.value("dispatch", () -> Texts.values().annotatePartDispatch()),
@@ -506,7 +506,7 @@ public enum ProcessVerb {
                 () -> Texts.arguments().annotatePart()),
             Argument.field("criterion", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().annotateCriterion()),
-            Argument.field("question", Argument.STRING, Argument.UNSET,
+            Argument.field(Name.QUESTION, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().annotateQuestion()),
             Argument.field(Name.TEXT, Argument.STRING, () -> Texts.arguments().annotateText()))),
 
@@ -554,6 +554,10 @@ public enum ProcessVerb {
         static final String FREE_FIELDS = "free_fields";
         static final String STATE = "state";
         static final String TAG = "tag";
+        static final String IDEMPOTENCY_KEY = "idempotency_key";
+        static final String APPARATUS = "apparatus";
+        static final String ACTIVITY = "activity";
+        static final String QUESTION = "question";
 
         /** The duration of a hold where a call names none (REA-0010, parameters of the wave). */
         static final String DEFAULT_DURATION = "PT30M";

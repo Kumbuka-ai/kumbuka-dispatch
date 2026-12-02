@@ -69,6 +69,7 @@ public class TaskRepository {
     private static final String P_TASK = "task";
     private static final String P_CALLER = "caller";
     private static final String P_INSTANCE = "instance";
+    private static final String P_SELECTOR = "selector";
 
     /** The constraint of the store that holds one key per caller and scope. */
     private static final String KEY_OF_THE_CALLER = "uq_idempotency_key_caller_key";
@@ -126,7 +127,7 @@ public class TaskRepository {
                   AND s.name = :selector AND i.number = :number
                 """, Instance.class)
             .setParameter(P_SCOPE, scopeId)
-            .setParameter("selector", selector)
+            .setParameter(P_SELECTOR, selector)
             .setParameter("number", number)
             .getResultList()
             .stream()
@@ -723,7 +724,7 @@ public class TaskRepository {
             SELECT t FROM Task t WHERE t.scopeId = :scope AND t.selectorId = :selector
             """);
         statement.put(P_SCOPE, scopeId);
-        statement.put("selector", narrowing.selectorId());
+        statement.put(P_SELECTOR, narrowing.selectorId());
         narrowTasks(statement, narrowing);
         if (after != null) {
             statement.line(keyset.after());
@@ -807,7 +808,7 @@ public class TaskRepository {
                 ORDER BY a.id
                 """, Long.class)
             .setParameter(P_SCOPE, scopeId)
-            .setParameter("selector", selectorId)
+            .setParameter(P_SELECTOR, selectorId)
             .setParameter("name", name)
             .getResultList();
     }

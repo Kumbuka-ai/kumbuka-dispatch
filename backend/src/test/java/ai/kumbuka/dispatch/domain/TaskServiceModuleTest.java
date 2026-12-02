@@ -742,7 +742,9 @@ class TaskServiceModuleTest {
                 task.hold("dependency");
             }
             case "closed" -> task.close("accepted");
-            default -> { }
+            default -> {
+                // "open": a task is open once sent, so no further transition is due.
+            }
         }
         when(instances.lockInstance(SCOPE, SELECTOR, 4L)).thenReturn(Optional.of(instance));
         when(actRows.lastTaskAt(SCOPE, task.id())).thenReturn(Optional.of(NOW));

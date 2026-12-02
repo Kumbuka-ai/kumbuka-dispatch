@@ -45,6 +45,7 @@ final class KeysetClause {
     private static final String NUMBER = "kn";
     private static final String SUB = "ks";
     private static final String VALUE = "kv";
+    private static final String INSTANCE_NUMBER = "i.number";
 
     /** What a listing lists, and so the alias and the columns of its keyset. */
     private enum Listed { TASKS, INSTANCES, ACTS, VALUED, UNVALUED }
@@ -52,13 +53,13 @@ final class KeysetClause {
     private final boolean descending;
     private final boolean byCreation;
     private final Listed listed;
-    private final String value;
+    private final String valueColumn;
 
-    private KeysetClause(boolean descending, boolean byCreation, Listed listed, String value) {
+    private KeysetClause(boolean descending, boolean byCreation, Listed listed, String valueColumn) {
         this.descending = descending;
         this.byCreation = byCreation;
         this.listed = listed;
-        this.value = value;
+        this.valueColumn = valueColumn;
     }
 
     /** The keyset of the page of tasks a listing asks for. */
@@ -113,10 +114,10 @@ final class KeysetClause {
         return switch (listed) {
             case TASKS -> byCreation ? List.of("t.createdAt", "t.instanceNumber", "t.sub")
                 : List.of("t.instanceNumber", "t.sub");
-            case INSTANCES -> byCreation ? List.of("i.createdAt", "i.number")
-                : List.of("i.number");
-            case VALUED -> List.of("v." + value, "v.instanceNumber");
-            case UNVALUED -> List.of("i.number");
+            case INSTANCES -> byCreation ? List.of("i.createdAt", INSTANCE_NUMBER)
+                : List.of(INSTANCE_NUMBER);
+            case VALUED -> List.of("v." + valueColumn, "v.instanceNumber");
+            case UNVALUED -> List.of(INSTANCE_NUMBER);
             case ACTS -> byCreation ? List.of("a.at", "a.sequence") : List.of("a.sequence");
         };
     }
