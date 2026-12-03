@@ -305,9 +305,9 @@ public class ProcessResource {
         VerbName call = VerbName.of(verb, surface);
 
         Map<String, Object> arguments = body(call, body);
+        closedOutsideTheBody(verb, call, arguments, uri);
         Actor actor;
         if (verb == ProcessVerb.CREATE) {
-            closedOutsideTheBody(verb, call, arguments, uri);
             key(call, verb, http.getRequestHeader(IDEMPOTENCY_KEY_HEADER))
                 .ifPresent(key -> arguments.put(IDEMPOTENCY_KEY, key));
             once(verb, call, arguments, SCOPE, scope);
@@ -432,6 +432,7 @@ public class ProcessResource {
         VerbName call = VerbName.of(verb, surface);
 
         Map<String, Object> arguments = body(call, body);
+        closedOutsideTheBody(verb, call, arguments, uri);
         once(verb, call, arguments, ADDRESS, address(scope, selector, at[0]));
         String fence = http.getHeaderString(HttpHeaders.IF_MATCH);
         if (fence != null && verb.argument(CONFLICT_TOKEN).isPresent()) {
