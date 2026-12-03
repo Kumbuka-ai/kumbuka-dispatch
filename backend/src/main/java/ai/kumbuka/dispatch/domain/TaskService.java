@@ -1082,14 +1082,19 @@ public class TaskService {
     /**
      * The task as it stands now, with its conflict token and the calls open to
      * the actor: the time of its draft's last change while it has a draft,
-     * otherwise the time of its last act.
+     * otherwise the time of its last act; the appendix for the identity that
+     * sent its commission in force (D46).
      */
     private TaskView view(Actor actor, UUID scopeId, TaskAddress address, Task task,
                           @Nullable Draft draft) {
         String token = draft != null ? draft.changedAt().toString()
             : actRows.lastTaskAt(scopeId, task.id()).map(Object::toString).orElse("");
+        boolean appender = TaskStanding.takesAnAppendix(task.state())
+            && actor.holds(DispatchPermission.TASK_APPENDIX_ATTACH)
+            && standing().commissionedBy(actor, scopeId, task);
         return new TaskView(task.id(), address, task.state(), task.resolution().orElse(null),
-            token, TaskCall.openTo(actor, task.state(), false,
+            token, TaskCall.openTo(actor, task.state(), null,
+                new TaskCall.Part(false, false, appender),
                 task.notBefore().filter(clock.instant()::isBefore).isPresent()));
     }
 
