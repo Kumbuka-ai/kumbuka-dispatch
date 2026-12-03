@@ -211,6 +211,26 @@ public class InstanceRepository {
      */
     @Transactional
     public Optional<Instance> lockInstance(UUID scopeId, String selector, long number) {
+        return bySelectorAndNumber(scopeId, selector, number)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .getResultList()
+            .stream()
+            .findFirst()
+            .map(this::underLock);
+    }
+
+    /**
+     * The instance of a selector by its number, without a lock: for a read
+     * that decides nothing on it. Empty where the scope holds none.
+     */
+    @Transactional
+    public Optional<Instance> findInstance(UUID scopeId, String selector, long number) {
+        return bySelectorAndNumber(scopeId, selector, number).getResultList().stream()
+            .findFirst();
+    }
+
+    private TypedQuery<Instance> bySelectorAndNumber(UUID scopeId, String selector,
+                                                     long number) {
         return em.createQuery("""
                 SELECT i FROM Instance i, Selector s
                 WHERE s.id = i.selectorId AND s.scopeId = :scope AND i.scopeId = :scope
@@ -218,12 +238,7 @@ public class InstanceRepository {
                 """, Instance.class)
             .setParameter(P_SCOPE, scopeId)
             .setParameter(P_SELECTOR, selector)
-            .setParameter("number", number)
-            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-            .getResultList()
-            .stream()
-            .findFirst()
-            .map(this::underLock);
+            .setParameter("number", number);
     }
 
     /**

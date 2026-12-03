@@ -7,10 +7,12 @@
  */
 package ai.kumbuka.dispatch.adapter.payload;
 
+import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchException;
 import ai.kumbuka.dispatch.domain.InstanceView;
 import ai.kumbuka.dispatch.domain.TaskView;
 import ai.kumbuka.dispatch.surface.Argument;
+import ai.kumbuka.dispatch.surface.EffectClass;
 import ai.kumbuka.dispatch.surface.ArgumentName;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
 import ai.kumbuka.dispatch.surface.Form;
@@ -21,9 +23,13 @@ import ai.kumbuka.dispatch.surface.RefusalCode;
 import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.UnexpectedFailures;
 import ai.kumbuka.dispatch.surface.VerbName;
+import ai.kumbuka.dispatch.surface.VerbSurface;
+import org.jspecify.annotations.Nullable;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * A refusal of the domain or of the platform's directory under a call, as the
@@ -57,7 +63,29 @@ public final class CallRefusals {
     /** The name this service goes by in a stale-token refusal (DEC-0041). */
     private static final String SERVICE = "dispatch";
 
+    /** The effect classes of the calls that name an object: a task or an instance. */
+    private static final Set<EffectClass> ON_AN_OBJECT = EnumSet.of(EffectClass.ITEM_READ,
+        EffectClass.ITEM_READ_CALL, EffectClass.ITEM_TRANSITION, EffectClass.ITEM_DELETE,
+        EffectClass.FIELD_WRITE);
+
     private CallRefusals() {
+    }
+
+    /**
+     * The refusal of a call whose permission the caller does not hold (C8.7,
+     * REA-0010 D45): where the call names an object, with the calls open to
+     * the caller on it as {@code next}, none where the scope holds no such
+     * object; where it names none, the call alone.
+     *
+     * @param address the complete address the call names; absent for a call on a collection
+     */
+    public static Refusal ofPermission(VerbSurface verbs, Actor actor, ProcessVerb verb,
+                                       Surface surface, @Nullable Object address) {
+        VerbName call = VerbName.of(verb, surface);
+        if (!ON_AN_OBJECT.contains(verb.effectClass()) || address == null) {
+            return Refusal.ofPermission(call);
+        }
+        return Refusal.ofPermission(call, verbs.openOn(actor, address.toString(), surface));
     }
 
     /**

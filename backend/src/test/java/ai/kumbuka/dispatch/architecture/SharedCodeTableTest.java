@@ -68,20 +68,21 @@ class SharedCodeTableTest {
             + "fixed set is declared, and a value outside it is ARGUMENT_INVALID",
         "PREDICATE_UNKNOWN", "the filters are declared arguments, so an undeclared one is "
             + "ARGUMENT_UNKNOWN",
-        "ALREADY_EXISTS", "the service allocates every address it creates",
-        "DRAW_EMPTY", "no call draws from a collection since claim_next left the surface");
+        "ADDRESS_OCCUPIED", "the service allocates every address it creates",
+        "DRAW_EMPTY", "no call draws from a collection since claim_next left the surface",
+        "PROCESS_RULE_VIOLATED", "the service carries no process rule of an instance beside "
+            + "the permission of a call",
+        "ACTOR_DELEGATED", "no call of the service is reserved for a person acting directly");
 
     /** The codes this service declares beyond the table, with their statuses. */
     static final Map<String, Integer> SERVICE_CODES = Map.of(
-        "SCOPE_LOCKED", 409,
         "SCOPE_KIND_UNSUPPORTED", 422,
         "CHILDREN_UNFINISHED", 409,
         "CHILDREN_PRESENT", 409,
         "ROOT_UNSENT", 409,
         "ROOT_CLOSED", 409,
         "OPTION_UNOFFERED", 409,
-        "DEFERRAL_PENDING", 409,
-        "IDEMPOTENCY_KEY_REUSED", 409);
+        "DEFERRAL_PENDING", 409);
 
     /**
      * The codes this service answers, in some or all of their cases, before
@@ -193,13 +194,17 @@ class SharedCodeTableTest {
         planted.add("holder");
         Map<String, List<String>> rows = new LinkedHashMap<>(rowMembers());
         rows.put("CLAIM_ABSENT", List.of("attempted", "lease"));
+        rows.putAll(rowMembers("| a stale lease | `LEASE_STALE` | 409 | `state`, `lease` as the "
+            + "caller's own `read` would answer them |\n"));
 
         assertThat(memberOffences(memberList(), planted, rows))
             .as("RED STATE, observed: a member on the wire and a member a row names, neither "
-                + "in the list, must each be reported")
+                + "in the list, must each be reported, and the call a row names after \"as\" "
+                + "is no member")
             .containsExactlyInAnyOrder(
                 "data carries holder, which is not in the list of members",
-                "the row of CLAIM_ABSENT names lease, which is not in the list of members");
+                "the row of CLAIM_ABSENT names lease, which is not in the list of members",
+                "the row of LEASE_STALE names lease, which is not in the list of members");
     }
 
     static List<String> offences(Map<String, Integer> table, Map<String, Integer> carried) {
@@ -272,15 +277,22 @@ class SharedCodeTableTest {
     /**
      * The copy of the code table: code to the members of data its row names
      * beyond {@code attempted}. A row's cell may explain a member after a
-     * colon or in parentheses, naming values of it there; those are no
-     * members and are not read.
+     * colon, in parentheses, or after "as" -- "as the caller's own
+     * {@code read} would answer them" -- naming values or a call there;
+     * those are no members and are not read.
      */
     static Map<String, List<String>> rowMembers() throws IOException {
+        return rowMembers(codeTable());
+    }
+
+    /** The members the rows of a code table name, read as {@link #rowMembers()} reads them. */
+    static Map<String, List<String>> rowMembers(String table) {
         Map<String, List<String>> rows = new LinkedHashMap<>();
-        Matcher m = ROW.matcher(codeTable());
+        Matcher m = ROW.matcher(table);
         while (m.find()) {
             List<String> named = new ArrayList<>();
-            String cell = m.group(3).replaceAll("\\([^)]*\\)", " ").replaceAll(":.*$", " ");
+            String cell = m.group(3).replaceAll("\\([^)]*\\)", " ").replaceAll(":.*$", " ")
+                .replaceAll("\\sas\\s.*$", " ");
             Matcher member = NAMED.matcher(cell);
             while (member.find()) {
                 named.add(member.group(1));

@@ -9,7 +9,7 @@ package ai.kumbuka.dispatch.contract;
 
 import ai.kumbuka.dispatch.platform.PlatformFixture;
 import ai.kumbuka.dispatch.surface.Mcp;
-import ai.kumbuka.dispatch.surface.SurfaceFixture;
+import ai.kumbuka.dispatch.surface.InstanceWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -17,7 +17,6 @@ import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -34,8 +33,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * address no scope answers to.
  *
  * <p>Three addresses, each well formed: a number nothing was created under in
- * the caller's own scope; a scope that exists in another tenant, which the
- * caller's directory never shows; and a scope that exists nowhere. On each
+ * the caller's own scope, under a selector planted there; a scope that exists
+ * in another tenant, which the caller's directory never shows; and a scope
+ * that exists nowhere. Each cause is named once as a task and once as an
+ * instance, the two objects the store line addresses. On each
  * surface the three answers are compared with each other, byte for byte, and
  * the envelope carries no {@code data}: a difference of one byte would tell a
  * caller which of the three it hit.
@@ -53,7 +54,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-@Disabled("rebuilt in T13: NOT_FOUND is one answer byte for byte whatever its cause")
 class NotFoundIdentityIT {
 
     /** A scope of another tenant: it exists, and this caller's directory does not show it. */
@@ -63,11 +63,12 @@ class NotFoundIdentityIT {
 
     @Inject TestIdentityAssociation identity;
 
+    private String selector;
+
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
+        selector = ConformanceStage.plant(identity, "not-found");
         stageInvisibleScope();
-        SurfaceFixture.asConsole(identity);
     }
 
     /** The scope of another tenant, staged once; the row-level policy hides it from this one. */
@@ -81,17 +82,24 @@ class NotFoundIdentityIT {
             "RESET app.tenant_id");
     }
 
-    /** The three causes, as complete addresses of one bracket kind. */
-    static List<String> causes() {
+    /** The three causes, as complete addresses of a task under one selector. */
+    private List<String> causes() {
         return List.of(
-            "dispatch://" + SurfaceFixture.SCOPE + "/" + SurfaceFixture.SELECTOR + "/99999.0",
-            "dispatch://" + INVISIBLE_SCOPE + "/" + SurfaceFixture.SELECTOR + "/1.0",
-            "dispatch://probe-scope-nowhere/" + SurfaceFixture.SELECTOR + "/1.0");
+            "dispatch://" + ConformanceStage.SCOPE + "/" + selector + "/99999.1",
+            "dispatch://" + INVISIBLE_SCOPE + "/" + selector + "/1.1",
+            "dispatch://probe-scope-nowhere/" + selector + "/1.1");
+    }
+
+    /** The three causes, as complete addresses of an instance under one selector. */
+    private List<String> instanceCauses() {
+        return causes().stream().map(task -> task.substring(0, task.lastIndexOf('.')))
+            .toList();
     }
 
     @Test
     void over_rest_absent_invisible_and_unroutable_answer_the_same_bytes() {
-        List<Response> answers = causes().stream()
+        List<Response> answers = java.util.stream.Stream.concat(causes().stream(),
+                instanceCauses().stream())
             .map(address -> given().get(path(address)))
             .toList();
 
@@ -101,7 +109,8 @@ class NotFoundIdentityIT {
                 .as("NOT_FOUND carries no data (C8.4)").isEmpty();
         }
         assertThat(answers.stream().map(Response::asString).distinct().toList())
-            .as("one answer, byte for byte, for all three causes")
+            .as("one answer, byte for byte, for all three causes, of a task and of an "
+                + "instance")
             .hasSize(1);
     }
 
@@ -123,7 +132,8 @@ class NotFoundIdentityIT {
 
     @Test
     void over_mcp_absent_invisible_and_unroutable_answer_the_same_bytes() {
-        List<Response> answers = causes().stream()
+        List<Response> answers = java.util.stream.Stream.concat(causes().stream(),
+                instanceCauses().stream())
             .map(address -> Mcp.call("dispatch_read", Map.of("address", address)))
             .toList();
 
@@ -136,19 +146,31 @@ class NotFoundIdentityIT {
             .hasSize(1);
     }
 
+    /**
+     * A write fenced by a conflict token of the right form, to a task and to
+     * an instance: the token is checked after the scope is resolved, so all
+     * three causes meet the one answer before it.
+     */
     @Test
     void a_write_to_any_of_the_three_answers_the_same_bytes_as_a_read() {
-        List<Response> writes = causes().stream()
-            .map(address -> Mcp.call("dispatch_withdraw", Map.of("address", address,
-                "conflict_token", "t")))
-            .toList();
+        String token = InstanceWire.token(ConformanceStage.started(selector));
+        List<Response> writes = new ArrayList<>();
+        for (String task : causes()) {
+            writes.add(Mcp.call("dispatch_withdraw", Map.of(ConformanceStage.ADDRESS, task,
+                "conflict_token", token)));
+        }
+        for (String instance : instanceCauses()) {
+            writes.add(Mcp.call("dispatch_conclude", Map.of(ConformanceStage.ADDRESS, instance,
+                "conflict_token", token, "fields", Map.of("text", "a return"))));
+        }
         for (Response write : writes) {
             assertThat(notFoundOffences(Mcp.refusal(write)))
                 .as("a write's NOT_FOUND carries no data either (C8.4)").isEmpty();
         }
         assertThat(writes.stream()
-                .map(write -> write.jsonPath().getString("result.structuredContent"))
+                .map(write -> String.valueOf(Mcp.refusal(write)))
                 .distinct().toList())
+            .as("one envelope for every cause and both objects")
             .hasSize(1);
     }
 

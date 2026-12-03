@@ -36,9 +36,6 @@ public final class SurfaceFixture {
     /** A selector V5 declares for this deployment's own scope. */
     public static final String SELECTOR = "sprint";
 
-    /** A selector declared in the ordinary scope and withdrawn: nothing is created under it. */
-    public static final String WITHDRAWN_SELECTOR = "retired";
-
     /** The three scopes beside the ordinary one, by the names a caller uses. */
     public static final String GLOBAL_SCOPE = SubstrateDatabaseResource.GLOBAL_SCOPE_SLUG;
     public static final String PRIVATE_SCOPE = SubstrateDatabaseResource.PRIVATE_SCOPE_SLUG;
@@ -96,13 +93,6 @@ public final class SurfaceFixture {
     public static void stage() {
         PlatformFixture.grantDirectoryAccess();
         declareSelectorInTheOtherScopes();
-        PlatformFixture.run(
-            "INSERT INTO dispatch.selector (tenant_id, scope_id, name, next_number, withdrawn) "
-                + "SELECT '" + SubstrateDatabaseResource.TENANT_ID + "', '"
-                + SubstrateDatabaseResource.SCOPE_ID + "', '" + WITHDRAWN_SELECTOR + "', 1, true "
-                + "WHERE NOT EXISTS (SELECT 1 FROM dispatch.selector WHERE scope_id = '"
-                + SubstrateDatabaseResource.SCOPE_ID + "' AND name = '" + WITHDRAWN_SELECTOR
-                + "')");
         for (String subject : new String[] {CONSOLE, OTHER_CONSOLE, EXECUTOR,
             OTHER_EXECUTOR, BOTH}) {
             PlatformFixture.run(

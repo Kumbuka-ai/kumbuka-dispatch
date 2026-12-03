@@ -241,12 +241,23 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
 
     /**
      * The caller sees the scope and does not hold the one permission the call
-     * declares (ADR-0053/C10). Carries the call alone: the call names no
-     * object whose calls could be listed.
+     * declares (ADR-0053/C10), on a call that names no object: it carries the
+     * call alone (C8.7).
      */
     public static Refusal ofPermission(VerbName call) {
         return of(Message.ROLE_PERMISSION, Texts.refusals().rolePermission(call),
             Data.attempted(call));
+    }
+
+    /**
+     * The caller sees the scope and does not hold the one permission the call
+     * declares, on a call that names an object: it carries the calls open to
+     * the caller on that object, in the form {@code next} has in an answer
+     * (C8.7, REA-0010 D45). The message is the one of a call without an object.
+     */
+    public static Refusal ofPermission(VerbName call, List<NextList.Step> next) {
+        return of(Message.ROLE_PERMISSION, Texts.refusals().rolePermission(call),
+            Data.attempted(call).next(next));
     }
 
     /**

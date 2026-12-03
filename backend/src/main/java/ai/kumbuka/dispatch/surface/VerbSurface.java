@@ -42,6 +42,8 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -419,6 +421,32 @@ public class VerbSurface {
             Access.WRITE);
         return written(ProcessVerb.UNRELATE, resolved, tasks.unrelate(actor, address,
             resolved.scopeId(), conflictToken, provenance(actor, ProcessVerb.UNRELATE)));
+    }
+
+    /**
+     * The calls open to the caller on the object a call names, for the {@code
+     * next} of a refusal of the call's permission (C8.7, REA-0010 D45): of a
+     * task as {@code read} would name them to the caller, of an instance
+     * likewise. None where the address names no object the scope holds, so
+     * the refusal says no more about an absent object than about one on which
+     * nothing is open to the caller. Writes nothing.
+     *
+     * @param address the complete address the call names, a task's or an instance's
+     */
+    @Transactional
+    public List<NextList.Step> openOn(Actor actor, String address, Surface surface) {
+        Optional<TaskAddress> task = AddressParser.taskOf(address);
+        if (task.isPresent()) {
+            UUID scopeId = readable(actor, task.get().instance().scope());
+            return holdings.standing(actor, task.get(), scopeId)
+                .map(view -> NextList.ofTask(view.open(), surface))
+                .orElse(List.of());
+        }
+        return AddressParser.instanceOf(address)
+            .flatMap(instance -> instances.standingOf(actor, instance,
+                readable(actor, instance.scope())))
+            .map(view -> NextList.of(view.open(), surface))
+            .orElse(List.of());
     }
 
     /**

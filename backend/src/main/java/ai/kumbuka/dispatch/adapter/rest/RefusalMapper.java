@@ -10,6 +10,8 @@ package ai.kumbuka.dispatch.adapter.rest;
 import ai.kumbuka.dispatch.adapter.payload.CallRefusals;
 import ai.kumbuka.dispatch.adapter.payload.Payloads;
 import ai.kumbuka.dispatch.domain.DispatchException;
+import ai.kumbuka.dispatch.surface.AddressParser;
+import ai.kumbuka.dispatch.surface.CallerActor;
 import ai.kumbuka.dispatch.surface.PlatformLog;
 import ai.kumbuka.dispatch.surface.Refusal;
 import ai.kumbuka.dispatch.surface.RefusalCode;
@@ -17,7 +19,9 @@ import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.SurfaceException;
 import ai.kumbuka.dispatch.surface.UnexpectedFailures;
 import ai.kumbuka.dispatch.surface.VerbName;
+import ai.kumbuka.dispatch.surface.VerbSurface;
 import io.quarkus.security.ForbiddenException;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -100,6 +104,29 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
                 .map(route -> VerbName.of(route.verb(), surface));
         }
 
+        /** The route the request took; empty where it took none. */
+        Optional<CustomMethod> route() {
+            if (request == null || uri == null || http == null) {
+                return Optional.empty();
+            }
+            return CustomMethod.of(request.getMethod(), uri.getPath());
+        }
+
+        /**
+         * The complete address of the object the request's path names, a task
+         * or an instance; empty where the path names a collection.
+         */
+        Optional<String> address() {
+            if (uri == null || depth().filter(CustomMethod.Depth.ITEM::equals).isEmpty()) {
+                return Optional.empty();
+            }
+            String path = uri.getPath().substring("/api/".length());
+            int colon = path.lastIndexOf(':');
+            int slash = path.lastIndexOf('/');
+            return Optional.of(AddressParser.SCHEME + "://"
+                + (colon > slash ? path.substring(0, colon) : path));
+        }
+
         /** The depth of the address the request names; empty where it names none. */
         Optional<CustomMethod.Depth> depth() {
             return uri == null ? Optional.empty() : CustomMethod.depthOf(uri.getPath());
@@ -147,14 +174,18 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
     public static class NotPermitted extends OnTheRequest
         implements ExceptionMapper<ForbiddenException> {
 
+        @Inject VerbSurface verbs;
+        @Inject CallerActor caller;
+
         @Override
         public Response toResponse(ForbiddenException e) {
-            Optional<VerbName> call = call();
-            if (call.isEmpty()) {
+            Optional<CustomMethod> route = route();
+            if (route.isEmpty()) {
                 return Response.status(Response.Status.FORBIDDEN).build();
             }
             PlatformLog.refused(PlatformLog.Reason.of(RefusalCode.ROLE_INSUFFICIENT));
-            return answer(Refusal.ofPermission(call.get()), null);
+            return answer(CallRefusals.ofPermission(verbs, caller.current(), route.get().verb(),
+                surface(), address().orElse(null)), null);
         }
     }
 

@@ -480,3 +480,46 @@ reworded; `invalidWholeNumber`, `invalidParentNotARoot`, `invalidValueFilter`,
 No code leaves the catalogue and no remedy changes. `ROOT_UNSENT`, `ROOT_CLOSED`, `CHILDREN_PRESENT`,
 `SELECTOR_UNDECLARED` and `SELECTOR_WITHDRAWN` are raised by no call either and keep their one
 message each, since a code stays declared with a message until the contract changes its set.
+
+## The amendment of 2026-12-03, second: the thirty-five calls and nothing more (REA-0010 S5, thirteenth order)
+
+From REA-0010 step 5 (platform-specs `4971f0e4`) and its catalogue of thirty-five calls. The title
+counts thirty-five calls in place of twenty-seven. The copy now describes every call of the
+catalogue: section 3.3 adds `dispatch_read_definition`, `dispatch_start`, `dispatch_conclude`,
+`dispatch_instance_withdraw`, `dispatch_reference_attach` and `dispatch_reference_detach`, which
+the service had offered since the second and third orders of the step without a description here.
+The copy says its texts are the texts of the bundles, and it now quotes them word for word: the
+descriptions of `dispatch_send`, `dispatch_create`, `dispatch_update` and `dispatch_delete` had
+drifted from `tool.properties` and are replaced by the bundle's text, unchanged.
+
+The prose of the old kernel's bracket rule leaves: section 1 describes instances and their tasks,
+numbered from `1`, in place of brackets with a root at `0`, and names no technical address, since
+no call takes or answers one; section 2 names the confirmation of a closing of an instance in place
+of one of a bracket root; section 5 names the unfinished tasks of an instance under
+`CHILDREN_UNFINISHED` and states that `ROOT_UNSENT`, `ROOT_CLOSED`, `CHILDREN_PRESENT`,
+`SELECTOR_UNDECLARED` and `SELECTOR_WITHDRAWN` are raised by no call. Their remedies and messages
+stay in the tables word for word, as the bundles hold them, since a code stays declared until the
+contract changes its set. Section 6 no longer says that the declaration names a role per call or
+the sentence of a step: it names neither, and the permission each call checks is the catalogue's.
+No code, no remedy, no message and no description of the service changes.
+
+The two counter-probes beside this copy are rewritten for the same thirty-five calls in the same
+order: `contract/DeclarationTranscript.java` no longer transcribes the router's definitions of the
+old kernel but the catalogue of REA-0010, this copy's sections 4 to 6 and the decisions that fix
+each argument, and names in a written list, with its reason, each code no call raises;
+`contract/TargetSurface.java` names per call the arguments of the catalogue and its decisions,
+`free_fields` (D15) and no `metadata` on `create`, `update` and `deliver`. Neither reads the
+service.
+
+## The amendment of 2026-12-03, third: the code table in force (REA-0010 D45)
+
+From REA-0010 D45 (platform-specs `8d3f0928`). `shared-code-table.md` is replaced by the table of
+C8.7 as `code-conventions/service-contract.md` holds it at that commit, word for word: the rule on
+`attempted` with its closing sentence, the codes, the two rules below the table, and the members of
+`data`. The rows `CONFLICT_TOKEN_STALE` (with `state`, `next` and `waiting_for` as the caller's own
+`read` answers them), `ROLE_INSUFFICIENT`, `SCOPE_READ_ONLY`, `IDEMPOTENCY_KEY_REUSED`,
+`SCOPE_LOCKED`, `ADDRESS_OCCUPIED` (in place of `ALREADY_EXISTS`), `PROCESS_RULE_VIOLATED` and
+`ACTOR_DELEGATED` are the contract's as of that commit. Section 5 of this copy states the two
+refusals as the service now answers them: a stale token with the object as the caller's read
+answers it, and a call whose permission the caller lacks with the calls open to the caller on the
+object it names.

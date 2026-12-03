@@ -7,7 +7,6 @@
  */
 package ai.kumbuka.dispatch.surface;
 
-import ai.kumbuka.dispatch.contract.TargetSurface;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -15,7 +14,6 @@ import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -26,15 +24,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The assistant surface over the wire: the protocol, the tool list, and the
- * closure of every call.
+ * closure of every call against undeclared arguments, held for each of the
+ * thirty-five calls of the catalogue of REA-0010 step 5.
  *
- * <p>Criterion 1 on MCP: {@code tools/list} is the twenty-six of TAR-0004
- * section 3 and the two calls on the tags, nothing missing and nothing extra. Criterion 3 on MCP: every call
- * with an invented argument, at the top and under {@code fields}, is refused
- * with the argument's name and writes nothing — observed as an unchanged
- * fingerprint of every table a call can write. Criterion 5: an undeclared
- * filter on {@code dispatch_query} is refused. Criterion 6 on MCP: a call
- * under an earlier name is refused as unknown.
+ * <p>The tool list is the thirty-five, nothing missing and nothing extra.
+ * Every call with an invented argument, at the top and under {@code fields},
+ * is refused as {@code ARGUMENT_UNKNOWN} with what its level accepts and never
+ * the name that arrived (DEC-0043 R19), and writes nothing -- observed as an
+ * unchanged fingerprint of the content of every table of the schema. An
+ * undeclared filter on {@code dispatch_query} is refused; a call under an
+ * earlier name is refused as unknown.
+ *
+ * <p>Every expectation is written here or in {@link WireCatalogue}: the
+ * thirty-five names and which of them take a {@code fields} level from the
+ * catalogue, the arguments of {@code query} from D40 to D42 and the
+ * pagination frame of ADR-0049, those of {@code create} from the catalogue
+ * with D15 ({@code free_fields}, no {@code metadata}). None is read from the
+ * declaration or the adapter this class checks.
  *
  * <p>Red probe, observed: with the closure of the {@code fields} level removed
  * from {@code CallPayload}, the invented field is no longer refused and
@@ -43,18 +49,54 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-@Disabled("rebuilt in T13: the assistant surface closes every call against undeclared arguments")
 class McpProjectionIT {
+
+    private static final String QUERY = "dispatch_query";
+    private static final String CREATE = "dispatch_create";
+    private static final String READ = "dispatch_read";
+    private static final String UNKNOWN = "ARGUMENT_UNKNOWN";
+    private static final String INVALID = "ARGUMENT_INVALID";
+    private static final String REASON = "reason";
+    private static final String MESSAGE = "message";
+    private static final String ACCEPTS = "accepts";
+    private static final String OFFENDERS = "offenders";
+    private static final String SCOPE = "scope";
+    private static final String SELECTOR = "selector";
+    private static final String ADDRESS = "address";
+    private static final String STATE = "state";
+    private static final String FIELDS = "fields";
+    private static final String TITLE = "title";
+    private static final String OBJECTS = "objects";
+    private static final String PAGE_SIZE = "page_size";
+    private static final String AFTER = "after";
+    private static final String DIRECTION = "direction";
+    private static final String INVENTED = "invented";
+    private static final String NOTHING = "%s wrote nothing";
+
+    private static final String AT_FIELDS = "%s.fields";
+    private static final String COLOUR = "colour";
+    private static final String DATA = "data";
+    private static final String HOLDER = "holder";
+    private static final String NEXT_CURSOR = "next_cursor";
+    private static final String SELF = "self";
+    private static final String SORT = "sort";
+    /** The arguments of {@code query}, D40 to D42 and the pagination frame, in their order. */
+    private static final List<String> QUERY_ARGUMENTS = List.of(SCOPE, SELECTOR, "object",
+        STATE, "apparatus", "bracket", ADDRESS, "tag", "activity", "verdict", "outcome",
+        "reference", "reference_kind", FIELDS, PAGE_SIZE, AFTER, SORT, DIRECTION);
+
+    /** The arguments of {@code create} under {@code fields}: the catalogue with D15. */
+    private static final List<String> CREATE_FIELDS = List.of("fields.title",
+        "fields.apparatus", "fields.activity", "fields.concerns", "fields.criteria",
+        "fields.free_fields", "fields.text", "fields.trigger", "fields.references");
 
     @Inject TestIdentityAssociation identity;
 
-    private String open;
+    private WireStore.Staged staged;
 
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
-        SurfaceFixture.asConsole(identity);
-        open = SurfaceFixture.address(SurfaceFixture.open("the projection's task", "code"));
+        staged = WireStore.stage(identity, "projection");
     }
 
     @Test
@@ -66,18 +108,20 @@ class McpProjectionIT {
     }
 
     @Test
-    void tools_list_is_exactly_the_calls_of_the_target() {
+    void tools_list_is_exactly_the_thirty_five_calls_of_the_catalogue() {
         List<String> served = Mcp.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools.name");
+        assertThat(WireCatalogue.tools()).as("the written catalogue").hasSize(35);
         assertThat(served)
-            .as("TAR-0004 section 3, nothing missing and nothing extra")
-            .containsExactlyInAnyOrderElementsOf(TargetSurface.MCP);
+            .as("the catalogue of REA-0010 step 5, nothing missing and nothing extra")
+            .containsExactlyInAnyOrderElementsOf(WireCatalogue.tools());
     }
 
     @Test
     void every_served_schema_is_closed_at_both_levels() {
         List<Map<String, Object>> tools = Mcp.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools");
+        assertThat(tools).as("a schema for each of the thirty-five").hasSize(35);
         for (Map<String, Object> tool : tools) {
             @SuppressWarnings("unchecked")
             Map<String, Object> schema = (Map<String, Object>) tool.get("inputSchema");
@@ -85,9 +129,9 @@ class McpProjectionIT {
                 .isEqualTo(false);
             @SuppressWarnings("unchecked")
             Map<String, Object> fields = (Map<String, Object>)
-                ((Map<String, Object>) schema.get("properties")).get("fields");
-            if (fields != null) {
-                assertThat(fields.get("additionalProperties")).as("%s.fields", tool.get("name"))
+                ((Map<String, Object>) schema.get("properties")).get(FIELDS);
+            if (fields != null && fields.containsKey("properties")) {
+                assertThat(fields.get("additionalProperties")).as(AT_FIELDS, tool.get("name"))
                     .isEqualTo(false);
             }
         }
@@ -98,153 +142,137 @@ class McpProjectionIT {
         for (String earlier : List.of("dispatch_commission", "dispatch_add_correction",
                 "dispatch_accept_return", "dispatch_curate_return", "dispatch_reply_to_executor",
                 "dispatch_cancel", "dispatch_close_bracket", "dispatch_take", "dispatch_take_next",
-                "dispatch_deliver_return", "dispatch_ask_commissioner", "dispatch_decline",
-                "send", "claim")) {
-            String before = Writes.snapshot();
-            Response answer = Mcp.call(earlier, Map.of("address", open));
+                "dispatch_claim_next", "dispatch_deliver_return", "dispatch_ask_commissioner",
+                "dispatch_decline", "send", "claim")) {
+            Map<String, Object> before = WireStore.fingerprint();
+            Response answer = Mcp.call(earlier, Map.of(ADDRESS, staged.open()));
             assertThat(answer.jsonPath().getInt("error.code"))
                 .as("an unknown tool is the protocol's invalid params (C4.3): %s", earlier)
                 .isEqualTo(-32602);
             List<String> accepts = answer.jsonPath().getList("error.data.accepts", String.class);
             assertThat(accepts)
-                .as("the error names the tools it does know, and not the one that arrived "
-                    + "(DEC-0043 R19)")
-                .contains("dispatch_claim").doesNotContain(earlier);
+                .as("the error names the thirty-five tools it does know, and not the one that "
+                    + "arrived (DEC-0043 R19)")
+                .containsExactlyInAnyOrderElementsOf(WireCatalogue.tools())
+                .doesNotContain(earlier);
             assertThat(answer.jsonPath().getString("error.message").split("[ ,.:]"))
                 .as("nor does its message, word for word").doesNotContain(earlier);
-            assertThat(Writes.snapshot()).as("%s wrote nothing", earlier).isEqualTo(before);
+            assertThat(WireStore.fingerprint()).as(NOTHING, earlier).isEqualTo(before);
         }
     }
 
     @Test
     void every_call_refuses_an_invented_argument_by_name_at_either_level_and_writes_nothing() {
-        for (ProcessVerb call : ProcessVerb.values()) {
-            Map<String, Object> top = new LinkedHashMap<>(complete(call));
-            top.put("invented", "x");
-            String before = Writes.snapshot();
-            Map<String, Object> atTop = Mcp.refusal(Mcp.call(call.call(), top));
-            assertThat(atTop.get("reason")).as(call.call()).isEqualTo("ARGUMENT_UNKNOWN");
-            assertThat(String.valueOf(atTop.get("message")) + atTop.get("data")).as(call.call())
-                .doesNotContain("invented");
-            assertThat(dataOf(atTop)).as(call.call()).containsKey("accepts");
-            assertThat(Writes.snapshot()).as("%s wrote nothing", call.call()).isEqualTo(before);
+        for (WireCatalogue.Call call : WireCatalogue.CALLS) {
+            Map<String, Object> top = new LinkedHashMap<>(
+                WireCatalogue.complete(call, staged.place()));
+            top.put(INVENTED, "x");
+            Map<String, Object> before = WireStore.fingerprint();
+            Map<String, Object> atTop = Mcp.refusal(Mcp.call(call.tool(), top));
+            assertThat(atTop.get(REASON)).as(call.tool()).isEqualTo(UNKNOWN);
+            assertThat(String.valueOf(atTop.get(MESSAGE)) + atTop.get(DATA)).as(call.tool())
+                .startsWith(call.tool() + " takes these arguments: ")
+                .doesNotContain(INVENTED);
+            assertThat(dataOf(atTop)).as(call.tool()).containsKey(ACCEPTS);
+            assertThat(WireStore.fingerprint()).as(NOTHING, call.tool()).isEqualTo(before);
 
-            Map<String, Object> nested = new LinkedHashMap<>(complete(call));
-            @SuppressWarnings("unchecked")
-            Map<String, Object> fields = new LinkedHashMap<>(
-                (Map<String, Object>) nested.getOrDefault("fields", Map.of()));
-            fields.put("invented_field", "x");
-            nested.put("fields", fields);
-            Map<String, Object> below = Mcp.refusal(Mcp.call(call.call(), nested));
-            assertThat(below.get("reason")).as("%s.fields", call.call())
-                .isEqualTo("ARGUMENT_UNKNOWN");
-            assertThat(String.valueOf(below.get("message")) + below.get("data"))
-                .as("%s.fields", call.call()).doesNotContain("invented_field");
-            assertThat(String.valueOf(below.get("message"))).as("%s.fields", call.call())
-                .contains(call.hasFields() ? "under fields" : "takes these arguments");
-            assertThat(Writes.snapshot()).as("%s.fields wrote nothing", call.call())
+            Map<String, Object> below = Mcp.refusal(Mcp.call(call.tool(), nested(call)));
+            assertThat(below.get(REASON)).as(AT_FIELDS, call.tool()).isEqualTo(UNKNOWN);
+            assertThat(String.valueOf(below.get(MESSAGE)) + below.get(DATA))
+                .as(AT_FIELDS, call.tool()).doesNotContain("invented_field");
+            assertThat(String.valueOf(below.get(MESSAGE))).as(AT_FIELDS, call.tool())
+                .startsWith(call.tool() + levelOf(call));
+            assertThat(WireStore.fingerprint()).as("%s.fields wrote nothing", call.tool())
                 .isEqualTo(before);
         }
     }
 
     @Test
     void every_level_with_an_undeclared_argument_is_answered_with_what_it_accepts() {
-        Map<String, Object> filters = new LinkedHashMap<>();
-        filters.put("scope", SurfaceFixture.SCOPE);
-        filters.put("selector", SurfaceFixture.SELECTOR);
+        Map<String, Object> filters = listing();
         filters.put("status", "open");
-        filters.put("holder", "self");
-        Map<String, Object> atTop = Mcp.refusal(Mcp.call("dispatch_query", filters));
-        assertThat(atTop.get("reason")).isEqualTo("ARGUMENT_UNKNOWN");
-        assertThat(String.valueOf(atTop.get("message")))
+        filters.put(HOLDER, SELF);
+        Map<String, Object> atTop = Mcp.refusal(Mcp.call(QUERY, filters));
+        assertThat(atTop.get(REASON)).isEqualTo(UNKNOWN);
+        assertThat(String.valueOf(atTop.get(MESSAGE)))
             .as("the declared arguments, and neither of the names that arrived")
-            .isEqualTo("dispatch_query takes these arguments: scope, selector, state, "
-                + "apparatus, bracket, address, tag, page_size, after, sort, direction.");
-        assertThat(String.valueOf(atTop.get("data"))).doesNotContain("status")
-            .doesNotContain("holder");
+            .isEqualTo("dispatch_query takes these arguments: "
+                + String.join(", ", QUERY_ARGUMENTS) + ".");
+        assertThat(String.valueOf(atTop.get(DATA))).doesNotContain("status")
+            .doesNotContain(HOLDER);
 
-        String before = Writes.snapshot();
+        Map<String, Object> before = WireStore.fingerprint();
         Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put("title", "two made-up fields");
-        fields.put("apparatus", "code");
-        fields.put("colour", "red");
+        fields.put(TITLE, "two made-up fields");
+        fields.put(COLOUR, "red");
         fields.put("weight", "1");
-        Map<String, Object> below = Mcp.refusal(Mcp.call("dispatch_create", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "fields", fields)));
-        assertThat(below.get("reason")).isEqualTo("ARGUMENT_UNKNOWN");
-        assertThat(String.valueOf(below.get("message")))
-            .isEqualTo("dispatch_create takes these arguments under fields: fields.title, "
-                + "fields.apparatus, fields.text, fields.metadata.");
-        assertThat(dataOf(below)).containsEntry("accepts", List.of("fields.title",
-            "fields.apparatus", "fields.text", "fields.metadata"));
-        assertThat(Writes.snapshot()).as("the create wrote nothing").isEqualTo(before);
+        Map<String, Object> below = Mcp.refusal(Mcp.call(CREATE, TaskWire.create(
+            staged.selector(), staged.instance(), fields)));
+        assertThat(below.get(REASON)).isEqualTo(UNKNOWN);
+        assertThat(String.valueOf(below.get(MESSAGE)))
+            .isEqualTo("dispatch_create takes these arguments under fields: "
+                + String.join(", ", CREATE_FIELDS) + ".");
+        assertThat(dataOf(below)).containsEntry(ACCEPTS, CREATE_FIELDS);
+        assertThat(WireStore.fingerprint()).as("the create wrote nothing").isEqualTo(before);
 
-        Map<String, Object> both = new LinkedHashMap<>();
-        both.put("scope", SurfaceFixture.SCOPE);
-        both.put("selector", SurfaceFixture.SELECTOR);
+        Map<String, Object> both = TaskWire.create(staged.selector(), staged.instance(),
+            Map.of(TITLE, "t", COLOUR, "red"));
         both.put("stray", "x");
-        both.put("fields", Map.of("title", "t", "apparatus", "code", "colour", "red"));
-        Map<String, Object> topFirst = Mcp.refusal(Mcp.call("dispatch_create", both));
-        assertThat(topFirst.get("reason")).isEqualTo("ARGUMENT_UNKNOWN");
-        assertThat(String.valueOf(topFirst.get("message")))
+        Map<String, Object> topFirst = Mcp.refusal(Mcp.call(CREATE, both));
+        assertThat(topFirst.get(REASON)).isEqualTo(UNKNOWN);
+        assertThat(String.valueOf(topFirst.get(MESSAGE)))
             .as("the top level is refused first, and alone")
             .startsWith("dispatch_create takes these arguments: ")
-            .doesNotContain("stray").doesNotContain("colour");
-        assertThat(Writes.snapshot()).as("nor did the one with both").isEqualTo(before);
+            .doesNotContain("stray").doesNotContain(COLOUR);
+        assertThat(WireStore.fingerprint()).as("nor did the one with both").isEqualTo(before);
     }
 
     @Test
     void an_undeclared_filter_on_query_is_refused_and_a_declared_one_narrows() {
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_query", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "holder", "self")));
-        assertThat(refusal.get("reason")).isEqualTo("ARGUMENT_UNKNOWN");
-        assertThat(String.valueOf(refusal.get("message"))).doesNotContain("holder")
+        Map<String, Object> holder = listing();
+        holder.put(HOLDER, SELF);
+        Map<String, Object> refusal = Mcp.refusal(Mcp.call(QUERY, holder));
+        assertThat(refusal.get(REASON)).isEqualTo(UNKNOWN);
+        assertThat(String.valueOf(refusal.get(MESSAGE))).doesNotContain(HOLDER)
             .as("and names the filters it has instead")
             .contains("state, apparatus, bracket, address");
         assertThat(dataOf(refusal)).as("the declared arguments, never the name or its value")
-            .containsEntry("accepts", List.of("scope", "selector", "state", "apparatus",
-                "bracket", "address", "tag", "page_size", "after", "sort", "direction"))
-            .containsEntry("attempted", "dispatch_query")
-            .doesNotContainKey("offenders")
-            .doesNotContainValue("self");
+            .containsEntry(ACCEPTS, QUERY_ARGUMENTS)
+            .containsEntry("attempted", QUERY)
+            .doesNotContainKey(OFFENDERS)
+            .doesNotContainValue(SELF);
 
-        Map<String, Object> listed = Mcp.answer(Mcp.call("dispatch_query", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "address", open, "state", "open")));
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> tasks = (List<Map<String, Object>>) listed.get("objects");
-        assertThat(tasks).extracting(t -> t.get("address")).containsExactly(open);
-        assertThat(listed).as("one page holds it all: no cursor").doesNotContainKey("next_cursor");
+        Map<String, Object> narrowed = listing();
+        narrowed.put(ADDRESS, staged.open());
+        narrowed.put(STATE, "open");
+        Map<String, Object> listed = Mcp.answer(Mcp.call(QUERY, narrowed));
+        assertThat(entries(listed)).extracting(t -> t.get(ADDRESS))
+            .containsExactly(staged.open());
+        assertThat(listed).as("one page holds it all: no cursor").doesNotContainKey(NEXT_CURSOR);
 
-        String draft = String.valueOf(Mcp.answer(Mcp.call("dispatch_create", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "fields", Map.of("title", "a draft beside it", "apparatus", "code")))).get("address"));
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> both = (List<Map<String, Object>>) Mcp.answer(Mcp.call(
-            "dispatch_query", Map.of("scope", SurfaceFixture.SCOPE,
-                "selector", SurfaceFixture.SELECTOR, "address", open + "," + draft)))
-            .get("objects");
-        assertThat(both).extracting(t -> t.get("address"), Mcp::nextCalls)
+        Map<String, Object> pair = listing();
+        pair.put(ADDRESS, staged.open() + "," + staged.draft());
+        List<Map<String, Object>> both = entries(Mcp.answer(Mcp.call(QUERY, pair)));
+        assertThat(both).extracting(t -> t.get(ADDRESS), Mcp::nextCalls)
             .as("each entry carries its own next")
-            .anySatisfy(t -> assertThat(t.toList()).containsExactly(draft,
-                Mcp.nextCalls(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", draft))))))
-            .anySatisfy(t -> assertThat(t.toList()).containsExactly(open,
-                Mcp.nextCalls(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", open))))));
+            .anySatisfy(t -> assertThat(t.toList()).containsExactly(staged.draft(),
+                Mcp.nextCalls(Mcp.answer(Mcp.call(READ, Map.of(ADDRESS, staged.draft()))))))
+            .anySatisfy(t -> assertThat(t.toList()).containsExactly(staged.open(),
+                Mcp.nextCalls(Mcp.answer(Mcp.call(READ, Map.of(ADDRESS, staged.open()))))));
     }
 
     @Test
     void a_filter_value_the_field_cannot_take_is_refused_by_name() {
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_query", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "state", "needs_input")));
-        assertThat(refusal.get("reason")).isEqualTo("ARGUMENT_INVALID");
-        assertThat(String.valueOf(refusal.get("message"))).contains("state");
-        assertThat(Mcp.reason(Mcp.call("dispatch_query", Map.of(
-                "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-                "state", ""))))
-            .as("an empty value is refused too").isEqualTo("ARGUMENT_INVALID");
+        Map<String, Object> unknownState = listing();
+        unknownState.put(STATE, "needs_input");
+        Map<String, Object> refusal = Mcp.refusal(Mcp.call(QUERY, unknownState));
+        assertThat(refusal.get(REASON)).isEqualTo(INVALID);
+        assertThat(String.valueOf(refusal.get(MESSAGE))).contains(STATE)
+            .doesNotContain("needs_input");
+        Map<String, Object> empty = listing();
+        empty.put(STATE, "");
+        assertThat(Mcp.reason(Mcp.call(QUERY, empty)))
+            .as("an empty value is refused too").isEqualTo(INVALID);
     }
 
     @Test
@@ -252,111 +280,122 @@ class McpProjectionIT {
         List<Object> invalid = List.of(0L, 201L, 4294967297L, 2147483648L, -2147483649L,
             "abc", "7.5", 7.5d);
         for (Object outside : invalid) {
-            Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_query", Map.of(
-                "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-                "page_size", outside)));
-            assertThat(refusal.get("reason")).as("%s", outside).isEqualTo("PAGE_SIZE_REJECTED");
-            assertThat(String.valueOf(refusal.get("message"))).as("%s", outside)
+            Map<String, Object> page = listing();
+            page.put(PAGE_SIZE, outside);
+            Map<String, Object> refusal = Mcp.refusal(Mcp.call(QUERY, page));
+            assertThat(refusal.get(REASON)).as("%s", outside).isEqualTo("PAGE_SIZE_REJECTED");
+            assertThat(String.valueOf(refusal.get(MESSAGE))).as("%s", outside)
                 .isEqualTo("page_size is not valid for dispatch_query: it is a whole number "
                     + "from 1 to 200.");
             assertThat(dataOf(refusal)).as("%s", outside)
-                .containsEntry("offenders", List.of("page_size"));
+                .containsEntry(OFFENDERS, List.of(PAGE_SIZE));
         }
-        assertThat(Mcp.answer(Mcp.call("dispatch_query", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "page_size", 200)))).as("the largest page is taken, under objects")
-            .containsKey("objects").doesNotContainKey("tasks");
-        assertThat(Mcp.reason(Mcp.call("dispatch_query", Map.of(
-                "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-                "limit", 10))))
+        Map<String, Object> largest = listing();
+        largest.put(PAGE_SIZE, 200);
+        assertThat(Mcp.answer(Mcp.call(QUERY, largest)))
+            .as("the largest page is taken, under objects")
+            .containsKey(OBJECTS).doesNotContainKey("tasks");
+        Map<String, Object> limit = listing();
+        limit.put("limit", 10);
+        assertThat(Mcp.reason(Mcp.call(QUERY, limit)))
             .as("the earlier page bound is not an argument any more")
-            .isEqualTo("ARGUMENT_UNKNOWN");
+            .isEqualTo(UNKNOWN);
     }
 
     @Test
     void a_cursor_continues_its_own_listing_and_is_refused_for_another_or_when_unread() {
         for (int i = 0; i < 2; i++) {
-            SurfaceFixture.open("cursor " + i, "code");
+            WireStore.sent(staged.selector(), staged.instance(), "cursor " + i);
         }
-        Map<String, Object> first = Mcp.answer(Mcp.call("dispatch_query", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "page_size", 1)));
-        String cursor = String.valueOf(first.get("next_cursor"));
-        assertThat(first.get("next_cursor")).as("more follow").isNotNull();
+        Map<String, Object> firstPage = listing();
+        firstPage.put(PAGE_SIZE, 1);
+        Map<String, Object> first = Mcp.answer(Mcp.call(QUERY, firstPage));
+        assertThat(first.get(NEXT_CURSOR)).as("more follow").isNotNull();
+        String cursor = String.valueOf(first.get(NEXT_CURSOR));
 
-        Map<String, Object> second = Mcp.answer(Mcp.call("dispatch_query", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "page_size", 1, "after", cursor)));
-        assertThat(second.get("objects")).as("the next page")
-            .isNotEqualTo(first.get("objects"));
+        Map<String, Object> secondPage = new LinkedHashMap<>(firstPage);
+        secondPage.put(AFTER, cursor);
+        Map<String, Object> second = Mcp.answer(Mcp.call(QUERY, secondPage));
+        assertThat(second.get(OBJECTS)).as("the next page").isNotEqualTo(first.get(OBJECTS));
 
-        Map<String, Object> foreign = Mcp.refusal(Mcp.call("dispatch_query", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "page_size", 1, "after", cursor, "direction", "desc")));
-        assertThat(foreign.get("reason")).isEqualTo("CURSOR_FOREIGN");
-        assertThat(String.valueOf(foreign.get("message"))).contains("direction");
-        assertThat(dataOf(foreign)).containsEntry("offenders", List.of("after"));
+        Map<String, Object> otherDirection = new LinkedHashMap<>(secondPage);
+        otherDirection.put(DIRECTION, "desc");
+        Map<String, Object> foreign = Mcp.refusal(Mcp.call(QUERY, otherDirection));
+        assertThat(foreign.get(REASON)).isEqualTo("CURSOR_FOREIGN");
+        assertThat(String.valueOf(foreign.get(MESSAGE))).contains(DIRECTION);
+        assertThat(dataOf(foreign)).containsEntry(OFFENDERS, List.of(AFTER));
 
-        Map<String, Object> malformed = Mcp.refusal(Mcp.call("dispatch_query", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "after", "not-a-cursor")));
-        assertThat(malformed.get("reason")).isEqualTo("CURSOR_MALFORMED");
-        assertThat(String.valueOf(malformed.get("message")))
+        Map<String, Object> notACursor = listing();
+        notACursor.put(AFTER, "not-a-cursor");
+        Map<String, Object> malformed = Mcp.refusal(Mcp.call(QUERY, notACursor));
+        assertThat(malformed.get(REASON)).isEqualTo("CURSOR_MALFORMED");
+        assertThat(String.valueOf(malformed.get(MESSAGE)))
             .isEqualTo("after is not a cursor dispatch_query handed out: it is the "
                 + "next_cursor of the previous page.");
-        assertThat(dataOf(malformed)).containsEntry("offenders", List.of("after"))
+        assertThat(dataOf(malformed)).containsEntry(OFFENDERS, List.of(AFTER))
             .doesNotContainValue("not-a-cursor");
-        Map<String, Object> sorted = Mcp.refusal(Mcp.call("dispatch_query", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "sort", "title")));
-        assertThat(sorted.get("reason")).isEqualTo("SORT_UNDECLARED");
-        assertThat(dataOf(sorted)).containsEntry("offenders", List.of("sort"));
-        Map<String, Object> sideways = Mcp.refusal(Mcp.call("dispatch_query", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "direction", "sideways")));
-        assertThat(sideways.get("reason")).isEqualTo("ARGUMENT_INVALID");
-        assertThat(dataOf(sideways)).containsEntry("offenders", List.of("direction"));
+
+        Map<String, Object> byTitle = listing();
+        byTitle.put(SORT, TITLE);
+        Map<String, Object> sorted = Mcp.refusal(Mcp.call(QUERY, byTitle));
+        assertThat(sorted.get(REASON)).isEqualTo("SORT_UNDECLARED");
+        assertThat(dataOf(sorted)).containsEntry(OFFENDERS, List.of(SORT));
+
+        Map<String, Object> sideways = listing();
+        sideways.put(DIRECTION, "sideways");
+        Map<String, Object> refused = Mcp.refusal(Mcp.call(QUERY, sideways));
+        assertThat(refused.get(REASON)).isEqualTo(INVALID);
+        assertThat(dataOf(refused)).containsEntry(OFFENDERS, List.of(DIRECTION));
     }
 
     // -----------------------------------------------------------------------
 
+    /** The complete call with an invented member under {@code fields}. */
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> dataOf(Map<String, Object> refusal) {
-        return (Map<String, Object>) refusal.get("data");
+    private Map<String, Object> nested(WireCatalogue.Call call) {
+        Map<String, Object> nested = new LinkedHashMap<>(
+            WireCatalogue.complete(call, staged.place()));
+        Map<String, Object> fields = new LinkedHashMap<>(
+            (Map<String, Object>) nested.getOrDefault(FIELDS, Map.of()));
+        fields.put("invented_field", "x");
+        nested.put(FIELDS, fields);
+        if (QUERY.equals(call.tool())) {
+            nested.put("object", "instance");
+        }
+        return nested;
     }
 
-    /** Every mandatory argument of a call, with a value of the right shape. */
-    private Map<String, Object> complete(ProcessVerb call) {
+    /**
+     * How the refusal of an invented member under {@code fields} begins after
+     * the call's name: a call with a {@code fields} level lists what it takes
+     * there; one without lists what it takes at the top, since {@code fields}
+     * is no argument of it; and {@code query}, whose {@code fields} is the
+     * filter on the control fields of instances (D41), and so is probed on a
+     * listing of instances, names the fields the versions declare.
+     */
+    private static String levelOf(WireCatalogue.Call call) {
+        if ("query".equals(call.verb())) {
+            return " carries under fields a name no version of the selector declares";
+        }
+        return call.fields() ? " takes these arguments under fields: "
+            : " takes these arguments: ";
+    }
+
+    /** The arguments of a listing of the planted selector. */
+    private Map<String, Object> listing() {
         Map<String, Object> arguments = new LinkedHashMap<>();
-        Map<String, Object> fields = new LinkedHashMap<>();
-        for (Argument argument : call.arguments()) {
-            if (!argument.required()) {
-                continue;
-            }
-            Object value = switch (argument.type()) {
-                case Argument.ARRAY -> List.of("code");
-                case Argument.BOOLEAN -> Boolean.TRUE;
-                case Argument.INTEGER -> 10;
-                case Argument.OBJECT -> Map.of();
-                default -> argument.values().isEmpty()
-                    ? valueFor(argument.name())
-                    : argument.values().get(0);
-            };
-            (argument.isField() ? fields : arguments).put(argument.name(), value);
-        }
-        if (!fields.isEmpty()) {
-            arguments.put("fields", fields);
-        }
+        arguments.put(SCOPE, staged.place().scope());
+        arguments.put(SELECTOR, staged.selector());
         return arguments;
     }
 
-    private String valueFor(String name) {
-        return switch (name) {
-            case "address", "curated_in" -> open;
-            case "scope" -> SurfaceFixture.SCOPE;
-            case "selector" -> SurfaceFixture.SELECTOR;
-            case "not_before" -> "2026-10-07T09:00:00Z";
-            default -> "a " + name;
-        };
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> entries(Map<String, Object> listing) {
+        return (List<Map<String, Object>>) listing.get(OBJECTS);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> dataOf(Map<String, Object> refusal) {
+        return (Map<String, Object>) refusal.get(DATA);
     }
 }

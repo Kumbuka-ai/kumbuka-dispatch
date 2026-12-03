@@ -7,8 +7,13 @@
  */
 package ai.kumbuka.dispatch.contract;
 
-import ai.kumbuka.dispatch.platform.PlatformFixture;
-import ai.kumbuka.dispatch.surface.Mcp;
+import ai.kumbuka.dispatch.contract.CatalogueRefusals.Raised;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Answer;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Call;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Caller;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Stage;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Target;
+import ai.kumbuka.dispatch.surface.InstanceWire;
 import ai.kumbuka.dispatch.surface.RefusalCode;
 import ai.kumbuka.dispatch.surface.SurfaceFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
@@ -16,491 +21,364 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.http.ContentType;
-import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * No refusal of the catalogue returns a value the caller sent (DEC-0042), in
- * its message or in its {@code data}.
+ * No refusal returns a value the caller sent (DEC-0042), in its message or in
+ * its {@code data}, and no refusal and no hint repeats the caller's input or
+ * the tenant's vocabulary (DEC-0043 R18, R19).
  *
- * <p>Every code is raised on the wire with one marked value in the arguments
- * of the refused call — where the code is about that value, as the value it
- * refuses — and the whole answer is searched for it. The marker is a DNS
- * label, a bracket kind's shape and an apparatus pattern at once, so it
- * passes every check of form it need not fail and reaches the refusal the
- * case is about.
+ * <p>Every code a call of the catalogue raises is raised by {@link
+ * CatalogueRefusals} with {@link CatalogueWire#MARKER} in a value of the
+ * refused call -- where the code is about that value, as the value it refuses
+ * -- and the whole answer is searched for it. The marker is a DNS label, a
+ * selector's shape and an apparatus pattern at once, so it passes every check
+ * of form it need not fail and reaches the refusal the case is about. The
+ * only part of an answer exempt is the object as the caller's own read would
+ * answer it, which a stale conflict token carries under DEC-0041: its {@code
+ * address} and its {@code fields}. Every code of the service is raised so, or
+ * stands in the written list of the codes no call raises, with its reason;
+ * and every code raised is one the declaration names for the call it refused.
  *
- * <p>The cases are collected by code and the collection is held against
- * {@link RefusalCode#values()}: a code added to the catalogue without a case
- * here turns this red. {@code UNEXPECTED_FAILURE} has no rule a caller can
- * break and is probed in {@code UnexpectedFailureIT}, under a verb surface that
- * fails with the marker in its own message.
+ * <p>The second case puts the marker where the cases of the codes do not: as
+ * the name of an undeclared argument at both levels, of an undeclared call on
+ * both surfaces and of an undeclared protocol method, as a scope, a selector,
+ * an address and a parent, as the value of every closed set and of a list,
+ * and into the title, the text and the question of a task whose {@code next}
+ * and {@code waiting_for} are read in each state they speak in. No message
+ * names the scope or the selector the caller named either, and no member of
+ * {@code data} but the addresses of {@code data.children} and the object a
+ * stale token carries.
  *
- * <p>Red probe, observed: against the catalogue before the amendment of
- * 2026-10-13, which filled {@code {value}} into five patterns, this turns red
- * on {@code CLAIM_DURATION_INVALID}, {@code PAGE_SIZE_REJECTED}, {@code
- * CURSOR_MALFORMED}, {@code SORT_UNDECLARED} and {@code ARGUMENT_INVALID}.
- *
- * <p>Every refusal raised here is also held against the declaration on the
- * REST surface: its code is one the declaration names for the call it
- * refused. RED STATE, observed 2026-10-15: {@code SORT_UNDECLARED} left out
- * of the declared set of {@code dispatch_query} turns this red on exactly
- * that pair.
+ * <p>Dropped with the old kernel: the cases of {@code ROOT_CLOSED}, {@code
+ * ROOT_UNSENT}, {@code CHILDREN_PRESENT} and {@code SELECTOR_WITHDRAWN}, which
+ * no call raises any more (the reasons stand in {@link
+ * CatalogueRefusals#UNRAISED}), and the {@code metadata} of a delivery, which
+ * no call takes (D15; the free fields of a refused delivery carry the marker
+ * here instead, as its name and its value).
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-@Disabled("rebuilt in T13: no refusal of the catalogue returns a value the caller sent")
 class RefusalEchoesNoValueIT {
 
-    /** The value no refusal may give back. */
-    private static final String MARKER = "zzecho7319";
+    private static final String MARKER = CatalogueWire.MARKER;
+    private static final String QUERY = "query";
+    private static final String CHILDREN = "children";
 
     @Inject TestIdentityAssociation identity;
 
-    private final Map<RefusalCode, List<String>> raised = new EnumMap<>(RefusalCode.class);
-
-    /** Each refusal raised, as the call it refused and its code. */
-    private final List<String[]> refusedCalls = new ArrayList<>();
+    private Stage stage;
 
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
-        SurfaceFixture.asConsole(identity);
+        stage = new Stage(identity);
     }
+
+    // =======================================================================
+    // Every code, with the marker in the call
+    // =======================================================================
 
     @Test
     void no_refusal_of_the_catalogue_returns_a_value_the_caller_sent() {
-        Map<String, Object> collection = Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR);
-
-        // -- decided before a task is read --------------------------------
-        mcp(RefusalCode.NOT_FOUND, "dispatch_read",
-            Map.of("address", "dispatch://" + MARKER + "/sprint/1.0"));
-        mcp(RefusalCode.PAGE_SIZE_REJECTED, "dispatch_query", with(collection,
-            "page_size", MARKER));
-        mcp(RefusalCode.CURSOR_MALFORMED, "dispatch_query", with(collection, "after", MARKER));
-        mcp(RefusalCode.SORT_UNDECLARED, "dispatch_query", with(collection, "sort", MARKER));
-        mcp(RefusalCode.ARGUMENT_UNKNOWN, "dispatch_query", with(collection,
-            "zz_unknown", MARKER));
-        mcp(RefusalCode.ARGUMENT_MISSING, "dispatch_create", with(collection,
-            "fields", Map.of("title", MARKER)));
-        mcp(RefusalCode.ADDRESS_MALFORMED, "dispatch_read", Map.of("address", MARKER));
-        mcp(RefusalCode.ARGUMENT_INVALID, "dispatch_query", with(collection,
-            "state", MARKER));
-        mcp(RefusalCode.SELECTOR_UNDECLARED, "dispatch_create", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", MARKER,
-            "fields", Map.of("title", MARKER, "apparatus", "code")));
-        mcp(RefusalCode.SELECTOR_WITHDRAWN, "dispatch_create", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.WITHDRAWN_SELECTOR,
-            "fields", Map.of("title", MARKER, "apparatus", "code")));
-        mcp(RefusalCode.SCOPE_KIND_UNSUPPORTED, "dispatch_create", Map.of(
-            "scope", SurfaceFixture.PRIVATE_SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "fields", Map.of("title", MARKER, "apparatus", "code")));
-        mcp(RefusalCode.SCOPE_LOCKED, "dispatch_create", Map.of(
-            "scope", SurfaceFixture.LOCKED_SCOPE, "selector", SurfaceFixture.SELECTOR,
-            "fields", Map.of("title", MARKER, "apparatus", "code")));
-
-        Map<String, Object> keyed = Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR, "idempotency_key", MARKER,
-            "fields", Map.of("title", "first", "apparatus", "code"));
-        Mcp.answer(Mcp.call("dispatch_create", keyed));
-        mcp(RefusalCode.IDEMPOTENCY_KEY_REUSED, "dispatch_create", with(keyed,
-            "fields", Map.of("title", "second", "apparatus", "code")));
-
-        SurfaceFixture.open("one", "code");
-        SurfaceFixture.open("two", "code");
-        String cursor = String.valueOf(Mcp.answer(Mcp.call("dispatch_query",
-            with(collection, "page_size", 1))).get("next_cursor"));
-        mcp(RefusalCode.CURSOR_FOREIGN, "dispatch_query", with(with(collection,
-            "after", cursor), "apparatus", MARKER));
-
-        Response notHere = given().contentType(ContentType.JSON)
-            .queryParam("remark", MARKER)
-            .post(SurfaceFixture.collection() + ":send");
-        recordRaised(RefusalCode.VERB_NOT_CARRIED, notHere.jsonPath().getString("reason"),
-            notHere.asString());
-        refusedCalls.add(new String[] {"dispatch_send", "VERB_NOT_CARRIED"});
-
-        Response notAnObject = given().contentType(ContentType.JSON)
-            .body("[\"" + MARKER + "\"]")
-            .post(SurfaceFixture.collection());
-        recordRaised(RefusalCode.PAYLOAD_MALFORMED, notAnObject.jsonPath().getString("reason"),
-            notAnObject.asString());
-        refusedCalls.add(new String[] {"dispatch_create", "PAYLOAD_MALFORMED"});
-
-        Response wrongSurface = given().header("Kumbuka-Surface", MARKER)
-            .contentType(ContentType.JSON)
-            .body(Map.of("fields", Map.of("title", MARKER, "apparatus", "code")))
-            .post(SurfaceFixture.collection());
-        recordRaised(RefusalCode.HEADER_INVALID, wrongSurface.jsonPath().getString("reason"),
-            wrongSurface.asString());
-        refusedCalls.add(new String[] {"dispatch_create", "HEADER_INVALID"});
-
-        // -- about a task the caller may see ------------------------------
-        String open = SurfaceFixture.address(SurfaceFixture.open("open", "code"));
-        mcp(RefusalCode.TRANSITION_REFUSED, "dispatch_send", Map.of("address", open,
-            "conflict_token", token(open)));
-        mcp(RefusalCode.CONFLICT_TOKEN_STALE, "dispatch_withdraw", Map.of("address", open,
-            "conflict_token", MARKER));
-        mcp(RefusalCode.CONFLICT_TOKEN_MISSING, "dispatch_withdraw", Map.of("address", open,
-            "fields", Map.of("remark", MARKER)));
-
-        String root = SurfaceFixture.address(SurfaceFixture.open("a root", "code"));
-        Mcp.answer(Mcp.call("dispatch_create", Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR, "parent", root,
-            "fields", Map.of("title", "a child", "apparatus", "code"))));
-        mcp(RefusalCode.CHILDREN_UNFINISHED, "dispatch_withdraw", Map.of("address", root,
-            "conflict_token", token(root), "confirmation", MARKER));
-
-        mcp(RefusalCode.ROOT_CLOSED, "dispatch_create", Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR, "parent", closedRoot(),
-            "fields", Map.of("title", MARKER, "apparatus", "code")));
-        String unsent = SurfaceFixture.address(SurfaceFixture.idOf(SurfaceFixture.create(Map.of(
-            "title", "an unsent root", "apparatus", "code"))));
-        mcp(RefusalCode.ROOT_UNSENT, "dispatch_create", Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR, "parent", unsent,
-            "fields", Map.of("title", MARKER, "apparatus", "code", "text", MARKER)));
-        plantChild(unsent);
-        mcp(RefusalCode.CHILDREN_PRESENT, "dispatch_delete", Map.of("address", unsent,
-            "conflict_token", token(unsent)));
-
-        String asked = SurfaceFixture.address(SurfaceFixture.open("asked", "code"));
-        SurfaceFixture.asExecutor(identity);
-        String askedReceipt = String.valueOf(Mcp.answer(Mcp.call("dispatch_claim",
-            Map.of("address", asked))).get("receipt"));
-        Mcp.answer(Mcp.call("dispatch_ask", Map.of("address", asked, "receipt", askedReceipt,
-            "fields", Map.of("question", "which?", "options", List.of("left", "right")))));
-        SurfaceFixture.asConsole(identity);
-        mcp(RefusalCode.OPTION_UNOFFERED, "dispatch_answer", Map.of("address", asked,
-            "conflict_token", token(asked), "fields", Map.of("option", MARKER)));
-
-        SurfaceFixture.asMutedConsole(identity);
-        mcp(RefusalCode.SCOPE_READ_ONLY, "dispatch_create", with(collection,
-            "fields", Map.of("title", MARKER, "apparatus", "code")));
-
-        SurfaceFixture.asExecutor(identity);
-        mcp(RefusalCode.ROLE_INSUFFICIENT, "dispatch_withdraw", Map.of("address", open,
-            "conflict_token", MARKER));
-        mcp(RefusalCode.ARGUMENT_INVALID, "dispatch_claim", Map.of("address", open,
-            "duration", MARKER));
-        String receipt = String.valueOf(Mcp.answer(Mcp.call("dispatch_claim",
-            Map.of("address", open))).get("receipt"));
-        mcp(RefusalCode.RECEIPT_WRONG, "dispatch_renew", Map.of("address", open,
-            "receipt", MARKER));
-        mcp(RefusalCode.ARGUMENT_INVALID, "dispatch_defer", Map.of("address", open,
-            "receipt", receipt, "fields", Map.of("not_before", MARKER)));
-
-        SurfaceFixture.asOtherExecutor(identity);
-        mcp(RefusalCode.CLAIM_HELD, "dispatch_deliver", Map.of("address", open,
-            "receipt", MARKER, "fields", Map.of("text", MARKER)));
-
-        SurfaceFixture.asExecutor(identity);
-        String later = Instant.now().plus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS)
-            .toString();
-        Mcp.answer(Mcp.call("dispatch_defer", Map.of("address", open, "receipt", receipt,
-            "fields", Map.of("not_before", later))));
-        SurfaceFixture.asOtherExecutor(identity);
-        mcp(RefusalCode.DEFERRAL_PENDING, "dispatch_claim", Map.of("address", open,
-            "idempotency_key", MARKER));
-
-        SurfaceFixture.asConsole(identity);
-        String brief = SurfaceFixture.address(SurfaceFixture.open("brief", "code"));
-        SurfaceFixture.asExecutor(identity);
-        String briefReceipt = String.valueOf(Mcp.answer(Mcp.call("dispatch_claim",
-            Map.of("address", brief))).get("receipt"));
-        lapse(brief);
-        mcp(RefusalCode.CLAIM_ABSENT, "dispatch_deliver", Map.of("address", brief,
-            "receipt", briefReceipt, "fields", Map.of("text", MARKER)));
-
-        // -- the verdict --------------------------------------------------
-        List<RefusalCode> uncovered = new ArrayList<>(List.of(RefusalCode.values()));
-        uncovered.removeAll(raised.keySet());
-        uncovered.remove(RefusalCode.UNEXPECTED_FAILURE);
-        assertThat(uncovered).as("every code of the catalogue is raised here").isEmpty();
-
-        Map<RefusalCode, List<String>> echoing = new LinkedHashMap<>();
-        raised.forEach((code, answers) -> {
-            List<String> echoed = answers.stream().map(RefusalEchoesNoValueIT::withoutReadState)
-                .filter(a -> a.contains(MARKER)).toList();
-            if (!echoed.isEmpty()) {
-                echoing.put(code, echoed);
+        List<Raised> raised = CatalogueRefusals.raiseAll(stage);
+        Map<String, List<Raised>> marked = new LinkedHashMap<>();
+        List<String> echoing = new ArrayList<>();
+        for (Raised one : raised) {
+            assertThat(one.answer().reason()).as(one.describe()).isEqualTo(one.of().code());
+            if (one.sent().contains(MARKER)) {
+                marked.computeIfAbsent(one.of().code(), code -> new ArrayList<>()).add(one);
+                if (echoes(one.answer())) {
+                    echoing.add(one.describe());
+                }
             }
-        });
+        }
         assertThat(echoing).as("refusals that give back the value the caller sent").isEmpty();
 
-        // -- every code raised is one the declaration names for its call --
-        Map<String, Object> declaration = given().get("/api/declaration").jsonPath().getMap("$");
+        Set<RefusalCode> recorded = EnumSet.noneOf(RefusalCode.class);
+        recordRaised(RefusalCode.PAYLOAD_MALFORMED, marked, recorded);
+        recordRaised(RefusalCode.ADDRESS_MALFORMED, marked, recorded);
+        recordRaised(RefusalCode.ARGUMENT_UNKNOWN, marked, recorded);
+        recordRaised(RefusalCode.ARGUMENT_MISSING, marked, recorded);
+        recordRaised(RefusalCode.ARGUMENT_INVALID, marked, recorded);
+        recordRaised(RefusalCode.HEADER_INVALID, marked, recorded);
+        recordRaised(RefusalCode.PAGE_SIZE_REJECTED, marked, recorded);
+        recordRaised(RefusalCode.CURSOR_MALFORMED, marked, recorded);
+        recordRaised(RefusalCode.CURSOR_FOREIGN, marked, recorded);
+        recordRaised(RefusalCode.SORT_UNDECLARED, marked, recorded);
+        recordRaised(RefusalCode.ROLE_INSUFFICIENT, marked, recorded);
+        recordRaised(RefusalCode.SCOPE_READ_ONLY, marked, recorded);
+        recordRaised(RefusalCode.NOT_FOUND, marked, recorded);
+        recordRaised(RefusalCode.VERB_NOT_CARRIED, marked, recorded);
+        recordRaised(RefusalCode.TRANSITION_REFUSED, marked, recorded);
+        recordRaised(RefusalCode.CLAIM_ABSENT, marked, recorded);
+        recordRaised(RefusalCode.CLAIM_HELD, marked, recorded);
+        recordRaised(RefusalCode.RECEIPT_WRONG, marked, recorded);
+        recordRaised(RefusalCode.CHILDREN_UNFINISHED, marked, recorded);
+        recordRaised(RefusalCode.OPTION_UNOFFERED, marked, recorded);
+        recordRaised(RefusalCode.DEFERRAL_PENDING, marked, recorded);
+        recordRaised(RefusalCode.IDEMPOTENCY_KEY_REUSED, marked, recorded);
+        recordRaised(RefusalCode.SCOPE_LOCKED, marked, recorded);
+        recordRaised(RefusalCode.CONFLICT_TOKEN_STALE, marked, recorded);
+        recordRaised(RefusalCode.SCOPE_KIND_UNSUPPORTED, marked, recorded);
+        recordRaised(RefusalCode.CONFLICT_TOKEN_MISSING, marked, recorded);
+        Set<String> covered = new TreeSet<>(CatalogueRefusals.UNRAISED.keySet());
+        recorded.forEach(code -> covered.add(code.name()));
+        assertThat(Arrays.stream(RefusalCode.values()).map(Enum::name)
+                .filter(code -> !covered.contains(code)))
+            .as("every code of the service is raised here with the marker in its call, or "
+                + "stands in the written list of the codes no call raises")
+            .isEmpty();
+        assertThat(marked.keySet()).as("and no code is raised here that the list above misses")
+            .allSatisfy(code -> assertThat(covered).contains(code));
+
+        Map<String, Object> planted = new LinkedHashMap<>(raised.get(0).answer().envelope());
+        planted.put("message", "the body " + MARKER + " is no object");
+        assertThat(echoes(new Answer(true, 400, "PAYLOAD_MALFORMED", planted,
+                planted.toString())))
+            .as("RED STATE, observed: a refusal that quotes the marker is reported").isTrue();
+    }
+
+    @Test
+    void every_code_raised_is_one_the_declaration_names_for_its_call() {
         Map<String, List<String>> declared = new LinkedHashMap<>();
-        for (Object call : (List<?>) declaration.get("calls")) {
-            Map<?, ?> each = (Map<?, ?>) call;
-            declared.put(String.valueOf(each.get("identity")),
-                ((List<?>) each.get("refusals")).stream().map(String::valueOf).toList());
+        for (Map<String, Object> call : given().get("/api/declaration").jsonPath()
+                .<Map<String, Object>>getList("calls")) {
+            declared.put(String.valueOf(call.get("identity")),
+                ((List<?>) call.get("refusals")).stream().map(String::valueOf).toList());
         }
-        List<String> undeclared = refusedCalls.stream()
-            .filter(pair -> !declared.get(pair[0]).contains(pair[1]))
-            .map(pair -> pair[0] + " " + pair[1])
-            .toList();
+        List<String> undeclared = new ArrayList<>();
+        for (Raised one : CatalogueRefusals.raiseAll(stage)) {
+            if (!declared.get(CatalogueWire.PREFIX + one.of().verb())
+                    .contains(one.of().code())) {
+                undeclared.add(one.of().verb() + " " + one.of().code());
+            }
+        }
         assertThat(undeclared).as("refusals the declaration does not name for their call")
             .isEmpty();
+        assertThat(declared.get(CatalogueWire.PREFIX + "read"))
+            .as("RED STATE, observed: a code no read raises is not among the declared ones, so "
+                + "the comparison can tell one apart")
+            .doesNotContain("CONFLICT_TOKEN_STALE");
     }
 
     // =======================================================================
-    // DEC-0043 R18, R19: the marker in every place a caller can put one,
-    // every hint provoked, and neither the scope nor the bracket kind named
+    // DEC-0043 R18, R19: the marker in every other place a caller can put one
     // =======================================================================
 
-    /**
-     * The caller's input and the tenant's vocabulary are in no refusal and no
-     * hint, wherever the caller put them.
-     *
-     * <p>The first half places the marker where the cases above do not: as
-     * the name of an undeclared argument at both levels, of an undeclared
-     * call on both surfaces and of an undeclared protocol method, as a scope,
-     * a bracket kind and a path segment, as the value of every closed set
-     * ({@code sort}, {@code direction}, {@code part}, {@code reason}), as one
-     * of several patterns and filter values, and as every transport artefact.
-     * The second half gives a task a title, a text, an apparatus, metadata
-     * and question options that carry the marker, moves it through the
-     * states in which {@code next} and {@code waiting_for} speak, and reads
-     * the hints of every one. The scope's and the bracket kind's own names
-     * are the caller's input too: no message carries them, and no member of
-     * {@code data} but the addresses of {@code data.children}, which are the
-     * answer a read would give (DEC-0043, "What R18 does not bind").
-     *
-     * <p>RED STATE, observed 2026-10-15: the protocol's refusal of an unknown
-     * method changed for the run to quote the method that arrived turns this
-     * red on exactly the two answers that carry it, the marker as a method and
-     * as {@code tools/<marker>}.
-     */
     @Test
     void no_refusal_and_no_hint_repeats_the_callers_input_or_the_tenants_vocabulary() {
         List<String> answers = new ArrayList<>();
-        Map<String, Object> collection = Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR);
+        answers.addAll(names());
+        answers.addAll(addresses());
+        answers.addAll(closedSets());
+        answers.addAll(hints());
 
-        // -- names the caller made up ------------------------------------
-        answers.add(refused("dispatch_query", with(collection, MARKER, "x")));
-        String draft = SurfaceFixture.address(SurfaceFixture.idOf(SurfaceFixture.create(
-            Map.of("title", "a draft", "apparatus", "code"))));
-        answers.add(refused("dispatch_update", Map.of("address", draft,
-            "conflict_token", token(draft), "fields", Map.of(MARKER, "x"))));
-        // An undeclared tool is a fault of the protocol, not a refused call (C4.3).
-        answers.add(Mcp.call(MARKER, Map.of()).asString());
-        answers.add(Mcp.call("dispatch_" + MARKER, Map.of()).asString());
-        answers.add(Mcp.rpc(MARKER, Map.of()).asString());
-        answers.add(Mcp.rpc("tools/" + MARKER, Map.of()).asString());
-        answers.add(given().contentType(ContentType.JSON)
-            .post(SurfaceFixture.collection() + ":" + MARKER).asString());
-        answers.add(given().contentType(ContentType.JSON)
-            .post(SurfaceFixture.item("1.0") + ":" + MARKER).asString());
-        answers.add(given().get("/api/" + MARKER + "/" + MARKER + ":claim_next").asString());
-        answers.add(given().contentType(ContentType.JSON).body(Map.of("scope", MARKER))
-            .post(SurfaceFixture.collection()).asString());
-        answers.add(given().contentType(ContentType.JSON).header("Kumbuka-Surface", MARKER)
-            .post(SurfaceFixture.collection()).asString());
-
-        // -- a scope, a bracket kind, an address -------------------------
-        answers.add(refused("dispatch_query", Map.of("scope", MARKER,
-            "selector", SurfaceFixture.SELECTOR)));
-        answers.add(refused("dispatch_query", Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", MARKER)));
-        answers.add(refused("dispatch_read", Map.of("address",
-            "dispatch://" + SurfaceFixture.SCOPE + "/" + MARKER + "/1.0")));
-        answers.add(refused("dispatch_read", Map.of("address",
-            SurfaceFixture.address("1.0") + MARKER)));
-        answers.add(refused("dispatch_create", with(collection, "parent", MARKER)));
-
-        // -- every closed set, every list, every transport artefact ------
-        answers.add(refused("dispatch_query", with(collection, "sort", MARKER)));
-        answers.add(refused("dispatch_query", with(collection, "direction", MARKER)));
-        answers.add(refused("dispatch_query", with(collection, "page_size", MARKER)));
-        answers.add(refused("dispatch_query", with(collection, "after", MARKER)));
-        answers.add(refused("dispatch_query", with(collection, "state", "open," + MARKER)));
-        answers.add(refused("dispatch_query", with(collection, "bracket", "1," + MARKER)));
-        answers.add(refused("dispatch_query", with(collection, "apparatus", "code," + MARKER
-            + "_")));
-        answers.add(refused("dispatch_query", with(collection, "address",
-            SurfaceFixture.address("1.0") + "," + MARKER)));
-        String open = SurfaceFixture.address(SurfaceFixture.open("open " + MARKER, MARKER));
-        answers.add(refused("dispatch_read_text", Map.of("address", open, "part", MARKER)));
-        answers.add(refused("dispatch_withdraw", Map.of("address", open,
-            "conflict_token", MARKER)));
-        answers.add(refused("dispatch_withdraw", Map.of("address", open,
-            "conflict_token", token(open), "fields", Map.of("remark", List.of(MARKER)))));
-
-        SurfaceFixture.asExecutor(identity);
-        answers.add(refused("dispatch_claim", Map.of("address", open, "duration", MARKER)));
-        String receipt = String.valueOf(Mcp.answer(Mcp.call("dispatch_claim",
-            Map.of("address", open, "idempotency_key", MARKER))).get("receipt"));
-        answers.add(refused("dispatch_hold", Map.of("address", open, "receipt", receipt,
-            "fields", Map.of("reason", MARKER))));
-        answers.add(refused("dispatch_ask", Map.of("address", open, "receipt", receipt,
-            "fields", Map.of("question", MARKER, "options", List.of(MARKER, 7)))));
-        answers.add(refused("dispatch_renew", Map.of("address", open, "receipt", MARKER)));
-        answers.add(refused("dispatch_annotate", Map.of("address", open,
-            "fields", Map.of("text", MARKER, "part", MARKER))));
-
-        // -- the hints of a task that carries the marker everywhere ------
-        Mcp.answer(Mcp.call("dispatch_ask", Map.of("address", open, "receipt", receipt,
-            "fields", Map.of("question", MARKER, "options", List.of(MARKER, "other")))));
-        answers.add(hints(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", open)))));
-        SurfaceFixture.asConsole(identity);
-        answers.add(hints(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", open)))));
-        answers.add(refused("dispatch_answer", Map.of("address", open,
-            "conflict_token", token(open), "fields", Map.of("option", MARKER + "x"))));
-        Mcp.answer(Mcp.call("dispatch_answer", Map.of("address", open,
-            "conflict_token", token(open), "fields", Map.of("option", MARKER))));
-        SurfaceFixture.asExecutor(identity);
-        answers.add(hints(Mcp.answer(Mcp.call("dispatch_deliver", Map.of("address", open,
-            "receipt", receipt, "fields", Map.of("text", MARKER,
-                "metadata", Map.of(MARKER, MARKER)))))));
-        answers.add(hints(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", open)))));
-        SurfaceFixture.asConsole(identity);
-        answers.add(hints(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", open)))));
-
-        // -- the verdict --------------------------------------------------
-        List<String> echoing = answers.stream()
-            .map(RefusalEchoesNoValueIT::withoutReadState)
-            .filter(answer -> answer.contains(MARKER))
-            .toList();
-        assertThat(echoing).as("answers that repeat what the caller put in").isEmpty();
-        assertThat(raised.values().stream().flatMap(List::stream).toList())
-            .as("refusals of the first test that name the scope or the bracket kind")
-            .allSatisfy(RefusalEchoesNoValueIT::namesNeitherScopeNorBracketKind);
-        assertThat(answers).as("and neither do these")
-            .allSatisfy(RefusalEchoesNoValueIT::namesNeitherScopeNorBracketKind);
+        assertThat(answers).as("the cases were made").hasSizeGreaterThan(30);
+        assertThat(answers.stream().filter(answer -> answer.contains(MARKER)).toList())
+            .as("answers that repeat what the caller put in").isEmpty();
+        assertThat(answers.stream().filter(this::namesTheScopeOrTheSelector).toList())
+            .as("answers whose message or data names the scope or the selector").isEmpty();
+        assertThat(namesTheScopeOrTheSelector("{\"reason\":\"NOT_FOUND\",\"message\":\"nothing "
+                + "under " + SurfaceFixture.SCOPE + "\"}"))
+            .as("RED STATE, observed: a message that names the scope is reported").isTrue();
     }
 
-    /** The answer of a call that is refused, as the caller receives it. */
-    private static String refused(String tool, Map<String, Object> arguments) {
-        Response answer = Mcp.call(tool, arguments);
-        assertThat(answer.jsonPath().getBoolean("result.isError"))
-            .as("%s is refused: %s", tool, answer.asString()).isTrue();
-        return answer.asString();
+    /** The marker as a name the caller made up. */
+    private List<String> names() {
+        stage.as(Caller.CONSOLE);
+        Target draft = stage.target("update", Caller.CONSOLE);
+        Call query = CatalogueWire.call(QUERY, draft);
+        return List.of(
+            refused(query.with(MARKER, "x")),
+            refused(CatalogueWire.call("update", draft).withField(MARKER, "x")),
+            InstanceWire.mcp(MARKER, Map.of()).asString(),
+            InstanceWire.mcp(CatalogueWire.PREFIX + MARKER, Map.of()).asString(),
+            InstanceWire.rpc(MARKER, Map.of()).asString(),
+            InstanceWire.rpc("tools/" + MARKER, Map.of()).asString(),
+            given().contentType(ContentType.JSON).post(collection() + ":" + MARKER).asString(),
+            given().contentType(ContentType.JSON)
+                .post(InstanceWire.path(draft.task()) + ":" + MARKER).asString(),
+            given().get("/api/" + MARKER + "/" + MARKER + ":" + MARKER).asString(),
+            given().contentType(ContentType.JSON).body(Map.of(MARKER, "x")).post(collection())
+                .asString(),
+            given().contentType(ContentType.JSON).header("Kumbuka-Surface", MARKER)
+                .post(collection()).asString());
     }
 
-    /** What an answer says of its own accord: its next steps and what it waits for. */
-    @SuppressWarnings("unchecked")
-    private static String hints(Map<String, Object> answer) {
-        return String.valueOf(answer.get("next")) + " " + answer.get("waiting_for");
+    /** The marker as a scope, a selector, an address and a parent. */
+    private List<String> addresses() {
+        Target sent = stage.target("read", Caller.CONSOLE);
+        String task = sent.task();
+        return List.of(
+            refused(new Call(QUERY, Map.of(CatalogueWire.SCOPE, MARKER,
+                CatalogueWire.SELECTOR, stage.selector()))),
+            refused(new Call(QUERY, Map.of(CatalogueWire.SCOPE, SurfaceFixture.SCOPE,
+                CatalogueWire.SELECTOR, MARKER))),
+            refused(new Call("read", Map.of(CatalogueWire.ADDRESS,
+                "dispatch://" + SurfaceFixture.SCOPE + "/" + MARKER + "/1.1"))),
+            refused(new Call("read", Map.of(CatalogueWire.ADDRESS, task + MARKER))),
+            refused(CatalogueWire.call("create", sent).with("parent", MARKER)),
+            refused(CatalogueWire.call("create", sent).with("parent",
+                "dispatch://" + SurfaceFixture.SCOPE + "/" + MARKER + "/1")));
+    }
+
+    /** The marker as the value of every closed set, and as one of several values. */
+    private List<String> closedSets() {
+        Call query = CatalogueWire.call(QUERY, stage.target(QUERY, Caller.CONSOLE));
+        List<String> answers = new ArrayList<>();
+        for (String argument : List.of("sort", "direction", "object", "page_size", "after",
+                "reference_kind", "verdict")) {
+            answers.add(refused(query.with(argument, MARKER)));
+        }
+        answers.add(refused(query.with("state", "open," + MARKER)));
+        answers.add(refused(query.with("bracket", "1," + MARKER)));
+        answers.add(refused(query.with("tag", MARKER + ",x")));
+        answers.add(refused(query.with("address", stage.instance() + ".1," + MARKER)));
+        Target sent = stage.target("read_text", Caller.CONSOLE);
+        answers.add(refused(CatalogueWire.call("read_text", sent).with("part", MARKER)));
+        answers.add(refused(CatalogueWire.call("withdraw", sent).withField("remark",
+            List.of(MARKER))));
+        Target held = stage.target("hold", Caller.EXECUTOR);
+        answers.add(refused(CatalogueWire.call("hold", held).withField("reason", MARKER)));
+        answers.add(refused(CatalogueWire.call("ask", held).withField("questions",
+            List.of(Map.of("id", MARKER, "text", MARKER, "selection", MARKER)))));
+        answers.add(refused(CatalogueWire.call("deliver", held).withField("verdict", MARKER)));
+        answers.add(freeFieldsOfADelivery(held));
+        answers.add(refused(CatalogueWire.call("claim", held).with("duration", MARKER)));
+        Target asked = stage.target("answer", Caller.CONSOLE);
+        answers.add(refused(CatalogueWire.call("answer", asked).withField("outcome", MARKER)));
+        Target running = stage.target("reference_attach", Caller.CONSOLE);
+        answers.add(refused(CatalogueWire.call("reference_attach", running)
+            .withField("kind", MARKER)));
+        return answers;
     }
 
     /**
-     * Neither the scope nor the bracket kind the caller named stands in a
-     * message, nor in any member of {@code data} but the addresses of the
-     * unfinished children.
+     * A delivery refused for its missing {@code text}, whose free fields carry
+     * the marker as a name and as a value.
      */
-    private static void namesNeitherScopeNorBracketKind(String answer) {
+    private static String freeFieldsOfADelivery(Target held) {
+        return refused(CatalogueWire.call("deliver", held).with(CatalogueWire.FIELDS,
+            Map.of("free_fields", Map.of(MARKER, MARKER))));
+    }
+
+    /** The hints of a task that carries the marker in its title, its text and its question. */
+    private List<String> hints() {
+        stage.as(Caller.CONSOLE);
+        Map<String, Object> created = InstanceWire.answer(CatalogueWire.mcp(new Call("create",
+            Map.of(CatalogueWire.SCOPE, SurfaceFixture.SCOPE, CatalogueWire.SELECTOR,
+                stage.selector(), "parent", stage.instance(), CatalogueWire.FIELDS,
+                Map.of(CatalogueWire.TITLE, MARKER, CatalogueWire.TEXT, MARKER,
+                    "apparatus", MARKER, "free_fields", Map.of(MARKER, MARKER))))));
+        String task = String.valueOf(created.get(CatalogueWire.ADDRESS));
+        List<String> answers = new ArrayList<>();
+        answers.add(hintsOf(created));
+        Map<String, Object> sent = InstanceWire.answer(CatalogueWire.mcp(new Call("send",
+            Map.of(CatalogueWire.ADDRESS, task, CatalogueWire.TOKEN,
+                created.get(CatalogueWire.TOKEN)))));
+        answers.add(hintsOf(sent));
+        stage.as(Caller.EXECUTOR);
+        Map<String, Object> claimed = InstanceWire.answer(CatalogueWire.mcp(new Call("claim",
+            Map.of(CatalogueWire.ADDRESS, task))));
+        Map<String, Object> question = new LinkedHashMap<>(CatalogueWire.question());
+        question.put(CatalogueWire.TEXT, MARKER);
+        question.put("options", List.of(Map.of("id", "a", "label", MARKER),
+            Map.of("id", "b", "label", "other")));
+        Map<String, Object> asked = InstanceWire.answer(CatalogueWire.mcp(new Call("ask",
+            Map.of(CatalogueWire.ADDRESS, task, CatalogueWire.RECEIPT,
+                claimed.get(CatalogueWire.RECEIPT), CatalogueWire.TOKEN,
+                claimed.get(CatalogueWire.TOKEN), CatalogueWire.FIELDS,
+                Map.of("questions", List.of(question), "human_required", true)))));
+        answers.add(hintsOf(asked));
+        answers.add(hintsOf(read(task)));
+        stage.as(Caller.CONSOLE);
+        answers.add(hintsOf(read(task)));
+        return answers;
+    }
+
+    // =======================================================================
+    // The checks
+    // =======================================================================
+
+    /**
+     * Whether an answer gives the marker back, outside the object a stale
+     * conflict token carries as the caller's own read would answer it
+     * (DEC-0041), which DEC-0043 R18 does not bind.
+     */
+    static boolean echoes(Answer answer) {
+        Map<String, Object> data = new LinkedHashMap<>(answer.data());
+        if ("CONFLICT_TOKEN_STALE".equals(answer.reason())) {
+            data.remove(CatalogueWire.ADDRESS);
+            data.remove(CatalogueWire.FIELDS);
+        }
+        return (answer.reason() + " " + answer.message() + " " + data).contains(MARKER);
+    }
+
+    /**
+     * Whether the message of a refused answer names the scope or the selector,
+     * or a member of its {@code data} but the addresses of {@code
+     * data.children} names the scope.
+     */
+    private boolean namesTheScopeOrTheSelector(String answer) {
         if (!answer.startsWith("{")) {
-            // The hints of an answer, as hints() renders them: no member of an envelope.
-            assertThat(answer).doesNotContain(SurfaceFixture.SCOPE);
-            return;
+            return answer.contains(SurfaceFixture.SCOPE);
         }
         io.restassured.path.json.JsonPath json = io.restassured.path.json.JsonPath.from(answer);
         Object structured = json.get("result.structuredContent");
         Map<String, Object> envelope = json.getMap(structured instanceof Map<?, ?>
             ? "result.structuredContent" : "$");
+        if (envelope == null || !envelope.containsKey("message")) {
+            return false;
+        }
         String message = String.valueOf(envelope.get("message"));
-        assertThat(message).as(answer)
-            .doesNotContain(SurfaceFixture.SCOPE)
-            .doesNotContain("/" + SurfaceFixture.SELECTOR)
-            .doesNotContainIgnoringCase(" " + SurfaceFixture.SELECTOR + " ");
-        Object data = envelope.get("data");
-        if (data instanceof Map<?, ?> members) {
-            Map<Object, Object> rest = new LinkedHashMap<>(members);
-            rest.remove("children");
-            // The task as the caller's own read would answer it, which a stale
-            // conflict token carries under DEC-0041: not bound by R18.
-            rest.remove("address");
-            rest.remove("fields");
-            assertThat(String.valueOf(rest)).as(answer).doesNotContain(SurfaceFixture.SCOPE);
-        }
+        Map<Object, Object> data = envelope.get("data") instanceof Map<?, ?> members
+            ? new LinkedHashMap<>(members) : new LinkedHashMap<>();
+        data.remove(CHILDREN);
+        return message.contains(SurfaceFixture.SCOPE) || message.contains(stage.selector())
+            || String.valueOf(data).contains(SurfaceFixture.SCOPE);
     }
 
-    /**
-     * The answer without the task as the caller's own read would answer it:
-     * the address and fields a stale conflict token carries (DEC-0041), which
-     * DEC-0043 R18 does not bind because they are not a repetition of the call.
-     */
-    @SuppressWarnings("unchecked")
-    private static String withoutReadState(String answer) {
-        if (!answer.startsWith("{") || !answer.contains("CONFLICT_TOKEN_STALE")) {
-            return answer;
-        }
-        Map<String, Object> json = io.restassured.path.json.JsonPath.from(answer).getMap("$");
-        Map<String, Object> result = (Map<String, Object>) json.get("result");
-        Map<String, Object> envelope = result == null ? json
-            : (Map<String, Object>) result.get("structuredContent");
-        Map<String, Object> data = (Map<String, Object>) envelope.get("data");
-        Map<String, Object> rest = new LinkedHashMap<>(data);
-        rest.remove("address");
-        rest.remove("fields");
-        return envelope.get("reason") + " " + envelope.get("message") + " " + rest;
+    /** Holds that a code was raised with the marker in its call, and records it. */
+    private static void recordRaised(RefusalCode code, Map<String, List<Raised>> marked,
+                                     Set<RefusalCode> recorded) {
+        assertThat(marked.get(code.name()))
+            .as("%s is raised with the marker in the call it refuses", code).isNotEmpty();
+        recorded.add(code);
     }
 
-    // -----------------------------------------------------------------------
-
-    private void mcp(RefusalCode expected, String tool, Map<String, Object> arguments) {
-        Response answer = Mcp.call(tool, arguments);
-        recordRaised(expected, Mcp.reason(answer), answer.asString());
-        refusedCalls.add(new String[] {tool, expected.name()});
+    /** The answer of a call that is refused, as the caller receives it, over MCP. */
+    private static String refused(Call call) {
+        Answer answer = CatalogueWire.made(call, false);
+        assertThat(answer.admitted()).as("%s is refused: %s", call, answer.body())
+            .isFalse();
+        return answer.body();
     }
 
-    private void recordRaised(RefusalCode expected, String reason, String answer) {
-        assertThat(reason).as("the case for %s raises it: %s", expected, answer)
-            .isEqualTo(expected.name());
-        raised.computeIfAbsent(expected, c -> new ArrayList<>()).add(answer);
+    /** What an answer says of its own accord: its next steps and what it waits for. */
+    private static String hintsOf(Map<String, Object> answer) {
+        return answer.get("next") + " " + answer.get("waiting_for");
     }
 
-    private static Map<String, Object> with(Map<String, Object> arguments, String name,
-                                            Object value) {
-        Map<String, Object> more = new LinkedHashMap<>(arguments);
-        more.put(name, value);
-        return more;
+    private static Map<String, Object> read(String address) {
+        return InstanceWire.answer(CatalogueWire.mcp(new Call("read",
+            Map.of(CatalogueWire.ADDRESS, address))));
     }
 
-    /** A bracket root that is closed, made through the calls. */
-    private static String closedRoot() {
-        String root = SurfaceFixture.address(SurfaceFixture.open("a closed root", "code"));
-        Mcp.answer(Mcp.call("dispatch_withdraw", Map.of("address", root,
-            "conflict_token", token(root))));
-        return root;
-    }
-
-    /** A child under a root, written as the administrator: the bracket no call makes any more. */
-    private static void plantChild(String root) {
-        String identity = Mcp.field(Mcp.answer(Mcp.call("dispatch_read",
-            Map.of("address", root))), "identity").substring("dispatch://".length());
-        PlatformFixture.run("INSERT INTO dispatch.task (tenant_id, scope_id, selector_id, number, "
-            + "sub, title, apparatus, updated_at) SELECT tenant_id, scope_id, selector_id, number, "
-            + "1, 'a planted child', 'code', now() FROM dispatch.task WHERE uuid = '" + identity
-            + "'");
-    }
-
-    /** Ends the lease of a task as the clock would. */
-    private static void lapse(String address) {
-        String identity = Mcp.field(Mcp.answer(Mcp.call("dispatch_read",
-            Map.of("address", address))), "identity").substring("dispatch://".length());
-        ai.kumbuka.dispatch.platform.PlatformFixture.run("UPDATE dispatch.task SET "
-            + "lease_expires_at = now() - interval '1 minute' WHERE uuid = '" + identity + "'");
-    }
-
-    private static String token(String address) {
-        return String.valueOf(Mcp.answer(Mcp.call("dispatch_read",
-            Map.of("address", address))).get("conflict_token"));
+    private String collection() {
+        return "/api/" + SurfaceFixture.SCOPE + "/" + stage.selector();
     }
 }

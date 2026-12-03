@@ -17,6 +17,11 @@ who answered, and what was accepted.
 It is a **prospective** record — a commission and its answer — and not an
 account of what a system did. That distinction is its whole boundary.
 
+An agent that takes up, performs and answers tasks, or commissions them, speaks
+the protocol in [docs/communication-protocol.md](docs/communication-protocol.md):
+the life of a task, the acts of its holder, the bundle of questions and the
+delivery against its result contract.
+
 ## What is here
 
 The service is being rebuilt on its store line: the migrations

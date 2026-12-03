@@ -26,6 +26,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.InstanceOfAssertFactories.LIST;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -285,6 +286,25 @@ class InstanceServiceModuleTest {
     }
 
     // -----------------------------------------------------------------------
+
+    @Test
+    void standing_reads_the_instance_without_a_lock_and_names_the_calls_open_to_the_caller() {
+        when(instances.findInstance(SCOPE, SELECTOR, 4)).thenReturn(Optional.of(planted()));
+        Actor reader = new Actor("bea", DispatchPermission.INSTANCE_READ);
+
+        assertThat(service.standingOf(CONSOLE, ADDRESS, SCOPE)).get()
+            .extracting(InstanceView::open).asInstanceOf(LIST)
+            .as("the console is offered the acts its permissions admit")
+            .isNotEmpty();
+        assertThat(service.standingOf(reader, ADDRESS, SCOPE)).get()
+            .extracting(InstanceView::open).asInstanceOf(LIST)
+            .as("a reader is offered none")
+            .isEmpty();
+        assertThat(service.standingOf(CONSOLE, new InstanceAddress(SLUG, SELECTOR, 5), SCOPE))
+            .as("an instance the scope does not hold is none")
+            .isEmpty();
+        verify(instances, never()).lockInstance(any(), any(), anyLong());
+    }
 
     private static Instance planted() {
         Instance instance = Instance.started(SCOPE, 3L, 4L, VERSION, "a title");

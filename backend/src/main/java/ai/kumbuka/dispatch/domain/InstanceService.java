@@ -356,6 +356,18 @@ public class InstanceService {
     }
 
     /**
+     * An instance as an act on it answers it to the caller, read without a
+     * lock: for the calls open to the caller on it. Empty where the scope
+     * holds no such instance.
+     */
+    @Transactional
+    public Optional<InstanceView> standingOf(Actor actor, InstanceAddress address,
+                                             UUID scopeId) {
+        return instances.findInstance(scopeId, address.selector(), address.number())
+            .map(instance -> standing(actor, address, instance));
+    }
+
+    /**
      * The instance as it stands now, for a refusal of a call on a task of it
      * that names the instance: a task created under a closed instance.
      */
