@@ -54,9 +54,9 @@ public final class ReadWire {
      * holder from another executor, so they need more than the one probing
      * member of the substrate.
      *
-     * <p>Not {@link SurfaceFixture#stage}: that also plants a withdrawn
-     * selector in a column the store of V1 to V6 does not have, and the reads
-     * plant their own selectors.
+     * <p>Not {@link SurfaceFixture#stage}: that also declares a selector in
+     * the scopes beside the probing one, and the reads plant their own
+     * selectors.
      */
     public static void stage() {
         PlatformFixture.grantDirectoryAccess();
