@@ -9,11 +9,11 @@ repository root for the full licence text.
 # Shared refusal codes
 
 A copy of rule C8.7 of the platform service contract
-(`code-conventions/service-contract.md`, platform-specs commit `37f4d6e`, contract round 3),
-taken verbatim: the rule on `attempted`, the codes, and the members of `data`.
-`SharedCodeTableTest` reads all three; the copy is held here so that the expectation does not
-come from the service it checks. When the contract changes them, this copy is replaced by the new
-one.
+(`code-conventions/service-contract.md`, platform-specs commit `8d3f0928`, the table in force as
+REA-0010 D45 cites it), taken verbatim: the rule on `attempted`, the codes, the two rules below
+the table, and the members of `data`. `SharedCodeTableTest` and `CodeTableIT` read them; the copy
+is held here so that the expectation does not come from the service it checks. When the contract
+changes them, this copy is replaced by the new one.
 
 ## Codes
 
@@ -22,6 +22,7 @@ one.
 the route and carries none. `ADDRESS_MALFORMED` carries `attempted` where the route stands (an
 address argument on MCP, a malformed part under a known route on REST) and none where it is
 decided before routing (a path below a reserved name, C3.2). `NOT_FOUND` carries nothing (C8.4).
+The column `data` names every member a refusal carries beyond `attempted`; a refusal carries no other.
 
 | Condition | Code | Status | `data` beyond `attempted` |
 |---|---|---|---|
@@ -38,21 +39,32 @@ decided before routing (a path below a reserved name, C3.2). `NOT_FOUND` carries
 | selector withdrawn | `SELECTOR_WITHDRAWN` | 422 | — |
 | verb unknown or not carried at this address | `VERB_NOT_CARRIED` | 405 | `accepts` |
 | conflict token missing | `CONFLICT_TOKEN_MISSING` | 428 | — |
-| conflict token stale | `CONFLICT_TOKEN_STALE` | 412 | `address`, `conflict_token`, `fields`, `service` (DEC-0041) |
-| address occupied on create | `ALREADY_EXISTS` | 409 | `address` |
+| conflict token stale | `CONFLICT_TOKEN_STALE` | 412 | `address`, `conflict_token`, `fields`, `service` (DEC-0041), and `state`, `next`, `waiting_for` as the caller's own `read` would answer them |
+| address occupied on create | `ADDRESS_OCCUPIED` | 409 | `next` with the read call on the object that occupies the address (DEC-0043 R18) |
+| idempotency key spent within 24 hours, and its first result cannot be answered again: another call, other arguments, or the object it produced no longer exists (C10.4) | `IDEMPOTENCY_KEY_REUSED` | 409 | — |
 | object held by someone else | `CLAIM_HELD` | 409 | `state`, `next` |
 | call needs a hold and none stands for the caller: nobody holds the object, or the caller's lease has ended, whatever receipt it presents | `CLAIM_ABSENT` | 409 | `state`, `next` |
 | a hold stands and the receipt presented is not the holder's | `RECEIPT_WRONG` | 409 | `state`, `next` |
 | nothing to draw | `DRAW_EMPTY` | 409 | `next` |
 | transition refused by state | `TRANSITION_REFUSED` | 409 | `state`, `next`, `waiting_for` |
-| role of the caller does not permit the call | `ROLE_INSUFFICIENT` | 403 | `next` where the call names an object; nothing beyond `attempted` where the caller holds no capacity of the service |
-| scope readable, not writable for the caller | `SCOPE_READ_ONLY` | 403 | — |
+| the caller holds a permission of the service, not the one the call declares, and its permissions of the service are not read permissions only | `ROLE_INSUFFICIENT` | 403 | `next` where the call names an object |
+| the caller's permissions of the service are read permissions only (`<service>.<object>.read`), and the call declares another | `SCOPE_READ_ONLY` | 403 | — |
+| a process rule of the instance refuses the caller at this step, the permission being held (DEC-0054) | `PROCESS_RULE_VIOLATED` | 403 | `next` |
+| the call is reserved for a person acting directly and comes from a delegated identity (DEC-0053, C15.6) | `ACTOR_DELEGATED` | 403 | — |
+| scope locked: it refuses every write the caller's permissions admit, decided after the permission | `SCOPE_LOCKED` | 409 | — |
 | page size outside 1 to 200 | `PAGE_SIZE_REJECTED` | 400 | `offenders` |
 | cursor of another query | `CURSOR_FOREIGN` | 400 | `offenders` |
 | cursor not readable | `CURSOR_MALFORMED` | 400 | `offenders` (`after`), never the cursor |
 | sort field not declared | `SORT_UNDECLARED` | 400 | `offenders` |
 | absent, invisible or unroutable | `NOT_FOUND` | 404 | none |
 | unanticipated failure | `UNEXPECTED_FAILURE` | 500 | `reference` |
+
+A service may declare a code of its own for a condition the caller acts on differently from the
+rows above (C8.7, DEC-0042); it does not declare a second code for a condition a row already
+names. A refusal by state whose remedy is the transition list itself is `TRANSITION_REFUSED`;
+this settles for every service what DEC-0042 leaves open for the codes of a lifecycle.
+
+**`fields` on a stale token is a read, not a statement.** The projection a `CONFLICT_TOKEN_STALE` refusal carries (DEC-0041) is what the caller's own `read` would answer, and nothing it could not read. DEC-0043 R18 binds what the platform says about a call -- messages, hints, descriptions -- and does not bind a read result; the projection is one. Its message stays within R18.
 
 ## Members of `data`
 
@@ -67,7 +79,7 @@ refusal carries no member outside this list; the list grows only through this ru
 | `state` | the object's state as the caller's own `read` would answer it (DEC-0043 R10) |
 | `next` | the calls open to the caller, as in an answer (C6.1) |
 | `waiting_for` | who or what the object waits for, as in an answer (C6.1) |
-| `address` | the complete address of the object the refusal concerns, as the service spells it (DEC-0041); see Open point 6 |
+| `address` | the complete address of the object a stale-token refusal concerns, as the service spells it (DEC-0041) |
 | `conflict_token`, `fields`, `service` | the current state of the object for a stale token (DEC-0041) |
 | `children` | complete addresses of the objects under the addressed one that the refusal concerns (a service's own codes on brackets, TAR-0004 section 3) |
 | `confirmation` | a confirmation the service issues now, to be passed with the repeated call; never one the caller sent |

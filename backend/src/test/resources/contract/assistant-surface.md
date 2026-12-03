@@ -410,9 +410,12 @@ and a selector a scope does not hold is `NOT_FOUND`; each keeps its remedy and i
 since a code stays declared until the contract changes its set. An addendum is added to a task whose work runs, `active` or `on_hold`:
 on any other task it is `TRANSITION_REFUSED`; on a delivered one the message names the rework that
 sends the answer back. `OPTION_UNOFFERED` names the field of the answer under `data.offenders` and points at the
-read for the options. `CONFLICT_TOKEN_STALE` carries the task as it stands -- `data.address`,
-`data.fields`, `data.conflict_token` and `data.service` (DEC-0041) -- and `UNEXPECTED_FAILURE` its
-reference in `data.reference`. `VERB_NOT_CARRIED` lists the calls the address carries under
+read for the options. `CONFLICT_TOKEN_STALE` carries the object as it stands -- `data.address`,
+`data.fields`, `data.conflict_token` and `data.service` (DEC-0041), and `data.state`, `data.next`
+and `data.waiting_for` as the caller's own read answers them -- and `UNEXPECTED_FAILURE` its
+reference in `data.reference`. `ROLE_INSUFFICIENT` on a call that names an object carries the calls
+open to the caller on it in `data.next`, as its read names them; on a call that names none,
+`attempted` alone. `VERB_NOT_CARRIED` lists the calls the address carries under
 `data.accepts`; a method a route does not take is answered the same way, with the route's methods
 in `Allow` and no `attempted`, and a route the service does not have is `NOT_FOUND`. A body that
 does not parse is `PAYLOAD_MALFORMED` with `attempted` alone: it has one possible offender and

@@ -510,3 +510,16 @@ each argument, and names in a written list, with its reason, each code no call r
 `contract/TargetSurface.java` names per call the arguments of the catalogue and its decisions,
 `free_fields` (D15) and no `metadata` on `create`, `update` and `deliver`. Neither reads the
 service.
+
+## The amendment of 2026-12-03, third: the code table in force (REA-0010 D45)
+
+From REA-0010 D45 (platform-specs `8d3f0928`). `shared-code-table.md` is replaced by the table of
+C8.7 as `code-conventions/service-contract.md` holds it at that commit, word for word: the rule on
+`attempted` with its closing sentence, the codes, the two rules below the table, and the members of
+`data`. The rows `CONFLICT_TOKEN_STALE` (with `state`, `next` and `waiting_for` as the caller's own
+`read` answers them), `ROLE_INSUFFICIENT`, `SCOPE_READ_ONLY`, `IDEMPOTENCY_KEY_REUSED`,
+`SCOPE_LOCKED`, `ADDRESS_OCCUPIED` (in place of `ALREADY_EXISTS`), `PROCESS_RULE_VIOLATED` and
+`ACTOR_DELEGATED` are the contract's as of that commit. Section 5 of this copy states the two
+refusals as the service now answers them: a stale token with the object as the caller's read
+answers it, and a call whose permission the caller lacks with the calls open to the caller on the
+object it names.

@@ -347,8 +347,12 @@ public final class CatalogueRefusals {
         unraised.put("PREDICATE_UNKNOWN", "not a code of this service: a filter of query on a "
             + "field no version declares is ARGUMENT_UNKNOWN with the declared fields in "
             + "data.accepts");
-        unraised.put("ALREADY_EXISTS", "not a code of this service: no call names the address "
-            + "of what it creates; the service allocates every number");
+        unraised.put("ADDRESS_OCCUPIED", "not a code of this service: no call names the "
+            + "address of what it creates; the service allocates every number");
+        unraised.put("PROCESS_RULE_VIOLATED", "not a code of this service: it carries no "
+            + "process rule of an instance beside the permission of a call");
+        unraised.put("ACTOR_DELEGATED", "not a code of this service: no call is reserved for a "
+            + "person acting directly");
         unraised.put("DRAW_EMPTY", "not a code of this service: the draw left the surface with "
             + "claim_next, and claim takes the task its address names");
         unraised.put("SELECTOR_UNDECLARED", "no call raises it: a selector the scope does not "

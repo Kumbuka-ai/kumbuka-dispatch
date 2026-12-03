@@ -109,6 +109,7 @@ public class McpAdapter {
     private static final String KEY_PARAMS = "params";
     private static final String KEY_NAME = "name";
     private static final String KEY_ARGUMENTS = "arguments";
+    private static final String ADDRESS = "address";
 
     /** JSON-RPC's own codes. Protocol faults only — a refused call is not one. */
     private static final int METHOD_NOT_FOUND = -32601;
@@ -166,13 +167,16 @@ public class McpAdapter {
         }
         ProcessVerb verb = named.get();
         VerbName call = VerbName.of(verb, Surface.MCP);
+        Map<String, Object> arguments = arguments(params.get(KEY_ARGUMENTS));
         try {
-            return result(id, content(make(verb, arguments(params.get(KEY_ARGUMENTS))), false));
+            return result(id, content(make(verb, arguments), false));
         } catch (ForbiddenException notPermitted) {
             // The scope was resolved before the call was made under its
-            // permission, so the caller sees it (C1.3).
+            // permission, so the caller sees it (C1.3); the form was checked,
+            // so an address the call names is in the grammar.
             PlatformLog.refused(PlatformLog.Reason.of(RefusalCode.ROLE_INSUFFICIENT));
-            return refusal(id, Refusal.ofPermission(call));
+            return refusal(id, CallRefusals.ofPermission(verbs, caller.current(), verb,
+                Surface.MCP, arguments.get(ADDRESS)));
         } catch (SurfaceException refused) {
             PlatformLog.refused(PlatformLog.Reason.of(refused.refusal().code()));
             return refusal(id, refused.refusal());
