@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.adapter.mcp;
 
+import ai.kumbuka.dispatch.adapter.payload.AppendixCallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallRefusals;
 import ai.kumbuka.dispatch.adapter.payload.CapabilitiesPayload;
@@ -286,7 +287,8 @@ public class McpAdapter {
                     : calls.tagDetach(actor, tag, Surface.MCP);
             }
             case APPENDIX_ATTACH -> {
-                CallForm.AppendixAttach attach = CallForm.appendixAttach(Surface.MCP, arguments);
+                AppendixCallForm.AppendixAttach attach =
+                    AppendixCallForm.appendixAttach(Surface.MCP, arguments);
                 yield calls.appendixAttach(writer(attach.address().instance().scope()), attach,
                     Surface.MCP);
             }

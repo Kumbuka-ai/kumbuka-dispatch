@@ -396,9 +396,9 @@ class AppendixServiceModuleTest {
 
     /** A key ada spent on the digest given, on an act of the task given. */
     private void spent(String key, String digest, long onTask) {
-        IdempotencyRecord record = IdempotencyRecord.ofAppendix(SCOPE, "ada", key, 811L, digest,
+        IdempotencyRecord held = IdempotencyRecord.ofAppendix(SCOPE, "ada", key, 811L, digest,
             NOW.minusSeconds(5));
-        when(tasks.spentKey(eq(SCOPE), eq("ada"), eq(key), any())).thenReturn(Optional.of(record));
+        when(tasks.spentKey(eq(SCOPE), eq("ada"), eq(key), any())).thenReturn(Optional.of(held));
         Act act = Mockito.mock(Act.class);
         when(act.id()).thenReturn(811L);
         when(act.taskId()).thenReturn(Optional.of(onTask));

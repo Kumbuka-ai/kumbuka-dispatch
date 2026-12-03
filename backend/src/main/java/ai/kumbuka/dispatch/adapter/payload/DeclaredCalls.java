@@ -265,7 +265,7 @@ public class DeclaredCalls {
 
     /** {@code appendix_attach}, under {@code dispatch.task.appendix-attach}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_APPENDIX_ATTACH)
-    public TaskPayload appendixAttach(Actor actor, CallForm.AppendixAttach call,
+    public TaskPayload appendixAttach(Actor actor, AppendixCallForm.AppendixAttach call,
                                       Surface surface) {
         return Payloads.appended(verbs.appendixAttach(actor, call.address(), call.attach()),
             surface);

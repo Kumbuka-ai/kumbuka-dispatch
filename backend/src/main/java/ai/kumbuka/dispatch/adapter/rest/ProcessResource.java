@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.adapter.rest;
 
 import ai.kumbuka.dispatch.adapter.payload.AddressPayload;
+import ai.kumbuka.dispatch.adapter.payload.AppendixCallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
 import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
@@ -572,7 +573,8 @@ public class ProcessResource {
                     : calls.tagDetach(actor, tag, surface);
             }
             case APPENDIX_ATTACH -> {
-                CallForm.AppendixAttach attach = CallForm.appendixAttach(surface, arguments);
+                AppendixCallForm.AppendixAttach attach = AppendixCallForm.appendixAttach(surface,
+                    arguments);
                 yield calls.appendixAttach(writer(attach.address()), attach, surface);
             }
             default -> throw notHere(surface, CustomMethod.Depth.ITEM);

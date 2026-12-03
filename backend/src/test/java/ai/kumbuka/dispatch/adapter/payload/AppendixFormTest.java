@@ -60,11 +60,11 @@ class AppendixFormTest {
 
     @Test
     void appendix_attach_reads_the_task_the_title_the_body_and_the_key() {
-        CallForm.AppendixAttach read = CallForm.appendixAttach(Surface.MCP, Map.of(
+        AppendixCallForm.AppendixAttach read = AppendixCallForm.appendixAttach(Surface.MCP, Map.of(
             ADDRESS_ARGUMENT, TASK, "idempotency_key", "key-1",
             "fields", Map.of(TITLE, "A measurement", "body", "# Result\n\n42 ms")));
 
-        assertThat(read).isEqualTo(new CallForm.AppendixAttach(ADDRESS,
+        assertThat(read).isEqualTo(new AppendixCallForm.AppendixAttach(ADDRESS,
             new AppendixService.Attach(new IdempotencyKey.Given("key-1"), "A measurement",
                 "# Result\n\n42 ms")));
     }
@@ -78,7 +78,8 @@ class AppendixFormTest {
         given.put("idempotency_key", null);
         for (String title : List.of(plain, astral)) {
             given.put("fields", Map.of(TITLE, title, "body", "b"));
-            CallForm.AppendixAttach read = CallForm.appendixAttach(Surface.REST, given);
+            AppendixCallForm.AppendixAttach read = AppendixCallForm.appendixAttach(Surface.REST,
+                given);
             assertThat(read.attach().title()).isEqualTo(title);
             assertThat(read.attach().key()).as("null is a key not sent")
                 .isEqualTo(IdempotencyKey.NONE);
