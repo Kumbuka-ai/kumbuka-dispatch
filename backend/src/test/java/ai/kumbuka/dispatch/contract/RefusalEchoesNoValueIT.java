@@ -329,8 +329,8 @@ class RefusalEchoesNoValueIT {
         }
         io.restassured.path.json.JsonPath json = io.restassured.path.json.JsonPath.from(answer);
         Object structured = json.get("result.structuredContent");
-        Map<String, Object> envelope = structured instanceof Map<?, ?>
-            ? json.getMap("result.structuredContent") : json.getMap("$");
+        Map<String, Object> envelope = json.getMap(structured instanceof Map<?, ?>
+            ? "result.structuredContent" : "$");
         if (envelope == null || !envelope.containsKey("message")) {
             return false;
         }

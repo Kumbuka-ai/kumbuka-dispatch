@@ -408,18 +408,6 @@ public class ReadService {
     }
 
     /** The instance of an address, unlocked; refused where the scope holds none. */
-    /**
-     * An instance as an act on it answers it to the caller, without its
-     * control: for the calls open to the caller on it. Empty where the scope
-     * holds no such instance.
-     */
-    @Transactional
-    public Optional<InstanceView> instanceStanding(Actor actor, InstanceAddress address,
-                                                   UUID scopeId) {
-        return tasks.instance(scopeId, address.selector(), address.number())
-            .map(instance -> instanceService.standing(actor, address, instance));
-    }
-
     private Instance located(UUID scopeId, InstanceAddress address) {
         return tasks.instance(scopeId, address.selector(), address.number())
             .orElseThrow(ReadService::absent);

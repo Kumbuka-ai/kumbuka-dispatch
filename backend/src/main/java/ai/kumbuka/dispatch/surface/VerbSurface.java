@@ -443,7 +443,7 @@ public class VerbSurface {
                 .orElse(List.of());
         }
         return AddressParser.instanceOf(address)
-            .flatMap(instance -> reads.instanceStanding(actor, instance,
+            .flatMap(instance -> instances.standingOf(actor, instance,
                 readable(actor, instance.scope())))
             .map(view -> NextList.of(view.open(), surface))
             .orElse(List.of());
