@@ -202,7 +202,7 @@ class ReadTenancyIT {
     }
 
     @Test
-    void an_address_only_another_tenant_holds_is_not_found_by_any_read() throws Exception {
+    void an_address_only_another_tenant_holds_is_not_found_by_any_read() {
         notFoundForA();
     }
 

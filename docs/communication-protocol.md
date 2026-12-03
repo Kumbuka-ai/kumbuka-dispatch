@@ -94,7 +94,10 @@ the two reads named above, and are taken outside it: `dispatch_read_text` from a
 `instance.read-text`, `dispatch_read_own_text` from a caller holding `instance.read-text-own` who
 holds the task or sent the commission in force.
 `dispatch_create`, `dispatch_read_definition` and the calls on the instance concern no single task
-and stand in no `next`.
+and stand in the `next` of no task. The answer about an instance carries a `next` of its own: the
+calls on the instance its caller holds the permission for, `dispatch_conclude`,
+`dispatch_instance_withdraw`, `dispatch_reference_attach` and `dispatch_reference_detach`, and none
+once the instance is closed.
 
 **The conflict token.** Every answer about a task carries `conflict_token`, the time of the task's
 last act (on REST also as `ETag`). The calls marked so in section 3 are fenced by it: without it a

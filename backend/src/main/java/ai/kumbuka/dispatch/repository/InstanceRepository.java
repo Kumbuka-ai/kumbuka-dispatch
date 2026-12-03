@@ -303,7 +303,7 @@ public class InstanceRepository {
                 """, InstanceFieldValue.class)
             .setParameter(P_SCOPE, scopeId)
             .setParameter(P_INSTANCE, instanceId)
-            .setParameter("field", controlFieldId)
+            .setParameter(P_FIELD, controlFieldId)
             .getResultList()
             .stream()
             .findFirst();

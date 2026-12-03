@@ -55,10 +55,10 @@ class ReplyTest {
             Provenance.Path.INTERFACE, null);
         Instant at = Instant.parse("2026-12-01T10:00:00Z");
 
-        Act answer = Act.of(instance, 3, Act.Kind.ANSWER, Act.State.ACTIVE, 300L, provenance, at,
-            null).answering(Reply.Outcome.DECLINED);
-        Act ask = Act.of(instance, 2, Act.Kind.ASK, Act.State.ON_HOLD, 300L, provenance, at, null)
-            .asking(true);
+        Act answer = Act.of(new Act.Place(instance, 3, at), Act.Kind.ANSWER, Act.State.ACTIVE,
+            300L, provenance, null).answering(Reply.Outcome.DECLINED);
+        Act ask = Act.of(new Act.Place(instance, 2, at), Act.Kind.ASK, Act.State.ON_HOLD, 300L,
+            provenance, null).asking(true);
 
         assertThat(answer.answerOutcome()).contains("declined");
         assertThat(answer.refersToActId()).as("an answer refers to no act (M8)").isEmpty();

@@ -146,12 +146,11 @@ public class Act {
         // The provider fills every column from the row it reads.
     }
 
-    private Act(Instance instance, int sequence, Kind kind, State toState,
-                @Nullable Long taskId, Provenance provenance, Instant at,
-                @Nullable Long refersToActId) {
-        this.scopeId = instance.scopeId;
-        this.instanceId = instance.id;
-        this.sequence = sequence;
+    private Act(Place place, Kind kind, State toState, @Nullable Long taskId,
+                Provenance provenance, @Nullable Long refersToActId) {
+        this.scopeId = place.instance().scopeId;
+        this.instanceId = place.instance().id;
+        this.sequence = place.sequence();
         this.kind = kind.wireName();
         this.toState = toState.wireName();
         this.taskId = taskId;
@@ -160,7 +159,7 @@ public class Act {
         this.permission = provenance.permission().wireName();
         this.path = provenance.path().wireName();
         this.authenticationLevel = provenance.authenticationLevel();
-        this.at = at;
+        this.at = place.at();
         this.refersToActId = refersToActId;
     }
 
@@ -169,15 +168,24 @@ public class Act {
      * out under the instance's lock. The tenant is the bound one, set by the
      * persistence provider from the tenant context.
      *
+     * @param place         the instance, the act's number in its sequence and
+     *                      its instant
      * @param taskId        the task the act is about; absent on an act about the
      *                      instance alone
      * @param refersToActId the act that caused this one; absent on an act a
      *                      call wrote on its own account
      */
-    static Act of(Instance instance, int sequence, Kind kind, State toState,
-                  @Nullable Long taskId, Provenance provenance, Instant at,
-                  @Nullable Long refersToActId) {
-        return new Act(instance, sequence, kind, toState, taskId, provenance, at, refersToActId);
+    static Act of(Place place, Kind kind, State toState, @Nullable Long taskId,
+                  Provenance provenance, @Nullable Long refersToActId) {
+        return new Act(place, kind, toState, taskId, provenance, refersToActId);
+    }
+
+    /**
+     * Where an act stands: the instance it is written to, its number in the
+     * instance's sequence and its instant, as the writer hands them out under
+     * the instance's lock.
+     */
+    record Place(Instance instance, int sequence, Instant at) {
     }
 
     /**
