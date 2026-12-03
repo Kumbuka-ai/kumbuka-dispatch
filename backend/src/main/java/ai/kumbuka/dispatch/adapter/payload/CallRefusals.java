@@ -87,8 +87,7 @@ public final class CallRefusals {
                 .map(task -> ofState(call, task, surface))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case RATIFICATION_NOT_PERMITTED -> refused.task()
-                .map(task -> Refusal.ofRole(call, NextList.situation(task, surface),
-                    Refusal.Part.AUTHOR))
+                .map(task -> Refusal.notTheAuthor(call, NextList.situation(task, surface)))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case TAG_UNKNOWN -> field(refused, call, surface, "tag", Form.TAG_UNKNOWN);
             case TAG_WITHDRAWN -> field(refused, call, surface, "tag", Form.TAG_WITHDRAWN);
@@ -171,9 +170,8 @@ public final class CallRefusals {
     private static Refusal ofState(VerbName call, TaskView task, Surface surface) {
         Refusal.Situation at = NextList.situation(task, surface);
         if (is(call, surface, ProcessVerb.ANNOTATE) && "delivered".equals(task.state())) {
-            return Refusal.addendumOutsideTheWork(call, at, false,
-                VerbName.of(ProcessVerb.REWORK, surface), VerbName.of(ProcessVerb.WITHDRAW,
-                    surface));
+            return Refusal.addendumAfterDelivery(call, at,
+                VerbName.of(ProcessVerb.REWORK, surface));
         }
         return Refusal.ofState(call, at, task.closed());
     }

@@ -200,10 +200,6 @@ public final class AddressParser {
         return address.number() + "." + address.sub();
     }
 
-    public static String completeCollection(String scopeSlug, String selector) {
-        return SCHEME + "://" + scopeSlug + "/" + selector;
-    }
-
     private static boolean present(String raw) {
         return raw != null && !raw.isBlank();
     }

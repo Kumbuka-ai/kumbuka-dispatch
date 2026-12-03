@@ -105,10 +105,15 @@ public enum RefusalCode {
     /** A receipt arrived, the caller's hold stands, and it is not that hold's receipt. */
     RECEIPT_WRONG(409),
 
-    /** The call would close a bracket root with unfinished children. */
+    /** The call would close an instance with unfinished tasks. */
     CHILDREN_UNFINISHED(409),
 
-    /** A child is created only under a root that was sent; this one is a draft. */
+    /**
+     * A child is created only under a root that was sent; this one is a draft.
+     * Raised by no call of the catalogue (REA-0010), like the two codes after
+     * it: the bracket rule they state left with the old kernel, and a code
+     * stays declared until the contract changes its set.
+     */
     ROOT_UNSENT(409),
 
     /** A child is created only under a root that is not closed; this one is. */
@@ -139,7 +144,11 @@ public enum RefusalCode {
     /** The bracket kind is not declared in this scope. */
     SELECTOR_UNDECLARED(422),
 
-    /** The bracket kind was declared in this scope and is withdrawn. */
+    /**
+     * The bracket kind was declared in this scope and is withdrawn. Raised by
+     * no call of the catalogue (REA-0010); declared until the contract changes
+     * the set of codes.
+     */
     SELECTOR_WITHDRAWN(422),
 
     /** The scope is of a kind this service does not carry tasks in. */
@@ -174,33 +183,25 @@ public enum RefusalCode {
     public static RefusalCode of(DispatchException.Reason reason) {
         return switch (reason) {
             case NOT_FOUND, SCOPE_UNRESOLVED -> NOT_FOUND;
-            case TRANSITION_NOT_PERMITTED, CONTENT_FROZEN, BRACKET_OCCUPIED -> TRANSITION_REFUSED;
+            case TRANSITION_NOT_PERMITTED -> TRANSITION_REFUSED;
             case RATIFICATION_NOT_PERMITTED, ACTOR_UNKNOWN -> ROLE_INSUFFICIENT;
             case CLAIM_HELD -> CLAIM_HELD;
             case CLAIM_REQUIRED, LEASE_LAPSED -> CLAIM_ABSENT;
             case RECEIPT_MISMATCH -> RECEIPT_WRONG;
             case CONFIRMATION_REQUIRED, CONFIRMATION_STALE -> CHILDREN_UNFINISHED;
-            case ROOT_UNSENT -> ROOT_UNSENT;
-            case ROOT_CLOSED -> ROOT_CLOSED;
-            case CHILDREN_PRESENT -> CHILDREN_PRESENT;
-            case ANSWER_NOT_AN_OPTION -> OPTION_UNOFFERED;
             case DEFERRAL_PENDING -> DEFERRAL_PENDING;
             case PAGE_SIZE_REJECTED -> PAGE_SIZE_REJECTED;
             case CURSOR_MALFORMED -> CURSOR_MALFORMED;
             case CURSOR_FOREIGN -> CURSOR_FOREIGN;
             case SORT_UNDECLARED -> SORT_UNDECLARED;
-            case SELECTOR_NOT_DECLARED, SELECTOR_IN_USE -> SELECTOR_UNDECLARED;
-            case SELECTOR_WITHDRAWN -> SELECTOR_WITHDRAWN;
+            case SELECTOR_NOT_DECLARED -> SELECTOR_UNDECLARED;
             case SCOPE_KIND_UNSUPPORTED -> SCOPE_KIND_UNSUPPORTED;
             case SCOPE_READ_ONLY -> SCOPE_READ_ONLY;
             case SCOPE_LOCKED -> SCOPE_LOCKED;
-            case CLAIM_DURATION_NOT_POSITIVE, LEASE_END_INVALID, ADDENDUM_SUFFIX_EXHAUSTED,
-                 METADATA_REFUSED,
-                 FILTER_VALUE_REFUSED, CURATION_TARGET_SELF, TAG_UNKNOWN, TAG_WITHDRAWN ->
-                ARGUMENT_INVALID;
+            case LEASE_END_INVALID, ADDENDUM_SUFFIX_EXHAUSTED, FILTER_VALUE_REFUSED,
+                 CURATION_TARGET_SELF, TAG_UNKNOWN, TAG_WITHDRAWN -> ARGUMENT_INVALID;
             case IDEMPOTENCY_KEY_REUSED -> IDEMPOTENCY_KEY_REUSED;
             case FILTER_FIELD_UNKNOWN -> ARGUMENT_UNKNOWN;
-            case UPDATE_EMPTY, ADDENDUM_TEXT_MISSING, RECEIPT_ABSENT -> ARGUMENT_MISSING;
             case CONFLICT_TOKEN_MISSING -> CONFLICT_TOKEN_MISSING;
             case CONFLICT_TOKEN_STALE -> CONFLICT_TOKEN_STALE;
             case SESSION_NOT_BOUND -> UNEXPECTED_FAILURE;
@@ -291,26 +292,16 @@ public enum RefusalCode {
         STATE_DOES_NOT_ALLOW(RefusalCode.TRANSITION_REFUSED, "stateDoesNotAllow"),
         STATE_NOTHING_OPEN(RefusalCode.TRANSITION_REFUSED, "stateNothingOpen"),
         STATE_CLOSED(RefusalCode.TRANSITION_REFUSED, "stateClosed"),
-        CONTENT_FROZEN(RefusalCode.TRANSITION_REFUSED, "contentFrozen"),
-        BRACKET_OCCUPIED(RefusalCode.TRANSITION_REFUSED, "bracketOccupied"),
-        ADDENDUM_BEFORE_TAKE_UP(RefusalCode.TRANSITION_REFUSED, "addendumBeforeTakeUp"),
         ADDENDUM_AFTER_DELIVERY(RefusalCode.TRANSITION_REFUSED, "addendumAfterDelivery"),
         HOLDER_NOBODY(RefusalCode.CLAIM_ABSENT, "holderNobody"),
         TEXT_HOLDER_NOBODY(RefusalCode.CLAIM_ABSENT, "textHolderNobody"),
-        ROLE_COMMISSIONER(RefusalCode.ROLE_INSUFFICIENT, "roleCommissioner"),
-        ROLE_EXECUTOR(RefusalCode.ROLE_INSUFFICIENT, "roleExecutor"),
-        ROLE_HOLDER(RefusalCode.ROLE_INSUFFICIENT, "roleHolder"),
         ROLE_AUTHOR(RefusalCode.ROLE_INSUFFICIENT, "roleAuthor"),
-        ROLE_OTHER_THAN_THE_DELIVERER(RefusalCode.ROLE_INSUFFICIENT, "roleOtherThanTheDeliverer"),
-        ROLE_CAPACITY(RefusalCode.ROLE_INSUFFICIENT, "roleCapacity"),
         ROLE_PERMISSION(RefusalCode.ROLE_INSUFFICIENT, "rolePermission"),
         HOLDER_OTHER(RefusalCode.CLAIM_HELD, "holderOther"),
         TEXT_HOLDER_OTHER(RefusalCode.CLAIM_HELD, "textHolderOther"),
         HOLDER_LAPSED(RefusalCode.CLAIM_ABSENT, "holderLapsed"),
         TEXT_HOLDER_LAPSED(RefusalCode.CLAIM_ABSENT, "textHolderLapsed"),
         RECEIPT_WRONG(RefusalCode.RECEIPT_WRONG, "receiptWrong"),
-        CHILDREN_UNFINISHED(RefusalCode.CHILDREN_UNFINISHED, "childrenUnfinished"),
-        CHILDREN_CONFIRMATION_STALE(RefusalCode.CHILDREN_UNFINISHED, "childrenConfirmationStale"),
         ROOT_UNSENT(RefusalCode.ROOT_UNSENT, "rootUnsent"),
         ROOT_CLOSED(RefusalCode.ROOT_CLOSED, "rootClosed"),
         CHILDREN_PRESENT(RefusalCode.CHILDREN_PRESENT, "childrenPresent"),
@@ -327,9 +318,6 @@ public enum RefusalCode {
         CALL_UNKNOWN(RefusalCode.VERB_NOT_CARRIED, "callUnknown"),
         METHOD_NOT_CARRIED(RefusalCode.VERB_NOT_CARRIED, "methodNotCarried"),
         ARGUMENT_MISSING(RefusalCode.ARGUMENT_MISSING, "argumentMissing"),
-        ARGUMENT_MISSING_OPTIONS(RefusalCode.ARGUMENT_MISSING, "argumentMissingOptions"),
-        ARGUMENT_MISSING_ANSWER(RefusalCode.ARGUMENT_MISSING, "argumentMissingAnswer"),
-        ARGUMENT_MISSING_CHANGE(RefusalCode.ARGUMENT_MISSING, "argumentMissingChange"),
         CONFLICT_TOKEN_MISSING(RefusalCode.CONFLICT_TOKEN_MISSING, "conflictTokenMissing"),
         INVALID_FIELDS_OBJECT(RefusalCode.ARGUMENT_INVALID, "invalidFieldsObject"),
         INVALID_STRING(RefusalCode.ARGUMENT_INVALID, "invalidString"),
@@ -337,24 +325,19 @@ public enum RefusalCode {
         INVALID_LIST_OF_STRINGS(RefusalCode.ARGUMENT_INVALID, "invalidListOfStrings"),
         INVALID_OBJECT(RefusalCode.ARGUMENT_INVALID, "invalidObject"),
         INVALID_BOOLEAN(RefusalCode.ARGUMENT_INVALID, "invalidBoolean"),
-        INVALID_WHOLE_NUMBER(RefusalCode.ARGUMENT_INVALID, "invalidWholeNumber"),
         INVALID_WHOLE_NUMBER_FROM_ONE(RefusalCode.ARGUMENT_INVALID, "invalidWholeNumberFromOne"),
         INVALID_PARENT_ELSEWHERE(RefusalCode.ARGUMENT_INVALID, "invalidParentElsewhere"),
-        INVALID_PARENT_NOT_A_ROOT(RefusalCode.ARGUMENT_INVALID, "invalidParentNotARoot"),
         INVALID_APPARATUS_PATTERN(RefusalCode.ARGUMENT_INVALID, "invalidApparatusPattern"),
         INVALID_STATE_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidStateFilter"),
         INVALID_BRACKET_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidBracketFilter"),
         INVALID_ADDRESS_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidAddressFilter"),
         INVALID_ADDRESS_FILTER_ELSEWHERE(RefusalCode.ARGUMENT_INVALID, "invalidAddressFilterElsewhere"),
-        INVALID_VALUE_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidValueFilter"),
         INVALID_LEASE_END(RefusalCode.ARGUMENT_INVALID, "invalidLeaseEnd"),
         INVALID_INSTANT(RefusalCode.ARGUMENT_INVALID, "invalidInstant"),
         INVALID_INSTANT_RANGE(RefusalCode.ARGUMENT_INVALID, "invalidInstantRange"),
-        INVALID_ANSWER_ONE_OF_TWO(RefusalCode.ARGUMENT_INVALID, "invalidAnswerOneOfTwo"),
         INVALID_ADDRESS(RefusalCode.ADDRESS_MALFORMED, "invalidAddress"),
         INVALID_SCOPE(RefusalCode.ADDRESS_MALFORMED, "invalidScope"),
         INVALID_SELECTOR(RefusalCode.ADDRESS_MALFORMED, "invalidSelector"),
-        INVALID_METADATA(RefusalCode.ARGUMENT_INVALID, "invalidMetadata"),
         INVALID_CURATION_TARGET(RefusalCode.ARGUMENT_INVALID, "invalidCurationTarget"),
         INVALID_ADDENDUM_TARGET(RefusalCode.ARGUMENT_INVALID, "invalidAddendumTarget"),
         INVALID_ADDENDA_EXHAUSTED(RefusalCode.ARGUMENT_INVALID, "invalidAddendaExhausted"),
@@ -367,7 +350,6 @@ public enum RefusalCode {
         HEADER_INVALID(RefusalCode.HEADER_INVALID, "headerInvalid"),
         INVALID_IN_REQUEST(RefusalCode.ADDRESS_MALFORMED, "invalidInRequest"),
         SCOPE_RESERVED(RefusalCode.ADDRESS_MALFORMED, "scopeReserved"),
-        VALUE_INVALID(RefusalCode.ARGUMENT_INVALID, "valueInvalid"),
         VALUE_GIVEN_TWICE(RefusalCode.ARGUMENT_INVALID, "valueGivenTwice"),
         CONFLICT_TOKEN_STALE(RefusalCode.CONFLICT_TOKEN_STALE, "conflictTokenStale"),
         SELECTOR_UNKNOWN(RefusalCode.SELECTOR_UNDECLARED, "selectorUnknown"),
@@ -376,14 +358,6 @@ public enum RefusalCode {
         SCOPE_READ_ONLY(RefusalCode.SCOPE_READ_ONLY, "scopeReadOnly"),
         SCOPE_LOCKED(RefusalCode.SCOPE_LOCKED, "scopeLocked"),
         IDEMPOTENCY_KEY_REUSED(RefusalCode.IDEMPOTENCY_KEY_REUSED, "idempotencyKeyReused"),
-        ROUTE_CREATE(RefusalCode.VERB_NOT_CARRIED, "routeCreate"),
-        ROUTE_QUERY(RefusalCode.VERB_NOT_CARRIED, "routeQuery"),
-        ROUTE_ON_A_BRACKET_KIND(RefusalCode.VERB_NOT_CARRIED, "routeOnABracketKind"),
-        ROUTE_READ(RefusalCode.VERB_NOT_CARRIED, "routeRead"),
-        ROUTE_READ_CALL(RefusalCode.VERB_NOT_CARRIED, "routeReadCall"),
-        ROUTE_UPDATE(RefusalCode.VERB_NOT_CARRIED, "routeUpdate"),
-        ROUTE_DELETE(RefusalCode.VERB_NOT_CARRIED, "routeDelete"),
-        ROUTE_ON_A_TASK(RefusalCode.VERB_NOT_CARRIED, "routeOnATask"),
         UNEXPECTED_FAILURE(RefusalCode.UNEXPECTED_FAILURE, "unexpectedFailure"),
         UNEXPECTED_FAILURE_OF_REQUEST(RefusalCode.UNEXPECTED_FAILURE, "unexpectedFailureOfRequest"),
         INSTANCE_CLOSED(RefusalCode.TRANSITION_REFUSED, "instanceClosed"),

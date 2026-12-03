@@ -96,11 +96,6 @@ public enum TaskCall {
         this.permission = permission;
     }
 
-    /** The permission the call needs. */
-    public DispatchPermission permission() {
-        return permission;
-    }
-
     /**
      * Whether the call stands beside the work rather than moving it on: an
      * addendum, a curation or a tag. A task on which only such calls are open

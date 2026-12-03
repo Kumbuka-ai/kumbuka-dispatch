@@ -36,34 +36,10 @@ public interface RefusalMessages {
     String stateClosed(VerbName call);
 
     @Message
-    String contentFrozen(VerbName call, VerbName withdraw, VerbName annotate);
-
-    @Message
-    String bracketOccupied(VerbName call, VerbName withdraw);
-
-    @Message
-    String addendumBeforeTakeUp(VerbName call, VerbName recall, VerbName withdraw);
-
-    @Message
     String addendumAfterDelivery(VerbName call, VerbName rework);
 
     @Message
-    String roleCommissioner(VerbName call);
-
-    @Message
-    String roleExecutor(VerbName call);
-
-    @Message
-    String roleHolder(VerbName call);
-
-    @Message
     String roleAuthor(VerbName call);
-
-    @Message
-    String roleOtherThanTheDeliverer(VerbName call);
-
-    @Message
-    String roleCapacity(VerbName call);
 
     @Message
     String rolePermission(VerbName call);
@@ -88,12 +64,6 @@ public interface RefusalMessages {
 
     @Message
     String receiptWrong(VerbName call);
-
-    @Message
-    String childrenUnfinished(VerbName call);
-
-    @Message
-    String childrenConfirmationStale(VerbName call);
 
     @Message
     String rootUnsent(VerbName call);
@@ -138,15 +108,6 @@ public interface RefusalMessages {
     String argumentMissing(VerbName call, ArgumentPath path);
 
     @Message
-    String argumentMissingOptions(VerbName call);
-
-    @Message
-    String argumentMissingAnswer(VerbName call);
-
-    @Message
-    String argumentMissingChange(VerbName call);
-
-    @Message
     String invalidFieldsObject(VerbName call, ArgumentPath path);
 
     @Message
@@ -165,16 +126,10 @@ public interface RefusalMessages {
     String invalidBoolean(VerbName call, ArgumentPath path);
 
     @Message
-    String invalidWholeNumber(VerbName call, ArgumentPath path);
-
-    @Message
     String invalidWholeNumberFromOne(VerbName call, ArgumentPath path);
 
     @Message
     String invalidParentElsewhere(VerbName call, ArgumentPath path);
-
-    @Message
-    String invalidParentNotARoot(VerbName call, ArgumentPath path);
 
     @Message
     String invalidApparatusPattern(VerbName call, ArgumentPath path);
@@ -192,9 +147,6 @@ public interface RefusalMessages {
     String invalidAddressFilterElsewhere(VerbName call, ArgumentPath path);
 
     @Message
-    String invalidValueFilter(VerbName call, ArgumentPath path);
-
-    @Message
     String invalidLeaseEnd(VerbName call, ArgumentPath path);
 
     @Message
@@ -204,9 +156,6 @@ public interface RefusalMessages {
     String invalidInstantRange(VerbName call, ArgumentPath path);
 
     @Message
-    String invalidAnswerOneOfTwo(VerbName call, ArgumentPath path);
-
-    @Message
     String invalidAddress(VerbName call, ArgumentPath path);
 
     @Message
@@ -214,9 +163,6 @@ public interface RefusalMessages {
 
     @Message
     String invalidSelector(VerbName call, ArgumentPath path);
-
-    @Message
-    String invalidMetadata(VerbName call, ArgumentPath path);
 
     @Message
     String invalidCurationTarget(VerbName call, ArgumentPath path);
@@ -259,9 +205,6 @@ public interface RefusalMessages {
     String scopeReserved();
 
     @Message
-    String valueInvalid(VerbName call);
-
-    @Message
     String valueGivenTwice(VerbName call);
 
     @Message
@@ -287,30 +230,6 @@ public interface RefusalMessages {
 
     @Message
     String idempotencyKeyReused();
-
-    @Message
-    String routeCreate(VerbName call);
-
-    @Message
-    String routeQuery(VerbName call);
-
-    @Message
-    String routeOnABracketKind(VerbName call);
-
-    @Message
-    String routeRead(VerbName call);
-
-    @Message
-    String routeReadCall(VerbName call);
-
-    @Message
-    String routeUpdate(VerbName call);
-
-    @Message
-    String routeDelete(VerbName call);
-
-    @Message
-    String routeOnATask(VerbName call);
 
     @Message
     String unexpectedFailure(VerbName call);

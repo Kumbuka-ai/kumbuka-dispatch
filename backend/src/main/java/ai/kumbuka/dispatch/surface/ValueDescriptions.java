@@ -47,16 +47,7 @@ public interface ValueDescriptions {
     String annotatePartDispatch();
 
     @Message
-    String annotatePartReturn();
-
-    @Message
-    String annotatePartQuestion();
-
-    @Message
     String annotatePartAnswer();
-
-    @Message
-    String annotatePartRemark();
 
     @Message
     String sortId();

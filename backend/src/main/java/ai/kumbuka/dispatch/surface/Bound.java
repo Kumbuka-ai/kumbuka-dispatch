@@ -22,12 +22,6 @@ public enum Bound {
     /** The most tasks one page of a listing holds (ADR-0049). */
     PAGE_SIZE_MAX(PageRequest.MAX_PAGE_SIZE),
 
-    /** The tasks one page holds when the caller names no size (ADR-0049). */
-    PAGE_SIZE_DEFAULT(PageRequest.DEFAULT_PAGE_SIZE),
-
-    /** The most characters a call's description carries (concept section 3.5). */
-    DESCRIPTION_BUDGET(SurfaceDeclaration.DESCRIPTION_BUDGET),
-
     /** The most questions a bundle of an {@code ask} carries (D25). */
     QUESTIONS_MAX(Question.MAX_QUESTIONS),
 

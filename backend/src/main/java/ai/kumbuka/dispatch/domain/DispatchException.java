@@ -29,43 +29,8 @@ public class DispatchException extends RuntimeException {
         /** The verb is not permitted from the current status. */
         TRANSITION_NOT_PERMITTED,
 
-        /**
-         * The commission was taken up once, and the first take-up froze it:
-         * a recall applies only before (DEC-0014, REQ-0035).
-         *
-         * <p>Its own reason rather than the transition refusal: the task IS
-         * in the state the call applies in, and what refuses it is its
-         * history, which no state shows. Told on the wire as the transition
-         * refusal it is, with a sentence of its own.
-         */
-        CONTENT_FROZEN,
-
-        /**
-         * A bracket root with tasks under it, in any state, was to return to
-         * draft: a root returns only while its bracket is empty.
-         *
-         * <p>Apart from {@link #CHILDREN_PRESENT}, which refuses deleting a
-         * draft root and whose remedy is to send and close it; this root is
-         * sent, and the way out is to withdraw it with its bracket.
-         */
-        BRACKET_OCCUPIED,
         /** The selector was never declared in this scope. */
         SELECTOR_NOT_DECLARED,
-        /** The selector exists but was withdrawn. */
-        SELECTOR_WITHDRAWN,
-        /** A selector that has been used cannot be withdrawn. */
-        SELECTOR_IN_USE,
-        /**
-         * An addendum was attached without its text.
-         *
-         * <p>Its own reason and not a malformed addendum, because the remedy
-         * is different and a refusal is only worth anything if it carries
-         * one: a malformed addendum is an address to correct, and this is an
-         * argument to supply. Under the shared reason the caller
-         * was told "a value given is not a value this call takes" and sent
-         * looking at the address, which was right.
-         */
-        ADDENDUM_TEXT_MISSING,
         /**
          * Letter suffixes past `z` are deferred, so an addendum to a text that
          * carries twenty-six is refused rather than wrapped.
@@ -120,17 +85,14 @@ public class DispatchException extends RuntimeException {
         /** The caller has no subject, or does not hold the permission the call checks. */
         ACTOR_UNKNOWN,
         /**
-         * The executing apparatus called the ratification verb.
+         * An addendum came from another identity than the one that wrote the
+         * text it supplements: the identity that sent the commission in force,
+         * and for an answer the one that gave it (D17, D40).
          *
          * <p>Its own reason rather than a reuse of the transition refusal: the
-         * transition IS permitted from this state, just not to this caller,
-         * and an adapter that could not tell the two apart would report "you
-         * cannot do that yet" where the truth is "not you, ever".
-         *
-         * <p>Raised besides, for the same reason, where an addendum comes from
-         * another identity than the one that wrote the text it supplements:
-         * the identity that sent the commission in force, and for an answer
-         * the one that gave it (D17, D40).
+         * call IS permitted from this state, just not to this caller, and an
+         * adapter that could not tell the two apart would report "you cannot
+         * do that yet" where the truth is "not you, ever".
          */
         RATIFICATION_NOT_PERMITTED,
         /**
@@ -145,15 +107,11 @@ public class DispatchException extends RuntimeException {
         CLAIM_HELD,
         /** The receipt presented is not the youngest one of the caller's holding. */
         RECEIPT_MISMATCH,
-        /** A claim duration was zero or negative. */
-        CLAIM_DURATION_NOT_POSITIVE,
         /**
          * A lease would end at or after the year 294276, the last the store
          * keeps an instant in: the time of its act plus the duration named.
          */
         LEASE_END_INVALID,
-        /** Metadata carried an assertion, or a URL carrying credentials. */
-        METADATA_REFUSED,
 
         /**
          * A listing was narrowed by a field this scheme does not filter on.
@@ -220,25 +178,6 @@ public class DispatchException extends RuntimeException {
          */
         IDEMPOTENCY_KEY_REUSED,
 
-        /**
-         * An update arrived with no field set to write.
-         *
-         * <p>A form fault, not a state fault: an empty write is a call whose
-         * verb is undefined, and it is refused rather than treated as a no-op.
-         * A no-op would still rotate the conflict token, and a later reader
-         * cannot distinguish that from a real one-field write it never made.
-         */
-        UPDATE_EMPTY,
-
-        /**
-         * A call that needs the receipt from the takeup arrived without one.
-         *
-         * <p>Split from {@link #CLAIM_REQUIRED}, which says the caller holds
-         * no claim at all. This one says the claim may well be theirs and the
-         * proof did not travel — a different thing for the caller to do about
-         * it, and the surface contract declares a separate code for each.
-         */
-        RECEIPT_ABSENT,
 
         /**
          * A former holder called after its lease ended.
@@ -260,36 +199,16 @@ public class DispatchException extends RuntimeException {
         DEFERRAL_PENDING,
 
         /**
-         * The call would close a bracket root that has unfinished children.
+         * The call would close an instance that has unfinished tasks.
          *
-         * <p>Names each child and hands out a confirmation; the same call
-         * repeated with it withdraws the children and closes the root.
+         * <p>Names each task and hands out a confirmation; the same call
+         * repeated with it closes the instance with them.
          */
         CONFIRMATION_REQUIRED,
 
-        /** The set of unfinished children changed since the confirmation was handed out. */
+        /** The set of unfinished tasks changed since the confirmation was handed out. */
         CONFIRMATION_STALE,
 
-        /**
-         * A child was to be created under a bracket root that is still a
-         * draft (TAR-0004 section 2): a bracket opens when its root is sent.
-         */
-        ROOT_UNSENT,
-
-        /**
-         * A child was to be created under a bracket root that is closed
-         * (TAR-0004 section 2): a closed root has only closed children.
-         */
-        ROOT_CLOSED,
-
-        /**
-         * A draft bracket root was to be deleted while tasks stand under it
-         * (TAR-0004 section 3). Names each of them; nothing is deleted along.
-         */
-        CHILDREN_PRESENT,
-
-        /** An answer named none of the question's options, and free text was not admitted. */
-        ANSWER_NOT_AN_OPTION,
 
         /**
          * A call that is fenced by the conflict token arrived without one.

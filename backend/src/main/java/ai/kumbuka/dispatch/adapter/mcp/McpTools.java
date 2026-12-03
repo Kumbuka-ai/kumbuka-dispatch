@@ -35,7 +35,7 @@ import java.util.Map;
  *
  * The schema has an inner {@code fields} object wherever the call writes
  * anything, and {@code additionalProperties: false} stands on both. The value
- * of {@code metadata} is the caller's own keys and is an object with no
+ * of {@code free_fields} is the caller's own keys and is an object with no
  * declared members; it is a value under a closed level, not a level. The
  * elements of a list of objects -- the questions of an ask, the options of a
  * question -- are a closed level of their own, as their declaration names

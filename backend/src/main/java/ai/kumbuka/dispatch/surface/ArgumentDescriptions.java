@@ -28,16 +28,10 @@ public interface ArgumentDescriptions {
     String address();
 
     @Message
-    String conflictToken();
-
-    @Message
     String receipt();
 
     @Message
     String duration();
-
-    @Message
-    String confirmation();
 
     @Message
     String remarkRequired();
@@ -109,9 +103,6 @@ public interface ArgumentDescriptions {
     String deliverText();
 
     @Message
-    String deliverMetadata();
-
-    @Message
     String deliverVerdict();
 
     @Message
@@ -151,9 +142,6 @@ public interface ArgumentDescriptions {
     String createText();
 
     @Message
-    String createMetadata();
-
-    @Message
     String updateTitle();
 
     @Message
@@ -161,9 +149,6 @@ public interface ArgumentDescriptions {
 
     @Message
     String updateText();
-
-    @Message
-    String updateMetadata();
 
     @Message
     String readTextPart();

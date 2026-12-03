@@ -2,7 +2,7 @@
 type: contract-copy
 title: "The dispatch service's verb surface: twenty-seven calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-12-01
+amended: 2026-12-03
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -14,10 +14,11 @@ sources:
   - "the operator's addendum of 2026-10-16 to this service: CHILDREN_UNFINISHED and OPTION_UNOFFERED, codes of this service"
   - "platform-specs ff0a4ba, TAR-0004 sections 2 and 3 and concept section 2.5: the bracket rule (ROOT_UNSENT, ROOT_CLOSED, CHILDREN_PRESENT) and no addendum to the commission of a delivered task"
   - "platform-specs 37f4d6e, code-conventions/service-contract.md, contract round 3: attempted as a rule, the framework's 404 and 405 in the envelope (C3.3, C8.3), no transport location in offenders"
-  - "platform-specs 4978ca9, TAR-0004 sections 2 and 3, DEC-0014, REQ-0035: recall from open to draft up to the first take-up and never on a root with a task under it, an addendum only to a task whose work runs, take-up by claim naming the task and claim_next retiring"
+  - "platform-specs 4978ca9, TAR-0004 sections 2 and 3, DEC-0014, REQ-0035: an addendum only to a task whose work runs, take-up by claim naming the task and claim_next retiring"
   - "the commission of sprint/210 (tag system v1), 2026-11-10: tag_attach and tag_detach, the field tags, the filter tag, the platform contract platform.tag_access; the wording of the two calls and of the three refusal messages of a tag is the service's proposal"
   - "REA-0010 S2 as of 2026-11-12 (platform-specs, ratified): claim_next leaves the surface, with its description, its argument apparatus and the message of an unbounded pattern"
   - "REA-0010 D39 as the tracker recorded it on 2026-12-01 (platform-specs 9c7e683f): the five reads read, read_text, read_own_text, read_free_fields and read_trace, their arguments and answers, and the first entry of next after a claim"
+  - "REA-0010 step 5 (platform-specs f6ca9280), with D13, D15 and D38: recall leaves the surface, and the messages no call raises leave the table"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -86,18 +87,8 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > Sends your draft: it opens for an executor to take it up. Moves the task from draft to open
 > (intermediate). Call as the commissioner, with the conflict token of your last read.
 >
-> Until the first take-up, dispatch_recall takes it back to draft for you to change and send again;
-> from the first take-up on its text stays as sent, and dispatch_annotate supplements it while the
-> work runs. Withdraw the task with dispatch_withdraw.
-
-**`dispatch_recall`**
-> Takes your sent task back to draft, up to the moment an executor first takes it up. Moves the task
-> from open to draft (intermediate). Call as the commissioner, with the conflict token of your last
-> read. A bracket root comes back while its bracket is empty.
->
-> Change the draft with dispatch_update and send it again with dispatch_send; the new text replaces
-> the one sent. From the first take-up on the text stays as sent: give the task up with
-> dispatch_withdraw.
+> From the send on its text stays as sent, and dispatch_annotate supplements it while the work
+> runs. Withdraw the task with dispatch_withdraw.
 
 **`dispatch_claim`** (concept section 3.5, worded positively under DEC-0043 R21)
 > Takes up one open task and makes you its holder. Moves the task from open to active
@@ -200,11 +191,8 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > discard it with dispatch_delete.
 
 **`dispatch_update`**
-> Changes your draft: its title, apparatus, text or metadata; what you leave out stays as it is.
+> Changes your draft: its title, apparatus, text or free fields; what you leave out stays as it is.
 > Call as the commissioner, with the conflict token of your last read. The task stays a draft.
->
-> A sent task comes back to draft with dispatch_recall up to its first take-up; from then on it
-> keeps its text.
 
 **`dispatch_delete`**
 > Deletes your draft outright and removes every trace of it. Call as the commissioner, with the
@@ -379,10 +367,8 @@ out now. A child is created only under a root that was sent and is not closed: `
 `ROOT_CLOSED` carry `attempted` and nothing more. A draft root under which any task stands is not
 deleted: `CHILDREN_PRESENT` names each task under it by its complete address in `data.children`,
 and nothing is deleted. An addendum is added to a task whose work runs, `active` or `on_hold`:
-on any other task it is `TRANSITION_REFUSED`; on an open one the message names the recall that
-takes the commission back, on a delivered one the rework that sends the answer back. A recall of a
-task that was taken up, or of a bracket root under which any task stands, is `TRANSITION_REFUSED`
-with a message of its own, beside the state and the calls in `next`. `OPTION_UNOFFERED` names the field of the answer under `data.offenders` and points at the
+on any other task it is `TRANSITION_REFUSED`; on a delivered one the message names the rework that
+sends the answer back. `OPTION_UNOFFERED` names the field of the answer under `data.offenders` and points at the
 read for the options. `CONFLICT_TOKEN_STALE` carries the task as it stands -- `data.address`,
 `data.fields`, `data.conflict_token` and `data.service` (DEC-0041) -- and `UNEXPECTED_FAILURE` its
 reference in `data.reference`. `VERB_NOT_CARRIED` lists the calls the address carries under
@@ -447,16 +433,8 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `stateDoesNotAllow` | `TRANSITION_REFUSED` | `{call} is not possible in the task's present state, which data.state shows. You can make: {#each calls}{it}{#if it_hasNext}, {/if}{/each}.` |
 | `stateNothingOpen` | `TRANSITION_REFUSED` | `{call} is not possible in the task's present state, which data.state shows, and no call is open to you on it now; data.waiting_for says what it waits for.` |
 | `stateClosed` | `TRANSITION_REFUSED` | `{call} is not possible on this task: it is closed and finished. Nothing further can be done with it.` |
-| `contentFrozen` | `TRANSITION_REFUSED` | `{call} returns a task to draft before its first take-up, and this one was taken up: the take-up froze its content. Give it up with {withdraw}, or supplement it with {annotate} while the work runs.` |
-| `bracketOccupied` | `TRANSITION_REFUSED` | `{call} returns a bracket root to draft while its bracket is empty, and tasks stand under this one. Withdraw it with its bracket through {withdraw}.` |
-| `addendumBeforeTakeUp` | `TRANSITION_REFUSED` | `{call} adds to a task while its work runs, active or on_hold, and this one is open: its commission comes back to draft through {recall} up to the first take-up, and {withdraw} gives it up.` |
 | `addendumAfterDelivery` | `TRANSITION_REFUSED` | `{call} adds to a task while its work runs, active or on_hold, and this one is delivered: {rework} sends the answer back with a remark.` |
-| `roleCommissioner` | `ROLE_INSUFFICIENT` | `{call} is the commissioner's call, and you take part in this task in another part.` |
-| `roleExecutor` | `ROLE_INSUFFICIENT` | `{call} is an executor's call, and you take part here in another part.` |
-| `roleHolder` | `ROLE_INSUFFICIENT` | `{call} is the holder's call, and you take part in this task in another part.` |
 | `roleAuthor` | `ROLE_INSUFFICIENT` | `{call} is the call of the identity that wrote the text it supplements.` |
-| `roleOtherThanTheDeliverer` | `ROLE_INSUFFICIENT` | `{call} is the commissioner's call, made by an identity other than the one that delivered the answer.` |
-| `roleCapacity` | `ROLE_INSUFFICIENT` | `{call} needs a caller holding the commissioning or the executing capacity, and exactly one of them.` |
 | `rolePermission` | `ROLE_INSUFFICIENT` | `{call} needs the permission the declaration names for it, and you do not hold it in this scope.` |
 | `holderOther` | `CLAIM_HELD` | `{call} is the holder's call, and another executor holds this task.` |
 | `holderNobody` | `CLAIM_ABSENT` | `{call} is the holder's call, and nobody holds this task.` |
@@ -465,11 +443,9 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `textHolderNobody` | `CLAIM_ABSENT` | `{call} reads the text of a task its executor holds, and nobody holds this one.` |
 | `textHolderLapsed` | `CLAIM_ABSENT` | `{call} reads the text of a task its executor holds, and your lease on this one ended.` |
 | `receiptWrong` | `RECEIPT_WRONG` | `{call} needs the receipt your claim handed out for this task: the receipt given is a different one.` |
-| `childrenUnfinished` | `CHILDREN_UNFINISHED` | `{call} would close a bracket root while tasks of its bracket are unfinished; data.children lists them. Repeat the call with data.confirmation to withdraw them and close the root.` |
 | `rootUnsent` | `ROOT_UNSENT` | `{call} names a bracket root that is still a draft, and a child is created only under a root that was sent.` |
 | `rootClosed` | `ROOT_CLOSED` | `{call} names a bracket root that is closed, and a closed root takes no further child.` |
 | `childrenPresent` | `CHILDREN_PRESENT` | `{call} would delete a bracket root while tasks stand under it; data.children lists them, and nothing was deleted.` |
-| `childrenConfirmationStale` | `CHILDREN_UNFINISHED` | `{call} carries a confirmation that no longer holds: the unfinished tasks of the bracket changed since it was handed out, and data.children lists them now. Repeat the call with the one in data.confirmation.` |
 | `optionUnoffered` | `OPTION_UNOFFERED` | `{call} names an option the question does not offer; data.offenders names the field, and the read of the task lists the options.` |
 | `freeTextUnoffered` | `OPTION_UNOFFERED` | `{call} answers in free text, and the question admits none; data.offenders names the field, and the read of the task lists the options.` |
 | `deferralPending` | `DEFERRAL_PENDING` | `{call} is not possible yet: the task is deferred until an instant that has not come, and from that instant on an executor can take it up.` |
@@ -483,34 +459,26 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `callUnknown` | `VERB_NOT_CARRIED` | `This service takes these calls: {#each accepts}{it}{#if it_hasNext}, {/if}{/each}.` |
 | `methodNotCarried` | `VERB_NOT_CARRIED` | `This route takes other methods: the Allow header names them, and data.accepts the calls at this address.` |
 | `argumentMissing` | `ARGUMENT_MISSING` | `{call} needs {path}.` |
-| `argumentMissingOptions` | `ARGUMENT_MISSING` | `{call} needs fields.options, or fields.free_text set to true.` |
-| `argumentMissingAnswer` | `ARGUMENT_MISSING` | `{call} needs fields.option or fields.text.` |
 | `conflictTokenMissing` | `CONFLICT_TOKEN_MISSING` | `{call} is fenced by the conflict token, and it arrived without one.` |
-| `argumentMissingChange` | `ARGUMENT_MISSING` | `{call} needs at least one of fields.title, fields.apparatus, fields.text and fields.metadata.` |
 | `invalidFieldsObject` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it carries the values this call writes, and is an object.` |
 | `invalidString` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a string.` |
 | `invalidOneOf` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one of the values the description of the argument lists.` |
 | `invalidListOfStrings` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a list of strings, even when it carries one value.` |
 | `invalidObject` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is an object.` |
 | `invalidBoolean` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is true or false.` |
-| `invalidWholeNumber` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a whole number.` |
 | `invalidWholeNumberFromOne` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a whole number from 1.` |
 | `invalidParentElsewhere` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names another scope or bracket kind than the call does, and a child is created in its root's bracket.` |
-| `invalidParentNotARoot` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a parent is a bracket root, the <number>.0 of its bracket.` |
 | `invalidApparatusPattern` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a pattern is 1 to 128 of A-Z, a-z, 0-9, '.', '_', '-' and '*', and '*' is the only wildcard, standing for any run of characters.` |
 | `invalidStateFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more of draft, open, active, on_hold, delivered and closed, comma-separated.` |
 | `invalidBracketFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more bracket numbers, comma-separated.` |
 | `invalidAddressFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more complete task addresses, comma-separated.` |
 | `invalidAddressFilterElsewhere` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a listing filters the tasks of its own scope and bracket kind.` |
-| `invalidValueFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more values, comma-separated.` |
 | `invalidLeaseEnd` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a lease ends before the year 294276.` |
 | `invalidInstant` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an instant is written in ISO-8601 with its offset, such as 2026-10-07T09:00:00Z.` |
 | `invalidInstantRange` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an instant lies from 0001-01-01T00:00:00Z up to +294276-01-01T00:00:00Z.` |
-| `invalidAnswerOneOfTwo` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an answer names an option or carries text, not both.` |
 | `invalidAddress` | `ADDRESS_MALFORMED` | `{path} is not valid for {call}: a task's address is written dispatch://<scope>/<selector>/<number>.<sub>.` |
 | `invalidScope` | `ADDRESS_MALFORMED` | `{path} is not valid for {call}: a scope's name is a DNS label: lower case, digits and inner hyphens.` |
 | `invalidSelector` | `ADDRESS_MALFORMED` | `{path} is not valid for {call}: a bracket kind's name is lower case, digits and inner hyphens.` |
-| `invalidMetadata` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: metadata carries your own keys, each value a string or a list of strings of at most 512 characters, and no URL carrying credentials.` |
 | `invalidCurationTarget` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names another task than this one.` |
 | `invalidAddendumTarget` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names a part the task carries a text of; the read of the task lists them under fields.texts.` |
 | `invalidAddendaExhausted` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: that text already carries addenda a to z, and a further letter would reissue one that exists.` |
@@ -523,7 +491,6 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `headerInvalid` | `HEADER_INVALID` | `The header Kumbuka-Surface takes the one value assistant, once, or is left out.` |
 | `scopeReserved` | `ADDRESS_MALFORMED` | `The names declaration and whoami are the REST surface's own paths and are no scope; a scope is named otherwise.` |
 | `invalidInRequest` | `ADDRESS_MALFORMED` | `{path} is not valid for this request: a task's address is written dispatch://<scope>/<selector>/<number>.<sub>.` |
-| `valueInvalid` | `ARGUMENT_INVALID` | `A value given is not valid for {call}: it is a value this call takes.` |
 | `valueGivenTwice` | `ARGUMENT_INVALID` | `A value given is not valid for {call}: it arrived twice, in the query or the body and in the path or a header, and a call takes each argument once.` |
 | `conflictTokenStale` | `CONFLICT_TOKEN_STALE` | `{call} carries a conflict token that is not the one the task holds: it was changed since you read it. Its current token is in data.conflict_token.` |
 | `selectorUnknown` | `SELECTOR_UNDECLARED` | `selector names a bracket kind this scope does not declare.` |
@@ -532,14 +499,6 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `scopeReadOnly` | `SCOPE_READ_ONLY` | `{call} writes, and you may read this scope without writing to it. Reading it is unaffected; the write right is granted with the membership.` |
 | `scopeLocked` | `SCOPE_LOCKED` | `This scope is locked, so it refuses every write whatever your role. Reading it is unaffected. The lock is lifted where it was set.` |
 | `idempotencyKeyReused` | `IDEMPOTENCY_KEY_REUSED` | `The idempotency key given was spent on a different call, or with different arguments, in this scope within the last 24 hours.` |
-| `routeCreate` | `VERB_NOT_CARRIED` | `{call} is a call on a bracket kind: POST /api/<scope>/<selector>.` |
-| `routeQuery` | `VERB_NOT_CARRIED` | `{call} is a call on a bracket kind: GET /api/<scope>/<selector>.` |
-| `routeOnABracketKind` | `VERB_NOT_CARRIED` | `{call} is a call on a bracket kind: POST /api/<scope>/<selector>:{call}.` |
-| `routeRead` | `VERB_NOT_CARRIED` | `{call} is a call on a task: GET /api/<scope>/<selector>/<number>.<sub>.` |
-| `routeReadCall` | `VERB_NOT_CARRIED` | `{call} is a call on a task: GET /api/<scope>/<selector>/<number>.<sub>:{call}.` |
-| `routeUpdate` | `VERB_NOT_CARRIED` | `{call} is a call on a task: PATCH /api/<scope>/<selector>/<number>.<sub>.` |
-| `routeDelete` | `VERB_NOT_CARRIED` | `{call} is a call on a task: DELETE /api/<scope>/<selector>/<number>.<sub>.` |
-| `routeOnATask` | `VERB_NOT_CARRIED` | `{call} is a call on a task: POST /api/<scope>/<selector>/<number>.<sub>:{call}.` |
 | `unexpectedFailure` | `UNEXPECTED_FAILURE` | `{call} failed unexpectedly. This is a defect, not a rule. Nothing was changed. Report the reference in data.reference.` |
 | `unexpectedFailureOfRequest` | `UNEXPECTED_FAILURE` | `The request failed unexpectedly. This is a defect, not a rule. Nothing was changed. Report the reference in data.reference.` |
 | `instanceClosed` | `TRANSITION_REFUSED` | `{call} is not possible on this instance: it is closed and finished. Nothing further can be done with it.` |

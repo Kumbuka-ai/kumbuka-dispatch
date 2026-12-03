@@ -17,8 +17,9 @@ import java.util.Map;
  * The surface the target and the concept document fix, as fixed values.
  *
  * <p>Written by hand from {@code platform-specs}: the calls from TAR-0004
- * section 3 but the draw, which REA-0010 takes off the surface, and what each
- * takes from the table in section 3.2 of
+ * section 3 but the draw and the recall, which REA-0010 takes off the surface,
+ * the acts on an instance and the four reads its catalogue adds, and what each
+ * call of TAR-0004 takes from the table in section 3.2 of
  * {@code concept-dispatch-store-kernel-and-surface.md}; and from the
  * commission of sprint/210, the two calls on the tags of a task and the
  * filter {@code tag}. Never read from the
@@ -41,12 +42,14 @@ public final class TargetSurface {
     }
 
     /**
-     * The transitions of TAR-0004 section 3, in its order, but the draw:
-     * {@code claim_next} left the surface in the second step of the dispatch
-     * wave of REA-0010, and a task is taken up by its address.
+     * The transitions of a task, REA-0010 catalogue "Transitions of a task",
+     * in the order of TAR-0004 section 3: neither the draw, {@code
+     * claim_next}, which left the surface in the second step of the dispatch
+     * wave, nor {@code recall}, which left it in its fifth step and returns as
+     * an intervention of a web surface in a later wave.
      */
     public static final List<String> TRANSITIONS = List.of(
-        "send", "recall", "claim", "release", "defer", "renew", "ask", "answer",
+        "send", "claim", "release", "defer", "renew", "ask", "answer",
         "hold", "resume", "deliver", "rework", "accept", "reject", "fail", "withdraw");
 
     /** The nine calls that are not transitions, TAR-0004 section 3, in its order. */
@@ -60,8 +63,24 @@ public final class TargetSurface {
      */
     public static final List<String> TAGS = List.of("tag_attach", "tag_detach");
 
-    /** Every call on REST: the names of section 3, and the two on the tags. */
-    public static final List<String> REST = concat(concat(TRANSITIONS, OTHERS), TAGS);
+    /** The five acts on an instance, REA-0010 catalogue "Acts on an instance". */
+    public static final List<String> INSTANCE_ACTS = List.of(
+        "start", "conclude", "instance_withdraw", "reference_attach", "reference_detach");
+
+    /**
+     * The four reads REA-0010 adds to the calls that are not transitions
+     * beside those of TAR-0004 section 3 (D39, DEC-0056).
+     */
+    public static final List<String> READS = List.of(
+        "read_definition", "read_own_text", "read_free_fields", "read_trace");
+
+    /**
+     * Every call on REST, the thirty-five of the catalogue of REA-0010: the
+     * names of section 3, the two on the tags, the acts on an instance and
+     * the four reads.
+     */
+    public static final List<String> REST = concat(concat(concat(concat(TRANSITIONS, OTHERS),
+        TAGS), INSTANCE_ACTS), READS);
 
     /** Every call on the assistant surface: {@code dispatch_<verb>}. */
     public static final List<String> MCP = REST.stream().map(v -> "dispatch_" + v).toList();
@@ -86,7 +105,6 @@ public final class TargetSurface {
             List.of("title", "apparatus", "text", "metadata")));
         table.put("delete", new Arguments(List.of("address", "conflict_token"), List.of()));
         table.put("send", new Arguments(List.of("address", "conflict_token"), List.of()));
-        table.put("recall", new Arguments(List.of("address", "conflict_token"), List.of()));
         table.put("claim", new Arguments(
             List.of("address", "duration", "idempotency_key"), List.of()));
         table.put("release", new Arguments(List.of("address", "receipt"), List.of("remark")));
