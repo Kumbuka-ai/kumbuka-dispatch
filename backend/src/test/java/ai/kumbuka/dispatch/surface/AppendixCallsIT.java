@@ -68,6 +68,17 @@ class AppendixCallsIT {
     private static final String APPENDICES = "appendices";
     private static final String ROLE_INSUFFICIENT = "ROLE_INSUFFICIENT";
     private static final String MARK = "zz-";
+    private static final String JSON = "application/json";
+    private static final String ATTACH_VERB = ":appendix_attach";
+    private static final String SOME_BODY = "zz-body";
+    private static final String A_BODY = "zz-a-body";
+    private static final String TITLE_PATH = "fields.title";
+    private static final String NOTHING_WRITTEN = "nothing was written";
+    private static final String READ_VERB = "read_appendices";
+    private static final String INVALID = "ARGUMENT_INVALID";
+    private static final String ACTIVE = "active";
+    private static final String OVER_REST = "zz-over-rest";
+    private static final String TITLE_MARK = "zz-title-";
     private static final String ACTS_OF_THE_TASK =
         "SELECT count(*) FROM dispatch.act WHERE task_id = ?";
     private static final String APPENDICES_OF_THE_TASK =
@@ -95,7 +106,7 @@ class AppendixCallsIT {
     void an_appendix_is_one_act_and_one_row_in_each_state_that_takes_it_and_the_token_stays() {
         Map<String, Map<String, Object>> staged = new LinkedHashMap<>();
         staged.put("open", sent("open"));
-        staged.put("active", claimed(sent("active")));
+        staged.put(ACTIVE, claimed(sent(ACTIVE)));
         Map<String, Object> holding = claimed(sent("on hold"));
         SurfaceFixture.asExecutor(identity);
         staged.put("on_hold", ReadWire.on("dispatch_hold", holding, Map.of(RECEIPT,
@@ -106,43 +117,9 @@ class AppendixCallsIT {
             delivering.get(RECEIPT), InstanceWire.FIELDS, Map.of(TEXT, "the return"))));
         SurfaceFixture.asConsole(identity);
 
-        staged.forEach((state, task) -> {
-            String address = address(task);
-            long id = TaskWire.taskId(address);
-            Map<String, Object> before = ReadWire.head(address);
-            long acts = InstanceWire.single(ACTS_OF_THE_TASK, id);
+        staged.forEach(AppendixCallsIT::appendsOnceKeepingStateAndToken);
 
-            Map<String, Object> appended = attach(address, "zz-title-" + state, "zz-body");
-
-            assertThat(((Number) appended.get(ORDINAL)).longValue()).as(state).isEqualTo(1L);
-            assertThat(ReadWire.fields(appended)).as("%s: the task keeps its state", state)
-                .containsEntry(InstanceWire.STATE, state);
-            assertThat(appended.get(InstanceWire.TOKEN)).as("%s: and its token", state)
-                .isEqualTo(before.get(InstanceWire.TOKEN));
-            assertThat(ReadWire.head(address).get(InstanceWire.TOKEN))
-                .as("%s: as a read finds it after the call", state)
-                .isEqualTo(before.get(InstanceWire.TOKEN));
-            assertThat(InstanceWire.single(ACTS_OF_THE_TASK, id)).as("%s: exactly one act", state)
-                .isEqualTo(acts + 1);
-            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.act WHERE task_id = ? "
-                    + "AND kind = 'appendix_attach' AND to_state = ?", id, state))
-                .as("%s: the act appendix_attach, leading to the state the task stood in", state)
-                .isEqualTo(1L);
-            assertThat(InstanceWire.rows("SELECT ordinal, title, body, media_type "
-                    + "FROM dispatch.appendix WHERE task_id = ?", id))
-                .as("%s: exactly one row, at the first ordinal of the task", state)
-                .containsExactly(Map.of(ORDINAL, 1L, TITLE, "zz-title-" + state, BODY,
-                    "zz-body", "media_type", "text/markdown"));
-            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.appendix p "
-                    + "JOIN dispatch.act a ON a.id = p.act_id AND a.task_id = p.task_id "
-                    + "WHERE p.task_id = ? AND a.kind = 'appendix_attach'", id))
-                .as("%s: the row is anchored to the act", state).isEqualTo(1L);
-            assertThat(ReadWire.steps(appended)).as("%s: the commissioner may append again, "
-                    + "and the read of the appendices is no step", state)
-                .contains(ATTACH).doesNotContain(READ);
-        });
-
-        Map<String, Object> active = ReadWire.head(address(staged.get("active")));
+        Map<String, Object> active = ReadWire.head(address(staged.get(ACTIVE)));
         Map<String, Object> annotated = ReadWire.on("dispatch_annotate", active, Map.of(
             InstanceWire.FIELDS, Map.of("part", "dispatch", TEXT, "zz-an-addendum")));
         assertThat(annotated.get(InstanceWire.TOKEN))
@@ -162,7 +139,7 @@ class AppendixCallsIT {
             Map<String, Long> before = DefinitionFixture.rowCounts();
 
             Map<String, Object> refusal = refused(attaching(address(task),
-                "zz-in-" + state, "zz-body"), InstanceWire.TRANSITION_REFUSED);
+                "zz-in-" + state, SOME_BODY), InstanceWire.TRANSITION_REFUSED);
 
             assertThat(InstanceWire.data(refusal)).as(state)
                 .containsEntry(InstanceWire.STATE, state);
@@ -194,15 +171,15 @@ class AppendixCallsIT {
         long id = TaskWire.taskId(task);
 
         SurfaceFixture.asConsole(identity);
-        assertThat(attach(task, "zz-by-the-commissioner", "zz-body").get(ORDINAL))
+        assertThat(attach(task, "zz-by-the-commissioner", SOME_BODY).get(ORDINAL))
             .as("the commissioner of the commission in force").isEqualTo(1);
         SurfaceFixture.asExecutor(identity);
-        assertThat(attach(task, "zz-by-the-holder", "zz-body").get(ORDINAL))
+        assertThat(attach(task, "zz-by-the-holder", SOME_BODY).get(ORDINAL))
             .as("the holder, who sent nothing").isEqualTo(2);
 
         Map<String, Long> before = DefinitionFixture.rowCounts();
         SurfaceFixture.asOtherConsole(identity);
-        Map<String, Object> byAnother = refused(attaching(task, "zz-by-another", "zz-body"),
+        Map<String, Object> byAnother = refused(attaching(task, "zz-by-another", SOME_BODY),
             ROLE_INSUFFICIENT);
         assertThat(String.valueOf(byAnother.get(MESSAGE)))
             .as("the message says whose call it is")
@@ -210,13 +187,13 @@ class AppendixCallsIT {
         assertThat(InstanceWire.data(byAnother)).as("with the calls open to the caller")
             .containsKey(InstanceWire.NEXT);
         SurfaceFixture.asOtherExecutor(identity);
-        refused(attaching(task, "zz-by-another-executor", "zz-body"), ROLE_INSUFFICIENT);
-        Response overRest = given().contentType("application/json")
-            .body(Map.of(InstanceWire.FIELDS, Map.of(TITLE, "zz-over-rest", BODY, "zz-body")))
-            .post(InstanceWire.path(task) + ":appendix_attach");
+        refused(attaching(task, "zz-by-another-executor", SOME_BODY), ROLE_INSUFFICIENT);
+        Response overRest = given().contentType(JSON)
+            .body(Map.of(InstanceWire.FIELDS, Map.of(TITLE, OVER_REST, BODY, SOME_BODY)))
+            .post(InstanceWire.path(task) + ATTACH_VERB);
         assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(403);
         assertThat(overRest.asString()).doesNotContain(MARK);
-        assertThat(DefinitionFixture.rowCounts()).as("nothing was written").isEqualTo(before);
+        assertThat(DefinitionFixture.rowCounts()).as(NOTHING_WRITTEN).isEqualTo(before);
         assertThat(InstanceWire.single(APPENDICES_OF_THE_TASK, id)).isEqualTo(2L);
     }
 
@@ -225,16 +202,16 @@ class AppendixCallsIT {
         String task = address(sent("permission"));
 
         SurfaceFixture.asConsole(identity);
-        assertThat(attach(task, "zz-over-mcp", "zz-body").get(ORDINAL)).isEqualTo(1);
-        Response attachedOverRest = given().contentType("application/json")
-            .body(Map.of(InstanceWire.FIELDS, Map.of(TITLE, "zz-over-rest", BODY, "zz-body")))
-            .post(InstanceWire.path(task) + ":appendix_attach");
+        assertThat(attach(task, "zz-over-mcp", SOME_BODY).get(ORDINAL)).isEqualTo(1);
+        Response attachedOverRest = given().contentType(JSON)
+            .body(Map.of(InstanceWire.FIELDS, Map.of(TITLE, OVER_REST, BODY, SOME_BODY)))
+            .post(InstanceWire.path(task) + ATTACH_VERB);
         assertThat(attachedOverRest.statusCode()).as(attachedOverRest.asString()).isEqualTo(200);
         assertThat(attachedOverRest.jsonPath().getLong(ORDINAL)).isEqualTo(2L);
         assertThat(attachedOverRest.header("ETag")).as("the token, unmoved, as the entity tag")
             .contains(String.valueOf(ReadWire.head(task).get(InstanceWire.TOKEN)));
         assertThat(objects(page(task, null, null))).hasSize(2);
-        Response readOverRest = ReadWire.rest(task, "read_appendices", Map.of());
+        Response readOverRest = ReadWire.rest(task, READ_VERB, Map.of());
         assertThat(readOverRest.statusCode()).as(readOverRest.asString()).isEqualTo(200);
         assertThat(ordinals(readOverRest)).containsExactly(1L, 2L);
 
@@ -244,18 +221,18 @@ class AppendixCallsIT {
                 Map.of(InstanceWire.ADDRESS, task))).get(InstanceWire.REASON))
             .as("the executor's role holds no permission to read every text")
             .isEqualTo(ROLE_INSUFFICIENT);
-        assertThat(ReadWire.rest(task, "read_appendices", Map.of()).statusCode())
+        assertThat(ReadWire.rest(task, READ_VERB, Map.of()).statusCode())
             .isEqualTo(403);
         SurfaceFixture.asCapacitylessToken(identity);
         assertThat(InstanceWire.refusal(InstanceWire.mcp(ATTACH,
-                attaching(task, "zz-without-a-role", "zz-body"))).get(InstanceWire.REASON))
+                attaching(task, "zz-without-a-role", SOME_BODY))).get(InstanceWire.REASON))
             .as("a token without a role of this service sees no scope of it")
             .isEqualTo("NOT_FOUND");
-        Response withoutARole = given().contentType("application/json")
+        Response withoutARole = given().contentType(JSON)
             .body(Map.of(InstanceWire.FIELDS, Map.of(TITLE, "zz-without-a-role", BODY, "b")))
-            .post(InstanceWire.path(task) + ":appendix_attach");
+            .post(InstanceWire.path(task) + ATTACH_VERB);
         assertThat(withoutARole.statusCode()).as(withoutARole.asString()).isEqualTo(404);
-        assertThat(DefinitionFixture.rowCounts()).as("nothing was written").isEqualTo(before);
+        assertThat(DefinitionFixture.rowCounts()).as(NOTHING_WRITTEN).isEqualTo(before);
     }
 
     // -----------------------------------------------------------------------
@@ -269,24 +246,24 @@ class AppendixCallsIT {
         assertThat(tooLong).hasSize(201);
         Map<String, Long> before = DefinitionFixture.rowCounts();
 
-        refusedAt(task, fieldsWithout(TITLE, "zz-a-body"), "ARGUMENT_MISSING", "fields.title");
-        Map<String, Object> empty = refusedAt(task, Map.of(TITLE, "", BODY, "zz-a-body"),
-            "ARGUMENT_INVALID", "fields.title");
+        refusedAt(task, fieldsWithout(TITLE, A_BODY), "ARGUMENT_MISSING", TITLE_PATH);
+        Map<String, Object> empty = refusedAt(task, Map.of(TITLE, "", BODY, A_BODY),
+            INVALID, TITLE_PATH);
         assertThat(String.valueOf(empty.get(MESSAGE)))
             .contains("a title has 1 to 200 characters");
-        refusedAt(task, Map.of(TITLE, tooLong, BODY, "zz-a-body"), "ARGUMENT_INVALID",
-            "fields.title");
+        refusedAt(task, Map.of(TITLE, tooLong, BODY, A_BODY), INVALID,
+            TITLE_PATH);
         refusedAt(task, fieldsWithout(BODY, "zz-a-title"), "ARGUMENT_MISSING", "fields.body");
-        refusedAt(task, Map.of(TITLE, "zz-a-title", BODY, ""), "ARGUMENT_INVALID",
+        refusedAt(task, Map.of(TITLE, "zz-a-title", BODY, ""), INVALID,
             "fields.body");
-        Response overRest = given().contentType("application/json")
-            .body(Map.of(InstanceWire.FIELDS, Map.of(TITLE, tooLong, BODY, "zz-a-body")))
-            .post(InstanceWire.path(task) + ":appendix_attach");
+        Response overRest = given().contentType(JSON)
+            .body(Map.of(InstanceWire.FIELDS, Map.of(TITLE, tooLong, BODY, A_BODY)))
+            .post(InstanceWire.path(task) + ATTACH_VERB);
         assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(400);
         assertThat(overRest.jsonPath().getList("data.offenders", String.class))
-            .containsExactly("fields.title");
+            .containsExactly(TITLE_PATH);
         assertThat(overRest.asString()).doesNotContain(MARK);
-        assertThat(DefinitionFixture.rowCounts()).as("nothing was written").isEqualTo(before);
+        assertThat(DefinitionFixture.rowCounts()).as(NOTHING_WRITTEN).isEqualTo(before);
 
         assertThat(attach(task, "zz-" + "t".repeat(197), "zz-b").get(ORDINAL))
             .as("RED STATE, observed: a title of 200 characters is taken").isEqualTo(1);
@@ -302,7 +279,7 @@ class AppendixCallsIT {
         long id = TaskWire.taskId(task);
         List<Long> answered = new ArrayList<>();
         for (int i = 1; i <= 30; i++) {
-            answered.add(((Number) attach(task, "zz-title-" + i, "zz-body-" + i).get(ORDINAL))
+            answered.add(((Number) attach(task, TITLE_MARK + i, "zz-body-" + i).get(ORDINAL))
                 .longValue());
         }
         List<Long> one2thirty = new ArrayList<>();
@@ -332,7 +309,7 @@ class AppendixCallsIT {
             .containsEntry(BODY, "zz-body-27").containsEntry("media_type", "text/markdown")
             .containsEntry("actor", SurfaceFixture.CONSOLE).containsKey("at");
 
-        Response whole = ReadWire.rest(task, "read_appendices", Map.of(PAGE_SIZE, 30));
+        Response whole = ReadWire.rest(task, READ_VERB, Map.of(PAGE_SIZE, 30));
         assertThat(whole.statusCode()).as(whole.asString()).isEqualTo(200);
         assertThat(ordinals(whole)).isEqualTo(one2thirty);
         assertThat(whole.jsonPath().getMap("$")).as("the last page names no cursor")
@@ -355,8 +332,8 @@ class AppendixCallsIT {
         assertThat(ReadWire.fields(ReadWire.head(task))).as("absent where it has none")
             .doesNotContainKey(APPENDICES);
 
-        attach(task, "zz-one", "zz-body");
-        attach(task, "zz-two", "zz-body");
+        attach(task, "zz-one", SOME_BODY);
+        attach(task, "zz-two", SOME_BODY);
 
         assertThat(((Number) ReadWire.fields(ReadWire.head(task)).get(APPENDICES)).longValue())
             .as("the number of its appendices").isEqualTo(2L);
@@ -375,7 +352,7 @@ class AppendixCallsIT {
         String task = address(sent("keyed"));
         long id = TaskWire.taskId(task);
         String key = "appendix-" + InstanceWire.suffix();
-        Map<String, Object> keyed = new LinkedHashMap<>(attaching(task, "zz-keyed", "zz-body"));
+        Map<String, Object> keyed = new LinkedHashMap<>(attaching(task, "zz-keyed", SOME_BODY));
         keyed.put(KEY, key);
 
         Map<String, Object> first = InstanceWire.answer(InstanceWire.mcp(ATTACH, keyed));
@@ -388,7 +365,7 @@ class AppendixCallsIT {
             .isEqualTo(before);
         assertThat(InstanceWire.single(APPENDICES_OF_THE_TASK, id)).isEqualTo(1L);
 
-        Map<String, Object> other = new LinkedHashMap<>(attaching(task, "zz-other", "zz-body"));
+        Map<String, Object> other = new LinkedHashMap<>(attaching(task, "zz-other", SOME_BODY));
         other.put(KEY, key);
         Response reused = InstanceWire.mcp(ATTACH, other);
         assertThat(InstanceWire.refusal(reused).get(InstanceWire.REASON))
@@ -398,10 +375,10 @@ class AppendixCallsIT {
 
         String restKey = "appendix-rest-" + InstanceWire.suffix();
         for (int i = 0; i < 2; i++) {
-            Response overRest = given().contentType("application/json")
+            Response overRest = given().contentType(JSON)
                 .header("Idempotency-Key", restKey)
-                .body(Map.of(InstanceWire.FIELDS, Map.of(TITLE, "zz-over-rest", BODY, "b")))
-                .post(InstanceWire.path(task) + ":appendix_attach");
+                .body(Map.of(InstanceWire.FIELDS, Map.of(TITLE, OVER_REST, BODY, "b")))
+                .post(InstanceWire.path(task) + ATTACH_VERB);
             assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(200);
             assertThat(overRest.jsonPath().getLong(ORDINAL)).isEqualTo(2L);
         }
@@ -454,6 +431,46 @@ class AppendixCallsIT {
     }
 
     // -----------------------------------------------------------------------
+
+    /**
+     * One appendix to a task in the state given: one act and one row at the
+     * first ordinal, the state and the token as they were, the call still open.
+     */
+    private static void appendsOnceKeepingStateAndToken(String state, Map<String, Object> task) {
+        String address = address(task);
+        long id = TaskWire.taskId(address);
+        Map<String, Object> before = ReadWire.head(address);
+        long acts = InstanceWire.single(ACTS_OF_THE_TASK, id);
+
+        Map<String, Object> appended = attach(address, TITLE_MARK + state, SOME_BODY);
+
+        assertThat(((Number) appended.get(ORDINAL)).longValue()).as(state).isEqualTo(1L);
+        assertThat(ReadWire.fields(appended)).as("%s: the task keeps its state", state)
+            .containsEntry(InstanceWire.STATE, state);
+        assertThat(appended.get(InstanceWire.TOKEN)).as("%s: and its token", state)
+            .isEqualTo(before.get(InstanceWire.TOKEN));
+        assertThat(ReadWire.head(address).get(InstanceWire.TOKEN))
+            .as("%s: as a read finds it after the call", state)
+            .isEqualTo(before.get(InstanceWire.TOKEN));
+        assertThat(InstanceWire.single(ACTS_OF_THE_TASK, id)).as("%s: exactly one act", state)
+            .isEqualTo(acts + 1);
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.act WHERE task_id = ? "
+                + "AND kind = 'appendix_attach' AND to_state = ?", id, state))
+            .as("%s: the act appendix_attach, leading to the state the task stood in", state)
+            .isEqualTo(1L);
+        assertThat(InstanceWire.rows("SELECT ordinal, title, body, media_type "
+                + "FROM dispatch.appendix WHERE task_id = ?", id))
+            .as("%s: exactly one row, at the first ordinal of the task", state)
+            .containsExactly(Map.of(ORDINAL, 1L, TITLE, TITLE_MARK + state, BODY,
+                SOME_BODY, "media_type", "text/markdown"));
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.appendix p "
+                + "JOIN dispatch.act a ON a.id = p.act_id AND a.task_id = p.task_id "
+                + "WHERE p.task_id = ? AND a.kind = 'appendix_attach'", id))
+            .as("%s: the row is anchored to the act", state).isEqualTo(1L);
+        assertThat(ReadWire.steps(appended)).as("%s: the commissioner may append again, "
+                + "and the read of the appendices is no step", state)
+            .contains(ATTACH).doesNotContain(READ);
+    }
 
     /** A task the console sends with a text; answers the send, the console the caller after. */
     private Map<String, Object> sent(String title) {

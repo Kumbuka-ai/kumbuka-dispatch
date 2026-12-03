@@ -58,6 +58,7 @@ class DeliverCallsIT {
     private static final String DELIVER = "deliver";
     private static final String REWORK = "rework";
     private static final String ACCEPT = "accept";
+    private static final String APPENDIX_ATTACH = "appendix_attach";
     private static final String RECEIPT = "receipt";
     private static final String OFFENDERS = "offenders";
     private static final String ACCEPTS = "accepts";
@@ -116,12 +117,12 @@ class DeliverCallsIT {
                 + "the appendix (T14) and the tag (T11)")
             .containsExactly(PREFIX + "read_own_text", PREFIX + "renew", PREFIX + "release",
                 PREFIX + "defer", PREFIX + "hold", PREFIX + "ask", PREFIX + DELIVER,
-                PREFIX + "fail", PREFIX + "appendix_attach", PREFIX + "tag_attach");
+                PREFIX + "fail", PREFIX + APPENDIX_ATTACH, PREFIX + "tag_attach");
 
         Map<String, Object> delivered = deliver(task, claimed, Map.of(TEXT, "t"));
         assertThat(steps(delivered)).as("the holder of a delivered task has no call of the work "
                 + "on it, the appendix (T14) and the tag (T11) beside the work alone")
-            .containsExactly(PREFIX + "appendix_attach", PREFIX + "tag_attach");
+            .containsExactly(PREFIX + APPENDIX_ATTACH, PREFIX + "tag_attach");
         InstanceWire.as(identity, InstanceWire.CONSOLE);
         Response read = InstanceWire.mcp(PREFIX + "withdraw", Map.of(InstanceWire.ADDRESS, task,
             InstanceWire.TOKEN, "2001-01-01T00:00:00Z"));
@@ -130,7 +131,7 @@ class DeliverCallsIT {
                 + "delivered task, withdraw, and as its commissioner the appendix (T14) and the "
                 + "tag (T11) beside the work")
             .containsExactly(PREFIX + "read_text", PREFIX + REWORK, PREFIX + ACCEPT,
-                PREFIX + "withdraw", PREFIX + "appendix_attach", PREFIX + "tag_attach");
+                PREFIX + "withdraw", PREFIX + APPENDIX_ATTACH, PREFIX + "tag_attach");
     }
 
     // -----------------------------------------------------------------------

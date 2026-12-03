@@ -137,6 +137,7 @@ public final class DeclarationTranscript {
     private static final String SORT = "sort:string:TOP:optional=id";
     private static final String DIRECTION = "direction:string:TOP:optional=asc";
     private static final String TAG = "tag:string:FIELDS:required";
+    private static final String TITLE_REQUIRED = "title:string:FIELDS:required";
 
     /**
      * Every call by its identity, in the order of the catalogue. An argument
@@ -204,7 +205,7 @@ public final class DeclarationTranscript {
     private static void instanceActs(Map<String, Call> calls) {
         Shape instance = new Shape(TRANSITION, "INSTANCE", INSTANCE);
         put(calls, "start", new Shape("COLLECTION_COMPOUND", "INSTANCE", INSTANCE),
-            reasons(WRITE), SCOPE, SELECTOR, "title:string:FIELDS:required",
+            reasons(WRITE), SCOPE, SELECTOR, TITLE_REQUIRED,
             "input:string:FIELDS:optional", TRIGGER, "items:array:FIELDS:optional", REFERENCES,
             VALUES);
         for (String closing : List.of("conclude", "instance_withdraw")) {
@@ -225,7 +226,7 @@ public final class DeclarationTranscript {
         String concerns = "concerns:string:FIELDS:optional";
         put(calls, "create", new Shape("CREATE", "TASK", OBJECT),
             reasons(WRITE, List.of(KEY_REUSED), STATE), SCOPE, SELECTOR,
-            "parent:string:TOP:optional", KEY, "title:string:FIELDS:required", apparatus,
+            "parent:string:TOP:optional", KEY, TITLE_REQUIRED, apparatus,
             activity, concerns, CRITERIA_LIST, FREE_FIELDS, OPTIONAL_TEXT, TRIGGER, REFERENCES);
         put(calls, "update", new Shape("FIELD_WRITE", "TASK", OBJECT),
             reasons(WRITE, TOKEN, STATE), ADDRESS, TOKEN_ARGUMENT, "clear:array:TOP:optional",
@@ -280,7 +281,7 @@ public final class DeclarationTranscript {
     private static void appendices(Map<String, Call> calls) {
         put(calls, "appendix_attach", new Shape(TRANSITION, "APPENDED", with(OBJECT, "ordinal")),
             reasons(WRITE, List.of(KEY_REUSED), STATE), ADDRESS, KEY,
-            "title:string:FIELDS:required", "body:string:FIELDS:required");
+            TITLE_REQUIRED, "body:string:FIELDS:required");
         put(calls, "read_appendices", new Shape(READ_CALL, "APPENDICES", PAGED),
             reasons(List.of("PAGE_SIZE_REJECTED", "CURSOR_MALFORMED", "CURSOR_FOREIGN"), STATE),
             ADDRESS, PAGE_SIZE, AFTER);

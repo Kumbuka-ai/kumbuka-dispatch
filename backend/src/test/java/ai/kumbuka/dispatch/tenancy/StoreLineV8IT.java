@@ -39,6 +39,8 @@ class StoreLineV8IT {
     private static final String INSERT = "INSERT INTO dispatch.appendix (tenant_id, scope_id, "
         + "task_id, act_id, ordinal, title, media_type, body) "
         + "VALUES (?, ?, ?, ?, ?, ?, 'text/markdown', ?)";
+    private static final String A_BODY = "a body";
+    private static final String A_TITLE = "a title";
 
     private UUID tenant;
     private UUID scope;
@@ -65,7 +67,7 @@ class StoreLineV8IT {
             }
             act = appendAct(c, instance, 1);
             secondAct = appendAct(c, instance, 2);
-            insert(c, act, 1, "the first", "a body");
+            insert(c, act, 1, "the first", A_BODY);
             c.commit();
         }
     }
@@ -73,12 +75,12 @@ class StoreLineV8IT {
     @Test
     void the_store_refuses_an_appendix_out_of_form_by_the_constraint_of_the_order()
             throws SQLException {
-        assertRefused(secondAct, 2, "t".repeat(201), "a body", "ck_appendix_title");
-        assertRefused(secondAct, 2, "", "a body", "ck_appendix_title");
-        assertRefused(secondAct, 2, "a title", "", "ck_appendix_body");
-        assertRefused(secondAct, 0, "a title", "a body", "ck_appendix_ordinal");
-        assertRefused(secondAct, 1, "a title", "a body", "uq_appendix_task_ordinal");
-        assertRefused(act, 2, "a title", "a body", "uq_appendix_act");
+        assertRefused(secondAct, 2, "t".repeat(201), A_BODY, "ck_appendix_title");
+        assertRefused(secondAct, 2, "", A_BODY, "ck_appendix_title");
+        assertRefused(secondAct, 2, A_TITLE, "", "ck_appendix_body");
+        assertRefused(secondAct, 0, A_TITLE, A_BODY, "ck_appendix_ordinal");
+        assertRefused(secondAct, 1, A_TITLE, A_BODY, "uq_appendix_task_ordinal");
+        assertRefused(act, 2, A_TITLE, A_BODY, "uq_appendix_act");
 
         try (Connection c = Db.asService()) {
             Db.bindTenant(c, tenant);

@@ -49,6 +49,10 @@ class AppendixFormTest {
     private static final TaskAddress ADDRESS = new TaskAddress(
         new InstanceAddress("probe", "sprint", 7), 2);
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String ADDRESS_ARGUMENT = "address";
+    private static final String ORDINAL = "ordinal";
+    private static final String TITLE = "title";
+    private static final String TOKEN = "token";
 
     static {
         new SerialisationCustomizer().customize(JSON);
@@ -57,8 +61,8 @@ class AppendixFormTest {
     @Test
     void appendix_attach_reads_the_task_the_title_the_body_and_the_key() {
         CallForm.AppendixAttach read = CallForm.appendixAttach(Surface.MCP, Map.of(
-            "address", TASK, "idempotency_key", "key-1",
-            "fields", Map.of("title", "A measurement", "body", "# Result\n\n42 ms")));
+            ADDRESS_ARGUMENT, TASK, "idempotency_key", "key-1",
+            "fields", Map.of(TITLE, "A measurement", "body", "# Result\n\n42 ms")));
 
         assertThat(read).isEqualTo(new CallForm.AppendixAttach(ADDRESS,
             new AppendixService.Attach(new IdempotencyKey.Given("key-1"), "A measurement",
@@ -70,10 +74,10 @@ class AppendixFormTest {
         String plain = "t".repeat(200);
         String astral = "📏".repeat(200);
         Map<String, Object> given = new LinkedHashMap<>();
-        given.put("address", TASK);
+        given.put(ADDRESS_ARGUMENT, TASK);
         given.put("idempotency_key", null);
         for (String title : List.of(plain, astral)) {
-            given.put("fields", Map.of("title", title, "body", "b"));
+            given.put("fields", Map.of(TITLE, title, "body", "b"));
             CallForm.AppendixAttach read = CallForm.appendixAttach(Surface.REST, given);
             assertThat(read.attach().title()).isEqualTo(title);
             assertThat(read.attach().key()).as("null is a key not sent")
@@ -86,7 +90,7 @@ class AppendixFormTest {
     @Test
     void read_appendices_reads_the_task_and_its_page_fifty_by_default() {
         Map<String, Object> given = new LinkedHashMap<>();
-        given.put("address", TASK);
+        given.put(ADDRESS_ARGUMENT, TASK);
         given.put("page_size", null);
         given.put("after", null);
         ReadCallForm.ReadAppendices read = ReadCallForm.readAppendices(Surface.MCP, given);
@@ -94,25 +98,25 @@ class AppendixFormTest {
         assertThat(read.address()).isEqualTo(ADDRESS);
         assertThat(read.page()).isEqualTo(new PageRequest(PageRequest.DEFAULT_PAGE_SIZE,
             SortKey.ID, SortKey.Direction.ASC, Optional.empty()));
-        assertThat(ReadCallForm.readAppendices(Surface.REST, Map.of("address", TASK,
+        assertThat(ReadCallForm.readAppendices(Surface.REST, Map.of(ADDRESS_ARGUMENT, TASK,
                 "page_size", 7L)).page().pageSize())
             .isEqualTo(7);
     }
 
     @Test
     void the_answer_of_an_append_carries_the_ordinal_beside_the_task() {
-        TaskView open = new TaskView(1L, ADDRESS, "open", null, "token", List.of());
-        JsonNode appended = JSON.valueToTree(new TaskPayload(TASK, open.fields(), "token",
+        TaskView open = new TaskView(1L, ADDRESS, "open", null, TOKEN, List.of());
+        JsonNode appended = JSON.valueToTree(new TaskPayload(TASK, open.fields(), TOKEN,
             List.of(), null, null, 27L));
 
-        assertThat(appended.get("ordinal").asLong()).isEqualTo(27L);
-        assertThat(appended.get("address").asText()).isEqualTo(TASK);
-        assertThat(appended.get("conflict_token").asText()).isEqualTo("token");
+        assertThat(appended.get(ORDINAL).asLong()).isEqualTo(27L);
+        assertThat(appended.get(ADDRESS_ARGUMENT).asText()).isEqualTo(TASK);
+        assertThat(appended.get("conflict_token").asText()).isEqualTo(TOKEN);
         assertThat(appended.has("receipt")).isFalse();
 
-        JsonNode other = JSON.valueToTree(new TaskPayload(TASK, open.fields(), "token",
+        JsonNode other = JSON.valueToTree(new TaskPayload(TASK, open.fields(), TOKEN,
             List.of(), null, null));
-        assertThat(other.has("ordinal")).as("no other answer carries an ordinal").isFalse();
+        assertThat(other.has(ORDINAL)).as("no other answer carries an ordinal").isFalse();
     }
 
     @Test
@@ -124,7 +128,7 @@ class AppendixFormTest {
             Optional.of("a-cursor"))));
 
         JsonNode entry = page.at("/objects/0");
-        assertThat(List.of(entry.get("ordinal").asText(), entry.get("title").asText(),
+        assertThat(List.of(entry.get(ORDINAL).asText(), entry.get(TITLE).asText(),
                 entry.get("body").asText(), entry.get("media_type").asText(),
                 entry.get("at").asText(), entry.get("actor").asText()))
             .containsExactly("1", "A title", "A body", "text/markdown",

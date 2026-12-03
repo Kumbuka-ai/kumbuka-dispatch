@@ -26,7 +26,8 @@ class AppendixCallsTest {
     private static final Actor APPENDER = new Actor("ada",
         DispatchPermission.TASK_APPENDIX_ATTACH, DispatchPermission.TASK_TAG);
     private static final Actor WITHOUT = new Actor("bob", DispatchPermission.TASK_TAG);
-    private static final List<String> STATES = List.of("draft", "open", "active", "on_hold",
+    private static final String ACTIVE = "active";
+    private static final List<String> STATES = List.of("draft", "open", ACTIVE, "on_hold",
         "delivered", "closed");
 
     @Test
@@ -48,11 +49,11 @@ class AppendixCallsTest {
 
     @Test
     void neither_the_permission_alone_nor_the_part_alone_opens_it() {
-        assertThat(TaskCall.openTo(APPENDER, "active", null, new TaskCall.Part(false, false),
+        assertThat(TaskCall.openTo(APPENDER, ACTIVE, null, new TaskCall.Part(false, false),
                 false))
             .as("RED STATE, observed: an actor who neither sent nor holds is offered no appendix")
             .doesNotContain(TaskCall.APPENDIX_ATTACH).contains(TaskCall.TAG_ATTACH);
-        assertThat(TaskCall.openTo(WITHOUT, "active", null, new TaskCall.Part(true, true, true),
+        assertThat(TaskCall.openTo(WITHOUT, ACTIVE, null, new TaskCall.Part(true, true, true),
                 false))
             .as("and one without the permission none either").doesNotContain(
                 TaskCall.APPENDIX_ATTACH);

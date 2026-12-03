@@ -61,6 +61,10 @@ class AppendixServiceModuleTest {
     private static final long HOLDING = 720L;
     private static final Instant NOW = Instant.parse("2026-12-03T08:00:00.000001Z");
     private static final Instant TOKEN = Instant.parse("2026-12-03T07:00:00.000001Z");
+    private static final String MEASUREMENT = "a measurement";
+    private static final String ACTIVE = "active";
+    private static final String THE_BODY = "the body";
+    private static final String MARKDOWN = "text/markdown";
     private static final InstanceAddress AT = new InstanceAddress("probe", SELECTOR, 4);
     private static final TaskAddress FIRST = new TaskAddress(AT, 1);
     private static final Actor ADA = new Actor("ada", DispatchPermission.TASK_APPENDIX_ATTACH);
@@ -69,7 +73,7 @@ class AppendixServiceModuleTest {
     private static final Provenance PROVENANCE = new Provenance("ada", null,
         DispatchPermission.TASK_APPENDIX_ATTACH, Provenance.Path.INTERFACE, null);
     private static final AppendixService.Attach ATTACH = new AppendixService.Attach(
-        IdempotencyKey.NONE, "a measurement", "the body");
+        IdempotencyKey.NONE, MEASUREMENT, THE_BODY);
 
     private TaskRepository tasks;
     private InstanceRepository instances;
@@ -133,7 +137,7 @@ class AppendixServiceModuleTest {
             assertThat(List.of(row.taskId(), row.actId(), row.ordinal()))
                 .containsExactly(TASK, 800L, 3L);
             assertThat(List.of(row.title(), row.body(), row.mediaType()))
-                .containsExactly("a measurement", "the body", "text/markdown");
+                .containsExactly(MEASUREMENT, THE_BODY, MARKDOWN);
         });
         verify(acts).write(SCOPE, INSTANCE, Act.Kind.APPENDIX_ATTACH, Act.State.OPEN, TASK,
             PROVENANCE);
@@ -142,7 +146,7 @@ class AppendixServiceModuleTest {
 
     @Test
     void every_state_from_open_to_delivered_takes_an_appendix() {
-        for (String state : List.of("open", "active", "on_hold", "delivered")) {
+        for (String state : List.of("open", ACTIVE, "on_hold", "delivered")) {
             Mockito.clearInvocations(acts);
             sent(state);
             when(appendices.nextOrdinal(SCOPE, TASK)).thenReturn(1L);
@@ -160,7 +164,7 @@ class AppendixServiceModuleTest {
 
     @Test
     void the_holder_appends_and_a_third_identity_is_refused_as_another() {
-        sent("active");
+        sent(ACTIVE);
         holdingOf("hal");
         when(appendices.nextOrdinal(SCOPE, TASK)).thenReturn(1L);
         writes(Act.State.ACTIVE);
@@ -176,7 +180,7 @@ class AppendixServiceModuleTest {
 
     @Test
     void a_lapsed_holder_holds_nothing_and_is_refused() {
-        sent("active");
+        sent(ACTIVE);
         holdingOf("hal");
         when(holdings.youngestLease(SCOPE, HOLDING)).thenReturn(Optional.of(
             new Lease(SCOPE, HOLDING, CLAIM, NOW.minus(Duration.ofMinutes(1)))));
@@ -215,26 +219,26 @@ class AppendixServiceModuleTest {
 
     @Test
     void a_key_is_spent_on_the_act_of_the_appendix() {
-        sent("active");
+        sent(ACTIVE);
         when(appendices.nextOrdinal(SCOPE, TASK)).thenReturn(2L);
         writes(Act.State.ACTIVE);
 
-        service.attach(ADA, FIRST, SCOPE, keyed("k-1", "a measurement"), PROVENANCE);
+        service.attach(ADA, FIRST, SCOPE, keyed("k-1", MEASUREMENT), PROVENANCE);
 
         ArgumentCaptor<IdempotencyRecord> spent = ArgumentCaptor.forClass(IdempotencyRecord.class);
         verify(tasks).spendKey(spent.capture());
         assertThat(spent.getValue().actId()).as("hung on the act").contains(800L);
         assertThat(spent.getValue().sameArguments(AppendixService.digest(FIRST,
-            keyed("k-1", "a measurement")))).isTrue();
+            keyed("k-1", MEASUREMENT)))).isTrue();
         verify(tasks).deleteExpiredKeys(eq(SCOPE), eq("ada"), any());
     }
 
     @Test
     void a_repeat_under_a_spent_key_answers_the_first_ordinal_and_writes_nothing() {
-        sent("active");
-        AppendixService.Attach first = keyed("k-2", "a measurement");
+        sent(ACTIVE);
+        AppendixService.Attach first = keyed("k-2", MEASUREMENT);
         spent("k-2", AppendixService.digest(FIRST, first), TASK);
-        Appendix earlier = new Appendix(SCOPE, TASK, 811L, 5L, "a measurement", "the body");
+        Appendix earlier = new Appendix(SCOPE, TASK, 811L, 5L, MEASUREMENT, THE_BODY);
         when(appendices.ofAct(SCOPE, 811L)).thenReturn(Optional.of(earlier));
 
         Appended again = service.attach(ADA, FIRST, SCOPE, first, PROVENANCE);
@@ -247,26 +251,26 @@ class AppendixServiceModuleTest {
 
     @Test
     void a_key_spent_on_other_arguments_or_another_task_is_refused_as_reused() {
-        sent("active");
+        sent(ACTIVE);
         spent("k-3", AppendixService.digest(FIRST, keyed("k-3", "another title")), TASK);
 
-        assertRefused(() -> service.attach(ADA, FIRST, SCOPE, keyed("k-3", "a measurement"),
+        assertRefused(() -> service.attach(ADA, FIRST, SCOPE, keyed("k-3", MEASUREMENT),
             PROVENANCE), DispatchException.Reason.IDEMPOTENCY_KEY_REUSED);
 
-        spent("k-4", AppendixService.digest(FIRST, keyed("k-4", "a measurement")), 999L);
-        assertRefused(() -> service.attach(ADA, FIRST, SCOPE, keyed("k-4", "a measurement"),
+        spent("k-4", AppendixService.digest(FIRST, keyed("k-4", MEASUREMENT)), 999L);
+        assertRefused(() -> service.attach(ADA, FIRST, SCOPE, keyed("k-4", MEASUREMENT),
             PROVENANCE), DispatchException.Reason.IDEMPOTENCY_KEY_REUSED);
         verify(acts, never()).write(any(), anyLong(), any(), any(), any(), any());
     }
 
     @Test
     void a_key_the_store_finds_spent_meanwhile_is_refused_as_reused() {
-        sent("active");
+        sent(ACTIVE);
         when(appendices.nextOrdinal(SCOPE, TASK)).thenReturn(1L);
         writes(Act.State.ACTIVE);
         when(tasks.spendKey(any())).thenReturn(false);
 
-        assertRefused(() -> service.attach(ADA, FIRST, SCOPE, keyed("k-5", "a measurement"),
+        assertRefused(() -> service.attach(ADA, FIRST, SCOPE, keyed("k-5", MEASUREMENT),
             PROVENANCE), DispatchException.Reason.IDEMPOTENCY_KEY_REUSED);
     }
 
@@ -279,7 +283,7 @@ class AppendixServiceModuleTest {
                 IdempotencyKey.NONE, "a", "bc")));
         assertThat(AppendixService.digest(FIRST, ATTACH))
             .isEqualTo(AppendixService.digest(FIRST, new AppendixService.Attach(
-                IdempotencyKey.of("any"), "a measurement", "the body")));
+                IdempotencyKey.of("any"), MEASUREMENT, THE_BODY)));
     }
 
     // -----------------------------------------------------------------------
@@ -288,7 +292,7 @@ class AppendixServiceModuleTest {
 
     @Test
     void a_read_pages_by_the_ordinal_with_the_time_and_the_author_of_each_act() {
-        unlocked("active");
+        unlocked(ACTIVE);
         Appendix one = new Appendix(SCOPE, TASK, 801L, 1L, "one", "the first");
         Appendix two = new Appendix(SCOPE, TASK, 802L, 2L, "two", "the second");
         Appendix three = new Appendix(SCOPE, TASK, 803L, 3L, "three", "the third");
@@ -301,8 +305,8 @@ class AppendixServiceModuleTest {
             PageRequest.of(2L, null, null, null));
 
         assertThat(first.objects()).containsExactly(
-            new AppendixView(1L, "one", "the first", "text/markdown", NOW.minusSeconds(2), "ada"),
-            new AppendixView(2L, "two", "the second", "text/markdown", NOW.minusSeconds(1),
+            new AppendixView(1L, "one", "the first", MARKDOWN, NOW.minusSeconds(2), "ada"),
+            new AppendixView(2L, "two", "the second", MARKDOWN, NOW.minusSeconds(1),
                 "hal"));
         String cursor = first.nextCursor().orElseThrow();
 
@@ -342,7 +346,7 @@ class AppendixServiceModuleTest {
         Task task = withId(Task.drafted(SCOPE, INSTANCE, 1), TASK);
         task.send(new Commission(SCOPE, 1L, INSTANCE, draftOf(TASK), 31L));
         switch (state) {
-            case "active" -> task.claim();
+            case ACTIVE -> task.claim();
             case "on_hold" -> {
                 task.claim();
                 task.hold("dependency");
@@ -402,7 +406,7 @@ class AppendixServiceModuleTest {
     }
 
     private static AppendixService.Attach keyed(String key, String title) {
-        return new AppendixService.Attach(IdempotencyKey.of(key), title, "the body");
+        return new AppendixService.Attach(IdempotencyKey.of(key), title, THE_BODY);
     }
 
     private static Act act(long id, String subject, Instant at) {

@@ -35,6 +35,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class InterimRolePermissionsTest {
 
+    /** The permission of the appendices of a task (D46), which both roles hold. */
+    private static final String APPENDIX_ATTACH = "dispatch.task.appendix-attach";
+
     /**
      * Every permission of the catalogue, by name, as REA-0010 lists it, and the
      * three names the catalogue retired, which no role may hold any more.
@@ -42,7 +45,7 @@ class InterimRolePermissionsTest {
     private static final List<String> CATALOGUE = List.of(
         "dispatch.task.commission", "dispatch.task.execute", "dispatch.task.decide",
         "dispatch.task.confirm", "dispatch.task.withdraw", "dispatch.task.tag",
-        "dispatch.task.appendix-attach", "dispatch.instance.start", "dispatch.instance.conclude", "dispatch.instance.withdraw",
+        APPENDIX_ATTACH, "dispatch.instance.start", "dispatch.instance.conclude", "dispatch.instance.withdraw",
         "dispatch.instance.refer", "dispatch.instance.read",
         "dispatch.instance.read-free-fields", "dispatch.instance.read-text",
         "dispatch.instance.read-text-own", "dispatch.instance.read-metadata",
@@ -52,12 +55,12 @@ class InterimRolePermissionsTest {
         "dispatch.instance.start", "dispatch.instance.conclude", "dispatch.instance.withdraw",
         "dispatch.instance.refer",
         "dispatch.task.commission", "dispatch.task.decide", "dispatch.task.confirm",
-        "dispatch.task.withdraw", "dispatch.task.tag", "dispatch.task.appendix-attach",
+        "dispatch.task.withdraw", "dispatch.task.tag", APPENDIX_ATTACH,
         "dispatch.instance.read", "dispatch.instance.read-free-fields",
         "dispatch.instance.read-text");
 
     private static final Set<String> EXECUTOR = Set.of(
-        "dispatch.task.execute", "dispatch.task.tag", "dispatch.task.appendix-attach",
+        "dispatch.task.execute", "dispatch.task.tag", APPENDIX_ATTACH,
         "dispatch.instance.read", "dispatch.instance.read-free-fields",
         "dispatch.instance.read-text-own");
 
