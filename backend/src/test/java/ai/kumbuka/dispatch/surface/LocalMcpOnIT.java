@@ -46,9 +46,13 @@ class LocalMcpOnIT {
 
     @Inject TestIdentityAssociation identity;
 
+    /**
+     * Stages as the tests of the store line do: {@link SurfaceFixture#stage}
+     * plants a withdrawn selector in a column the store does not have.
+     */
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
+        ReadWire.stage();
         SurfaceFixture.asConsole(identity);
     }
 
