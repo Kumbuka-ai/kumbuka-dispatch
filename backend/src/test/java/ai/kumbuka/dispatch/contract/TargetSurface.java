@@ -9,31 +9,28 @@ package ai.kumbuka.dispatch.contract;
 
 import ai.kumbuka.dispatch.CounterProbe;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * The surface the target and the concept document fix, as fixed values.
+ * The surface the catalogue of REA-0010 fixes, as fixed values.
  *
- * <p>Written by hand from {@code platform-specs}: the calls from TAR-0004
- * section 3 but the draw and the recall, which REA-0010 takes off the surface,
- * the acts on an instance and the four reads its catalogue adds, and what each
- * call of TAR-0004 takes from the table in section 3.2 of
- * {@code concept-dispatch-store-kernel-and-surface.md}; and from the
- * commission of sprint/210, the two calls on the tags of a task and the
- * filter {@code tag}. Never read from the
- * declaration: a test whose expectation comes from the thing it checks
- * asserts that one copy equals itself.
- *
- * <p>Where the table leaves a name open, the name the service chose stands
- * here, marked: the filters of {@code query} ("filters" in the table; the
- * concept's section 5 names state, apparatus pattern, bracket and a list of
- * addresses). The page of {@code query} is no longer the service's choice:
- * {@code page_size}, {@code after}, {@code sort} and {@code direction} are
- * the request the platform's pagination frame fixes for every primary object
- * (ratified by the operator 2026-10-11, the substance of ADR-0049), and they
- * stand here from that frame.
+ * <p>Written by hand from {@code platform-specs}: the thirty-five calls of the
+ * catalogue of REA-0010 ("Transitions of a task", "Acts on an instance",
+ * "Calls that are not transitions"), and what each call takes from the
+ * realization decisions that fix its arguments: D15 for the free fields, D30 for the trigger and the
+ * references of the short form of {@code create}, D34 for the bundle of
+ * {@code ask}, D36 for the answer, D38 for {@code deliver}, {@code rework} and
+ * {@code accept}, D39 for the five reads, D32 for the two withdrawals, and
+ * DEC-0041 C1 for the conflict token every write on an existing object takes
+ * but {@code claim} and {@code release}, whose receipt is the proof of hold.
+ * The filters of {@code query} are the ones the description of the call in the
+ * contract copy names, and its page is the request of the platform's
+ * pagination frame (ADR-0049). Never read from the declaration: a test whose
+ * expectation comes from the thing it checks asserts that one copy equals
+ * itself.
  */
 @CounterProbe
 public final class TargetSurface {
@@ -41,46 +38,64 @@ public final class TargetSurface {
     private TargetSurface() {
     }
 
+    private static final String ADDRESS = "address";
+    private static final String SCOPE = "scope";
+    private static final String SELECTOR = "selector";
+    private static final String TOKEN = "conflict_token";
+    private static final String RECEIPT = "receipt";
+    private static final String DURATION = "duration";
+    private static final String KEY = "idempotency_key";
+    private static final String CONFIRMATION = "confirmation";
+    private static final String REMARK = "remark";
+    private static final String TEXT = "text";
+    private static final String TITLE = "title";
+    private static final String VERDICT = "verdict";
+    private static final String OUTCOME = "outcome";
+    private static final String TRANSLATION_BASIS = "translation_basis";
+    private static final String CRITERIA = "criteria";
+    private static final String FREE_FIELDS = "free_fields";
+    private static final String PART = "part";
+    private static final String PAGE_SIZE = "page_size";
+    private static final String AFTER = "after";
+    private static final String SORT = "sort";
+    private static final String DIRECTION = "direction";
+    private static final String TRIGGER = "trigger";
+    private static final String REFERENCES = "references";
+    private static final String APPARATUS = "apparatus";
+    private static final String ACTIVITY = "activity";
+    private static final String CONCERNS = "concerns";
+    private static final String TAG = "tag";
+
     /**
-     * The transitions of a task, REA-0010 catalogue "Transitions of a task",
-     * in the order of TAR-0004 section 3: neither the draw, {@code
-     * claim_next}, which left the surface in the second step of the dispatch
-     * wave, nor {@code recall}, which left it in its fifth step and returns as
-     * an intervention of a web surface in a later wave.
+     * The fifteen transitions of a task, REA-0010 catalogue "Transitions of a
+     * task", in its order.
      */
     public static final List<String> TRANSITIONS = List.of(
         "send", "claim", "release", "defer", "renew", "ask", "answer",
         "hold", "resume", "deliver", "rework", "accept", "reject", "fail", "withdraw");
-
-    /** The nine calls that are not transitions, TAR-0004 section 3, in its order. */
-    public static final List<String> OTHERS = List.of(
-        "create", "update", "delete", "read", "read_text", "query", "annotate", "relate",
-        "unrelate");
-
-    /**
-     * The two calls on the tags of a task, from the commission of sprint/210
-     * (tag system v1): no transitions, and no calls of TAR-0004 section 3.
-     */
-    public static final List<String> TAGS = List.of("tag_attach", "tag_detach");
 
     /** The five acts on an instance, REA-0010 catalogue "Acts on an instance". */
     public static final List<String> INSTANCE_ACTS = List.of(
         "start", "conclude", "instance_withdraw", "reference_attach", "reference_detach");
 
     /**
-     * The four reads REA-0010 adds to the calls that are not transitions
-     * beside those of TAR-0004 section 3 (D39, DEC-0056).
+     * The calls that are not transitions and write, REA-0010 catalogue "Calls
+     * that are not transitions", in its order, but the two on the tags.
      */
-    public static final List<String> READS = List.of(
-        "read_definition", "read_own_text", "read_free_fields", "read_trace");
+    public static final List<String> OTHERS = List.of(
+        "create", "update", "delete", "annotate", "relate", "unrelate");
 
-    /**
-     * Every call on REST, the thirty-five of the catalogue of REA-0010: the
-     * names of section 3, the two on the tags, the acts on an instance and
-     * the four reads.
-     */
-    public static final List<String> REST = concat(concat(concat(concat(TRANSITIONS, OTHERS),
-        TAGS), INSTANCE_ACTS), READS);
+    /** The two calls on the tags of a task, of the same catalogue: no transitions. */
+    public static final List<String> TAGS = List.of("tag_attach", "tag_detach");
+
+    /** The seven reads of the same catalogue (D39, D40, D33), in its order. */
+    public static final List<String> READS = List.of(
+        "read", "query", "read_trace", "read_free_fields", "read_text", "read_own_text",
+        "read_definition");
+
+    /** Every call on REST, the thirty-five of the catalogue of REA-0010. */
+    public static final List<String> REST = concat(TRANSITIONS, INSTANCE_ACTS, OTHERS, TAGS,
+        READS);
 
     /** Every call on the assistant surface: {@code dispatch_<verb>}. */
     public static final List<String> MCP = REST.stream().map(v -> "dispatch_" + v).toList();
@@ -90,75 +105,89 @@ public final class TargetSurface {
     }
 
     /**
-     * Concept section 3.2, row by row. "address" stands for the address,
-     * "conflict_token", "receipt", "duration", "idempotency_key" and
-     * "confirmation" for the transport artefacts of section 3.1.
+     * The arguments of every call of the catalogue, by its REST name.
+     * "address" names the target, and "conflict_token", "receipt", "duration",
+     * "idempotency_key" and "confirmation" are the transport artefacts; what
+     * a call writes stands under {@code fields}. {@code create}, {@code update}
+     * and {@code deliver} take the free fields of D15, the return's named as
+     * {@code create} names them (D38).
      */
     public static final Map<String, Arguments> ARGUMENTS = arguments();
 
     private static Map<String, Arguments> arguments() {
         Map<String, Arguments> table = new LinkedHashMap<>();
-        table.put("create", new Arguments(
-            List.of("scope", "selector", "parent", "idempotency_key"),
-            List.of("title", "apparatus", "text", "metadata")));
-        table.put("update", new Arguments(List.of("address", "conflict_token"),
-            List.of("title", "apparatus", "text", "metadata")));
-        table.put("delete", new Arguments(List.of("address", "conflict_token"), List.of()));
-        table.put("send", new Arguments(List.of("address", "conflict_token"), List.of()));
-        table.put("claim", new Arguments(
-            List.of("address", "duration", "idempotency_key"), List.of()));
-        table.put("release", new Arguments(List.of("address", "receipt"), List.of("remark")));
-        table.put("defer", new Arguments(List.of("address", "receipt"),
-            List.of("not_before", "remark")));
-        table.put("renew", new Arguments(List.of("address", "receipt", "duration"),
-            List.of()));
-        table.put("ask", new Arguments(List.of("address", "receipt"),
-            List.of("question", "options", "free_text")));
-        table.put("answer", new Arguments(List.of("address", "conflict_token"),
-            List.of("option", "text")));
-        table.put("hold", new Arguments(List.of("address", "receipt"),
-            List.of("reason", "remark")));
-        table.put("resume", new Arguments(List.of("address", "receipt", "duration"),
-            List.of()));
-        table.put("deliver", new Arguments(List.of("address", "receipt"),
-            List.of("text", "metadata")));
-        table.put("rework", new Arguments(List.of("address", "conflict_token"),
-            List.of("remark")));
-        table.put("accept", new Arguments(
-            List.of("address", "conflict_token", "confirmation"), List.of()));
-        table.put("reject", new Arguments(List.of("address"), List.of("remark")));
-        table.put("fail", new Arguments(List.of("address", "receipt", "confirmation"),
-            List.of("remark")));
-        table.put("withdraw", new Arguments(
-            List.of("address", "conflict_token", "confirmation"), List.of("remark")));
-        table.put("read", new Arguments(List.of("address"), List.of()));
-        table.put("read_text", new Arguments(List.of("address", "part"), List.of()));
-        // "filters": the names are the service's; the page is the pagination
-        // frame's (see the class comment).
-        // The filter tag is the commission's of sprint/210: one token.
-        table.put("query", new Arguments(
-            List.of("scope", "selector", "state", "apparatus", "bracket", "address", "tag",
-                "page_size", "after", "sort", "direction"),
-            List.of()));
-        table.put("annotate", new Arguments(List.of("address", "idempotency_key"),
-            List.of("text", "part")));
-        table.put("relate", new Arguments(List.of("address", "conflict_token"),
-            List.of("curated_in")));
-        table.put("unrelate", new Arguments(List.of("address", "conflict_token"), List.of()));
-        // The commission names address and tag; the tag is what the call
-        // writes, so it stands under fields, as curated_in does on relate.
-        table.put("tag_attach", new Arguments(List.of("address"), List.of("tag")));
-        table.put("tag_detach", new Arguments(List.of("address"), List.of("tag")));
-        return Map.copyOf(table);
+        // Transitions of a task. A holder's call carries its receipt, and every
+        // one but release the conflict token (DEC-0041 C1); claim takes neither.
+        table.put("send", top(ADDRESS, TOKEN));
+        table.put("claim", top(ADDRESS, DURATION, KEY));
+        table.put("release", new Arguments(List.of(ADDRESS, RECEIPT), List.of(REMARK)));
+        table.put("defer", new Arguments(List.of(ADDRESS, RECEIPT, TOKEN),
+            List.of("not_before", REMARK)));
+        table.put("renew", top(ADDRESS, RECEIPT, TOKEN, DURATION));
+        // D34: the bundle and its mark of a person.
+        table.put("ask", new Arguments(List.of(ADDRESS, RECEIPT, TOKEN),
+            List.of("questions", "human_required")));
+        // D36: no receipt, the answerer is not the holder.
+        table.put("answer", new Arguments(List.of(ADDRESS, TOKEN), List.of(OUTCOME, "answers")));
+        table.put("hold", new Arguments(List.of(ADDRESS, RECEIPT, TOKEN),
+            List.of("reason", REMARK)));
+        table.put("resume", top(ADDRESS, RECEIPT, TOKEN, DURATION));
+        // D38: the return, with the free fields named as create names them.
+        table.put("deliver", new Arguments(List.of(ADDRESS, RECEIPT, TOKEN),
+            List.of(TEXT, VERDICT, OUTCOME, TRANSLATION_BASIS, CRITERIA, "values", FREE_FIELDS)));
+        table.put("rework", new Arguments(List.of(ADDRESS, TOKEN), List.of(REMARK)));
+        table.put("accept", top(ADDRESS, TOKEN));
+        table.put("reject", new Arguments(List.of(ADDRESS, TOKEN), List.of(REMARK)));
+        table.put("fail", new Arguments(List.of(ADDRESS, RECEIPT, TOKEN), List.of(REMARK)));
+        table.put("withdraw", new Arguments(List.of(ADDRESS, TOKEN), List.of(REMARK)));
+        // Acts on an instance: a start with its title, input text, trigger,
+        // references of both kinds (D12) and values; a closing with its return.
+        table.put("start", new Arguments(List.of(SCOPE, SELECTOR),
+            List.of(TITLE, "input", TRIGGER, "items", REFERENCES, "values")));
+        Arguments closing = new Arguments(List.of(ADDRESS, TOKEN, CONFIRMATION),
+            List.of(TEXT, VERDICT, OUTCOME, TRANSLATION_BASIS));
+        table.put("conclude", closing);
+        table.put("instance_withdraw", closing);
+        Arguments reference = new Arguments(List.of(ADDRESS), List.of("kind", "value"));
+        table.put("reference_attach", reference);
+        table.put("reference_detach", reference);
+        // Calls that are not transitions: the draft, with free fields (D15),
+        // and the trigger and references of the short form (D30).
+        table.put("create", new Arguments(List.of(SCOPE, SELECTOR, "parent", KEY),
+            List.of(TITLE, APPARATUS, ACTIVITY, CONCERNS, CRITERIA, FREE_FIELDS, TEXT, TRIGGER,
+                REFERENCES)));
+        table.put("update", new Arguments(List.of(ADDRESS, TOKEN, "clear"),
+            List.of(TITLE, APPARATUS, ACTIVITY, CONCERNS, CRITERIA, FREE_FIELDS, TEXT)));
+        table.put("delete", top(ADDRESS, TOKEN));
+        table.put("annotate", new Arguments(List.of(ADDRESS, TOKEN, KEY),
+            List.of(PART, "criterion", "question", TEXT)));
+        table.put("relate", new Arguments(List.of(ADDRESS, TOKEN), List.of("curated_in")));
+        table.put("unrelate", top(ADDRESS, TOKEN));
+        // The tag is what the call writes, so it stands under fields.
+        table.put("tag_attach", new Arguments(List.of(ADDRESS), List.of(TAG)));
+        table.put("tag_detach", new Arguments(List.of(ADDRESS), List.of(TAG)));
+        // The reads (D39). The filters of query are those its description in
+        // the contract copy names; fields narrows instances by control field.
+        table.put("read", top(ADDRESS));
+        table.put("query", top(SCOPE, SELECTOR, "object", "state", APPARATUS, "bracket", ADDRESS,
+            TAG, ACTIVITY, VERDICT, OUTCOME, "reference", "reference_kind", "fields", PAGE_SIZE,
+            AFTER, SORT, DIRECTION));
+        table.put("read_trace", top(ADDRESS, PAGE_SIZE, AFTER, SORT, DIRECTION));
+        table.put("read_free_fields", top(ADDRESS));
+        table.put("read_text", top(ADDRESS, PART));
+        table.put("read_own_text", top(ADDRESS, PART));
+        table.put("read_definition", top(SCOPE, SELECTOR, "version"));
+        return java.util.Collections.unmodifiableMap(table);
     }
 
-    /** The arguments {@code remark} is mandatory on (concept section 3.2). */
+    /** The arguments {@code remark} is mandatory on (catalogue, D38): a closing or a send-back. */
     public static final List<String> REMARK_REQUIRED = List.of("fail", "reject", "rework");
 
     /**
      * Concept section 3.5, worded positively under DEC-0043 R21 (the concept
-     * follows this wording). The line breaks of the document's code blocks are
-     * its layout; a paragraph is a blank line.
+     * follows this wording), with the sentence about the text of D39. The line
+     * breaks and the paragraphs of the document's code blocks are its layout:
+     * the words are compared, whitespace collapsed, as the contract copy's are.
      */
     public static final String CLAIM_DESCRIPTION =
         "Takes up one open task and makes you its holder. Moves the task from open to "
@@ -185,13 +214,22 @@ public final class TargetSurface {
 
     /** The first entry of {@code next} after a claim, for a holder that reads every text. */
     public static final String FIRST_NEXT_CALL_EVERY_TEXT = "dispatch_read_text";
+
+    /** What that first entry says it does (concept section 3.5, word for word). */
     public static final String FIRST_NEXT_DOES =
         "Reads the commission: the task's text, the work this claim takes on. Call it next, "
             + "before you start the work.";
 
-    private static List<String> concat(List<String> a, List<String> b) {
-        List<String> all = new java.util.ArrayList<>(a);
-        all.addAll(b);
+    private static Arguments top(String... names) {
+        return new Arguments(List.of(names), List.of());
+    }
+
+    @SafeVarargs
+    private static List<String> concat(List<String>... parts) {
+        List<String> all = new ArrayList<>();
+        for (List<String> part : parts) {
+            all.addAll(part);
+        }
         return List.copyOf(all);
     }
 }

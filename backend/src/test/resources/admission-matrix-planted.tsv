@@ -4,18 +4,22 @@
 # General Public License v3.0 only. See the LICENSE file in the
 # repository root for the full licence text.
 #
-# A test copy of admission-matrix.tsv with two cells written wrong on purpose,
-# and one written right beside them. AdmissionMatrixIT runs these against the
-# service on every build and must report exactly the two wrong ones: that is
-# the red state of the comparison, observed rather than claimed.
+# A test copy of the expectation of AdmissionMatrixIT with two cells written
+# wrong on purpose, and one written right beside them. AdmissionMatrixIT makes
+# these calls against the service on every build and must report exactly the
+# two wrong ones: that is the red state of the comparison, observed rather
+# than claimed.
 #
-#   claim by a console identity on an open task: the service refuses it, the
-#   row says admitted (a wrong outcome).
-#   release by an executor that does not hold the active task: the service
-#   refuses it as CLAIM_HELD, the row says ROLE_INSUFFICIENT (a wrong code).
-#   claim by an executor on an open task: written right, never reported.
+#   claim by a console identity: the service refuses it for the right it
+#   lacks, the row says admitted (a wrong outcome).
+#   read_text by an executor: the service refuses it as ROLE_INSUFFICIENT,
+#   the row says NOT_FOUND (a wrong code).
+#   claim by an executor: written right, never reported.
+#
+# Columns, tab-separated: the call, the realm roles of the caller (console,
+# executor, both, none), and admitted or the code of the refusal.
 
-call	roles	relation	state	outcome	code
-claim	executor	candidate	open	admitted
-claim	console	candidate	open	admitted
-release	executor	bystander	active	refused	ROLE_INSUFFICIENT
+call	roles	outcome
+claim	executor	admitted
+claim	console	admitted
+read_text	executor	NOT_FOUND

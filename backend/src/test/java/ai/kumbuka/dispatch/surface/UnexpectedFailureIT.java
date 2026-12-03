@@ -7,15 +7,16 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.contract.Contract;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -28,21 +29,30 @@ import java.util.logging.Logger;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 /**
- * A failure that is ours, on both surfaces and in the log (C8.3, DEC-0051).
+ * A failure that is ours, on both surfaces, for every call, and in the log
+ * (C8.3, DEC-0051).
  *
  * <p>Each adapter has a catch-all: everything that is no refusal and no
- * answer of the framework is {@code UNEXPECTED_FAILURE} 500 with {@code
- * data.reference}, a fresh UUID. The failure is logged once at ERROR by
- * {@link UnexpectedFailures}, with the reference and the class names of the
+ * answer of the framework is {@code UNEXPECTED_FAILURE} with {@code
+ * data.reference}, a fresh UUID -- 500 on REST, a refused call on the
+ * assistant surface. The failure is logged once at ERROR by {@link
+ * UnexpectedFailures}, with the reference and the class names of the
  * exception chain, and never with the exception object: a stack trace carries
  * what the failing code held, and a log shipper carries it out of the
  * container.
  *
- * <p>The verb surface is replaced for the run by one that fails with a
- * caller's value in its message, so the failure is provoked where a real one
- * would arise, below the adapter, and the answer is read for that value.
+ * <p>The verb surface is replaced for the run by one whose every method fails
+ * with a caller's value in its message, so the failure is provoked where a
+ * real one would arise, below the adapter, for each of the thirty-five calls
+ * of the catalogue of REA-0010 ({@link ProbeCatalogue}): each is made with
+ * arguments that pass its form check, so that the first thing it reaches
+ * beyond its adapter is the verb surface. The answer is read for that value,
+ * and held against the shared code table ({@code UNEXPECTED_FAILURE} 500,
+ * {@code data} with {@code reference} beside {@code attempted}) and the
+ * pattern of the contract copy.
  *
  * <p>RED STATE, observed 2026-10-16 against the tree of the guards' commit, with
  * this class copied in: on both surfaces the log record carried the exception
@@ -52,12 +62,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class UnexpectedFailureIT {
 
-    private static final String REBUILT =
-        "rebuilt in T13: an unexpected failure below the adapter answers with a reference on both "
-            + "surfaces and in the log";
-
     private static final String MARKER = "zzecho4411";
     private static final String REFERENCE = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+    private static final String UNEXPECTED = "UNEXPECTED_FAILURE";
 
     @Inject TestIdentityAssociation identity;
 
@@ -82,8 +89,13 @@ class UnexpectedFailureIT {
     private final Logger watched = Logger.getLogger(PlatformLog.class.getName());
 
     @BeforeEach
-    void listen() {
-        SurfaceFixture.asConsole(identity);
+    void failBelowTheAdapter() {
+        VerbSurface failing = mock(VerbSurface.class, invocation -> {
+            throw new IllegalStateException("broke on " + MARKER,
+                new IllegalArgumentException("deeper, " + MARKER));
+        });
+        QuarkusMock.installMockForType(failing, VerbSurface.class);
+        SurfaceFixture.asBoth(identity);
         handler.setLevel(Level.ALL);
         watched.addHandler(handler);
     }
@@ -94,30 +106,46 @@ class UnexpectedFailureIT {
     }
 
     @Test
-    @Disabled(REBUILT)
     void over_rest_an_unexpected_failure_answers_500_with_a_reference_and_no_value() {
-        Response answer = given().get(SurfaceFixture.item("7.0"));
+        for (ProbeCatalogue.Call call : ProbeCatalogue.all()) {
+            Response answer = ProbeCatalogue.rest(call, SurfaceFixture.SCOPE,
+                SurfaceFixture.SELECTOR);
 
-        assertThat(answer.statusCode()).isEqualTo(500);
-        assertThat(answer.jsonPath().getString("reason")).isEqualTo("UNEXPECTED_FAILURE");
-        assertThat(answer.jsonPath().getString("data.reference")).matches(REFERENCE);
-        assertThat(answer.asString()).doesNotContain(MARKER);
-        loggedOnce(answer.jsonPath().getString("data.reference"));
+            assertThat(answer.statusCode()).as("%s: %s", call.name(), answer.asString())
+                .isEqualTo(500);
+            assertThat(answer.jsonPath().getString("reason")).as(call.name())
+                .isEqualTo(UNEXPECTED);
+            assertThat(answer.jsonPath().getString("message")).as(call.name())
+                .isEqualTo(pattern().replace("{call}", call.name()));
+            assertThat(answer.jsonPath().getMap("data").keySet()).as(call.name())
+                .containsExactlyInAnyOrder("attempted", "reference");
+            assertThat(answer.jsonPath().getString("data.attempted")).as(call.name())
+                .isEqualTo(call.name());
+            assertThat(answer.jsonPath().getString("data.reference")).as(call.name())
+                .matches(REFERENCE);
+            assertThat(answer.asString()).as(call.name()).doesNotContain(MARKER);
+            loggedOnce(answer.jsonPath().getString("data.reference"));
+        }
     }
 
     @Test
-    @Disabled(REBUILT)
     void over_mcp_an_unexpected_failure_is_a_refused_call_with_a_reference_and_no_value() {
-        Response answer = Mcp.call("dispatch_read",
-            Map.of("address", "dispatch://" + SurfaceFixture.SCOPE + "/sprint/7.0"));
+        for (ProbeCatalogue.Call call : ProbeCatalogue.all()) {
+            Response answer = ProbeCatalogue.mcp(call, SurfaceFixture.SCOPE,
+                SurfaceFixture.SELECTOR);
 
-        Map<String, Object> refusal = Mcp.refusal(answer);
-        assertThat(refusal.get("reason")).isEqualTo("UNEXPECTED_FAILURE");
-        @SuppressWarnings("unchecked")
-        Map<String, Object> data = (Map<String, Object>) refusal.get("data");
-        assertThat(String.valueOf(data.get("reference"))).matches(REFERENCE);
-        assertThat(answer.asString()).doesNotContain(MARKER);
-        loggedOnce(String.valueOf(data.get("reference")));
+            Map<String, Object> refusal = Mcp.refusal(answer);
+            assertThat(refusal.get("reason")).as(call.tool()).isEqualTo(UNEXPECTED);
+            assertThat(refusal.get("message")).as(call.tool())
+                .isEqualTo(pattern().replace("{call}", call.tool()));
+            @SuppressWarnings("unchecked")
+            Map<String, Object> data = (Map<String, Object>) refusal.get("data");
+            assertThat(data).as(call.tool()).containsOnlyKeys("attempted", "reference")
+                .containsEntry("attempted", call.tool());
+            assertThat(String.valueOf(data.get("reference"))).as(call.tool()).matches(REFERENCE);
+            assertThat(answer.asString()).as(call.tool()).doesNotContain(MARKER);
+            loggedOnce(String.valueOf(data.get("reference")));
+        }
     }
 
     /** A route the framework does not serve is the framework's answer, unchanged. */
@@ -126,7 +154,12 @@ class UnexpectedFailureIT {
         Response answer = given().get("/api/" + SurfaceFixture.SCOPE + "/sprint/7.0/more");
 
         assertThat(answer.statusCode()).isEqualTo(404);
-        assertThat(answer.asString()).doesNotContain("UNEXPECTED_FAILURE");
+        assertThat(answer.asString()).doesNotContain(UNEXPECTED);
+    }
+
+    /** The pattern of the message of an unexpected failure in a call, from the contract copy. */
+    private static String pattern() {
+        return Contract.messages().get("unexpectedFailure")[1];
     }
 
     /**

@@ -502,3 +502,11 @@ stay in the tables word for word, as the bundles hold them, since a code stays d
 contract changes its set. Section 6 no longer says that the declaration names a role per call or
 the sentence of a step: it names neither, and the permission each call checks is the catalogue's.
 No code, no remedy, no message and no description of the service changes.
+
+The two counter-probes beside this copy are rewritten for the same thirty-five calls in the same
+order: `contract/DeclarationTranscript.java` no longer transcribes the router's definitions of the
+old kernel but the catalogue of REA-0010, this copy's sections 4 to 6 and the decisions that fix
+each argument, and names in a written list, with its reason, each code no call raises;
+`contract/TargetSurface.java` names per call the arguments of the catalogue and its decisions,
+`free_fields` (D15) and no `metadata` on `create`, `update` and `deliver`. Neither reads the
+service.
