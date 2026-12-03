@@ -40,10 +40,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * A caller reaches this service two ways: naming a scope and a selector
  * ({@code start}, {@code create}, {@code query}, {@code read_definition}), or
  * naming a whole address, of a task or of an instance (the other thirty-one).
- * They are two forms a check could be written for, and thirty-five places it
+ * They are two forms a check could be written for, and thirty-seven places it
  * could be forgotten, which is the shape a rule drifts out of -- the second
  * form gets the check later, or differently, or not at all. So each statement
- * below is held for all thirty-five calls of the catalogue of REA-0010, a
+ * below is held for all thirty-seven calls of the catalogue of REA-0010, a
  * request of each made with arguments that pass its form check, and the
  * answers are compared with each other across both address forms as well as
  * against the expectation.
@@ -200,8 +200,8 @@ class ScopeIsolationIT {
                     calls -> onMcp(calls, SurfaceFixture.PRIVATE_SCOPE))) {
             List<ProbeCatalogue.Seen> reads = surface.apply(ProbeCatalogue.reads());
             List<ProbeCatalogue.Seen> writes = surface.apply(ProbeCatalogue.writes());
-            assertThat(reads).as("the catalogue has its seven reads").hasSize(7);
-            assertThat(writes).as("and its twenty-eight writes").hasSize(28);
+            assertThat(reads).as("the catalogue has its eight reads").hasSize(8);
+            assertThat(writes).as("and its twenty-nine writes").hasSize(29);
             List<ProbeCatalogue.Seen> all = new ArrayList<>(reads);
             all.addAll(writes);
             assertSameAnswer(all, "the kind of a scope is not a permission that a read "

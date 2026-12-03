@@ -112,24 +112,25 @@ class DeliverCallsIT {
         String task = sent(selector, List.of());
         Map<String, Object> claimed = claimed(task);
         assertThat(steps(claimed)).as("the read of the commission first (T10), then the "
-                + "holder's calls on an active task, deliver among them, and the tag beside "
-                + "the work (T11)")
+                + "holder's calls on an active task, deliver among them, and beside the work "
+                + "the appendix (T14) and the tag (T11)")
             .containsExactly(PREFIX + "read_own_text", PREFIX + "renew", PREFIX + "release",
                 PREFIX + "defer", PREFIX + "hold", PREFIX + "ask", PREFIX + DELIVER,
-                PREFIX + "fail", PREFIX + "tag_attach");
+                PREFIX + "fail", PREFIX + "appendix_attach", PREFIX + "tag_attach");
 
         Map<String, Object> delivered = deliver(task, claimed, Map.of(TEXT, "t"));
         assertThat(steps(delivered)).as("the holder of a delivered task has no call of the work "
-                + "on it, the tag beside the work alone (T11)")
-            .containsExactly(PREFIX + "tag_attach");
+                + "on it, the appendix (T14) and the tag (T11) beside the work alone")
+            .containsExactly(PREFIX + "appendix_attach", PREFIX + "tag_attach");
         InstanceWire.as(identity, InstanceWire.CONSOLE);
         Response read = InstanceWire.mcp(PREFIX + "withdraw", Map.of(InstanceWire.ADDRESS, task,
             InstanceWire.TOKEN, "2001-01-01T00:00:00Z"));
         assertThat(steps(InstanceWire.data(InstanceWire.refusal(read))))
             .as("the console is offered the read of the answer (T10), rework and accept on the "
-                + "delivered task, withdraw, and the tag beside the work (T11)")
+                + "delivered task, withdraw, and as its commissioner the appendix (T14) and the "
+                + "tag (T11) beside the work")
             .containsExactly(PREFIX + "read_text", PREFIX + REWORK, PREFIX + ACCEPT,
-                PREFIX + "withdraw", PREFIX + "tag_attach");
+                PREFIX + "withdraw", PREFIX + "appendix_attach", PREFIX + "tag_attach");
     }
 
     // -----------------------------------------------------------------------
@@ -141,8 +142,8 @@ class DeliverCallsIT {
     void the_tool_list_and_the_declaration_name_the_calls_and_describe_deliver() {
         List<String> tools = InstanceWire.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools.name", String.class);
-        assertThat(tools).as("thirty-five tools since T11, the three of T9 the last of the "
-                + "first twenty-four").hasSize(35)
+        assertThat(tools).as("thirty-seven tools since T14, the three of T9 the last of the "
+                + "first twenty-four").hasSize(37)
             .containsSubsequence(PREFIX + DELIVER, PREFIX + REWORK, PREFIX + ACCEPT);
         assertThat(tools.subList(0, 24)).endsWith(PREFIX + DELIVER, PREFIX + REWORK,
             PREFIX + ACCEPT);

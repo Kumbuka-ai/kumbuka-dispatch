@@ -51,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * CatalogueRefusals}; the codes no call raises stand in its written list with
  * their reason. The three refusals every call raises for its form and its
  * address -- an argument it does not declare, a required one missing, and an
- * object nobody can see -- are raised here for each of the thirty-five calls,
+ * object nobody can see -- are raised here for each of the thirty-seven calls,
  * on both surfaces where the surface can carry the fault.
  *
  * <p>The methods of the old class are each a case of {@link CatalogueRefusals}
@@ -173,7 +173,7 @@ class EveryRefusalIT {
             .as("each call refuses an argument it does not declare and a required one missing, "
                 + "and answers an object nobody can see as not found, in the shape of its reason")
             .isEmpty();
-        assertThat(raised).as("each of the thirty-five calls raised the three").hasSize(35)
+        assertThat(raised).as("each of the thirty-seven calls raised the three").hasSize(37)
             .allSatisfy((verb, codes) -> assertThat(codes).as(verb)
                 .containsExactlyInAnyOrder(NOT_FOUND, UNKNOWN, MISSING));
     }

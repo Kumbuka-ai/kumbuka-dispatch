@@ -111,6 +111,7 @@ public enum CustomMethod {
     READ_OWN_TEXT("read_own_text", HttpMethod.GET, Depth.ITEM, true),
     READ_FREE_FIELDS("read_free_fields", HttpMethod.GET, Depth.ITEM, true),
     READ_TRACE("read_trace", HttpMethod.GET, Depth.ITEM, true),
+    READ_APPENDICES("read_appendices", HttpMethod.GET, Depth.ITEM, true),
 
     /**
      * The calls on a task that are no transition: an act each, a custom
@@ -121,7 +122,14 @@ public enum CustomMethod {
     RELATE("relate", HttpMethod.POST, Depth.ITEM, true),
     UNRELATE("unrelate", HttpMethod.POST, Depth.ITEM, true),
     TAG_ATTACH("tag_attach", HttpMethod.POST, Depth.ITEM, true),
-    TAG_DETACH("tag_detach", HttpMethod.POST, Depth.ITEM, true);
+    TAG_DETACH("tag_detach", HttpMethod.POST, Depth.ITEM, true),
+
+    /**
+     * An appendix to a task: an act and a row each, a custom method on the
+     * task rather than a POST on a collection of its appendices, since an
+     * appendix is appended by its act and never changed or deleted (D46).
+     */
+    APPENDIX_ATTACH("appendix_attach", HttpMethod.POST, Depth.ITEM, true);
 
     /** Where a route acts. */
     public enum Depth {

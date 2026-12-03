@@ -28,8 +28,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The form check of the five reads, {@code read}, {@code read_text}, {@code
- * read_own_text}, {@code read_free_fields} and {@code read_trace}: their
+ * The form check of the reads, {@code read}, {@code read_text}, {@code
+ * read_own_text}, {@code read_free_fields}, {@code read_trace} and {@code
+ * read_appendices}: their
  * arguments closed against the declaration and read into what the verb
  * surface takes, as {@link CallForm} reads every other call (C1.2).
  *
@@ -93,6 +94,10 @@ public final class ReadCallForm {
 
     /** The arguments of {@code read_trace}, read. */
     public record ReadTrace(InstanceAddress address, PageRequest page) {
+    }
+
+    /** The arguments of {@code read_appendices}, read. */
+    public record ReadAppendices(TaskAddress address, PageRequest page) {
     }
 
     /**
@@ -167,6 +172,29 @@ public final class ReadCallForm {
     }
 
     /**
+     * Reads the arguments of {@code read_appendices}, or refuses their form:
+     * the address of an instance, and an address in neither form; a page
+     * size that is no whole number from 1 to 200, and a cursor that is no
+     * string (ADR-0049).
+     */
+    public static ReadAppendices readAppendices(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.READ_APPENDICES;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = CallForm.closed(verb, call, given);
+        Target target = target(verb, call, present);
+        if (!(target instanceof OnATask task)) {
+            throw new SurfaceException(Refusal.argumentInvalid(call,
+                ArgumentPath.of(verb.declared(ADDRESS)), Form.ADDRESS_OF_AN_INSTANCE));
+        }
+        Long pageSize = pageSize(verb, call, present.get(PAGE_SIZE));
+        String after = CallForm.optionalTop(verb, call, present, AFTER);
+        if (after != null) {
+            PageCursor.decode(after);
+        }
+        return new ReadAppendices(task.address(), PageRequest.of(pageSize, null, null, after));
+    }
+
+    /**
      * The object an address names: a task by the form of a task's address,
      * an instance by the form of an instance's; refused where it is in
      * neither, as an address out of the grammar.
@@ -190,7 +218,7 @@ public final class ReadCallForm {
     /** The form an address out of the grammar is refused with, by what the call reads. */
     private static Form malformed(ProcessVerb verb) {
         return switch (verb) {
-            case READ_OWN_TEXT -> Form.ADDRESS;
+            case READ_OWN_TEXT, READ_APPENDICES -> Form.ADDRESS;
             case READ_TRACE -> Form.INSTANCE_ADDRESS;
             default -> Form.OBJECT_ADDRESS;
         };

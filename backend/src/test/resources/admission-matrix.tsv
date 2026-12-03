@@ -6,7 +6,8 @@
 #
 # The catalogue of the calls of this service, each with the one right it
 # declares (ADR-0053), written from the catalogue of REA-0010 step 5: the
-# rights without their prefix "dispatch.". Thirty-five calls.
+# rights without their prefix "dispatch.". Thirty-seven calls, the two of the
+# appendices (D46) last.
 #
 # THIS FILE IS THE EXPECTATION. AdmissionMatrixIT makes every call over both
 # surfaces under each combination of the two realm roles and holds that the
@@ -54,3 +55,5 @@ read_definition	instance.read
 read_free_fields	instance.read-free-fields
 read_text	instance.read-text
 read_own_text	instance.read-text-own
+appendix_attach	task.appendix-attach
+read_appendices	instance.read-text

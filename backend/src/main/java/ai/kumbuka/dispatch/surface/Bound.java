@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.domain.Appendix;
 import ai.kumbuka.dispatch.domain.PageRequest;
 import ai.kumbuka.dispatch.domain.Question;
 
@@ -44,7 +45,10 @@ public enum Bound {
     IDENTIFIER_MAX(Question.MAX_IDENTIFIER),
 
     /** The most entries an answer carries: one per question of its bundle at most (D36). */
-    ANSWERS_MAX(Question.MAX_QUESTIONS);
+    ANSWERS_MAX(Question.MAX_QUESTIONS),
+
+    /** The most characters the title of an appendix has (D46). */
+    APPENDIX_TITLE_MAX(Appendix.MAX_TITLE);
 
     private final int value;
 

@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * written in the test: a create without a parent answers its task {@code .1}
  * as a draft under {@code Location}, its read answers the title and offers
  * {@code send}; a call the state does not admit is {@code TRANSITION_REFUSED}
- * with the calls open; and each of the thirty-five calls of the catalogue of
+ * with the calls open; and each of the thirty-seven calls of the catalogue of
  * REA-0010 ({@link ProbeCatalogue}) has its route in this build and refuses an
  * argument it does not declare by its own name, without writing.
  *

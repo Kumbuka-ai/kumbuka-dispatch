@@ -25,19 +25,19 @@ delivery against its result contract.
 ## What is here
 
 The service is being rebuilt on its store line: the migrations
-`backend/src/main/resources/db/store`, V1 to V7. An **instance** is one run of
+`backend/src/main/resources/db/store`, V1 to V8. An **instance** is one run of
 a declared process, numbered under a selector of a scope; its tasks are
 addressed as `dispatch://<scope>/<selector>/<number>.<sub>`; every change of
 its control is an **act**, appended and never changed, with who made it, by
 which permission and by which path (`interface` or `console`).
 
-**The service offers thirty-five calls: `read_definition`, the five acts on an
+**The service offers thirty-seven calls: `read_definition`, the five acts on an
 instance, the four calls of the draft and the commission of a task, the four
 calls that hold a task, the five that interrupt and close it, `ask` and
 `answer`, `deliver`, `rework` and `accept`, the five reads `read`,
 `read_text`, `read_own_text`, `read_free_fields` and `read_trace`, the listing
-`query`, and `annotate`, `relate`, `unrelate`, `tag_attach` and
-`tag_detach`.** The
+`query`, `annotate`, `relate`, `unrelate`, `tag_attach` and `tag_detach`, and
+`appendix_attach` and `read_appendices`.** The
 calls are rebuilt one family at a time in the changes that
 follow, each declared, bound and offered together. `read_definition` reads a
 seeded version of the process a selector declares: the head of the version,
@@ -275,6 +275,17 @@ The listing and the calls beside the work of a task:
 - `tag_attach` and `tag_detach` (`dispatch.task.tag`) attach and detach a tag
   the platform declares in the task's scope, on a task that was sent. A tag
   leaves the task's conflict token as it is.
+- `appendix_attach` (`dispatch.task.appendix-attach`) appends an appendix to a
+  task in `open`, `active`, `on_hold` or `delivered`: a title of 1 to 200
+  characters and a body in Markdown, at the next `ordinal` of the task, which
+  the answer carries beside the task. Only the identity that sent the
+  commission in force and the task's holder append one, without a conflict
+  token and under an optional idempotency key; the task's state and its
+  conflict token stay, and an appendix is never changed or deleted.
+- `read_appendices` (`dispatch.instance.read-text`) answers the appendices of
+  a task a page at a time (`page_size`, `after`; ADR-0049) in the order of
+  their ordinal, each with its title, body, media type, and the time and actor
+  of its act; `read` of a task names their number as `appendices`.
 
 - **REST** under `/api` answers `GET /api/{scope}/{selector}`, which is
   `query`, its arguments in the query and each value in force a listing of
@@ -292,16 +303,18 @@ The listing and the calls beside the work of a task:
   `release`, `defer`, `hold`, `resume`, `fail`, `reject`, `withdraw`, `ask`,
   `answer`, `deliver`, `rework`, `accept`, `relate` and `unrelate`, the
   conflict token in `If-Match`, for `annotate`, the conflict token in
-  `If-Match` and its key in the header `Idempotency-Key`, and for
-  `tag_attach` and `tag_detach`;
+  `If-Match` and its key in the header `Idempotency-Key`, for
+  `tag_attach` and `tag_detach`, and for `appendix_attach`, its key in the
+  header `Idempotency-Key`;
   `GET /api/{scope}/{selector}/{id}`, which is `read`, and `GET
   /api/{scope}/{selector}/{id}:<call>` for `read_text`, `read_own_text`,
-  `read_free_fields` and `read_trace`, their arguments in the query, where
+  `read_free_fields`, `read_trace` and `read_appendices`, their arguments in
+  the query, where
   `{id}` is `{number}.{sub}` for a task and `{number}` for an instance;
-  `GET /api/declaration`, the declaration, which lists the thirty-five calls;
+  `GET /api/declaration`, the declaration, which lists the thirty-seven calls;
   and `GET /api/whoami`, the caller's view.
 - **MCP** at `POST /mcp`, JSON-RPC 2.0, answers `initialize` and `ping`, lists
-  the thirty-five tools `dispatch_<call>`, and answers a `tools/call` of any other name
+  the thirty-seven tools `dispatch_<call>`, and answers a `tools/call` of any other name
   as a call to an unknown tool. Present unless the build sets
   `kumbuka.local-mcp.enabled=false`.
 

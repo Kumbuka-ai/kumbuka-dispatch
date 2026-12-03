@@ -25,9 +25,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The assistant surface over the wire: the protocol, the tool list, and the
  * closure of every call against undeclared arguments, held for each of the
- * thirty-five calls of the catalogue of REA-0010 step 5.
+ * thirty-seven calls of the catalogue of REA-0010 step 5.
  *
- * <p>The tool list is the thirty-five, nothing missing and nothing extra.
+ * <p>The tool list is the thirty-seven, nothing missing and nothing extra.
  * Every call with an invented argument, at the top and under {@code fields},
  * is refused as {@code ARGUMENT_UNKNOWN} with what its level accepts and never
  * the name that arrived (DEC-0043 R19), and writes nothing -- observed as an
@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * earlier name is refused as unknown.
  *
  * <p>Every expectation is written here or in {@link WireCatalogue}: the
- * thirty-five names and which of them take a {@code fields} level from the
+ * thirty-seven names and which of them take a {@code fields} level from the
  * catalogue, the arguments of {@code query} from D40 to D42 and the
  * pagination frame of ADR-0049, those of {@code create} from the catalogue
  * with D15 ({@code free_fields}, no {@code metadata}). None is read from the
@@ -108,10 +108,10 @@ class McpProjectionIT {
     }
 
     @Test
-    void tools_list_is_exactly_the_thirty_five_calls_of_the_catalogue() {
+    void tools_list_is_exactly_the_thirty_seven_calls_of_the_catalogue() {
         List<String> served = Mcp.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools.name");
-        assertThat(WireCatalogue.tools()).as("the written catalogue").hasSize(35);
+        assertThat(WireCatalogue.tools()).as("the written catalogue").hasSize(37);
         assertThat(served)
             .as("the catalogue of REA-0010 step 5, nothing missing and nothing extra")
             .containsExactlyInAnyOrderElementsOf(WireCatalogue.tools());
@@ -121,7 +121,7 @@ class McpProjectionIT {
     void every_served_schema_is_closed_at_both_levels() {
         List<Map<String, Object>> tools = Mcp.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools");
-        assertThat(tools).as("a schema for each of the thirty-five").hasSize(35);
+        assertThat(tools).as("a schema for each of the thirty-seven").hasSize(37);
         for (Map<String, Object> tool : tools) {
             @SuppressWarnings("unchecked")
             Map<String, Object> schema = (Map<String, Object>) tool.get("inputSchema");
@@ -151,7 +151,7 @@ class McpProjectionIT {
                 .isEqualTo(-32602);
             List<String> accepts = answer.jsonPath().getList("error.data.accepts", String.class);
             assertThat(accepts)
-                .as("the error names the thirty-five tools it does know, and not the one that "
+                .as("the error names the thirty-seven tools it does know, and not the one that "
                     + "arrived (DEC-0043 R19)")
                 .containsExactlyInAnyOrderElementsOf(WireCatalogue.tools())
                 .doesNotContain(earlier);

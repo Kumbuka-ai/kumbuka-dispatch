@@ -92,6 +92,8 @@ class ReadServiceModuleTest {
         service.tags = Mockito.mock(ai.kumbuka.dispatch.repository.TagRepository.class);
         service.directory = Mockito.mock(
             ai.kumbuka.dispatch.repository.ScopeAccessRepository.class);
+        service.appendices = Mockito.mock(
+            ai.kumbuka.dispatch.repository.AppendixRepository.class);
         instance = Instance.started(SCOPE, 1L, 4L, 21L, "a title");
         instance.id = 77L;
         when(tasks.instance(SCOPE, "sprint", 4L)).thenReturn(Optional.of(instance));

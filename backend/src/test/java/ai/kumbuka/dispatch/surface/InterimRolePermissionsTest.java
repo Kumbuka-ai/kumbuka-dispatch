@@ -42,7 +42,7 @@ class InterimRolePermissionsTest {
     private static final List<String> CATALOGUE = List.of(
         "dispatch.task.commission", "dispatch.task.execute", "dispatch.task.decide",
         "dispatch.task.confirm", "dispatch.task.withdraw", "dispatch.task.tag",
-        "dispatch.instance.start", "dispatch.instance.conclude", "dispatch.instance.withdraw",
+        "dispatch.task.appendix-attach", "dispatch.instance.start", "dispatch.instance.conclude", "dispatch.instance.withdraw",
         "dispatch.instance.refer", "dispatch.instance.read",
         "dispatch.instance.read-free-fields", "dispatch.instance.read-text",
         "dispatch.instance.read-text-own", "dispatch.instance.read-metadata",
@@ -52,12 +52,14 @@ class InterimRolePermissionsTest {
         "dispatch.instance.start", "dispatch.instance.conclude", "dispatch.instance.withdraw",
         "dispatch.instance.refer",
         "dispatch.task.commission", "dispatch.task.decide", "dispatch.task.confirm",
-        "dispatch.task.withdraw", "dispatch.task.tag", "dispatch.instance.read",
-        "dispatch.instance.read-free-fields", "dispatch.instance.read-text");
+        "dispatch.task.withdraw", "dispatch.task.tag", "dispatch.task.appendix-attach",
+        "dispatch.instance.read", "dispatch.instance.read-free-fields",
+        "dispatch.instance.read-text");
 
     private static final Set<String> EXECUTOR = Set.of(
-        "dispatch.task.execute", "dispatch.task.tag", "dispatch.instance.read",
-        "dispatch.instance.read-free-fields", "dispatch.instance.read-text-own");
+        "dispatch.task.execute", "dispatch.task.tag", "dispatch.task.appendix-attach",
+        "dispatch.instance.read", "dispatch.instance.read-free-fields",
+        "dispatch.instance.read-text-own");
 
     @Test
     void the_console_role_stands_for_the_consoles_permissions() {

@@ -72,6 +72,8 @@ public final class NextList {
                 texts.unrelate());
             case TAG_ATTACH -> new Step(VerbName.of(ProcessVerb.TAG_ATTACH, surface),
                 texts.tagAttach());
+            case APPENDIX_ATTACH -> new Step(VerbName.of(ProcessVerb.APPENDIX_ATTACH, surface),
+                texts.appendixAttach());
             case READ_COMMISSION -> new Step(VerbName.of(ProcessVerb.READ_TEXT, surface),
                 texts.readTheCommission());
             case READ_OWN_COMMISSION -> new Step(VerbName.of(ProcessVerb.READ_OWN_TEXT, surface),
@@ -98,8 +100,8 @@ public final class NextList {
     /**
      * What a task waits for where no call that moves its work on is open to
      * the caller and it is unfinished (C6.1); absent where such a call is
-     * open or the task is closed. The calls beside the work -- an addendum, a
-     * curation, a tag -- move nothing on, so a task on which they alone are
+     * open or the task is closed. The calls beside the work -- an addendum, an
+     * appendix, a curation, a tag -- move nothing on, so a task on which they alone are
      * open still waits, and says for what.
      */
     public static @Nullable String waitingFor(TaskView task) {

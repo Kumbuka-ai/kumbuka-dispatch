@@ -19,7 +19,7 @@ import java.util.Map;
 import static io.restassured.RestAssured.given;
 
 /**
- * The thirty-five calls of the catalogue of REA-0010, each with a request of
+ * The thirty-seven calls of the catalogue of REA-0010, each with a request of
  * the form its call takes, on both surfaces: what the tests that hold a
  * statement for every call share.
  *
@@ -113,7 +113,7 @@ public final class ProbeCatalogue {
         }
     }
 
-    /** The calls of the catalogue, in its order: thirty-five. */
+    /** The calls of the catalogue, in its order: thirty-seven. */
     public static List<Call> all() {
         return CALLS;
     }
@@ -167,6 +167,8 @@ public final class ProbeCatalogue {
         holder("unrelate", Map.of(), true, Map.of()),
         holder("tag_attach", Map.of(), false, Map.of(TAG, "probe-tag")),
         holder("tag_detach", Map.of(), false, Map.of(TAG, "probe-tag")),
+        holder("appendix_attach", Map.of(), false, Map.of(TITLE, "an appendix",
+            "body", "a record")),
         new Call("read", true, Target.TASK, GET, null, Map.of(), false, Map.of()),
         new Call("query", true, Target.COLLECTION, GET, null, Map.of("object", "instance"), false,
             Map.of()),
@@ -179,7 +181,9 @@ public final class ProbeCatalogue {
         new Call("read_text", true, Target.TASK, GET, "read_text", Map.of(PART, "dispatch"),
             false, Map.of()),
         new Call("read_own_text", true, Target.TASK, GET, "read_own_text",
-            Map.of(PART, "dispatch"), false, Map.of()));
+            Map.of(PART, "dispatch"), false, Map.of()),
+        new Call("read_appendices", true, Target.TASK, GET, "read_appendices", Map.of(),
+            false, Map.of()));
 
     /** A custom method on a task, by POST. */
     private static Call holder(String name, Map<String, Object> top, boolean token,

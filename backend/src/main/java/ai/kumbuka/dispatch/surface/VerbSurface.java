@@ -8,6 +8,9 @@
 package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.Actor;
+import ai.kumbuka.dispatch.domain.Appended;
+import ai.kumbuka.dispatch.domain.AppendixService;
+import ai.kumbuka.dispatch.domain.AppendixView;
 import ai.kumbuka.dispatch.domain.DefinitionService;
 import ai.kumbuka.dispatch.domain.DefinitionView;
 import ai.kumbuka.dispatch.domain.DeliveryCall;
@@ -60,7 +63,8 @@ import java.util.UUID;
  * {@code read_definition}, the five reads of a task and an instance and
  * {@code query} write nothing, resolve their scope for reading, and so write
  * no log line of a completed write; nor does a line name a filter, a tag
- * token, a reference or the target of a curation. Every act on an instance writes one, naming the call, the
+ * token, a reference, the target of a curation, or the title or the body of
+ * an appendix. Every act on an instance writes one, naming the call, the
  * instance's technical address and the scope's id, and every call on a task
  * one naming the task's technical address, and nothing a caller or a tenant
  * chose (C13.3, D23): no receipt, no remark, no title, no role, of an
@@ -91,6 +95,7 @@ public class VerbSurface {
     @Inject DeliveryService deliveries;
     @Inject ReadService reads;
     @Inject QueryService queries;
+    @Inject AppendixService appendices;
     @Inject ScopeDirectory scopes;
 
     /**
@@ -387,6 +392,26 @@ public class VerbSurface {
             Access.WRITE);
         return written(ProcessVerb.TAG_DETACH, resolved, tasks.tagDetach(actor, address,
             resolved.scopeId(), token, provenance(actor, ProcessVerb.TAG_DETACH)));
+    }
+
+    /** {@code appendix_attach}: an appendix to a task, with the ordinal it took. */
+    @Transactional
+    public Appended appendixAttach(Actor actor, TaskAddress address,
+                                   AppendixService.Attach attach) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        Appended appended = appendices.attach(actor, address, resolved.scopeId(), attach,
+            provenance(actor, ProcessVerb.APPENDIX_ATTACH));
+        written(ProcessVerb.APPENDIX_ATTACH, resolved, appended.task());
+        return appended;
+    }
+
+    /** {@code read_appendices}: one page of the appendices of a task. */
+    @Transactional
+    public Page<AppendixView> readAppendices(Actor actor, TaskAddress address,
+                                             PageRequest page) {
+        return appendices.read(actor, address, readable(actor, address.instance().scope()),
+            page);
     }
 
     /** {@code annotate}: an addendum to the commission or to an answer of a task. */

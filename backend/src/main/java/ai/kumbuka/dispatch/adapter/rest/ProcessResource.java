@@ -129,7 +129,8 @@ public class ProcessResource {
         ProcessVerb.HOLD, ProcessVerb.RESUME, ProcessVerb.FAIL, ProcessVerb.REJECT,
         ProcessVerb.WITHDRAW, ProcessVerb.ASK, ProcessVerb.ANSWER, ProcessVerb.DELIVER,
         ProcessVerb.REWORK, ProcessVerb.ACCEPT, ProcessVerb.ANNOTATE, ProcessVerb.RELATE,
-        ProcessVerb.UNRELATE, ProcessVerb.TAG_ATTACH, ProcessVerb.TAG_DETACH);
+        ProcessVerb.UNRELATE, ProcessVerb.TAG_ATTACH, ProcessVerb.TAG_DETACH,
+        ProcessVerb.APPENDIX_ATTACH);
 
     /** A body read as the arguments of a call: a JSON object. */
     private static final TypeReference<Map<String, Object>> OBJECT = new TypeReference<>() {
@@ -213,8 +214,8 @@ public class ProcessResource {
 
     /**
      * GET on a task or an instance: {@code read} as the plain GET, and {@code
-     * read_text}, {@code read_own_text}, {@code read_free_fields} and {@code
-     * read_trace} with their colon verbs. The object is the one the path
+     * read_text}, {@code read_own_text}, {@code read_free_fields}, {@code
+     * read_trace} and {@code read_appendices} with their colon verbs. The object is the one the path
      * names; every other argument arrives in the query, once. {@code read} and
      * {@code read_free_fields} answer with the object's conflict token as
      * {@code ETag}.
@@ -253,6 +254,12 @@ public class ProcessResource {
             case READ_TRACE -> {
                 ReadCallForm.ReadTrace read = ReadCallForm.readTrace(surface, arguments);
                 yield Response.ok(calls.readTrace(reader(read.address().scope()), read)).build();
+            }
+            case READ_APPENDICES -> {
+                ReadCallForm.ReadAppendices read = ReadCallForm.readAppendices(surface,
+                    arguments);
+                yield Response.ok(calls.readAppendices(
+                    reader(read.address().instance().scope()), read)).build();
             }
             default -> throw notHere(surface, CustomMethod.Depth.ITEM);
         };
@@ -541,7 +548,7 @@ public class ProcessResource {
 
     /**
      * One of the calls on a sent task beside the work, as {@link #onASentTask}
-     * makes them: an addendum, a curation, a tag.
+     * makes them: an addendum, an appendix, a curation, a tag.
      */
     private TaskPayload besideTheWork(ProcessVerb verb, Surface surface,
                                       Map<String, Object> arguments) {
@@ -563,6 +570,10 @@ public class ProcessResource {
                 Actor actor = writer(tag.address());
                 yield verb == ProcessVerb.TAG_ATTACH ? calls.tagAttach(actor, tag, surface)
                     : calls.tagDetach(actor, tag, surface);
+            }
+            case APPENDIX_ATTACH -> {
+                CallForm.AppendixAttach attach = CallForm.appendixAttach(surface, arguments);
+                yield calls.appendixAttach(writer(attach.address()), attach, surface);
             }
             default -> throw notHere(surface, CustomMethod.Depth.ITEM);
         };

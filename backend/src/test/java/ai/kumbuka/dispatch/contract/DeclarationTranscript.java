@@ -19,8 +19,8 @@ import java.util.TreeSet;
 /**
  * The declaration this service must publish, transcribed by hand (ADR-0039).
  *
- * <p>The counter-probe, never the source. The thirty-five calls are those of
- * the catalogue of REA-0010; the effect classes are the router's names as
+ * <p>The counter-probe, never the source. The thirty-seven calls are those of
+ * the catalogue of REA-0010, the two of the appendices (D46) among them; the effect classes are the router's names as
  * contract copy section 6 lists them, with {@code COLLECTION_READ_CALL} for
  * {@code read_definition} (D33) and {@code ITEM_READ_CALL} for the reads in
  * colon notation (D39); the members of each answer are those contract copy
@@ -154,6 +154,7 @@ public final class DeclarationTranscript {
         instanceActs(calls);
         others(calls);
         reads(calls);
+        appendices(calls);
         return Collections.unmodifiableMap(calls);
     }
 
@@ -268,6 +269,21 @@ public final class DeclarationTranscript {
         put(calls, "read_definition", new Shape("COLLECTION_READ_CALL", "DEFINITION",
             List.of("fields")), reasons(List.of()), SCOPE, SELECTOR,
             "version:integer:TOP:optional");
+    }
+
+    /**
+     * The two calls of the appendices of a task (D46): the append, which takes
+     * a key and no conflict token and answers the task with the ordinal of its
+     * appendix, and the read of them a page at a time, which a draft refuses
+     * by its state and which takes no sort.
+     */
+    private static void appendices(Map<String, Call> calls) {
+        put(calls, "appendix_attach", new Shape(TRANSITION, "APPENDED", with(OBJECT, "ordinal")),
+            reasons(WRITE, List.of(KEY_REUSED), STATE), ADDRESS, KEY,
+            "title:string:FIELDS:required", "body:string:FIELDS:required");
+        put(calls, "read_appendices", new Shape(READ_CALL, "APPENDICES", PAGED),
+            reasons(List.of("PAGE_SIZE_REJECTED", "CURSOR_MALFORMED", "CURSOR_FOREIGN"), STATE),
+            ADDRESS, PAGE_SIZE, AFTER);
     }
 
     /**

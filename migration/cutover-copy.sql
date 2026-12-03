@@ -295,8 +295,10 @@ END
 $stock$;
 
 -- ---------------------------------------------------------------------------
--- 4. The new store, emptied. Every table of V1 to V5; the identities restart,
--- so that a second run gives the same stock.
+-- 4. The new store, emptied. Every table of V1 to V5, and appendix of V8, which
+-- no rule of the copy writes and which references task and act, so that the
+-- store truncates neither without it; the identities restart, so that a
+-- second run gives the same stock.
 -- ---------------------------------------------------------------------------
 TRUNCATE TABLE
     dispatch.selector, dispatch.definition_version, dispatch.definition_act,
@@ -311,7 +313,8 @@ TRUNCATE TABLE
     dispatch.enumeration, dispatch.enumeration_value, dispatch.control_field,
     dispatch.contract_field, dispatch.field_value, dispatch.instance_field_value,
     dispatch.elicitation_question, dispatch.elicitation_option, dispatch.elicitation_answer,
-    dispatch.elicitation_answer_option, dispatch.elicitation_content
+    dispatch.elicitation_answer_option, dispatch.elicitation_content,
+    dispatch.appendix
     RESTART IDENTITY;
 
 -- ---------------------------------------------------------------------------
@@ -1096,7 +1099,8 @@ UNION ALL SELECT 'rows', 'dispatch.elicitation_question', count(*) FROM dispatch
 UNION ALL SELECT 'rows', 'dispatch.elicitation_option', count(*) FROM dispatch.elicitation_option
 UNION ALL SELECT 'rows', 'dispatch.elicitation_answer', count(*) FROM dispatch.elicitation_answer
 UNION ALL SELECT 'rows', 'dispatch.elicitation_answer_option', count(*) FROM dispatch.elicitation_answer_option
-UNION ALL SELECT 'rows', 'dispatch.elicitation_content', count(*) FROM dispatch.elicitation_content;
+UNION ALL SELECT 'rows', 'dispatch.elicitation_content', count(*) FROM dispatch.elicitation_content
+UNION ALL SELECT 'rows', 'dispatch.appendix', count(*) FROM dispatch.appendix;
 
 COMMIT;
 

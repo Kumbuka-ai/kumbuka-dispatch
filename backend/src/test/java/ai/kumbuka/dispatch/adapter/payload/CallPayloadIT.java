@@ -297,7 +297,7 @@ class CallPayloadIT {
 
     /**
      * A call the service does not carry: on the assistant surface a fault of
-     * the protocol that lists the thirty-five tools, on REST a verb not carried
+     * the protocol that lists the thirty-seven tools, on REST a verb not carried
      * at the address that lists the calls carried there; the name sent comes
      * back on neither.
      */
@@ -324,7 +324,7 @@ class CallPayloadIT {
                 "defer", "hold", "resume", "fail", "reject", "withdraw", "ask", "answer",
                 "deliver", "rework", "accept", "read", "read_text", "read_own_text",
                 "read_free_fields", "read_trace", "annotate", "relate", "unrelate",
-                "tag_attach", "tag_detach");
+                "tag_attach", "tag_detach", "appendix_attach", "read_appendices");
         assertThat(verb.asString()).doesNotContain("invented");
     }
 

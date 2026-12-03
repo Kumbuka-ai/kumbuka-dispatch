@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code NOT_FOUND} whatever else is wrong with the call, grammar and form
  * excepted.
  *
- * <p>Each of the thirty-five calls of the catalogue is made on a scope of
+ * <p>Each of the thirty-seven calls of the catalogue is made on a scope of
  * another tenant, with every further defect that is decided after the scope:
  * a stale conflict token or none where the call is fenced, a receipt that is
  * not the holder's where the call is a holder's, a selector the scope does not
@@ -61,7 +61,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The old {@code an_invisible_scope_answers_not_found_whatever_else_the_call_gets_wrong}
  * made seven calls of the old kernel on a bracket address; it is rebuilt as
  * {@link #every_call_on_an_invisible_scope_answers_not_found_whatever_else_it_gets_wrong}
- * over the thirty-five. No method was dropped.
+ * over the thirty-seven. No method was dropped.
  *
  * <p>RED STATE, observed 2026-10-16 against the tree of the guards' commit, with
  * this class copied in: a call without its conflict token on an invisible scope
@@ -113,8 +113,8 @@ class CheckOrderConformanceIT {
             .as("every call on a scope the caller cannot see answers NOT_FOUND 404 without "
                 + "data, whatever else it gets wrong and whoever makes it")
             .isEmpty();
-        assertThat(made).as("each of the thirty-five calls, by both parts, on both surfaces")
-            .isGreaterThanOrEqualTo(35 * 2 * 2);
+        assertThat(made).as("each of the thirty-seven calls, by both parts, on both surfaces")
+            .isGreaterThanOrEqualTo(37 * 2 * 2);
 
         stage.as(Caller.CONSOLE);
         Answer visible = CatalogueWire.made(CatalogueWire.call("withdraw", stage.nowhere())
@@ -153,7 +153,7 @@ class CheckOrderConformanceIT {
      */
     @Test
     void a_cursor_out_of_its_form_is_refused_alike_whether_the_scope_is_there_or_not() {
-        for (String verb : List.of("query", "read_trace")) {
+        for (String verb : List.of("query", "read_trace", "read_appendices")) {
             Call hidden = CatalogueWire.call(verb, Target.nowhere(INVISIBLE, stage.selector()))
                 .with("after", "no-cursor");
             Call seen = CatalogueWire.call(verb, stage.nowhere()).with("after", "no-cursor");

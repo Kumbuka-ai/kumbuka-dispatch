@@ -296,6 +296,7 @@ public enum RefusalCode {
         HOLDER_NOBODY(RefusalCode.CLAIM_ABSENT, "holderNobody"),
         TEXT_HOLDER_NOBODY(RefusalCode.CLAIM_ABSENT, "textHolderNobody"),
         ROLE_AUTHOR(RefusalCode.ROLE_INSUFFICIENT, "roleAuthor"),
+        ROLE_APPENDER(RefusalCode.ROLE_INSUFFICIENT, "roleAppender"),
         ROLE_PERMISSION(RefusalCode.ROLE_INSUFFICIENT, "rolePermission"),
         HOLDER_OTHER(RefusalCode.CLAIM_HELD, "holderOther"),
         TEXT_HOLDER_OTHER(RefusalCode.CLAIM_HELD, "textHolderOther"),
@@ -412,6 +413,7 @@ public enum RefusalCode {
         INVALID_REFERENCE_PAIR(RefusalCode.ARGUMENT_INVALID, "invalidReferencePair"),
         INVALID_FIELD_VALUE(RefusalCode.ARGUMENT_INVALID, "invalidFieldValue"),
         INVALID_PART_MEMBER(RefusalCode.ARGUMENT_INVALID, "invalidPartMember"),
+        INVALID_TITLE(RefusalCode.ARGUMENT_INVALID, "invalidTitle"),
         FILTER_FIELD_UNDECLARED(RefusalCode.ARGUMENT_UNKNOWN, "filterFieldUndeclared"),
         SORT_UNDECLARED_OF_A_LISTING(RefusalCode.SORT_UNDECLARED, "sortUndeclaredOfAListing");
 

@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Every expectation is written here from the order: the members of the
  * head and their values, the roles and the permissions of the interim mapping
- * of REA-0010, the thirty-five calls, the sentence of the contract's section 4.
+ * of REA-0010, the thirty-seven calls, the sentence of the contract's section 4.
  * Every text, free field and reference the calls send carries the marker
  * {@code zz-}, and no answer of a read but {@code read_text}'s may carry one,
  * nor a uuid, a subject or a mark of self-acceptance.
@@ -85,7 +85,10 @@ class ReadCallsIT {
     private static final List<String> SUBJECTS = List.of(SurfaceFixture.CONSOLE,
         SurfaceFixture.EXECUTOR, SurfaceFixture.OTHER_EXECUTOR, SurfaceFixture.BOTH);
 
-    /** The thirty-five calls of T11, in their order: the twenty-nine of T10, then the six. */
+    /**
+     * The thirty-seven calls of T14, in their order: the twenty-nine of T10, the six of T11,
+     * then the two of T14.
+     */
     private static final List<String> TOOLS = List.of("dispatch_read_definition",
         "dispatch_start", "dispatch_conclude", "dispatch_instance_withdraw",
         "dispatch_reference_attach", "dispatch_reference_detach", "dispatch_create",
@@ -95,7 +98,8 @@ class ReadCallsIT {
         "dispatch_deliver", "dispatch_rework", "dispatch_accept", ReadWire.READ,
         ReadWire.READ_TEXT, ReadWire.READ_OWN_TEXT, ReadWire.READ_FREE_FIELDS,
         ReadWire.READ_TRACE, "dispatch_query", "dispatch_annotate", "dispatch_relate",
-        "dispatch_unrelate", "dispatch_tag_attach", "dispatch_tag_detach");
+        "dispatch_unrelate", "dispatch_tag_attach", "dispatch_tag_detach",
+        "dispatch_appendix_attach", "dispatch_read_appendices");
 
     /** The sentence of the first step after a claim, the contract's section 4 word for word. */
     private static final String READ_THE_COMMISSION = "Reads the commission: the task's text, "
@@ -375,7 +379,7 @@ class ReadCallsIT {
 
     @Test
     @SuppressWarnings("unchecked")
-    void the_tool_list_and_the_declaration_name_the_thirty_five_calls_and_the_reads_values() {
+    void the_tool_list_and_the_declaration_name_the_thirty_seven_calls_and_the_reads_values() {
         Response list = InstanceWire.rpc("tools/list", Map.of());
         assertThat(list.jsonPath().getList("result.tools.name", String.class))
             .containsExactlyElementsOf(TOOLS);

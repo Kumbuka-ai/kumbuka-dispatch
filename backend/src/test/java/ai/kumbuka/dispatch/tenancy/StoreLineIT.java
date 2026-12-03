@@ -57,9 +57,10 @@ class StoreLineIT {
     private static final String HISTORY = "flyway_schema_history";
 
     /**
-     * The thirty-six tables the line builds, as the orders name them: 24 in V1, 6 in V2, 5 in
-     * V3, V4 drops hold, deferral and question and adds instance_field_value, and V5 drops
-     * question_option and answer and adds the five tables of the elicitation complex.
+     * The thirty-seven tables the line builds, as the orders name them: 24 in V1, 6 in V2, 5 in
+     * V3, V4 drops hold, deferral and question and adds instance_field_value, V5 drops
+     * question_option and answer and adds the five tables of the elicitation complex, and V8
+     * adds appendix.
      */
     private static final Set<String> TABLES = new TreeSet<>(List.of(
         "selector", "definition_version", "definition_act", "definition_tag", "activity",
@@ -73,7 +74,7 @@ class StoreLineIT {
         "enumeration", "enumeration_value", "control_field", "contract_field", "field_value",
         "instance_field_value",
         "elicitation_question", "elicitation_option", "elicitation_answer",
-        "elicitation_answer_option", "elicitation_content"));
+        "elicitation_answer_option", "elicitation_content", "appendix"));
 
     /** The tables V4 drops, whose payloads became columns of act. */
     private static final List<String> DROPPED = List.of("hold", "deferral", "question");
@@ -96,9 +97,10 @@ class StoreLineIT {
      * keys of hold, deferral and question to act, and adds 5 on instance_field_value:
      * 71 + 1 - 3 + 5 = 74. V5 drops the 1 key of question_option and the 3 of answer, and adds
      * 1 on elicitation_question, 1 on elicitation_option, 2 on elicitation_answer, 2 on
-     * elicitation_answer_option and 4 on elicitation_content: 74 - 4 + 10 = 80.
+     * elicitation_answer_option and 4 on elicitation_content: 74 - 4 + 10 = 80. V8 adds 2 on
+     * appendix, to its task and to its act: 82.
      */
-    private static final int FOREIGN_KEYS = 80;
+    private static final int FOREIGN_KEYS = 82;
 
     /** The only JSON columns of the schema, both JSONB, as the order names them. */
     private static final List<String> JSON_DOCUMENTS =
@@ -217,20 +219,20 @@ class StoreLineIT {
     // -----------------------------------------------------------------------
 
     @Test
-    void the_line_builds_the_thirty_six_tables_on_an_empty_database_and_writes_no_row()
+    void the_line_builds_the_thirty_seven_tables_on_an_empty_database_and_writes_no_row()
             throws SQLException {
         try (Connection c = harness.adminConnection(url)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "
                     + "dispatch." + HISTORY + " WHERE success AND version IS NOT NULL"))
-                .as("the line's seven migrations are recorded as applied, V1 to V7 in order")
-                .isEqualTo("1,2,3,4,5,6,7");
+                .as("the line's eight migrations are recorded as applied, V1 to V8 in order")
+                .isEqualTo("1,2,3,4,5,6,7,8");
         }
         Map<String, Long> expected = new TreeMap<>();
         TABLES.forEach(table -> expected.put(table, 0L));
         Map<String, Long> withoutHistory = new TreeMap<>(ROWS_AFTER_MIGRATION);
         withoutHistory.remove(HISTORY);
         assertThat(withoutHistory)
-            .as("the schema holds exactly the thirty-six tables of the orders, and none of them "
+            .as("the schema holds exactly the thirty-seven tables of the orders, and none of them "
                 + "a row: selectors are declared later by a migration of the installation")
             .isEqualTo(expected);
         assertThat(ROWS_AFTER_MIGRATION.keySet())
@@ -279,7 +281,7 @@ class StoreLineIT {
                     JOIN pg_namespace n ON n.oid = k.connamespace
                     WHERE n.nspname = 'dispatch' AND k.contype = 'f'
                     """))
-                .as("the orders name eighty keys; a different count is a key missing or one the "
+                .as("the orders name eighty-two keys; a different count is a key missing or one the "
                     + "orders do not name")
                 .isEqualTo(String.valueOf(FOREIGN_KEYS));
         }

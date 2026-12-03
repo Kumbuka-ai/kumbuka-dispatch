@@ -7,6 +7,8 @@
  */
 package ai.kumbuka.dispatch.adapter.payload;
 
+import ai.kumbuka.dispatch.domain.Appendix;
+import ai.kumbuka.dispatch.domain.AppendixService;
 import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.HoldingService;
 import ai.kumbuka.dispatch.domain.IdempotencyKey;
@@ -90,6 +92,7 @@ public final class CallForm {
     private static final String CRITERION = "criterion";
     private static final String QUESTION = "question";
     private static final String CURATED_IN = "curated_in";
+    private static final String BODY = "body";
 
     /** An idempotency key: 1 to 255 printable ASCII characters, from the space to the tilde. */
     private static final Pattern KEY_FORM = Pattern.compile("[\\x20-\\x7E]{1,255}");
@@ -497,6 +500,32 @@ public final class CallForm {
         }
         return new Annotate(address, new TaskService.Annotate(conflictToken, key,
             new TaskService.Addendum(part, criterion, question, fields.filled(TEXT))));
+    }
+
+    /** The arguments of {@code appendix_attach}, read: the task, and what it appends. */
+    public record AppendixAttach(TaskAddress address, AppendixService.Attach attach) {
+    }
+
+    /**
+     * Reads the arguments of {@code appendix_attach}, or refuses their form: a
+     * title missing, or one without a character or with more than 200; a body
+     * missing, or one without a character; and the form of the idempotency key.
+     */
+    public static AppendixAttach appendixAttach(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.APPENDIX_ATTACH;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        IdempotencyKey key = IdempotencyKey.of(idempotencyKey(verb, call, present));
+        FieldsForm fields = FieldsForm.read(verb, call, present);
+        String title = fields.text(TITLE);
+        int characters = title.codePointCount(0, title.length());
+        if (characters < 1 || characters > Appendix.MAX_TITLE) {
+            throw new SurfaceException(Refusal.argumentInvalid(call,
+                ArgumentPath.of(verb.declaredField(TITLE)), Form.TITLE));
+        }
+        return new AppendixAttach(address, new AppendixService.Attach(key, title,
+            fields.filled(BODY)));
     }
 
     /** The arguments of {@code relate}, read: the task, its token and the target. */

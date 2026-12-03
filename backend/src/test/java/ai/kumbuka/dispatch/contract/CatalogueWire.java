@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 import static io.restassured.RestAssured.given;
 
 /**
- * The thirty-five calls of the catalogue made on the wire, on either surface,
+ * The thirty-seven calls of the catalogue made on the wire, on either surface,
  * and the tasks and instances they are made on, staged through the calls
  * themselves: what the contract tests of the catalogue share (the admission,
  * the refusals, the code table, the check order).
@@ -46,13 +46,13 @@ public final class CatalogueWire {
     /** The prefix every call carries on the assistant surface. */
     public static final String PREFIX = "dispatch_";
 
-    /** The calls of the catalogue (REA-0010), in its order: thirty-five. */
+    /** The calls of the catalogue (REA-0010), in its order: thirty-seven. */
     public static final List<String> CALLS = List.of("send", "claim", "release", "defer",
         "renew", "ask", "hold", "resume", "deliver", "fail", "answer", "rework", "accept",
         "reject", "withdraw", "start", "conclude", "instance_withdraw", "reference_attach",
         "reference_detach", "create", "update", "delete", "annotate", "relate", "unrelate",
         "tag_attach", "tag_detach", "read", "query", "read_trace", "read_definition",
-        "read_free_fields", "read_text", "read_own_text");
+        "read_free_fields", "read_text", "read_own_text", "appendix_attach", "read_appendices");
 
     /** The calls a holder makes on its task, under its receipt (catalogue, "als Halter"). */
     public static final List<String> HOLDERS = List.of("release", "defer", "renew", "ask",
@@ -89,6 +89,8 @@ public final class CatalogueWire {
     private static final String READ_OWN_TEXT = "read_own_text";
     private static final String REFERENCE_DETACH = "reference_detach";
     private static final String TAG_DETACH = "tag_detach";
+    private static final String APPENDIX_ATTACH = "appendix_attach";
+    private static final String READ_APPENDICES = "read_appendices";
     private static final String KIND = "kind";
     private static final String VALUE = "value";
     private static final String ITEM = "item";
@@ -251,7 +253,8 @@ public final class CatalogueWire {
                 arguments.put(FIELDS, Map.of(KIND, ITEM, VALUE, "item-1"));
             }
             case READ_TRACE -> arguments.put(ADDRESS, at.instance());
-            case READ, "read_free_fields", "claim" -> arguments.put(ADDRESS, at.task());
+            case READ, "read_free_fields", "claim", READ_APPENDICES ->
+                arguments.put(ADDRESS, at.task());
             case "read_text", READ_OWN_TEXT -> {
                 arguments.put(ADDRESS, at.task());
                 arguments.put(PART, DISPATCH);
@@ -259,6 +262,10 @@ public final class CatalogueWire {
             case "tag_attach", TAG_DETACH -> {
                 arguments.put(ADDRESS, at.task());
                 arguments.put(FIELDS, Map.of(TAG, at.tag()));
+            }
+            case APPENDIX_ATTACH -> {
+                arguments.put(ADDRESS, at.task());
+                arguments.put(FIELDS, Map.of(TITLE, "an appendix", "body", "a record"));
             }
             case "release" -> {
                 arguments.put(ADDRESS, at.task());
@@ -360,7 +367,7 @@ public final class CatalogueWire {
         String path = InstanceWire.path(String.valueOf(rest.remove(ADDRESS)));
         return switch (verb) {
             case READ -> request.queryParams(rest).get(path);
-            case "read_text", READ_OWN_TEXT, "read_free_fields", READ_TRACE ->
+            case "read_text", READ_OWN_TEXT, "read_free_fields", READ_TRACE, READ_APPENDICES ->
                 request.queryParams(rest).get(path + ":" + verb);
             case UPDATE -> request.body(rest).patch(path);
             case DELETE -> request.queryParams(rest).delete(path);
@@ -486,14 +493,16 @@ public final class CatalogueWire {
          * state the call is made in, commissioned by the caller where it holds
          * the console's role and by another console otherwise, and held by the
          * caller where the call is a holder's or reads the holder's text and
-         * it holds the executor's role, by another executor otherwise. Leaves
+         * it holds the executor's role, by another executor otherwise. An
+         * appendix is the call of the commissioner or of the holder, so its
+         * task is held by the caller where it holds the executor's role. Leaves
          * the caller as the current identity.
          */
         public Target target(String verb, Caller caller) {
             Caller commissioner = caller.console() && caller != Caller.MUTED ? caller
                 : Caller.OTHER_CONSOLE;
-            boolean holds = (HOLDERS.contains(verb) || READ_OWN_TEXT.equals(verb))
-                && caller.executor();
+            boolean holds = (HOLDERS.contains(verb) || READ_OWN_TEXT.equals(verb)
+                || APPENDIX_ATTACH.equals(verb)) && caller.executor();
             Caller holder = holds ? caller : Caller.OTHER_EXECUTOR;
             Target staged = switch (verb) {
                 case START, READ_DEFINITION, QUERY, CREATE -> collection(instance);
@@ -501,7 +510,7 @@ public final class CatalogueWire {
                      READ_TRACE -> onAnInstance(verb, commissioner);
                 case UPDATE, DELETE, "send" -> onADraft(commissioner);
                 case "claim", "reject", "withdraw", READ, "read_text", "read_free_fields",
-                     "tag_attach", TAG_DETACH -> onASentTask(verb, commissioner);
+                     "tag_attach", TAG_DETACH, READ_APPENDICES -> onASentTask(verb, commissioner);
                 case "answer" -> asked(commissioner, holder);
                 case "rework", "accept" -> delivered(commissioner, holder);
                 case "relate", "unrelate" -> closed(verb, commissioner);

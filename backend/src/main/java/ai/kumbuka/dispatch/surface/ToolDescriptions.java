@@ -125,4 +125,10 @@ public interface ToolDescriptions {
 
     @Message
     String tagDetach();
+
+    @Message
+    String appendixAttach();
+
+    @Message
+    String readAppendices();
 }

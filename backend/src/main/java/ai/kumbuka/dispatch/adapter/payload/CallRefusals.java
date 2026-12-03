@@ -115,7 +115,9 @@ public final class CallRefusals {
                 .map(task -> ofState(call, task, surface))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case RATIFICATION_NOT_PERMITTED -> refused.task()
-                .map(task -> Refusal.notTheAuthor(call, NextList.situation(task, surface)))
+                .map(task -> is(call, surface, ProcessVerb.APPENDIX_ATTACH)
+                    ? Refusal.notTheAppender(call, NextList.situation(task, surface))
+                    : Refusal.notTheAuthor(call, NextList.situation(task, surface)))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case TAG_UNKNOWN -> field(refused, call, surface, "tag", Form.TAG_UNKNOWN);
             case TAG_WITHDRAWN -> field(refused, call, surface, "tag", Form.TAG_WITHDRAWN);

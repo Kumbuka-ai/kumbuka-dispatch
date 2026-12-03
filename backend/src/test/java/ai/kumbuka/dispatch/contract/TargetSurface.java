@@ -17,13 +17,14 @@ import java.util.Map;
 /**
  * The surface the catalogue of REA-0010 fixes, as fixed values.
  *
- * <p>Written by hand from {@code platform-specs}: the thirty-five calls of the
+ * <p>Written by hand from {@code platform-specs}: the thirty-seven calls of the
  * catalogue of REA-0010 ("Transitions of a task", "Acts on an instance",
  * "Calls that are not transitions"), and what each call takes from the
  * realization decisions that fix its arguments: D15 for the free fields, D30 for the trigger and the
  * references of the short form of {@code create}, D34 for the bundle of
  * {@code ask}, D36 for the answer, D38 for {@code deliver}, {@code rework} and
- * {@code accept}, D39 for the five reads, D32 for the two withdrawals, and
+ * {@code accept}, D39 for the five reads, D32 for the two withdrawals, D46
+ * for the two calls of the appendices, and
  * DEC-0041 C1 for the conflict token every write on an existing object takes
  * but {@code claim} and {@code release}, whose receipt is the proof of hold.
  * The filters of {@code query} are the ones the description of the call in the
@@ -93,9 +94,15 @@ public final class TargetSurface {
         "read", "query", "read_trace", "read_free_fields", "read_text", "read_own_text",
         "read_definition");
 
-    /** Every call on REST, the thirty-five of the catalogue of REA-0010. */
+    /**
+     * The two calls of the appendices of a task (D46): the one that appends
+     * an appendix, and the read of them.
+     */
+    public static final List<String> APPENDICES = List.of("appendix_attach", "read_appendices");
+
+    /** Every call on REST, the thirty-seven of the catalogue of REA-0010. */
     public static final List<String> REST = concat(TRANSITIONS, INSTANCE_ACTS, OTHERS, TAGS,
-        READS);
+        READS, APPENDICES);
 
     /** Every call on the assistant surface: {@code dispatch_<verb>}. */
     public static final List<String> MCP = REST.stream().map(v -> "dispatch_" + v).toList();
@@ -177,6 +184,11 @@ public final class TargetSurface {
         table.put("read_text", top(ADDRESS, PART));
         table.put("read_own_text", top(ADDRESS, PART));
         table.put("read_definition", top(SCOPE, SELECTOR, "version"));
+        // The appendices (D46): an append takes a key and no token, and writes
+        // its title and body under fields; the read pages as ADR-0049 has it.
+        table.put("appendix_attach", new Arguments(List.of(ADDRESS, KEY),
+            List.of(TITLE, "body")));
+        table.put("read_appendices", top(ADDRESS, PAGE_SIZE, AFTER));
         return java.util.Collections.unmodifiableMap(table);
     }
 

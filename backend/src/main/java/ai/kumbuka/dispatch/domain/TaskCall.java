@@ -31,10 +31,12 @@ import java.util.stream.Stream;
  * and {@code withdraw} to every task that is sent and not closed. After the
  * transitions stand the calls that are none (REA-0010, catalogue "Calls that
  * are not transitions"): {@code annotate} on an active task and a task on
- * hold, for the identity that sent its commission alone; {@code relate} and
- * {@code unrelate} on a closed task; and {@code tag_attach} on every task
- * from its first send on, a closed one included. The surface names them in
- * its own vocabulary.
+ * hold, for the identity that sent its commission alone; {@code
+ * appendix_attach} on an open, active, on-hold or delivered task, for the
+ * identity that sent its commission in force and for its holder (D46); {@code
+ * relate} and {@code unrelate} on a closed task; and {@code tag_attach} on
+ * every task from its first send on, a closed one included. The surface names
+ * them in its own vocabulary.
  *
  * <p>Two reads stand among them, each as the step it is offered as (D39):
  * the read of the commission stands first in the answer of a {@code claim},
@@ -65,6 +67,12 @@ public enum TaskCall {
 
     /** An addendum to the commission or to an answer, for the commissioner of a running task. */
     ANNOTATE(DispatchPermission.TASK_COMMISSION),
+
+    /**
+     * An appendix to a task from open to delivered, for the commissioner of
+     * its commission in force and for its holder (D46).
+     */
+    APPENDIX_ATTACH(DispatchPermission.TASK_APPENDIX_ATTACH),
 
     /** The curation of a closed task. */
     RELATE(DispatchPermission.TASK_COMMISSION),
@@ -98,11 +106,12 @@ public enum TaskCall {
 
     /**
      * Whether the call stands beside the work rather than moving it on: an
-     * addendum, a curation or a tag. A task on which only such calls are open
-     * to a caller still waits for what moves it on (C6.1).
+     * addendum, an appendix, a curation or a tag. A task on which only such
+     * calls are open to a caller still waits for what moves it on (C6.1).
      */
     public boolean besideTheWork() {
-        return this == ANNOTATE || this == RELATE || this == UNRELATE || this == TAG_ATTACH;
+        return this == ANNOTATE || this == APPENDIX_ATTACH || this == RELATE
+            || this == UNRELATE || this == TAG_ATTACH;
     }
 
     /**
@@ -136,14 +145,23 @@ public enum TaskCall {
      *
      * @param holder       whether the actor holds the task
      * @param commissioner whether the actor sent the commission in force (D17)
+     *                     of a task whose work runs
+     * @param appender     whether the actor sent the commission in force or
+     *                     holds the task, while the task takes an appendix (D46)
      */
-    record Part(boolean holder, boolean commissioner) {
+    record Part(boolean holder, boolean commissioner, boolean appender) {
+
+        /** The part of an actor who appends nothing to the task. */
+        Part(boolean holder, boolean commissioner) {
+            this(holder, commissioner, false);
+        }
     }
 
     /**
      * The calls open to an actor on a task: those of its state, then the
      * calls on a task that are no transition -- the addendum for the
-     * commissioner while the work runs, the curation of a closed task, and a
+     * commissioner while the work runs, the appendix for the commissioner and
+     * the holder from open to delivered, the curation of a closed task, and a
      * tag on every task that was sent.
      *
      * @param state           the task's state as a reader is told it
@@ -154,19 +172,22 @@ public enum TaskCall {
     static List<TaskCall> openTo(Actor actor, String state, @Nullable String holdReason,
                                  Part part, boolean deferralPending) {
         return Stream.concat(transitions(actor, state, holdReason, part.holder(),
-                deferralPending), notTransitions(state, part.commissioner()))
+                deferralPending), notTransitions(state, part))
             .filter(call -> actor.holds(call.permission))
             .toList();
     }
 
     /** The calls on a task that are no transition, open in its state. */
-    private static Stream<TaskCall> notTransitions(String state, boolean commissioner) {
+    private static Stream<TaskCall> notTransitions(String state, Part part) {
+        Stream<TaskCall> appendix = part.appender() ? Stream.of(APPENDIX_ATTACH)
+            : Stream.empty();
         return switch (state) {
             case Task.DRAFT -> Stream.empty();
-            case Task.ACTIVE, Task.ON_HOLD -> commissioner ? Stream.of(ANNOTATE, TAG_ATTACH)
-                : Stream.of(TAG_ATTACH);
+            case Task.ACTIVE, Task.ON_HOLD -> Stream.concat(Stream.concat(
+                part.commissioner() ? Stream.of(ANNOTATE) : Stream.empty(), appendix),
+                Stream.of(TAG_ATTACH));
             case Task.CLOSED -> Stream.of(RELATE, UNRELATE, TAG_ATTACH);
-            default -> Stream.of(TAG_ATTACH);
+            default -> Stream.concat(appendix, Stream.of(TAG_ATTACH));
         };
     }
 

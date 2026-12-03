@@ -240,6 +240,16 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     }
 
     /**
+     * An appendix by a caller that neither sent the commission in force nor
+     * holds the task (D46): {@code ROLE_INSUFFICIENT}, as an addendum by
+     * another caller is, with the calls open to the caller on the task.
+     */
+    public static Refusal notTheAppender(VerbName call, Situation at) {
+        return of(Message.ROLE_APPENDER, Texts.refusals().roleAppender(call),
+            Data.attempted(call).next(at.next()));
+    }
+
+    /**
      * The caller sees the scope and does not hold the one permission the call
      * declares (ADR-0053/C10), on a call that names no object: it carries the
      * call alone (C8.7).
@@ -748,6 +758,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             case REFERENCE_PAIR -> refusals.invalidReferencePair(call, at);
             case FIELD_VALUE -> refusals.invalidFieldValue(call, at);
             case PART_MEMBER -> refusals.invalidPartMember(call, at);
+            case TITLE -> refusals.invalidTitle(call, at, Bound.APPENDIX_TITLE_MAX);
         };
     }
 }

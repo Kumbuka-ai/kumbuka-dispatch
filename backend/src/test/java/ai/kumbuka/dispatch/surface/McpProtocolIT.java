@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code initialize}, {@code ping}, {@code tools/list} and {@code tools/call};
  * a notification acknowledged with 202. {@code tools/list} is the declaration:
  * its names are the identities {@code GET /api/declaration} publishes, in its
- * order, and they are the thirty-five calls of the catalogue of REA-0010 step
+ * order, and they are the thirty-seven calls of the catalogue of REA-0010 step
  * 5, each of which a {@code tools/call} reaches. An unknown tool is the
  * protocol's -32602 with the declared tool names under {@code
  * error.data.accepts} and no part of the name that arrived; an unknown method
@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * isError}. {@code serverInfo.version} is the version the POM builds.
  *
  * <p>The expectations are read from outside the service: the POM's version
- * from the POM, the identities from the served declaration, the thirty-five
+ * from the POM, the identities from the served declaration, the thirty-seven
  * calls from {@link WireCatalogue}, written from the catalogue, the codes from
  * the MCP specification.
  *
@@ -104,17 +104,17 @@ class McpProtocolIT {
     }
 
     @Test
-    void the_tool_list_is_the_thirty_five_calls_of_the_catalogue() {
+    void the_tool_list_is_the_thirty_seven_calls_of_the_catalogue() {
         assertThat(Mcp.rpc(TOOLS_LIST, Map.of()).jsonPath()
                 .getList(TOOL_NAMES, String.class))
             .as("one tool per call of the catalogue of REA-0010 step 5, written in "
                 + "WireCatalogue, nothing missing and nothing extra")
-            .hasSize(35)
+            .hasSize(37)
             .containsExactlyInAnyOrderElementsOf(WireCatalogue.tools());
     }
 
     /**
-     * Every one of the thirty-five tools, called without an argument, is
+     * Every one of the thirty-seven tools, called without an argument, is
      * answered inside the protocol: a tool result marked as an error with the
      * envelope, and never a protocol error, which would say the tool is
      * listed and no call reaches it (C4.2, C4.4).

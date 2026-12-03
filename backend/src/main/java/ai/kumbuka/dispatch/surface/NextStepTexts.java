@@ -97,4 +97,7 @@ public interface NextStepTexts {
 
     @Message
     String tagAttach();
+
+    @Message
+    String appendixAttach();
 }

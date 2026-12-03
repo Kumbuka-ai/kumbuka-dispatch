@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * REA-0010 step 5 under its name, in the HTTP expression of each, and closes
  * each against undeclared arguments.
  *
- * <p>Each of the thirty-five calls, with an invented argument in the query
+ * <p>Each of the thirty-seven calls, with an invented argument in the query
  * and, where it carries a body, in the body, is refused as {@code
  * ARGUMENT_UNKNOWN} for that very call -- its route reaches it -- and writes
  * nothing, observed as an unchanged fingerprint of the content of every table
@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * address does not carry, with the verbs it does carry.
  *
  * <p>Every expectation is written here or in {@link WireCatalogue}: the
- * thirty-five calls, their forms and the calls an address of a task carries
+ * thirty-seven calls, their forms and the calls an address of a task carries
  * from the catalogue and ADR-0039, the arguments of {@code query} from D40 to
  * D42 and the pagination frame of ADR-0049, those of {@code create} from the
  * catalogue with D15 ({@code free_fields}, no {@code metadata}).
@@ -104,7 +104,7 @@ class RestSurfaceIT {
             }
         }
         assertThat(open)
-            .as("each of the thirty-five calls is carried by its route, refuses a name in the "
+            .as("each of the thirty-seven calls is carried by its route, refuses a name in the "
                 + "query it does not declare without repeating it, and writes nothing")
             .isEmpty();
     }
