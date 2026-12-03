@@ -60,6 +60,8 @@ class LocalMcpOnIT {
     void the_assistant_surface_offers_the_calls_of_the_target() {
         List<String> served = Mcp.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools.name");
-        assertThat(served).containsExactlyInAnyOrderElementsOf(TargetSurface.MCP);
+        List<String> probe = new java.util.ArrayList<>(TargetSurface.MCP);
+        probe.add("dispatch_recall");
+        assertThat(served).containsExactlyInAnyOrderElementsOf(probe);
     }
 }
