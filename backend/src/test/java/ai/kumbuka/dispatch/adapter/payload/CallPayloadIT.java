@@ -305,15 +305,15 @@ class CallPayloadIT {
     void an_unknown_call_is_answered_with_the_calls_there_are() {
         PlatformFixture.grantDirectoryAccess();
         InstanceWire.as(identity, InstanceWire.CONSOLE);
-        Response tool = InstanceWire.mcp("dispatch_recall", Map.of("address", TASK));
+        Response tool = InstanceWire.mcp("dispatch_invented", Map.of("address", TASK));
         assertThat(tool.jsonPath().getInt("error.code")).isEqualTo(-32602);
         assertThat(tool.jsonPath().getList("error.data.accepts", String.class))
             .as("the tools there are: the catalogue")
             .containsExactlyInAnyOrderElementsOf(TargetSurface.MCP);
-        assertThat(tool.asString()).doesNotContain("recall\"");
+        assertThat(tool.asString()).doesNotContain("invented\"");
 
         Response verb = given().contentType("application/json").body(Map.of())
-            .post("/api/" + InstanceWire.SLUG + "/sprint/1.1:recall");
+            .post("/api/" + InstanceWire.SLUG + "/sprint/1.1:invented");
         assertThat(verb.statusCode()).as(verb.asString()).isEqualTo(405);
         assertThat(verb.jsonPath().getString("reason"))
             .isEqualTo(RefusalCode.VERB_NOT_CARRIED.name());
@@ -325,7 +325,7 @@ class CallPayloadIT {
                 "deliver", "rework", "accept", "read", "read_text", "read_own_text",
                 "read_free_fields", "read_trace", "annotate", "relate", "unrelate",
                 "tag_attach", "tag_detach");
-        assertThat(verb.asString()).doesNotContain("recall");
+        assertThat(verb.asString()).doesNotContain("invented");
     }
 
     // ======================================================================
