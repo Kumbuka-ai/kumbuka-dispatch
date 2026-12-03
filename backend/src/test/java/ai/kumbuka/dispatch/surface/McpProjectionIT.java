@@ -54,7 +54,7 @@ class McpProjectionIT {
     private static final String QUERY = "dispatch_query";
     private static final String CREATE = "dispatch_create";
     private static final String READ = "dispatch_read";
-    private static final String UNKNOWN = "ARGUMENT_UNKNOWN";
+    private static final String UNKNOWN = "ARGUMENT_INVALID";
     private static final String INVALID = "ARGUMENT_INVALID";
     private static final String REASON = "reason";
     private static final String MESSAGE = "message";

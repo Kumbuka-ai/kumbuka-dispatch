@@ -458,7 +458,7 @@ class StepFiveAcceptanceIT {
         Map<String, Object> heldTwo = call("claim", Map.of(InstanceWire.ADDRESS, address(two)));
         assertThat(ReadWire.fields(holder("deliver", heldTwo, String.valueOf(heldTwo.get(RECEIPT)),
                 Map.of(TEXT, "t", CRITERIA, List.of(Map.of("criterion", "c2", "status", "met")),
-                    OUTCOME, "zz-own-label", "translation_basis", "b"))))
+                    OUTCOME, "zz-other-label", "translation_basis", "b"))))
             .as("RED STATE, observed: c2 on its own commission, with the label of its own "
                 + "activity, is taken")
             .containsEntry(InstanceWire.STATE, "delivered");

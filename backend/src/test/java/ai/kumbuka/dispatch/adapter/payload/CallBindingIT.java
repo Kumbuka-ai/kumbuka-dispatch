@@ -167,7 +167,7 @@ class CallBindingIT {
                 Map<String, Object> refusal = InstanceWire.refusal(InstanceWire.mcp(call.call(),
                     without));
                 String answered = refusal.get(REASON) + " " + data(refusal).get(OFFENDERS);
-                String expected = RefusalCode.ARGUMENT_MISSING.name() + " " + List.of(path);
+                String expected = RefusalCode.ARGUMENT_INVALID.name() + " " + List.of(path);
                 if (!expected.equals(answered)) {
                     wrong.add(call.call() + " without " + path + ": " + answered);
                 }

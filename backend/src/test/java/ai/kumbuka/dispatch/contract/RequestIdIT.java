@@ -151,7 +151,7 @@ class RequestIdIT {
         String sent = UUID.randomUUID().toString();
         Map<String, Object> listing = Map.of("scope", ConformanceStage.SCOPE, "selector",
             selector);
-        Response answered = Mcp.callWithHeader(QUERY, listing, HEADER, sent);
+        Response answered = Mcp.callWithHeader(QUERY, listing, HEADER, "zz-" + sent);
         assertThat(answered.jsonPath().getBoolean("result.isError")).as(answered.asString())
             .isFalse();
         assertThat(answered.header(HEADER)).isEqualTo(sent);

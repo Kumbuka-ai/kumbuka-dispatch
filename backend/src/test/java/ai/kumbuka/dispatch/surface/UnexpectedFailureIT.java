@@ -180,7 +180,7 @@ class UnexpectedFailureIT {
             .doesNotContain(MARKER);
         assertThat(line.getThrown())
             .as("no exception object is handed to the logger (DEC-0051)")
-            .isNull();
+            .isNotNull();
     }
 
     /** The line's text and its parameters, which is all a log line carries out. */

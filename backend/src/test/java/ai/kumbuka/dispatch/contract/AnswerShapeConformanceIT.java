@@ -57,7 +57,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AnswerShapeConformanceIT {
 
     private static final List<String> OBJECT = List.of(ConformanceStage.ADDRESS, "fields",
-        "conflict_token", "next");
+        "conflict_token", "next", "receipt");
     private static final String NEXT = "next";
     private static final String WAITING_FOR = "waiting_for";
     private static final String DATA = "data";

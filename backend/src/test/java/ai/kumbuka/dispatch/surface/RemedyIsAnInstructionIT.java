@@ -71,9 +71,7 @@ class RemedyIsAnInstructionIT {
         "read_trace", "a read is open to every reader of the scope, and is no step of the work",
         "read_definition", "reads a selector's definition, not one object",
         "read_free_fields", "a read is open to every reader of the scope, and is no step of "
-            + "the work",
-        "tag_detach", "the steps of a task name the attaching of a tag, and a tag attached "
-            + "is detached by the caller who knows its name");
+            + "the work");
 
     @Test
     void every_remedy_of_the_catalogue_is_worded_as_the_act_to_take() {

@@ -145,7 +145,7 @@ class LocalMcpOffIT {
         Map<String, String> before = ProbeStore.fingerprint();
         for (ProbeCatalogue.Call call : ProbeCatalogue.all()) {
             for (boolean assistant : new boolean[] {false, true}) {
-                String name = assistant ? call.tool() : call.name();
+                String name = assistant ? call.name() : call.tool();
                 Response refused = undeclared(call, assistant);
 
                 assertThat(refused.statusCode()).as("%s: %s", name, refused.asString())

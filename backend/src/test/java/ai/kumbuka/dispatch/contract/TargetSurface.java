@@ -134,7 +134,7 @@ public final class TargetSurface {
         table.put("resume", top(ADDRESS, RECEIPT, TOKEN, DURATION));
         // D38: the return, with the free fields named as create names them.
         table.put("deliver", new Arguments(List.of(ADDRESS, RECEIPT, TOKEN),
-            List.of(TEXT, VERDICT, OUTCOME, TRANSLATION_BASIS, CRITERIA, "values", FREE_FIELDS)));
+            List.of(TEXT, VERDICT, OUTCOME, TRANSLATION_BASIS, CRITERIA, "values", FREE_FIELDS, "metadata")));
         table.put("rework", new Arguments(List.of(ADDRESS, TOKEN), List.of(REMARK)));
         table.put("accept", top(ADDRESS, TOKEN));
         table.put("reject", new Arguments(List.of(ADDRESS, TOKEN), List.of(REMARK)));

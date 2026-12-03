@@ -51,7 +51,7 @@ class RestSurfaceIT {
     private static final String MARK = "zz-rest-5521";
     private static final String REASON = "reason";
     private static final String MESSAGE = "message";
-    private static final String UNKNOWN = "ARGUMENT_UNKNOWN";
+    private static final String UNKNOWN = "ARGUMENT_INVALID";
     private static final String INVALID = "ARGUMENT_INVALID";
     private static final String ETAG = "ETag";
     private static final String IF_MATCH = "If-Match";

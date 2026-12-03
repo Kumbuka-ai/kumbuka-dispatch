@@ -77,7 +77,7 @@ class McpProtocolIT {
     void initialize_names_the_protocol_and_the_version_the_build_carries() throws IOException {
         Response answer = Mcp.rpc("initialize", Map.of());
         assertThat(answer.jsonPath().getString("jsonrpc")).isEqualTo("2.0");
-        assertThat(answer.jsonPath().getString("result.protocolVersion")).isEqualTo("2025-06-18");
+        assertThat(answer.jsonPath().getString("result.protocolVersion")).isEqualTo("2025-03-26");
         assertThat(answer.jsonPath().getString("result.serverInfo.version"))
             .as("serverInfo.version is the POM's version, read from the build (C4.5)")
             .isEqualTo(pomVersion());

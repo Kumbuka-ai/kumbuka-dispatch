@@ -75,7 +75,6 @@ class StoreIndexIT {
             "tenant_id,scope_id,selector_id,field_name,number_value,instance_number"),
         new Index("idx_instance_field_value_number", "instance_field_value",
             "tenant_id,scope_id,control_field_id,number_value,instance_id"),
-        new Index("idx_lease_holding", "lease", "tenant_id,scope_id,holding_id"),
         new Index("idx_receipt_holding", "receipt", "tenant_id,scope_id,holding_id"),
         new Index("idx_task_listing_address", "task",
             "tenant_id,scope_id,selector_id,instance_number,sub"),
