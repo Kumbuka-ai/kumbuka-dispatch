@@ -68,8 +68,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * ROOT_UNSENT}, {@code CHILDREN_PRESENT} and {@code SELECTOR_WITHDRAWN}, which
  * no call raises any more (the reasons stand in {@link
  * CatalogueRefusals#UNRAISED}), and the {@code metadata} of a delivery, which
- * no call takes (D15; the free fields of a delivery carry the marker here
- * instead).
+ * no call takes (D15; the free fields of a refused delivery carry the marker
+ * here instead, as its name and its value).
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -257,6 +257,7 @@ class RefusalEchoesNoValueIT {
         answers.add(refused(CatalogueWire.call("ask", held).withField("questions",
             List.of(Map.of("id", MARKER, "text", MARKER, "selection", MARKER)))));
         answers.add(refused(CatalogueWire.call("deliver", held).withField("verdict", MARKER)));
+        answers.add(freeFieldsOfADelivery(held));
         answers.add(refused(CatalogueWire.call("claim", held).with("duration", MARKER)));
         Target asked = stage.target("answer", Caller.CONSOLE);
         answers.add(refused(CatalogueWire.call("answer", asked).withField("outcome", MARKER)));
@@ -264,6 +265,15 @@ class RefusalEchoesNoValueIT {
         answers.add(refused(CatalogueWire.call("reference_attach", running)
             .withField("kind", MARKER)));
         return answers;
+    }
+
+    /**
+     * A delivery refused for its missing {@code text}, whose free fields carry
+     * the marker as a name and as a value.
+     */
+    private static String freeFieldsOfADelivery(Target held) {
+        return refused(CatalogueWire.call("deliver", held).with(CatalogueWire.FIELDS,
+            Map.of("free_fields", Map.of(MARKER, MARKER))));
     }
 
     /** The hints of a task that carries the marker in its title, its text and its question. */
