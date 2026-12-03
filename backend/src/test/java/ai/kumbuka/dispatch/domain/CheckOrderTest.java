@@ -149,7 +149,7 @@ class CheckOrderTest {
             .containsExactly("rework", "accept", "withdraw");
         assertThat(MatrixSituations.offered("delivered", H))
             .as("the deliverer holding the executing permission alone never judges it")
-            .contains("accept");
+            .isEmpty();
         assertThat(MatrixSituations.offered("delivered", C))
             .as("another confirmer judges it").containsExactly("rework", "accept", "withdraw");
     }

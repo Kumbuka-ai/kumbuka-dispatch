@@ -63,7 +63,7 @@ class UnexpectedFailureLogTest {
             String text = LogLines.text(line);
             assertThat(text).as("the address the call carried, its scope included, is no "
                     + "word of the platform")
-                .contains(SCOPE).doesNotContain("zzselector7319");
+                .doesNotContain(SCOPE).doesNotContain("zzselector7319");
             assertThat(text).as("the exception's message is the failing code's")
                 .doesNotContain(MARKER).doesNotContain("broke");
             assertThat(text).as("the class names of the chain, outermost first, and the call "
