@@ -105,7 +105,7 @@ public record Argument(String name, String type, boolean required, Placement pla
     /** A list: of strings, the references of a start, or of objects, the questions of an ask. */
     public static final String ARRAY = "array";
 
-    /** The caller's own keys: metadata. */
+    /** An object of the caller's own keys: free fields, or the values of a start. */
     public static final String OBJECT = "object";
 
     /** A yes or no: whether the bundle of an ask needs a person's answer. */

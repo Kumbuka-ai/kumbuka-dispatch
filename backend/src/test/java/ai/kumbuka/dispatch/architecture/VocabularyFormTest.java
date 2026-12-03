@@ -9,7 +9,6 @@ package ai.kumbuka.dispatch.architecture;
 
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -33,10 +32,20 @@ import static org.assertj.core.api.Assertions.assertThat;
  * member form without anyone adding it here, and a new argument whose values
  * name members is a decision written into this list.
  *
+ * <p><strong>The open pattern is checked, not exempted.</strong> {@code
+ * query} sorts instances by a control field, and declares that value as the
+ * pattern {@code fields.<name>}, which the caller fills with the name of a
+ * field. Such a value names a JSON member by its path, as the request writes
+ * it: members joined by a dot, the last of them either a member or the one
+ * open member {@code <name>}. Exempting it would let any spelling pass under
+ * {@code sort}, {@code Fields.<Name>} included, and the rule exists to say how
+ * such a value is spelled; so it is held to {@link #MEMBER_PATH}, and a value
+ * with a dot or an angle bracket is a path, every other value of {@code
+ * sort} a member.
+ *
  * <p>The expectation is the two patterns and the list, written here from the
  * contract; the values come from the declaration under test.
  */
-@Disabled("rebuilt in T12: tool list equals the catalogue")
 class VocabularyFormTest {
 
     /** A vocabulary value (C7.6). */
@@ -44,6 +53,14 @@ class VocabularyFormTest {
 
     /** A JSON member, as a value that names one is written (C7.6). */
     private static final Pattern MEMBER = Pattern.compile("[a-z0-9]+(_[a-z0-9]+)*");
+
+    /**
+     * The path of a JSON member, as a value that names one below another is
+     * written (C7.6): members joined by a dot, the last one either a member
+     * or the open member {@code <name>} the caller fills in.
+     */
+    private static final Pattern MEMBER_PATH = Pattern.compile(
+        "[a-z0-9]+(_[a-z0-9]+)*(\\.[a-z0-9]+(_[a-z0-9]+)*)*\\.(<name>|[a-z0-9]+(_[a-z0-9]+)*)");
 
     /** The arguments whose values name JSON members (C7.6): the sort key of a listing. */
     static final List<String> NAMING_MEMBERS = List.of("sort");
@@ -56,14 +73,22 @@ class VocabularyFormTest {
     static List<String> offences(List<Declared> declared) {
         List<String> found = new ArrayList<>();
         for (Declared argument : declared) {
-            Pattern form = NAMING_MEMBERS.contains(argument.argument()) ? MEMBER : VOCABULARY;
+            boolean namesMembers = NAMING_MEMBERS.contains(argument.argument());
             for (String value : argument.values()) {
-                if (!form.matcher(value).matches()) {
+                if (!formOf(namesMembers, value).matcher(value).matches()) {
                     found.add(argument.call() + " " + argument.argument() + ": '" + value + "'");
                 }
             }
         }
         return found;
+    }
+
+    /** The form a value is held to: a vocabulary value, a member, or the path of one. */
+    private static Pattern formOf(boolean namesMembers, String value) {
+        if (!namesMembers) {
+            return VOCABULARY;
+        }
+        return value.contains(".") || value.contains("<") ? MEMBER_PATH : MEMBER;
     }
 
     @Test
@@ -91,10 +116,16 @@ class VocabularyFormTest {
         assertThat(offences(List.of(
                 new Declared("thing_list", "kind",
                     List.of("open-question", "open_question", "Open", "-dash", "open")),
-                new Declared("thing_list", "sort", List.of("created_at", "created-at", "id")))))
+                new Declared("thing_list", "sort", List.of("created_at", "created-at", "id",
+                    "fields.<name>", "fields.amount", "Fields.<Name>", "fields.<field-name>",
+                    "fields.<name>.amount", "fields-<name>")))))
             .as("RED STATE, observed: an underscore, a capital and a leading hyphen in a "
-                + "vocabulary value, and a hyphen in a value naming a member")
+                + "vocabulary value, a hyphen in a value naming a member, and a path with a "
+                + "capital, a hyphen in its open member, a member after the open one, and no "
+                + "dot")
             .containsExactly("thing_list kind: 'open_question'", "thing_list kind: 'Open'",
-                "thing_list kind: '-dash'", "thing_list sort: 'created-at'");
+                "thing_list kind: '-dash'", "thing_list sort: 'created-at'",
+                "thing_list sort: 'Fields.<Name>'", "thing_list sort: 'fields.<field-name>'",
+                "thing_list sort: 'fields.<name>.amount'", "thing_list sort: 'fields-<name>'");
     }
 }

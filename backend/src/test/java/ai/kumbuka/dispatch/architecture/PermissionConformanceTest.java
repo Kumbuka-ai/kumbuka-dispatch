@@ -11,7 +11,6 @@ import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
 import ai.kumbuka.dispatch.domain.DispatchPermission;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import io.quarkus.security.PermissionsAllowed;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
@@ -29,41 +28,44 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Every declared call names the permission it checks, and every method of an
- * adapter that makes a declared call checks it with {@code
+ * Every declared call names the one permission it checks, and every method of
+ * an adapter that makes a declared call checks it with {@code
  * @PermissionsAllowed} (concept roles and permissions, R20; DEC-0052).
  *
- * <p>The expectation is {@link #CATALOGUE}: the permission of each call as
- * the order of this step assigns it, written here call by call and never read
- * from the declaration or from the adapters. Three statements are held
- * against it:
+ * <p>The expectation is {@link #CATALOGUE}: the permission of each of the
+ * thirty-five calls of the catalogue of REA-0010, written here call by call
+ * and never read from the declaration or from the adapters. A call declares
+ * exactly one permission and checks nothing else about its caller (ADR-0053,
+ * D40), so a row names one permission and a call naming more than one is
+ * reported. Three statements are held against it:
  *
  * <ol>
- *   <li>every call the declaration carries names exactly the permissions of
+ *   <li>every call the declaration carries names exactly the permission of
  *       its row, and no call names none;</li>
  *   <li>the class both adapters make their calls through has one method per
  *       call, it carries {@code @PermissionsAllowed} with exactly the
- *       permissions of the call's row, and no public method of it makes a call
+ *       permission of the call's row, and no public method of it makes a call
  *       without the annotation;</li>
  *   <li>no other class of an adapter makes a prepared call, so no call reaches
  *       the verb surface past the methods that check it.</li>
  * </ol>
  *
- * <p>A call names one permission. Two calls name two, of which the caller
- * holds either, and they are the ones {@link #EITHER} lists with the reason
- * the catalogue gives; any other call naming more than one is reported.
+ * <p>This holds the call to its permission and nothing beyond. Which roles
+ * grant which permission comes, until step S6 of REA-0013, from the interim
+ * source of the service, and is not this test's to hold.
  */
-@Disabled("rebuilt in T12; replaced by the binding guard in the order for REA-0013 S6")
 class PermissionConformanceTest {
 
-    /** The permission of each call, as the order of REA-0010 step 2 assigns it. */
-    static final Map<String, List<String>> CATALOGUE = catalogue();
+    private static final String PREFIX = "dispatch.";
+    private static final String COMMISSION = PREFIX + "task.commission";
+    private static final String EXECUTE = PREFIX + "task.execute";
+    private static final String CONFIRM = PREFIX + "task.confirm";
+    private static final String TAG = PREFIX + "task.tag";
+    private static final String READ = PREFIX + "instance.read";
+    private static final String REFER = PREFIX + "instance.refer";
 
-    /** The calls that name two permissions, the caller holding either, and why. */
-    static final Map<String, String> EITHER = Map.of(
-        "read_text", "the catalogue names read-text, and read-text-as-holder for the holder",
-        "annotate", "the catalogue names the permission the supplemented text was written "
-            + "under: the commissioner's or the executor's");
+    /** The permission of each call, as the catalogue of REA-0010 assigns it. */
+    static final Map<String, String> CATALOGUE = catalogue();
 
     /** The class whose methods make the declared calls, for both adapters. */
     static final List<Class<?>> GATES = List.of(DeclaredCalls.class);
@@ -71,37 +73,50 @@ class PermissionConformanceTest {
     /** A prepared call being made: the one way a call reaches the verb surface. */
     private static final Pattern MAKES_A_CALL = Pattern.compile("\\.make\\s*\\(");
 
-    private static Map<String, List<String>> catalogue() {
-        String commission = "dispatch.task.commission";
-        String execute = "dispatch.task.execute";
-        Map<String, List<String>> rows = new LinkedHashMap<>();
-        for (String call : List.of("send", "recall", "create", "update", "delete", "relate",
+    private static Map<String, String> catalogue() {
+        Map<String, String> rows = new LinkedHashMap<>();
+        rows.put("send", COMMISSION);
+        rows.put("claim", EXECUTE);
+        for (String call : List.of("release", "defer", "renew", "ask", "hold", "resume",
+                "deliver", "fail")) {
+            rows.put(call, EXECUTE);
+        }
+        rows.put("answer", PREFIX + "task.decide");
+        rows.put("rework", CONFIRM);
+        rows.put("accept", CONFIRM);
+        rows.put("reject", EXECUTE);
+        rows.put("withdraw", PREFIX + "task.withdraw");
+        rows.put("start", PREFIX + "instance.start");
+        rows.put("conclude", PREFIX + "instance.conclude");
+        rows.put("instance_withdraw", PREFIX + "instance.withdraw");
+        rows.put("reference_attach", REFER);
+        rows.put("reference_detach", REFER);
+        for (String call : List.of("create", "update", "delete", "annotate", "relate",
                 "unrelate")) {
-            rows.put(call, List.of(commission));
+            rows.put(call, COMMISSION);
         }
-        for (String call : List.of("claim", "release", "defer", "renew", "ask", "hold",
-                "resume", "deliver", "fail", "reject")) {
-            rows.put(call, List.of(execute));
+        rows.put("tag_attach", TAG);
+        rows.put("tag_detach", TAG);
+        for (String call : List.of("read", "query", "read_trace", "read_definition")) {
+            rows.put(call, READ);
         }
-        rows.put("answer", List.of("dispatch.task.decide"));
-        rows.put("rework", List.of("dispatch.task.confirm"));
-        rows.put("accept", List.of("dispatch.task.confirm"));
-        rows.put("withdraw", List.of("dispatch.task.withdraw"));
-        rows.put("tag_attach", List.of("dispatch.task.tag"));
-        rows.put("tag_detach", List.of("dispatch.task.tag"));
-        rows.put("read", List.of("dispatch.instance.read"));
-        rows.put("query", List.of("dispatch.instance.read"));
-        rows.put("read_text", List.of("dispatch.instance.read-text",
-            "dispatch.instance.read-text-as-holder"));
-        rows.put("annotate", List.of(commission, execute));
+        rows.put("read_free_fields", PREFIX + "instance.read-free-fields");
+        rows.put("read_text", PREFIX + "instance.read-text");
+        rows.put("read_own_text", PREFIX + "instance.read-text-own");
         return Map.copyOf(rows);
+    }
+
+    @Test
+    void the_catalogue_has_a_row_for_each_of_its_thirty_five_calls() {
+        assertThat(CATALOGUE).as("the catalogue of REA-0010 names thirty-five calls")
+            .hasSize(35);
     }
 
     @Test
     void every_declared_call_names_the_permission_of_its_row() {
         assertThat(declarationOffences(declared(), CATALOGUE))
             .as("a call checks the one permission the catalogue assigns it, and nothing else "
-                + "about its caller (DEC-0052). Name it in ProcessVerb, or change the "
+                + "about its caller (ADR-0053). Name it in ProcessVerb, or change the "
                 + "catalogue through the order that changes it")
             .isEmpty();
     }
@@ -127,50 +142,57 @@ class PermissionConformanceTest {
     }
 
     /**
-     * The red state, observed on every build: a planted declaration, a planted
-     * adapter and a planted source, each wrong in every way the three
-     * statements exist for.
+     * The red state of the first statement, observed on every build: a planted
+     * declaration wrong in every way the statement exists for.
      */
     @Test
-    void the_checks_report_each_offence_they_exist_for() {
+    void the_declaration_check_reports_each_offence_it_exists_for() {
         Map<String, List<String>> planted = new LinkedHashMap<>();
-        planted.put("send", List.of("dispatch.task.commission"));
+        planted.put("send", List.of(COMMISSION));
         planted.put("claim", List.of());
-        planted.put("read", List.of("dispatch.instance.read", "dispatch.instance.read-metadata"));
-        planted.put("stray", List.of("dispatch.task.tag"));
-        Map<String, List<String>> rows = new LinkedHashMap<>();
-        rows.put("send", List.of("dispatch.task.commission"));
-        rows.put("claim", List.of("dispatch.task.execute"));
-        rows.put("read", List.of("dispatch.instance.read"));
-        rows.put("query", List.of("dispatch.instance.read"));
+        planted.put("read", List.of(READ, PREFIX + "instance.read-text"));
+        planted.put("relate", List.of(TAG));
+        planted.put("stray", List.of(TAG));
 
-        assertThat(declarationOffences(planted, rows))
-            .as("RED STATE, observed: a call that names no permission, one that names "
-                + "another, one the catalogue has no row for, one the declaration lacks, and "
-                + "one naming two that is no call of either kind, are each reported")
+        assertThat(declarationOffences(planted, plantedRows()))
+            .as("RED STATE, observed: a call that names no permission, one that names two, "
+                + "one that names another, one the catalogue has no row for, and one the "
+                + "declaration lacks, are each reported")
             .containsExactlyInAnyOrder(
                 "claim names no permission",
-                "read names [dispatch.instance.read, dispatch.instance.read-metadata]; its row "
-                    + "names [dispatch.instance.read]",
-                "read names more than one permission and is no call of either kind",
+                "read names more than one permission: [" + READ + ", " + PREFIX
+                    + "instance.read-text]",
+                "relate names [" + TAG + "]; its row names " + COMMISSION,
                 "stray is declared and has no row in the catalogue",
                 "query has a row in the catalogue and is not declared");
+    }
 
-        assertThat(gateOffences(PlantedCalls.class, rows))
+    /**
+     * The red state of the second statement, observed on every build: a
+     * planted adapter wrong in every way the statement exists for.
+     */
+    @Test
+    void the_gate_check_reports_each_offence_it_exists_for() {
+        assertThat(gateOffences(PlantedCalls.class, plantedRows()))
             .as("RED STATE, observed: a method making a call without @PermissionsAllowed, one "
-                + "checking another permission than its call's, one checking two for a call "
-                + "of one, a public method that is no call, and a call without a method, are "
-                + "each reported")
+                + "checking another permission than its call's, one checking two, a public "
+                + "method that is no call, and a call without a method, are each reported")
             .containsExactlyInAnyOrder(
                 "PlantedCalls.send makes a call without @PermissionsAllowed",
-                "PlantedCalls.claim checks [dispatch.task.commission]; its call names "
-                    + "[dispatch.task.execute]",
-                "PlantedCalls.read checks [dispatch.instance.read, "
-                    + "dispatch.instance.read-metadata]; its call names [dispatch.instance.read]",
-                "PlantedCalls.read checks more than one permission and is no call of either kind",
+                "PlantedCalls.claim checks [" + COMMISSION + "]; its call names " + EXECUTE,
+                "PlantedCalls.read checks more than one permission: [" + READ + ", " + PREFIX
+                    + "instance.read-text]",
                 "PlantedCalls.sneak makes a call without @PermissionsAllowed",
-                "PlantedCalls has no method for query");
+                "PlantedCalls has no method for query",
+                "PlantedCalls has no method for relate");
+    }
 
+    /**
+     * The red state of the third statement, observed on every build: a
+     * resource that makes a prepared call itself.
+     */
+    @Test
+    void the_source_check_reports_a_call_past_the_gates() {
         Map<String, String> sources = new LinkedHashMap<>();
         sources.put("adapter.payload.DeclaredCalls", "Outcome send(Prepared call) { "
             + "return call.make(verbs); }");
@@ -185,6 +207,17 @@ class PermissionConformanceTest {
 
     // -----------------------------------------------------------------------
 
+    /** The rows the planted declaration and adapter are held against. */
+    private static Map<String, String> plantedRows() {
+        Map<String, String> rows = new LinkedHashMap<>();
+        rows.put("send", COMMISSION);
+        rows.put("claim", EXECUTE);
+        rows.put("read", READ);
+        rows.put("query", READ);
+        rows.put("relate", COMMISSION);
+        return rows;
+    }
+
     /** The call names and their permissions, as the declaration carries them. */
     private static Map<String, List<String>> declared() {
         Map<String, List<String>> calls = new LinkedHashMap<>();
@@ -196,25 +229,18 @@ class PermissionConformanceTest {
     }
 
     static List<String> declarationOffences(Map<String, List<String>> declared,
-                                            Map<String, List<String>> rows) {
+                                            Map<String, String> rows) {
         List<String> offences = new ArrayList<>();
         declared.forEach((call, permissions) -> {
-            List<String> row = rows.get(call);
+            String row = rows.get(call);
             if (row == null) {
                 offences.add(call + " is declared and has no row in the catalogue");
-                return;
-            }
-            if (permissions.isEmpty()) {
+            } else if (permissions.isEmpty()) {
                 offences.add(call + " names no permission");
-                return;
-            }
-            if (!Set.copyOf(permissions).equals(Set.copyOf(row))) {
-                offences.add(call + " names " + sorted(permissions) + "; its row names "
-                    + sorted(row));
-            }
-            if (permissions.size() > 1 && !EITHER.containsKey(call)) {
-                offences.add(call + " names more than one permission and is no call of "
-                    + "either kind");
+            } else if (permissions.size() > 1) {
+                offences.add(call + " names more than one permission: " + sorted(permissions));
+            } else if (!permissions.get(0).equals(row)) {
+                offences.add(call + " names " + permissions + "; its row names " + row);
             }
         });
         rows.keySet().stream().filter(call -> !declared.containsKey(call))
@@ -223,7 +249,7 @@ class PermissionConformanceTest {
         return offences;
     }
 
-    static List<String> gateOffences(Class<?> gate, Map<String, List<String>> rows) {
+    static List<String> gateOffences(Class<?> gate, Map<String, String> rows) {
         List<String> offences = new ArrayList<>();
         Map<String, Method> methods = new LinkedHashMap<>();
         for (Method method : gate.getDeclaredMethods()) {
@@ -248,13 +274,11 @@ class PermissionConformanceTest {
                 return;
             }
             List<String> checked = Arrays.asList(allowed.value());
-            if (!Set.copyOf(checked).equals(Set.copyOf(row))) {
-                offences.add(gate.getSimpleName() + "." + method.getName() + " checks "
-                    + sorted(checked) + "; its call names " + sorted(row));
-            }
-            if (checked.size() > 1 && !EITHER.containsKey(call)) {
-                offences.add(gate.getSimpleName() + "." + method.getName() + " checks more "
-                    + "than one permission and is no call of either kind");
+            String name = gate.getSimpleName() + "." + method.getName();
+            if (checked.size() > 1) {
+                offences.add(name + " checks more than one permission: " + sorted(checked));
+            } else if (!checked.get(0).equals(row)) {
+                offences.add(name + " checks " + checked + "; its call names " + row);
             }
         });
         return offences;
@@ -317,7 +341,7 @@ class PermissionConformanceTest {
             return call;
         }
 
-        @PermissionsAllowed({"dispatch.instance.read", "dispatch.instance.read-metadata"})
+        @PermissionsAllowed({"dispatch.instance.read", "dispatch.instance.read-text"})
         public Object read(Object call) {
             return call;
         }

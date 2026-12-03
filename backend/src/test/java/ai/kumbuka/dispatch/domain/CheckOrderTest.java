@@ -42,8 +42,6 @@ class CheckOrderTest {
      *   <li>{@code a_write_of_the_holder_without_its_receipt_is_refused}</li>
      *   <li>{@code an_answer_names_an_option_or_free_text_where_admitted}</li>
      *   <li>{@code a_lease_is_positive}</li>
-     *   <li>{@code a_recall_is_refused_once_taken_up_and_on_a_root_with_a_task_under_it}</li>
-     *   <li>{@code a_recall_takes_the_commissioner_and_the_current_token}</li>
      * </ul>
      */
     @Test

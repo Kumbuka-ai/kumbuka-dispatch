@@ -31,11 +31,6 @@ public enum InstanceCall {
         this.permission = permission;
     }
 
-    /** The permission the call needs. */
-    public DispatchPermission permission() {
-        return permission;
-    }
-
     /** The calls open to an actor on an instance: none once it is closed. */
     static List<InstanceCall> openTo(Actor actor, boolean running) {
         if (!running) {

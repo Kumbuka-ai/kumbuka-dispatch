@@ -40,9 +40,4 @@ public sealed interface IdempotencyKey {
     static IdempotencyKey of(@Nullable String value) {
         return value == null ? NONE : new Given(value);
     }
-
-    /** Whether a key arrived at all. */
-    default boolean isGiven() {
-        return this instanceof Given;
-    }
 }

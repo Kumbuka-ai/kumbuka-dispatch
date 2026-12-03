@@ -25,7 +25,7 @@ import java.util.Map;
  * @param waitingFor absent where a call is open
  * @param offenders absent where the refusal concerns no argument
  * @param accepts absent except where a call or address lists what it accepts
- * @param children absent on a refusal about no bracket
+ * @param children absent except for the unfinished tasks of an instance
  * @param confirmation absent where none is handed out
  * @param conflictToken absent except for a stale token
  * @param service absent except for a stale token

@@ -7,7 +7,6 @@
  */
 package ai.kumbuka.dispatch.surface;
 
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -31,11 +30,6 @@ public final class VerbName {
     /** The call as {@code surface} names it. */
     public static VerbName of(ProcessVerb verb, Surface surface) {
         return new VerbName(verb.on(surface));
-    }
-
-    /** Every call of the declaration as {@code surface} names it, in declaration order. */
-    public static List<VerbName> all(Surface surface) {
-        return java.util.Arrays.stream(ProcessVerb.values()).map(v -> of(v, surface)).toList();
     }
 
     @Override

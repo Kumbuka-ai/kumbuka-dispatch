@@ -42,8 +42,5 @@ public interface Notices {
     String waitingDelivered();
 
     @Message
-    String waitingClosed();
-
-    @Message
     String waitingRunning();
 }

@@ -59,8 +59,8 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
      * @param offenders     the declared paths the refusal concerns; absent where it
      *                      concerns no argument
      * @param accepts       what the call or the address accepts; absent elsewhere
-     * @param children      the complete addresses of the tasks under a root; absent
-     *                      on a refusal about no bracket
+     * @param children      the complete addresses of the unfinished tasks of an
+     *                      instance; absent elsewhere
      * @param confirmation  the confirmation handed out now; absent where none is
      * @param conflictToken the task's current token, for a stale one; absent elsewhere
      * @param reference     the identifier of an unexpected failure; absent elsewhere
@@ -150,35 +150,6 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
         }
     }
 
-    /** Whom a call belongs to, as a refusal of the caller's part names it. */
-    public enum Part {
-        COMMISSIONER, EXECUTOR, HOLDER, AUTHOR, COMMISSIONER_OTHER_THAN_THE_DELIVERER, CAPACITY;
-
-        private Message message() {
-            return switch (this) {
-                case COMMISSIONER -> Message.ROLE_COMMISSIONER;
-                case EXECUTOR -> Message.ROLE_EXECUTOR;
-                case HOLDER -> Message.ROLE_HOLDER;
-                case AUTHOR -> Message.ROLE_AUTHOR;
-                case COMMISSIONER_OTHER_THAN_THE_DELIVERER -> Message.ROLE_OTHER_THAN_THE_DELIVERER;
-                case CAPACITY -> Message.ROLE_CAPACITY;
-            };
-        }
-
-        private String text(VerbName call) {
-            RefusalMessages refusals = Texts.refusals();
-            return switch (this) {
-                case COMMISSIONER -> refusals.roleCommissioner(call);
-                case EXECUTOR -> refusals.roleExecutor(call);
-                case HOLDER -> refusals.roleHolder(call);
-                case AUTHOR -> refusals.roleAuthor(call);
-                case COMMISSIONER_OTHER_THAN_THE_DELIVERER ->
-                    refusals.roleOtherThanTheDeliverer(call);
-                case CAPACITY -> refusals.roleCapacity(call);
-            };
-        }
-    }
-
     /**
      * Why a holder's call finds the caller without the task: another holds it
      * ({@code CLAIM_HELD}), or the caller holds no claim on it, because nobody
@@ -207,47 +178,6 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
                     : refusals.holderNobody(refused);
                 case LAPSED -> reading ? refusals.textHolderLapsed(refused)
                     : refusals.holderLapsed(refused);
-            };
-        }
-    }
-
-    /** A call that, made where it does not apply, says where it does: one per form of route. */
-    public enum Route {
-        CREATE, QUERY, ON_A_BRACKET_KIND, READ, READ_CALL, UPDATE, DELETE, ON_A_TASK;
-
-        private String text(VerbName call) {
-            RefusalMessages refusals = Texts.refusals();
-            return switch (this) {
-                case CREATE -> refusals.routeCreate(call);
-                case QUERY -> refusals.routeQuery(call);
-                case ON_A_BRACKET_KIND -> refusals.routeOnABracketKind(call);
-                case READ -> refusals.routeRead(call);
-                case READ_CALL -> refusals.routeReadCall(call);
-                case UPDATE -> refusals.routeUpdate(call);
-                case DELETE -> refusals.routeDelete(call);
-                case ON_A_TASK -> refusals.routeOnATask(call);
-            };
-        }
-    }
-
-    /** The two arguments of a combination a call needs one of. */
-    public enum Missing {
-        OPTIONS, ANSWER, CHANGE;
-
-        private String text(VerbName call) {
-            RefusalMessages refusals = Texts.refusals();
-            return switch (this) {
-                case OPTIONS -> refusals.argumentMissingOptions(call);
-                case ANSWER -> refusals.argumentMissingAnswer(call);
-                case CHANGE -> refusals.argumentMissingChange(call);
-            };
-        }
-
-        private Message message() {
-            return switch (this) {
-                case OPTIONS -> Message.ARGUMENT_MISSING_OPTIONS;
-                case ANSWER -> Message.ARGUMENT_MISSING_ANSWER;
-                case CHANGE -> Message.ARGUMENT_MISSING_CHANGE;
             };
         }
     }
@@ -288,48 +218,25 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     }
 
     /**
-     * A recall the state admits and the task refuses: the first take-up froze
-     * its content, or tasks stand under the root. Carries the situation, so
-     * the state and the calls open are named beside the reason.
-     */
-    public static Refusal recallRefused(VerbName call, Situation at, boolean frozen,
-                                        VerbName withdraw, VerbName annotate) {
-        RefusalMessages refusals = Texts.refusals();
-        Data data = Data.attempted(call).situation(at);
-        return frozen
-            ? of(Message.CONTENT_FROZEN, refusals.contentFrozen(call, withdraw, annotate), data)
-            : of(Message.BRACKET_OCCUPIED, refusals.bracketOccupied(call, withdraw), data);
-    }
-
-    /**
-     * An addendum to a task whose work does not run: open, it is the
-     * commission's to change by recall; delivered, the answer goes back by
-     * rework.
+     * An addendum to a delivered task: the answer goes back by rework, and the
+     * work runs again.
      *
-     * @param way the call that changes the commission or the answer instead:
-     *            recall on an open task, rework on a delivered one
+     * @param rework the call that sends the answer back instead
      */
-    public static Refusal addendumOutsideTheWork(VerbName call, Situation at, boolean open,
-                                                 VerbName way, VerbName withdraw) {
-        RefusalMessages refusals = Texts.refusals();
-        Data data = Data.attempted(call).situation(at);
-        return open
-            ? of(Message.ADDENDUM_BEFORE_TAKE_UP,
-                refusals.addendumBeforeTakeUp(call, way, withdraw), data)
-            : of(Message.ADDENDUM_AFTER_DELIVERY, refusals.addendumAfterDelivery(call, way), data);
+    public static Refusal addendumAfterDelivery(VerbName call, Situation at, VerbName rework) {
+        return of(Message.ADDENDUM_AFTER_DELIVERY,
+            Texts.refusals().addendumAfterDelivery(call, rework),
+            Data.attempted(call).situation(at));
     }
 
     /**
-     * The call belongs to another part. Carries the calls open to the caller
-     * and no state: the refusal is about who calls, not where the task stands.
+     * An addendum by a caller other than the identity that wrote the text it
+     * supplements (D17, D40). Carries the calls open to the caller and no state: the
+     * refusal is about who calls, not where the task stands.
      */
-    public static Refusal ofRole(VerbName call, Situation at, Part part) {
-        return of(part.message(), part.text(call), Data.attempted(call).next(at.next()));
-    }
-
-    /** The call belongs to another part, and no task is there to name a state of. */
-    public static Refusal ofRole(VerbName call, Part part) {
-        return of(part.message(), part.text(call), Data.attempted(call));
+    public static Refusal notTheAuthor(VerbName call, Situation at) {
+        return of(Message.ROLE_AUTHOR, Texts.refusals().roleAuthor(call),
+            Data.attempted(call).next(at.next()));
     }
 
     /**
@@ -357,50 +264,6 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     public static Refusal receiptWrong(VerbName call, Situation at) {
         return of(Message.RECEIPT_WRONG, Texts.refusals().receiptWrong(call),
             Data.attempted(call).situation(at));
-    }
-
-    /**
-     * The call would close a bracket root with unfinished children. Carries
-     * the call, the children and the confirmation, and nothing of the root's
-     * situation: the children are what the caller acts on.
-     *
-     * @param children     the complete address of each unfinished child
-     * @param confirmation the confirmation handed out now, which the call is
-     *                     repeated with to close them all; never one sent
-     * @param stale        whether the call carried a confirmation that no
-     *                     longer holds
-     */
-    public static Refusal childrenUnfinished(VerbName call, List<String> children,
-                                             @Nullable String confirmation, boolean stale) {
-        Data data = Data.attempted(call).children(children, confirmation);
-        return stale
-            ? of(Message.CHILDREN_CONFIRMATION_STALE,
-                Texts.refusals().childrenConfirmationStale(call), data)
-            : of(Message.CHILDREN_UNFINISHED, Texts.refusals().childrenUnfinished(call), data);
-    }
-
-    /**
-     * A child named a bracket root that is still a draft. Carries the call and
-     * nothing of the root: the root is the caller's own draft, and sending it
-     * is what opens the bracket (TAR-0004 section 2).
-     */
-    public static Refusal rootUnsent(VerbName call) {
-        return of(Message.ROOT_UNSENT, Texts.refusals().rootUnsent(call), Data.attempted(call));
-    }
-
-    /** A child named a bracket root that is closed. Carries the call alone. */
-    public static Refusal rootClosed(VerbName call) {
-        return of(Message.ROOT_CLOSED, Texts.refusals().rootClosed(call), Data.attempted(call));
-    }
-
-    /**
-     * A draft bracket root was to be deleted while tasks stand under it.
-     *
-     * @param children the complete address of each task under the root
-     */
-    public static Refusal childrenPresent(VerbName call, List<String> children) {
-        return of(Message.CHILDREN_PRESENT, Texts.refusals().childrenPresent(call),
-            Data.attempted(call).children(children, null));
     }
 
     /**
@@ -656,17 +519,6 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             Data.attempted(null).accepts(accepts));
     }
 
-    /**
-     * A verb this service carries, sent to an address it does not apply at.
-     * The message names the route it applies at; {@code data.accepts} lists
-     * the verbs this address carries (C3.3).
-     */
-    public static Refusal callNotAtThisAddress(VerbName call, Route route,
-                                               List<VerbName> accepts) {
-        return new Refusal(RefusalCode.VERB_NOT_CARRIED, route.text(call),
-            Data.attempted(call).accepts(accepts));
-    }
-
     /** A required argument did not arrive. */
     public static Refusal argumentMissing(VerbName call, ArgumentPath path) {
         return of(Message.ARGUMENT_MISSING, Texts.refusals().argumentMissing(call, path),
@@ -706,12 +558,6 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             Data.attempted(call).offenders(List.of(criteria)));
     }
 
-    /** One of two arguments, or a change, did not arrive. */
-    public static Refusal argumentMissing(VerbName call, Missing which,
-                                          List<ArgumentPath> offenders) {
-        return of(which.message(), which.text(call), Data.attempted(call).offenders(offenders));
-    }
-
     /**
      * An argument arrived with a value it cannot take.
      *
@@ -743,42 +589,12 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     }
 
     /**
-     * An argument arrived with a value it cannot take, where the refusal can
-     * name no argument: {@code offenders} is then empty rather than a guess.
-     */
-    public static Refusal valueInvalid(VerbName call) {
-        return of(Message.VALUE_INVALID, Texts.refusals().valueInvalid(call),
-            Data.attempted(call).offenders(List.of()));
-    }
-
-    /**
-     * A kernel refusal of a value whose argument the kernel's path does not
-     * name: {@code data.offenders} carries the paths as the kernel gives them.
-     */
-    public static Refusal valueInvalid(VerbName call, List<String> offenders) {
-        return of(Message.VALUE_INVALID, Texts.refusals().valueInvalid(call),
-            Data.attempted(call).offenders(offenders));
-    }
-
-    /**
      * A value arrived twice in one request, under a name the call does not
      * declare: {@code offenders} is empty, since the name is the caller's.
      */
     public static Refusal valueGivenTwice(VerbName call) {
         return of(Message.VALUE_GIVEN_TWICE, Texts.refusals().valueGivenTwice(call),
             Data.attempted(call).offenders(List.of()));
-    }
-
-    /** The bracket kind is not declared in this scope. */
-    public static Refusal selectorUndeclared(VerbName call) {
-        return of(Message.SELECTOR_UNKNOWN, Texts.refusals().selectorUnknown(),
-            Data.attempted(call));
-    }
-
-    /** The bracket kind was declared in this scope and is withdrawn. */
-    public static Refusal selectorWithdrawn(VerbName call) {
-        return of(Message.SELECTOR_WITHDRAWN, Texts.refusals().selectorWithdrawn(),
-            Data.attempted(call));
     }
 
     /** The scope is of a kind this service does not carry tasks in. */
@@ -869,24 +685,19 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             case LIST_OF_STRINGS -> refusals.invalidListOfStrings(call, at);
             case OBJECT -> refusals.invalidObject(call, at);
             case BOOLEAN -> refusals.invalidBoolean(call, at);
-            case WHOLE_NUMBER -> refusals.invalidWholeNumber(call, at);
             case WHOLE_NUMBER_FROM_ONE -> refusals.invalidWholeNumberFromOne(call, at);
             case PARENT_ELSEWHERE -> refusals.invalidParentElsewhere(call, at);
-            case PARENT_NOT_A_ROOT -> refusals.invalidParentNotARoot(call, at);
             case APPARATUS_PATTERN -> refusals.invalidApparatusPattern(call, at);
             case STATE_FILTER -> refusals.invalidStateFilter(call, at);
             case BRACKET_FILTER -> refusals.invalidBracketFilter(call, at);
             case ADDRESS_FILTER -> refusals.invalidAddressFilter(call, at);
             case ADDRESS_FILTER_ELSEWHERE -> refusals.invalidAddressFilterElsewhere(call, at);
-            case VALUE_FILTER -> refusals.invalidValueFilter(call, at);
             case LEASE_END -> refusals.invalidLeaseEnd(call, at);
             case INSTANT -> refusals.invalidInstant(call, at);
             case INSTANT_RANGE -> refusals.invalidInstantRange(call, at);
-            case ANSWER_ONE_OF_TWO -> refusals.invalidAnswerOneOfTwo(call, at);
             case ADDRESS -> refusals.invalidAddress(call, at);
             case SCOPE -> refusals.invalidScope(call, at);
             case SELECTOR -> refusals.invalidSelector(call, at);
-            case METADATA -> refusals.invalidMetadata(call, at);
             case CURATION_TARGET -> refusals.invalidCurationTarget(call, at);
             case ADDENDUM_TARGET -> refusals.invalidAddendumTarget(call, at);
             case ADDENDA_EXHAUSTED -> refusals.invalidAddendaExhausted(call, at);

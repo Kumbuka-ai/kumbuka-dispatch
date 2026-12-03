@@ -96,11 +96,6 @@ public final class SurfaceDeclaration {
         return java.util.Collections.unmodifiableMap(declaration);
     }
 
-    /** The version of the declaration this service serves. */
-    public static String version() {
-        return CanonicalJson.version(content());
-    }
-
     private static Map<String, Object> content() {
         Map<String, Object> declaration = new LinkedHashMap<>();
         declaration.put("shape_version", SHAPE_VERSION);

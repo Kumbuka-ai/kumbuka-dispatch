@@ -9,11 +9,13 @@ package ai.kumbuka.dispatch.architecture;
 
 import ai.kumbuka.dispatch.adapter.mcp.McpTools;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,8 +33,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>That the tool list on the wire is the declaration is {@code McpProtocolIT}'s
  * to observe; this reads the names the declaration holds, which needs no
  * container. The one service-specific part is {@link #declared()}.
+ *
+ * <p>Beside the form of each name, the set of names: the tool list and the
+ * identities of the declaration are the thirty-five calls of the catalogue of
+ * REA-0010, nothing more and nothing less. {@link #CATALOGUE} is written here
+ * from the catalogue, call by call, and never read from the declaration or the
+ * tool list, so a call that joins or leaves the surface without the catalogue
+ * is reported.
  */
-@Disabled("rebuilt in T12: tool list equals the catalogue")
 class ToolNameTest {
 
     /** The scheme of this service, as its addresses and tools carry it. */
@@ -40,6 +48,27 @@ class ToolNameTest {
 
     /** A verb as the platform writes one: lower case, words joined by underscores. */
     private static final Pattern VERB = Pattern.compile("[a-z]+(_[a-z]+)*");
+
+    /**
+     * The calls of the catalogue of REA-0010, as tools: fifteen transitions of
+     * a task, five acts on an instance, and fifteen calls that are no
+     * transition. {@code recall} is none of them: it left the surface with
+     * the fifth step of the dispatch wave.
+     */
+    static final List<String> CATALOGUE = List.of(
+        // Transitions of a task
+        "dispatch_send", "dispatch_claim", "dispatch_release", "dispatch_defer",
+        "dispatch_renew", "dispatch_ask", "dispatch_hold", "dispatch_resume",
+        "dispatch_deliver", "dispatch_fail", "dispatch_answer", "dispatch_rework",
+        "dispatch_accept", "dispatch_reject", "dispatch_withdraw",
+        // Acts on an instance
+        "dispatch_start", "dispatch_conclude", "dispatch_instance_withdraw",
+        "dispatch_reference_attach", "dispatch_reference_detach",
+        // Calls that are not transitions
+        "dispatch_create", "dispatch_update", "dispatch_delete", "dispatch_annotate",
+        "dispatch_relate", "dispatch_unrelate", "dispatch_tag_attach", "dispatch_tag_detach",
+        "dispatch_read", "dispatch_query", "dispatch_read_trace", "dispatch_read_definition",
+        "dispatch_read_free_fields", "dispatch_read_text", "dispatch_read_own_text");
 
     /** One call's three names. */
     record Names(String identity, String restName, String toolName) {
@@ -69,6 +98,67 @@ class ToolNameTest {
             .containsExactly(
                 "send: tool name 'send' is not the identity '" + SCHEME + "_send'",
                 "claim: identity 'other_claim' is not '" + SCHEME + "_claim'");
+    }
+
+    @Test
+    void the_catalogue_names_thirty_five_calls_once_each() {
+        assertThat(CATALOGUE).as("the catalogue of REA-0010 names thirty-five calls")
+            .hasSize(35).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void the_tool_list_is_the_catalogue() {
+        assertThat(differences(CATALOGUE, McpTools.names()))
+            .as("the assistant surface lists the calls of the catalogue, nothing more and "
+                + "nothing less: a tool that is no call of the catalogue is offered and "
+                + "cannot be meant, and a call of the catalogue without a tool is not offered")
+            .isEmpty();
+    }
+
+    @Test
+    void the_identities_of_the_declaration_are_the_catalogue() {
+        List<String> identities = Arrays.stream(ProcessVerb.values()).map(ProcessVerb::call)
+            .toList();
+        assertThat(differences(CATALOGUE, identities))
+            .as("the declaration declares the calls of the catalogue, nothing more and "
+                + "nothing less; the router takes the declaration as it stands")
+            .isEmpty();
+    }
+
+    /** The red state, observed on every build: an added, a missing and a doubled name. */
+    @Test
+    void the_comparison_reports_an_added_a_missing_and_a_doubled_name() {
+        List<String> listed = new ArrayList<>(CATALOGUE);
+        listed.remove("dispatch_read_trace");
+        listed.add("dispatch_recall");
+        listed.add("dispatch_send");
+
+        assertThat(differences(CATALOGUE, listed))
+            .as("RED STATE, observed: a name outside the catalogue, a call of the catalogue "
+                + "the list lacks, and a name listed twice must each be reported")
+            .containsExactly(
+                "dispatch_recall is listed and is no call of the catalogue",
+                "dispatch_send is listed more than once",
+                "dispatch_read_trace is a call of the catalogue and is not listed");
+    }
+
+    /**
+     * Every way {@code listed} differs from {@code catalogue}: a name it adds,
+     * a name it carries twice, and a call of the catalogue it lacks.
+     */
+    static List<String> differences(List<String> catalogue, List<String> listed) {
+        List<String> found = new ArrayList<>();
+        Set<String> seen = new LinkedHashSet<>();
+        for (String name : listed) {
+            if (!catalogue.contains(name)) {
+                found.add(name + " is listed and is no call of the catalogue");
+            } else if (!seen.add(name)) {
+                found.add(name + " is listed more than once");
+            }
+        }
+        catalogue.stream().filter(call -> !listed.contains(call))
+            .forEach(call -> found.add(call + " is a call of the catalogue and is not listed"));
+        return found;
     }
 
     static List<String> offenders(String scheme, List<Names> calls) {

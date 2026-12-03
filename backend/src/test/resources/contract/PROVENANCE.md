@@ -453,3 +453,30 @@ escapes every other character. An addendum by another identity than the commissi
 `ROLE_INSUFFICIENT`, a target the task does not carry `ARGUMENT_INVALID` under
 `invalidAddendumTarget`, and an addendum to the commission of a delivered task `TRANSITION_REFUSED`
 naming `dispatch_rework`, as the amendment of 2026-10-16, fourth, has it.
+
+## The amendment of 2026-12-03: `recall` leaves, and the messages no call raises (REA-0010 S5, twelfth order)
+
+From REA-0010 step 5 (platform-specs `f6ca9280`), with D13, D15 and D38: `recall` leaves the verb
+surface with this step and returns as an intervention of a web surface in a later wave; the state
+`recalled` stays in the store and no call of this wave reaches it. Section 3.1 drops
+`dispatch_recall`, and `dispatch_send` no longer says that a sent task comes back to draft up to
+its first take-up: from the send on its text stays as sent. `dispatch_update` names free fields in
+place of metadata (D15) and no longer points to a recall. Section 5 no longer names the recall on an
+open task in the refusal of an addendum outside the work, nor a refusal of a recall of its own; the
+source citing DEC-0014 and REQ-0035 no longer lists the recall up to the first take-up. The copy
+still names neither a self-acceptance (D13) nor `metadata` (D15, D38) as offered.
+
+Twenty-seven messages leave the table, because no call of the thirty-five raises them: the three of
+the recall (`contentFrozen`, `bracketOccupied`, `addendumBeforeTakeUp`); `roleOtherThanTheDeliverer`
+(D13) and `invalidMetadata` (D15, D38); the role messages `roleCommissioner`, `roleExecutor`,
+`roleHolder` and `roleCapacity`, since a call checks one permission and the one role refusal left is
+`roleAuthor` for an addendum by another identity (D40); `childrenUnfinished` and
+`childrenConfirmationStale` of the bracket root, whose code `CHILDREN_UNFINISHED` the instance raises
+under `tasksUnfinished` and `tasksConfirmationStale`; `argumentMissingOptions`,
+`argumentMissingAnswer` and `argumentMissingChange`, since no call refuses a missing combination --
+an `update` without a change is answered, not refused -- so the message is removed rather than
+reworded; `invalidWholeNumber`, `invalidParentNotARoot`, `invalidValueFilter`,
+`invalidAnswerOneOfTwo` and `valueInvalid`; and the eight `route...` messages of the old routes.
+No code leaves the catalogue and no remedy changes. `ROOT_UNSENT`, `ROOT_CLOSED`, `CHILDREN_PRESENT`,
+`SELECTOR_UNDECLARED` and `SELECTOR_WITHDRAWN` are raised by no call either and keep their one
+message each, since a code stays declared with a message until the contract changes its set.

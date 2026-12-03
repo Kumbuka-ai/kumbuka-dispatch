@@ -110,8 +110,7 @@ public final class CallForm {
     }
 
     /** The arguments of {@code conclude} or {@code instance_withdraw}, read. */
-    public record Close(ProcessVerb verb, InstanceAddress address,
-                        InstanceService.Closing closing) {
+    public record Close(InstanceAddress address, InstanceService.Closing closing) {
     }
 
     /** The arguments of {@code reference_attach} or {@code reference_detach}, read. */
@@ -369,7 +368,7 @@ public final class CallForm {
         Map<String, Object> present = closed(verb, call, given);
         InstanceAddress address = address(verb, call, present);
         FieldsForm fields = FieldsForm.read(verb, call, present);
-        return new Close(verb, address, new InstanceService.Closing(
+        return new Close(address, new InstanceService.Closing(
             optionalTop(verb, call, present, CONFLICT_TOKEN),
             optionalTop(verb, call, present, "confirmation"),
             fields.text(TEXT), fields.optionalOneOf("verdict"),
