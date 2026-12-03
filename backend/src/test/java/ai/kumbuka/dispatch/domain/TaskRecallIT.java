@@ -81,7 +81,7 @@ class TaskRecallIT {
     private static final String RECALL = "recall";
 
     /** A name no call of the catalogue carries, nor ever did. */
-    private static final String INVENTED = "send";
+    private static final String INVENTED = "reconsider";
 
     private static final String TOOL = "dispatch_";
     private static final String CONFLICT_TOKEN = "conflict_token";
