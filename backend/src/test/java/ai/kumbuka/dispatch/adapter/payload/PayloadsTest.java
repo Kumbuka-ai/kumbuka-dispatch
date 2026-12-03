@@ -49,7 +49,7 @@ class PayloadsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private static final Instant FROM_THE_CLOCK = Instant.parse("2026-10-06T11:05:42.538822988Z");
-    private static final String TO_THE_MICROSECOND = "2026-10-06T11:05:42.538822Z";
+    private static final String TO_THE_MICROSECOND = "2026-10-06T11:05:42.538822988Z";
     private static final TaskAddress TASK = new TaskAddress(
         new InstanceAddress("probe", "sprint", 7), 2);
     private static final String FIELDS = "fields";

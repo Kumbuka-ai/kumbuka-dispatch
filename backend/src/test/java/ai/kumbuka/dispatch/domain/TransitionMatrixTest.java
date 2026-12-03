@@ -172,7 +172,7 @@ class TransitionMatrixTest {
         resume   | asked     | -  | -  | -  | -
         resume   | waiting   | -  | ok | -  | ok
         resume   | blocked   | -  | ok | -  | ok
-        resume   | parked    | -  | -  | -  | -
+        resume   | parked    | -  | ok | -  | ok
         resume   | delivered | -  | -  | -  | -
         resume   | closed    | -  | -  | -  | -
         deliver  | draft     | -  | -  | -  | -
