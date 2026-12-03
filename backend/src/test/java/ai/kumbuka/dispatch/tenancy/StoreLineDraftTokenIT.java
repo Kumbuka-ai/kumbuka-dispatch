@@ -40,6 +40,13 @@ class StoreLineDraftTokenIT {
     private static final String LINE = "classpath:db/store";
     private static final String SERVICE_ROLE = "kumbuka_dispatch";
 
+    /**
+     * The version this class is about: the line is migrated to it and no
+     * further, so the migrations after it -- V7 and on, each held by a class of
+     * its own -- leave what is asserted here as V6 left it.
+     */
+    private static final String V6 = "6";
+
     private static MigrationHarness harness;
 
     @BeforeAll
@@ -58,7 +65,8 @@ class StoreLineDraftTokenIT {
     @Test
     void v6_runs_on_an_empty_database_and_adds_two_columns_and_two_grants() throws SQLException {
         String url = harness.freshDatabase("draft_token_empty", MIGRATOR);
-        harness.migrateLine(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, new TenantMigrationCallback());
+        harness.migrateLineTo(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, V6,
+            new TenantMigrationCallback());
 
         try (Connection c = harness.adminConnection(url)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) "
@@ -92,7 +100,8 @@ class StoreLineDraftTokenIT {
                 .containsExactly(false, false);
         }
 
-        harness.migrateLine(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, new TenantMigrationCallback());
+        harness.migrateLineTo(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, V6,
+            new TenantMigrationCallback());
 
         try (Connection c = harness.adminConnection(url)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) "

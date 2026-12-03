@@ -9,7 +9,10 @@ package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.repository.ActRepository;
 import ai.kumbuka.dispatch.repository.DefinitionRepository;
+import ai.kumbuka.dispatch.repository.ElicitationRepository;
+import ai.kumbuka.dispatch.repository.HoldingRepository;
 import ai.kumbuka.dispatch.repository.InstanceRepository;
+import ai.kumbuka.dispatch.repository.TagRepository;
 import ai.kumbuka.dispatch.repository.TaskRepository;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -85,6 +88,9 @@ class TaskServiceModuleTest {
         instanceService = Mockito.mock(InstanceService.class);
         service = new TaskService(tasks, instances, definitions, actRows, acts, instanceService,
             Clock.fixed(NOW, ZoneOffset.UTC));
+        service.holdings = Mockito.mock(HoldingRepository.class);
+        service.elicitations = Mockito.mock(ElicitationRepository.class);
+        service.tags = Mockito.mock(TagRepository.class);
         instance = Instance.started(SCOPE, 1L, 4L, VERSION, "a title");
         instance.id = INSTANCE;
         when(instances.lockInstance(SCOPE, SELECTOR, 4L)).thenReturn(Optional.of(instance));
@@ -428,6 +434,370 @@ class TaskServiceModuleTest {
             });
         verify(acts, never()).write(any(), anyLong(), any(), any(), any(), any());
         assertThat(inserted).isEmpty();
+    }
+
+    // -----------------------------------------------------------------------
+    // tag_attach, tag_detach (D5, D22, D29)
+    // -----------------------------------------------------------------------
+
+    private static final UUID TAG = UUID.fromString("00000000-0000-0000-0000-0000000000a7");
+
+    @Test
+    void a_tag_attach_writes_the_act_tag_and_the_reference_and_keeps_state_and_token() {
+        Task task = sentAt(1, "open");
+        when(service.tags.find(SCOPE, "alpha"))
+            .thenReturn(Optional.of(new TagRepository.Tag(TAG, false)));
+        Act act = writes(Act.Kind.TAG, Act.State.OPEN, task);
+
+        TaskView view = service.tagAttach(CONSOLE, FIRST, SCOPE, "alpha", PROVENANCE);
+
+        assertThat(inserted).singleElement().isInstanceOfSatisfying(ExternalReference.class,
+            reference -> {
+                assertThat(reference.value()).as("the platform's identifier of the tag")
+                    .isEqualTo(TAG.toString());
+                assertThat(column(reference, "kind")).isEqualTo("tag");
+                assertThat(column(reference, "taskId")).isEqualTo(task.id());
+                assertThat(column(reference, "setByActId")).isEqualTo(act.id());
+            });
+        assertThat(List.of(view.state(), view.conflictToken())).as("state and token stay")
+            .containsExactly("open", NOW.toString());
+    }
+
+    @Test
+    void a_tag_the_task_carries_and_a_detach_of_one_it_lacks_write_nothing() {
+        Task task = sentAt(1, "closed");
+        when(service.tags.find(SCOPE, "alpha"))
+            .thenReturn(Optional.of(new TagRepository.Tag(TAG, false)));
+        ExternalReference carried = ExternalReference.ofTask(SCOPE, task.id(),
+            ExternalReference.Kind.TAG, TAG.toString(), 700L);
+        when(tasks.currentReference(SCOPE, task.id(), ExternalReference.Kind.TAG,
+            TAG.toString())).thenReturn(Optional.of(carried));
+
+        service.tagAttach(CONSOLE, FIRST, SCOPE, "alpha", PROVENANCE);
+        when(tasks.currentReference(SCOPE, task.id(), ExternalReference.Kind.TAG,
+            TAG.toString())).thenReturn(Optional.empty());
+        service.tagDetach(CONSOLE, FIRST, SCOPE, "alpha", PROVENANCE);
+
+        verify(acts, never()).write(any(), anyLong(), any(), any(), any(), any());
+        assertThat(inserted).isEmpty();
+    }
+
+    @Test
+    void a_tag_detach_ends_the_reference_by_the_act_untag_a_withdrawn_tag_included() {
+        Task task = sentAt(1, "active");
+        when(service.tags.find(SCOPE, "alpha"))
+            .thenReturn(Optional.of(new TagRepository.Tag(TAG, true)));
+        ExternalReference carried = ExternalReference.ofTask(SCOPE, task.id(),
+            ExternalReference.Kind.TAG, TAG.toString(), 700L);
+        when(tasks.currentReference(SCOPE, task.id(), ExternalReference.Kind.TAG,
+            TAG.toString())).thenReturn(Optional.of(carried));
+        Act act = writes(Act.Kind.UNTAG, Act.State.ACTIVE, task);
+
+        service.tagDetach(CONSOLE, FIRST, SCOPE, "alpha", PROVENANCE);
+
+        assertThat(column(carried, "endedByActId")).isEqualTo(act.id());
+        assertThat(inserted).isEmpty();
+    }
+
+    @Test
+    void a_tag_the_scope_lacks_or_withdrew_and_a_draft_take_no_tag() {
+        Task task = sentAt(1, "open");
+        when(service.tags.find(SCOPE, "unknown")).thenReturn(Optional.empty());
+        when(service.tags.find(SCOPE, "gone")).thenReturn(Optional.of(
+            new TagRepository.Tag(TAG, true)));
+
+        assertRefused(() -> service.tagAttach(CONSOLE, FIRST, SCOPE, "unknown", PROVENANCE),
+            DispatchException.Reason.TAG_UNKNOWN, List.of("fields.tag"));
+        assertRefused(() -> service.tagDetach(CONSOLE, FIRST, SCOPE, "unknown", PROVENANCE),
+            DispatchException.Reason.TAG_UNKNOWN, List.of("fields.tag"));
+        assertRefused(() -> service.tagAttach(CONSOLE, FIRST, SCOPE, "gone", PROVENANCE),
+            DispatchException.Reason.TAG_WITHDRAWN, List.of("fields.tag"));
+
+        Task draft = draftAt(2);
+        TaskAddress second = new TaskAddress(PARENT, 2);
+        assertThatThrownBy(() -> service.tagAttach(CONSOLE, second, SCOPE, "gone", PROVENANCE))
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason())
+                    .isEqualTo(DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+                assertThat(refused.task()).hasValueSatisfying(at ->
+                    assertThat(at.state()).isEqualTo("draft"));
+            });
+        assertThat(draft.draft()).isTrue();
+        assertThat(task.state()).isEqualTo("open");
+        verify(acts, never()).write(any(), anyLong(), any(), any(), any(), any());
+        assertThat(inserted).isEmpty();
+    }
+
+    // -----------------------------------------------------------------------
+    // relate, unrelate
+    // -----------------------------------------------------------------------
+
+    private static final TaskAddress TARGET = new TaskAddress(
+        new InstanceAddress("other", "satellite", 3), 1);
+    private static final UUID TARGET_SCOPE =
+        UUID.fromString("00000000-0000-0000-0000-0000000000b2");
+
+    @Test
+    void a_relate_ends_the_curation_before_and_sets_the_new_one_by_its_act() {
+        Task task = sentAt(1, "closed");
+        target();
+        ExternalReference before = ExternalReference.ofTask(SCOPE, task.id(),
+            ExternalReference.Kind.CURATION, "dispatch://other/satellite/2.1", 700L);
+        when(tasks.currentReferences(SCOPE, task.id(), ExternalReference.Kind.CURATION))
+            .thenReturn(List.of(before));
+        Act act = writes(Act.Kind.RELATE, Act.State.CLOSED, task);
+
+        TaskView view = service.relate(CONSOLE, FIRST, SCOPE,
+            new TaskService.Relate(NOW.toString(), TARGET, TARGET_SCOPE), PROVENANCE);
+
+        assertThat(column(before, "endedByActId")).isEqualTo(act.id());
+        assertThat(inserted).singleElement().isInstanceOfSatisfying(ExternalReference.class,
+            curation -> {
+                assertThat(curation.value()).isEqualTo("dispatch://other/satellite/3.1");
+                assertThat(column(curation, "kind")).isEqualTo("curation");
+            });
+        assertThat(view.state()).isEqualTo("closed");
+    }
+
+    @Test
+    void a_relate_to_the_target_the_task_carries_writes_nothing() {
+        Task task = sentAt(1, "closed");
+        target();
+        when(tasks.currentReferences(SCOPE, task.id(), ExternalReference.Kind.CURATION))
+            .thenReturn(List.of(ExternalReference.ofTask(SCOPE, task.id(),
+                ExternalReference.Kind.CURATION, "dispatch://other/satellite/3.1", 700L)));
+
+        service.relate(CONSOLE, FIRST, SCOPE,
+            new TaskService.Relate(NOW.toString(), TARGET, TARGET_SCOPE), PROVENANCE);
+
+        verify(acts, never()).write(any(), anyLong(), any(), any(), any(), any());
+        assertThat(inserted).isEmpty();
+    }
+
+    @Test
+    void a_relate_is_refused_outside_closed_without_token_to_itself_and_to_an_unseen_target() {
+        Task open = sentAt(1, "open");
+        assertRefusedWithTask(() -> service.relate(CONSOLE, FIRST, SCOPE,
+                new TaskService.Relate(NOW.toString(), TARGET, TARGET_SCOPE), PROVENANCE),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        open.close("accepted");
+        assertRefused(() -> service.relate(CONSOLE, FIRST, SCOPE,
+                new TaskService.Relate(null, TARGET, TARGET_SCOPE), PROVENANCE),
+            DispatchException.Reason.CONFLICT_TOKEN_MISSING, List.of());
+        assertRefusedWithTask(() -> service.relate(CONSOLE, FIRST, SCOPE,
+                new TaskService.Relate("2026-01-01T00:00:00Z", TARGET, TARGET_SCOPE),
+                PROVENANCE),
+            DispatchException.Reason.CONFLICT_TOKEN_STALE);
+        assertRefused(() -> service.relate(CONSOLE, FIRST, SCOPE,
+                new TaskService.Relate(NOW.toString(), FIRST, SCOPE), PROVENANCE),
+            DispatchException.Reason.CURATION_TARGET_SELF, List.of("fields.curated_in"));
+        assertRefused(() -> service.relate(CONSOLE, FIRST, SCOPE,
+                new TaskService.Relate(NOW.toString(), TARGET, TARGET_SCOPE), PROVENANCE),
+            DispatchException.Reason.NOT_FOUND, List.of());
+        verify(acts, never()).write(any(), anyLong(), any(), any(), any(), any());
+        assertThat(inserted).isEmpty();
+    }
+
+    @Test
+    void an_unrelate_ends_the_curation_by_its_act_and_one_without_writes_nothing() {
+        Task task = sentAt(1, "closed");
+        ExternalReference held = ExternalReference.ofTask(SCOPE, task.id(),
+            ExternalReference.Kind.CURATION, "dispatch://other/satellite/3.1", 700L);
+        when(tasks.currentReferences(SCOPE, task.id(), ExternalReference.Kind.CURATION))
+            .thenReturn(List.of(held), List.of());
+        Act act = writes(Act.Kind.UNRELATE, Act.State.CLOSED, task);
+
+        service.unrelate(CONSOLE, FIRST, SCOPE, NOW.toString(), PROVENANCE);
+        service.unrelate(CONSOLE, FIRST, SCOPE, NOW.toString(), PROVENANCE);
+
+        assertThat(column(held, "endedByActId")).isEqualTo(act.id());
+        verify(acts).write(SCOPE, INSTANCE, Act.Kind.UNRELATE, Act.State.CLOSED, task.id(),
+            PROVENANCE);
+        assertThat(inserted).isEmpty();
+    }
+
+    // -----------------------------------------------------------------------
+    // annotate (D37, D40)
+    // -----------------------------------------------------------------------
+
+    @Test
+    void an_addendum_to_the_commission_names_its_text_and_keeps_the_state() {
+        Task task = sentAt(1, "active");
+        commissionedBy("ada", task);
+        when(tasks.commissionText(SCOPE, 700L)).thenReturn(Optional.of(901L));
+        when(tasks.addendaTo(SCOPE, 901L)).thenReturn(1L);
+        Act act = writes(Act.Kind.ANNOTATE, Act.State.ACTIVE, task);
+
+        TaskView view = service.annotate(CONSOLE, FIRST, SCOPE, annotate(NOW.toString(),
+            new TaskService.Addendum(TaskService.Part.DISPATCH, null, null, "one more thing")),
+            PROVENANCE);
+
+        assertThat(inserted).singleElement().isInstanceOfSatisfying(Content.class, text -> {
+            assertThat(column(text, "kind")).isEqualTo("addendum");
+            assertThat(column(text, "supplementsContentId")).isEqualTo(901L);
+            assertThat(column(text, "actId")).isEqualTo(act.id());
+            assertThat(column(text, "body")).isEqualTo("one more thing");
+        });
+        assertThat(view.state()).isEqualTo("active");
+    }
+
+    @Test
+    void an_addendum_to_an_answer_without_a_text_supplements_the_question() {
+        Task task = sentAt(1, "on_hold");
+        commissionedBy("ada", task);
+        Act answer = Mockito.mock(Act.class);
+        when(answer.id()).thenReturn(710L);
+        when(answer.sequence()).thenReturn(5);
+        when(answer.actorSubject()).thenReturn("ada");
+        when(tasks.youngestOfKind(SCOPE, task.id(), "answer")).thenReturn(Optional.of(answer));
+        Act ask = Mockito.mock(Act.class);
+        when(ask.id()).thenReturn(705L);
+        when(service.elicitations.askBefore(SCOPE, task.id(), 5)).thenReturn(Optional.of(ask));
+        ElicitationQuestion question = Mockito.mock(ElicitationQuestion.class);
+        when(question.id()).thenReturn(66L);
+        when(question.identifier()).thenReturn("q1");
+        when(service.elicitations.questions(SCOPE, 705L)).thenReturn(List.of(question));
+        when(service.elicitations.answerText(SCOPE, 710L, 66L)).thenReturn(Optional.empty());
+        when(service.elicitations.questionText(SCOPE, 66L)).thenReturn(Optional.of(950L));
+        writes(Act.Kind.ANNOTATE, Act.State.ON_HOLD, task);
+
+        service.annotate(CONSOLE, FIRST, SCOPE, annotate(NOW.toString(),
+            new TaskService.Addendum(TaskService.Part.ANSWER, null, "q1", "rather the other")),
+            PROVENANCE);
+
+        org.mockito.ArgumentCaptor<ElicitationContent> written =
+            org.mockito.ArgumentCaptor.forClass(ElicitationContent.class);
+        verify(service.elicitations).insertText(written.capture());
+        assertThat(column(written.getValue(), "supplementsContentId"))
+            .as("the answer gave no text, so the addendum takes the question's").isEqualTo(950L);
+        assertThat(column(written.getValue(), "kind")).isEqualTo("addendum");
+    }
+
+    @Test
+    void an_addendum_is_refused_outside_the_work_and_for_another_than_the_commissioner() {
+        Task task = sentAt(1, "open");
+        commissionedBy("ada", task);
+        TaskService.Annotate addendum = annotate(NOW.toString(),
+            new TaskService.Addendum(TaskService.Part.DISPATCH, null, null, "x"));
+
+        assertRefusedWithTask(() -> service.annotate(CONSOLE, FIRST, SCOPE, addendum, PROVENANCE),
+            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        task.claim();
+        commissionedBy("bob", task);
+        assertRefusedWithTask(() -> service.annotate(CONSOLE, FIRST, SCOPE, addendum, PROVENANCE),
+            DispatchException.Reason.RATIFICATION_NOT_PERMITTED);
+        commissionedBy("ada", task);
+        assertRefused(() -> service.annotate(CONSOLE, FIRST, SCOPE, annotate(null,
+                addendum.addendum()), PROVENANCE),
+            DispatchException.Reason.CONFLICT_TOKEN_MISSING, List.of());
+        verify(acts, never()).write(any(), anyLong(), any(), any(), any(), any());
+        assertThat(inserted).isEmpty();
+    }
+
+    @Test
+    void an_addendum_to_a_text_the_task_lacks_or_past_z_is_refused_naming_the_path() {
+        Task task = sentAt(1, "active");
+        commissionedBy("ada", task);
+        when(tasks.commissionText(SCOPE, 700L)).thenReturn(Optional.empty());
+        when(tasks.commissionCriteria(SCOPE, task.id())).thenReturn(List.of());
+
+        assertRefused(() -> service.annotate(CONSOLE, FIRST, SCOPE, annotate(NOW.toString(),
+                new TaskService.Addendum(TaskService.Part.DISPATCH, null, null, "x")),
+                PROVENANCE),
+            DispatchException.Reason.REFERENCE_ABSENT, List.of("fields.part"));
+        assertRefused(() -> service.annotate(CONSOLE, FIRST, SCOPE, annotate(NOW.toString(),
+                new TaskService.Addendum(TaskService.Part.DISPATCH, "c3", null, "x")),
+                PROVENANCE),
+            DispatchException.Reason.REFERENCE_ABSENT, List.of("fields.criterion"));
+        assertRefused(() -> service.annotate(CONSOLE, FIRST, SCOPE, annotate(NOW.toString(),
+                new TaskService.Addendum(TaskService.Part.ANSWER, null, "q1", "x")),
+                PROVENANCE),
+            DispatchException.Reason.REFERENCE_ABSENT, List.of("fields.part"));
+
+        when(tasks.commissionText(SCOPE, 700L)).thenReturn(Optional.of(901L));
+        when(tasks.addendaTo(SCOPE, 901L)).thenReturn(26L);
+        assertRefused(() -> service.annotate(CONSOLE, FIRST, SCOPE, annotate(NOW.toString(),
+                new TaskService.Addendum(TaskService.Part.DISPATCH, null, null, "x")),
+                PROVENANCE),
+            DispatchException.Reason.ADDENDUM_SUFFIX_EXHAUSTED, List.of("fields.part"));
+        verify(acts, never()).write(any(), anyLong(), any(), any(), any(), any());
+        assertThat(inserted).isEmpty();
+
+        when(tasks.addendaTo(SCOPE, 901L)).thenReturn(25L);
+        writes(Act.Kind.ANNOTATE, Act.State.ACTIVE, task);
+        service.annotate(CONSOLE, FIRST, SCOPE, annotate(NOW.toString(),
+            new TaskService.Addendum(TaskService.Part.DISPATCH, null, null, "x")), PROVENANCE);
+        assertThat(inserted).as("RED STATE, observed: the twenty-sixth addendum, z, is taken")
+            .hasSize(1);
+    }
+
+    /** A sent task at a sub, locked as the store would answer it, in the state given. */
+    private Task sentAt(int sub, String state) {
+        Task task = draftAt(sub);
+        task.send(new Commission(SCOPE, 1L, INSTANCE, draft(task.id(), ONLY), ONLY));
+        switch (state) {
+            case "active" -> task.claim();
+            case "on_hold" -> {
+                task.claim();
+                task.hold("dependency");
+            }
+            case "closed" -> task.close("accepted");
+            default -> {
+                // "open": a task is open once sent, so no further transition is due.
+            }
+        }
+        when(instances.lockInstance(SCOPE, SELECTOR, 4L)).thenReturn(Optional.of(instance));
+        when(actRows.lastTaskAt(SCOPE, task.id())).thenReturn(Optional.of(NOW));
+        return task;
+    }
+
+    /** The act a call writes on the task, by its kind and the state it leaves. */
+    private Act writes(Act.Kind kind, Act.State state, Task task) {
+        Act act = Mockito.mock(Act.class);
+        when(act.id()).thenReturn(800L);
+        when(acts.write(SCOPE, INSTANCE, kind, state, task.id(), PROVENANCE)).thenReturn(act);
+        return act;
+    }
+
+    /** The act send of the commission in force, by the subject given. */
+    private void commissionedBy(String subject, Task task) {
+        Act send = Mockito.mock(Act.class);
+        when(send.id()).thenReturn(700L);
+        when(send.actorSubject()).thenReturn(subject);
+        when(tasks.youngestOfKind(SCOPE, task.id(), "send")).thenReturn(Optional.of(send));
+    }
+
+    /** The target of a relate, seen in its scope. */
+    private void target() {
+        Instance other = Instance.started(TARGET_SCOPE, 2L, 3L, VERSION, "another");
+        other.id = 88L;
+        when(tasks.instance(TARGET_SCOPE, "satellite", 3L)).thenReturn(Optional.of(other));
+        when(tasks.task(TARGET_SCOPE, 88L, 1)).thenReturn(Optional.of(
+            withId(Task.drafted(TARGET_SCOPE, 88L, 1), 990L)));
+    }
+
+    private static TaskService.Annotate annotate(@Nullable String token,
+                                                 TaskService.Addendum addendum) {
+        return new TaskService.Annotate(token, IdempotencyKey.NONE, addendum);
+    }
+
+    private static void assertRefusedWithTask(Runnable call, DispatchException.Reason reason) {
+        assertThatThrownBy(call::run)
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason()).isEqualTo(reason);
+                assertThat(refused.task()).as("with the task as it stands").isPresent();
+            });
+    }
+
+    /** A column of a row the service wrote, as the store would take it. */
+    private static Object column(Object row, String name) {
+        try {
+            Field field = row.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(row);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     // -----------------------------------------------------------------------

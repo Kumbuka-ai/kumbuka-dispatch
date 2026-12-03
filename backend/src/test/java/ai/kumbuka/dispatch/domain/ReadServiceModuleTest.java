@@ -89,6 +89,9 @@ class ReadServiceModuleTest {
         instances = Mockito.mock(InstanceService.class);
         service = new ReadService(tasks, instanceRows, holdings, acts, elicitations, instances,
             Clock.fixed(NOW, ZoneOffset.UTC));
+        service.tags = Mockito.mock(ai.kumbuka.dispatch.repository.TagRepository.class);
+        service.directory = Mockito.mock(
+            ai.kumbuka.dispatch.repository.ScopeAccessRepository.class);
         instance = Instance.started(SCOPE, 1L, 4L, 21L, "a title");
         instance.id = 77L;
         when(tasks.instance(SCOPE, "sprint", 4L)).thenReturn(Optional.of(instance));
@@ -288,6 +291,32 @@ class ReadServiceModuleTest {
         PageCursor next = PageCursor.decode(read.nextCursor().orElseThrow());
         assertThat(next.position().number()).as("after the sequence of the last act shown")
             .isEqualTo(2);
+    }
+
+    /**
+     * The sequence of an act is a whole number of four bytes: a cursor of the
+     * trace that carries a larger one was not handed out by it, and is refused
+     * as malformed before any act is read, as before the number of a position
+     * grew to the store's BIGINT.
+     */
+    @Test
+    void a_trace_cursor_with_a_sequence_beyond_four_bytes_is_malformed_and_reads_no_act() {
+        PageRequest first = new PageRequest(2, SortKey.ID, SortKey.Direction.ASC,
+            Optional.empty());
+        PageCursor.Binding listing = PageCursor.Binding.of(SCOPE, "sprint", "instance 4", first);
+        String beyond = new PageCursor(listing,
+            new PageCursor.Position(Integer.MAX_VALUE + 1L, 0, at(1))).encode();
+        String within = new PageCursor(listing, new PageCursor.Position(2, 0, at(1))).encode();
+
+        assertRefused(() -> service.trace(INSTANCE, SCOPE, new PageRequest(2, SortKey.ID,
+            SortKey.Direction.ASC, Optional.of(beyond))), DispatchException.Reason.CURSOR_MALFORMED);
+        Mockito.verify(acts, Mockito.never()).trace(any(), Mockito.anyLong(), any(), any());
+
+        assertThat(service.trace(INSTANCE, SCOPE, new PageRequest(2, SortKey.ID,
+                SortKey.Direction.ASC, Optional.of(within))).objects())
+            .as("RED STATE, observed: the same cursor with a sequence of four bytes is read")
+            .isEmpty();
+        Mockito.verify(acts).trace(eq(SCOPE), eq(77L), any(), any());
     }
 
     // -----------------------------------------------------------------------

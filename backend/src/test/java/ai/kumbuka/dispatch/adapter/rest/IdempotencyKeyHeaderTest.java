@@ -10,14 +10,12 @@ package ai.kumbuka.dispatch.adapter.rest;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.VerbName;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * How the REST surface reads the {@code Idempotency-Key} header (C10.4).
@@ -26,8 +24,8 @@ import static org.junit.jupiter.api.Assertions.fail;
  * refuses it as {@code ARGUMENT_INVALID}; it is never read as no key, which
  * would let the call run without the idempotency its caller asked for. The
  * refusal itself, on both surfaces, is observed on the wire in {@code
- * IdempotencyIT}. {@code create} and {@code claim} take a key; {@code
- * annotate} takes one with the order that binds it.
+ * IdempotencyIT}. {@code create}, {@code claim} and {@code annotate} take a
+ * key.
  */
 class IdempotencyKeyHeaderTest {
 
@@ -77,9 +75,22 @@ class IdempotencyKeyHeaderTest {
     }
 
     @Test
-    @Disabled("rebuilt in T11: the REST surface reads an empty Idempotency-Key header on "
-        + "annotate as an empty key")
     void an_empty_header_is_an_empty_key_on_annotate() {
-        fail("rebuilt in T11");
+        VerbName annotate = VerbName.of(ProcessVerb.ANNOTATE, Surface.REST);
+        for (String sent : List.of("", " ")) {
+            assertThat(ProcessResource.key(annotate, ProcessVerb.ANNOTATE, List.of(sent)))
+                .as("an empty Idempotency-Key header on annotate is an empty key, for the form "
+                    + "check to refuse")
+                .contains("");
+        }
+        assertThat(ProcessResource.key(annotate, ProcessVerb.ANNOTATE, List.of("annotate-once")))
+            .contains("annotate-once");
+        assertThat(ProcessResource.key(annotate, ProcessVerb.ANNOTATE, List.of()))
+            .as("an addendum without the header sends no key")
+            .isEqualTo(Optional.empty());
+        assertThat(ProcessResource.key(VerbName.of(ProcessVerb.RELATE, Surface.REST),
+                ProcessVerb.RELATE, List.of("")))
+            .as("a call beside the work that takes no key does not read the header")
+            .isEqualTo(Optional.empty());
     }
 }

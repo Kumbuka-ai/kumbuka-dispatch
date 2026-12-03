@@ -10,7 +10,6 @@ package ai.kumbuka.dispatch.contract;
 import ai.kumbuka.dispatch.platform.PlatformFixture;
 import ai.kumbuka.dispatch.surface.InstanceWire;
 import ai.kumbuka.dispatch.surface.Mcp;
-import ai.kumbuka.dispatch.surface.SurfaceFixture;
 import ai.kumbuka.dispatch.surface.TaskWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -20,7 +19,6 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -42,19 +40,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>A task is created only under a running instance of the scope and the
  * selector the call names, and a task its instance's closing withdrew is no
- * draft and is not deleted. The case of the old bracket that a later order
- * rebuilds stands below, deactivated with that order: the addendum after
- * delivery belongs to {@code annotate} (T11). Its body is the old kernel's,
- * kept for that order.
+ * draft and is not deleted. A delivered task takes no addendum to its
+ * commission, and the refusal names the rework.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class BracketRuleIT {
 
-    private static final String T11 = "rebuilt in T11: a delivered task takes no addendum to its "
-        + "commission and names rework";
-
     private static final String PREFIX = "dispatch_";
+    private static final String ANNOTATE = "dispatch_annotate";
     private static final String START = "start";
     private static final String CONCLUDE = "conclude";
     private static final String ATTACH = "reference_attach";
@@ -124,6 +118,26 @@ class BracketRuleIT {
     }
 
     /**
+     * As {@link #assertClosed}, for a closed task: open on it are the calls
+     * beside the work alone, the curation and the tag (T11), by their names
+     * on the surface asked.
+     */
+    @SuppressWarnings("unchecked")
+    private static void assertClosedTask(Map<String, Object> refusal, String call,
+                                         List<String> open) {
+        assertThat(refusal.get(InstanceWire.REASON)).as(String.valueOf(refusal))
+            .isEqualTo(InstanceWire.TRANSITION_REFUSED);
+        Map<String, Object> data = InstanceWire.data(refusal);
+        assertThat(data).as("the call, the state, and the calls beside the work")
+            .containsOnlyKeys(InstanceWire.ATTEMPTED, InstanceWire.STATE, InstanceWire.NEXT)
+            .containsEntry(InstanceWire.ATTEMPTED, call)
+            .containsEntry(InstanceWire.STATE, CLOSED);
+        assertThat(((List<Map<String, Object>>) data.get(InstanceWire.NEXT)).stream()
+                .map(step -> step.get("call")).toList())
+            .isEqualTo(open);
+    }
+
+    /**
      * A task is created only in a running instance: under a closed one the
      * create is {@code TRANSITION_REFUSED} 409 on both surfaces, with the
      * instance's state and no call open, and nothing is created.
@@ -175,7 +189,8 @@ class BracketRuleIT {
     /**
      * A draft whose instance was closed was withdrawn with it, and is no
      * draft any more: its delete is {@code TRANSITION_REFUSED} 409 on both
-     * surfaces, with the state {@code closed} and no call open, and nothing is
+     * surfaces, with the state {@code closed} and no call of the work open --
+     * the curation and the tag beside it alone (T11) -- and nothing is
      * deleted.
      */
     @Test
@@ -186,52 +201,69 @@ class BracketRuleIT {
         close(address);
         String task = String.valueOf(draft.get(InstanceWire.ADDRESS));
 
-        assertClosed(InstanceWire.refusal(InstanceWire.mcp(TaskWire.DELETE,
-            TaskWire.on(draft, Map.of()))), TaskWire.DELETE);
+        assertClosedTask(InstanceWire.refusal(InstanceWire.mcp(TaskWire.DELETE,
+            TaskWire.on(draft, Map.of()))), TaskWire.DELETE,
+            List.of("dispatch_relate", "dispatch_unrelate", "dispatch_tag_attach"));
         Response overRest = TaskWire.rest("DELETE", task, null, Map.of(),
             String.valueOf(draft.get(InstanceWire.TOKEN)));
         assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(409);
-        assertClosed(InstanceWire.object(overRest, "$"), "delete");
+        assertClosedTask(InstanceWire.object(overRest, "$"), "delete",
+            List.of("relate", "unrelate", "tag_attach"));
         assertThat(InstanceWire.rows("SELECT state, resolution FROM dispatch.task WHERE id = ?",
                 TaskWire.taskId(task)))
             .as("the task stands, withdrawn with its instance")
             .containsExactly(Map.of(InstanceWire.STATE, CLOSED, "resolution", "withdrawn"));
     }
 
+    /**
+     * An addendum belongs to a task whose work runs: once the answer is
+     * delivered, an addendum to the commission is {@code TRANSITION_REFUSED}
+     * 409 on both surfaces, with the state {@code delivered}, a message that
+     * names the rework that sends the answer back, and the rework among the
+     * calls open (TAR-0004 2.5); nothing is written.
+     */
     @Test
-    @Disabled(T11)
     void a_delivered_task_takes_no_addendum_to_its_commission_and_names_rework() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("delivered", "code"));
-        Map<String, Object> addendum = Map.of("address", address,
-            "fields", Map.of("part", "dispatch", "text", "one more thing"));
-        SurfaceFixture.asExecutor(identity);
-        String receipt = String.valueOf(Mcp.answer(Mcp.call("dispatch_claim",
-            Map.of("address", address))).get("receipt"));
-        SurfaceFixture.asConsole(identity);
-        Mcp.answer(Mcp.call("dispatch_annotate", addendum));
+        InstanceWire.as(identity, InstanceWire.CONSOLE, InstanceWire.EXECUTOR);
+        TaskWire.Planted planted = TaskWire.plant("delivered-addendum", "review");
+        String instance = TaskWire.started(planted.selector());
+        Map<String, Object> draft = InstanceWire.answer(InstanceWire.mcp(TaskWire.CREATE,
+            TaskWire.create(planted.selector(), instance, Map.of("title", "delivered",
+                "text", "the commission"))));
+        String address = String.valueOf(draft.get(InstanceWire.ADDRESS));
+        InstanceWire.answer(InstanceWire.mcp(TaskWire.SEND, TaskWire.on(draft, Map.of())));
+        Map<String, Object> claimed = InstanceWire.answer(InstanceWire.mcp("dispatch_claim",
+            Map.of(InstanceWire.ADDRESS, address)));
+        Map<String, Object> annotated = InstanceWire.answer(InstanceWire.mcp(ANNOTATE,
+            TaskWire.on(claimed, Map.of(InstanceWire.FIELDS, addendum("one more thing")))));
+        Map<String, Object> delivered = InstanceWire.answer(InstanceWire.mcp("dispatch_deliver",
+            TaskWire.on(annotated, Map.of("receipt", claimed.get("receipt"),
+                InstanceWire.FIELDS, Map.of("text", "the answer")))));
+        long acts = InstanceWire.single(ACTS, InstanceWire.instanceId(instance));
 
-        SurfaceFixture.asExecutor(identity);
-        Mcp.answer(Mcp.call("dispatch_deliver", Map.of("address", address, "receipt", receipt,
-            "fields", Map.of("text", "the answer"))));
-        SurfaceFixture.asConsole(identity);
+        Map<String, Object> overMcp = InstanceWire.refusal(InstanceWire.mcp(ANNOTATE,
+            TaskWire.on(delivered, Map.of(InstanceWire.FIELDS, addendum("too late")))));
+        assertThat(overMcp.get(InstanceWire.REASON)).isEqualTo(InstanceWire.TRANSITION_REFUSED);
+        assertThat(data(overMcp)).containsEntry(InstanceWire.STATE, "delivered");
+        assertThat(String.valueOf(overMcp.get("message"))).as("the message names the rework")
+            .contains("dispatch_rework");
+        Map<String, Object> next = Map.of(InstanceWire.NEXT, data(overMcp).get(InstanceWire.NEXT));
+        assertThat(Mcp.nextCalls(next)).as("rework takes the addendum's place")
+            .contains("dispatch_rework");
 
-        Map<String, Object> overMcp = Mcp.refusal(Mcp.call("dispatch_annotate", Map.of(
-            "address", address, "fields", Map.of("part", "dispatch", "text", "too late"))));
-        assertThat(overMcp.get("reason")).isEqualTo("TRANSITION_REFUSED");
-        assertThat(data(overMcp).get("state")).isEqualTo("delivered");
-        assertThat(Mcp.nextCalls(Map.of("next", data(overMcp).get("next"))))
-            .as("rework takes the addendum's place").contains("dispatch_rework");
-
-        Response overRest = given().contentType(ContentType.JSON)
-            .body(Map.of("fields", Map.of("part", "dispatch", "text", "too late")))
-            .post(SurfaceFixture.item(address.substring(address.lastIndexOf('/') + 1))
-                + ":annotate");
+        Response overRest = TaskWire.rest("POST", address, "annotate",
+            Map.of(InstanceWire.FIELDS, addendum("too late")),
+            String.valueOf(delivered.get(InstanceWire.TOKEN)));
         assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(409);
-        assertThat(overRest.jsonPath().getString("reason")).isEqualTo("TRANSITION_REFUSED");
+        assertThat(overRest.jsonPath().getString(InstanceWire.REASON))
+            .isEqualTo(InstanceWire.TRANSITION_REFUSED);
+        assertThat(overRest.jsonPath().getString("message")).contains("rework");
         assertThat(overRest.jsonPath().getList("data.next.call", String.class))
             .contains("rework");
-        assertThat(Mcp.answer(Mcp.call("dispatch_read_text", Map.of("address", address,
-                "part", "addenda"))).toString())
+        assertThat(InstanceWire.single(ACTS, InstanceWire.instanceId(instance)))
+            .as("nothing was written").isEqualTo(acts);
+        assertThat(InstanceWire.answer(InstanceWire.mcp("dispatch_read_text", Map.of(
+                InstanceWire.ADDRESS, address, "part", "addenda"))).toString())
             .as("the addendum made while active stands, and only it")
             .contains("one more thing").doesNotContain("too late");
     }
@@ -257,6 +289,11 @@ class BracketRuleIT {
                 .get("confirmation"));
             InstanceWire.answer(InstanceWire.mcp(PREFIX + CONCLUDE, closing));
         }
+    }
+
+    /** The fields of an addendum to the commission. */
+    private static Map<String, Object> addendum(String text) {
+        return Map.of("part", "dispatch", "text", text);
     }
 
     @SuppressWarnings("unchecked")

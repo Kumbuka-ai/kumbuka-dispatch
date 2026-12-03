@@ -147,8 +147,10 @@ class ServiceRolePrivilegeIT {
 
     /**
      * The columns the runtime role may UPDATE, relation by relation, as V1 to
-     * V6 grant them: the projections, the counters and the draft workspace.
-     * A relation not named here takes no UPDATE on any column.
+     * V7 grant them: the projections, the counters and the draft workspace.
+     * A relation not named here takes no UPDATE on any column. V7 adds the
+     * place of a choice in force in its enumeration, carried forward with the
+     * value; its time of creation and its copies take none.
      */
     private static final Map<String, Set<String>> UPDATE_COLUMNS = Map.ofEntries(
         Map.entry("selector", Set.of("next_number")),
@@ -165,8 +167,10 @@ class ServiceRolePrivilegeIT {
         Map.entry("draft_criterion", Set.of("identifier", "ordinal")),
         Map.entry("draft_free_fields", Set.of("document")),
         Map.entry("draft_text", Set.of("media_type", "body")),
+        // V7 adds choice_ordinal, the place of the choice in force in its enumeration.
         Map.entry("instance_field_value", Set.of("field_value_id", "accepted_by_act_id",
-            "boolean_value", "number_value", "date_value", "text_value", "choice_value_id")));
+            "boolean_value", "number_value", "date_value", "text_value", "choice_value_id",
+            "choice_ordinal")));
 
     /**
      * Everything {@code has_table_privilege} can be asked about a table.
@@ -279,8 +283,9 @@ class ServiceRolePrivilegeIT {
             .isEmpty();
 
         assertThat(migratedColumnDefects)
-            .as("and UPDATE on exactly the columns V1 to V6 name: a projection, a counter, "
-                + "the draft workspace, and since V6 the token of a draft")
+            .as("and UPDATE on exactly the columns V1 to V7 name: a projection, a counter, "
+                + "the draft workspace, since V6 the token of a draft, and since V7 the place "
+                + "of a choice in force")
             .isEmpty();
     }
 

@@ -433,7 +433,13 @@ public enum RefusalCode {
         INVALID_OBJECT_ADDRESS(RefusalCode.ADDRESS_MALFORMED, "invalidObjectAddress"),
         INVALID_ADDRESS_OF_A_TASK(RefusalCode.ARGUMENT_INVALID, "invalidAddressOfATask"),
         INVALID_ADDRESS_OF_AN_INSTANCE(RefusalCode.ARGUMENT_INVALID, "invalidAddressOfAnInstance"),
-        INVALID_PART_OF_AN_INSTANCE(RefusalCode.ARGUMENT_INVALID, "invalidPartOfAnInstance");
+        INVALID_PART_OF_AN_INSTANCE(RefusalCode.ARGUMENT_INVALID, "invalidPartOfAnInstance"),
+        INVALID_OBJECT_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidObjectFilter"),
+        INVALID_REFERENCE_PAIR(RefusalCode.ARGUMENT_INVALID, "invalidReferencePair"),
+        INVALID_FIELD_VALUE(RefusalCode.ARGUMENT_INVALID, "invalidFieldValue"),
+        INVALID_PART_MEMBER(RefusalCode.ARGUMENT_INVALID, "invalidPartMember"),
+        FILTER_FIELD_UNDECLARED(RefusalCode.ARGUMENT_UNKNOWN, "filterFieldUndeclared"),
+        SORT_UNDECLARED_OF_A_LISTING(RefusalCode.SORT_UNDECLARED, "sortUndeclaredOfAListing");
 
         private final RefusalCode code;
         private final String key;

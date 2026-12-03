@@ -20,9 +20,11 @@ import ai.kumbuka.dispatch.domain.InstanceAddress;
 import ai.kumbuka.dispatch.domain.InstanceHeadView;
 import ai.kumbuka.dispatch.domain.InstanceService;
 import ai.kumbuka.dispatch.domain.InstanceView;
+import ai.kumbuka.dispatch.domain.Listing;
 import ai.kumbuka.dispatch.domain.Page;
 import ai.kumbuka.dispatch.domain.PageRequest;
 import ai.kumbuka.dispatch.domain.Provenance;
+import ai.kumbuka.dispatch.domain.QueryService;
 import ai.kumbuka.dispatch.domain.ReadService;
 import ai.kumbuka.dispatch.domain.TaskAddress;
 import ai.kumbuka.dispatch.domain.TaskHeadView;
@@ -53,9 +55,10 @@ import java.util.UUID;
  *
  * <p>Each call enters this class in the same change that declares it in
  * {@link ProcessVerb}; a call is never offered before it is bound here.
- * {@code read_definition} and the five reads of a task and an instance write
- * nothing, resolve their scope for reading, and so write no log line of a
- * completed write. Every act on an instance writes one, naming the call, the
+ * {@code read_definition}, the five reads of a task and an instance and
+ * {@code query} write nothing, resolve their scope for reading, and so write
+ * no log line of a completed write; nor does a line name a filter, a tag
+ * token, a reference or the target of a curation. Every act on an instance writes one, naming the call, the
  * instance's technical address and the scope's id, and every call on a task
  * one naming the task's technical address, and nothing a caller or a tenant
  * chose (C13.3, D23): no receipt, no remark, no title, no role, of an
@@ -85,6 +88,7 @@ public class VerbSurface {
     @Inject TransitionService transitions;
     @Inject DeliveryService deliveries;
     @Inject ReadService reads;
+    @Inject QueryService queries;
     @Inject ScopeDirectory scopes;
 
     /**
@@ -356,6 +360,65 @@ public class VerbSurface {
     public Page<TraceEntryView> readTrace(Actor actor, InstanceAddress address,
                                           PageRequest page) {
         return reads.trace(address, readable(actor, address.scope()), page);
+    }
+
+    /** {@code query}: one page of the tasks or the instances of a selector. */
+    @Transactional
+    public Page<Listing.Entry> query(Actor actor, String scope, String selector,
+                                     Listing.Query query) {
+        return queries.query(actor, scope, readable(actor, scope), selector, query);
+    }
+
+    /** {@code tag_attach}: a tag of the scope on a task. */
+    @Transactional
+    public TaskView tagAttach(Actor actor, TaskAddress address, String token) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.TAG_ATTACH, resolved, tasks.tagAttach(actor, address,
+            resolved.scopeId(), token, provenance(actor, ProcessVerb.TAG_ATTACH)));
+    }
+
+    /** {@code tag_detach}: ends a tag of a task. */
+    @Transactional
+    public TaskView tagDetach(Actor actor, TaskAddress address, String token) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.TAG_DETACH, resolved, tasks.tagDetach(actor, address,
+            resolved.scopeId(), token, provenance(actor, ProcessVerb.TAG_DETACH)));
+    }
+
+    /** {@code annotate}: an addendum to the commission or to an answer of a task. */
+    @Transactional
+    public TaskView annotate(Actor actor, TaskAddress address, TaskService.Annotate annotate) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.ANNOTATE, resolved, tasks.annotate(actor, address,
+            resolved.scopeId(), annotate, provenance(actor, ProcessVerb.ANNOTATE)));
+    }
+
+    /**
+     * {@code relate}: the task a closed task was curated into. The scope of
+     * the target is resolved for reading as the caller sees it, so a target
+     * in a scope the caller may not see answers {@code NOT_FOUND}.
+     */
+    @Transactional
+    public TaskView relate(Actor actor, TaskAddress address, @Nullable String conflictToken,
+                           TaskAddress target) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        UUID targetScope = readable(actor, target.instance().scope());
+        return written(ProcessVerb.RELATE, resolved, tasks.relate(actor, address,
+            resolved.scopeId(), new TaskService.Relate(conflictToken, target, targetScope),
+            provenance(actor, ProcessVerb.RELATE)));
+    }
+
+    /** {@code unrelate}: ends the curation of a closed task. */
+    @Transactional
+    public TaskView unrelate(Actor actor, TaskAddress address, @Nullable String conflictToken) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.UNRELATE, resolved, tasks.unrelate(actor, address,
+            resolved.scopeId(), conflictToken, provenance(actor, ProcessVerb.UNRELATE)));
     }
 
     /**

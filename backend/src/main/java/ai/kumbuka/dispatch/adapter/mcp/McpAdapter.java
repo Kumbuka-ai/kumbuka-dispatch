@@ -15,6 +15,7 @@ import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.EmptyPayload;
 import ai.kumbuka.dispatch.adapter.payload.InitializePayload;
 import ai.kumbuka.dispatch.adapter.payload.Payloads;
+import ai.kumbuka.dispatch.adapter.payload.QueryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.ReadCallForm;
 import ai.kumbuka.dispatch.adapter.payload.RpcErrorBodyPayload;
 import ai.kumbuka.dispatch.adapter.payload.RpcErrorDataPayload;
@@ -244,6 +245,43 @@ public class McpAdapter {
             case DELIVER, REWORK, ACCEPT -> deliver(verb, arguments);
             case READ, READ_TEXT, READ_OWN_TEXT, READ_FREE_FIELDS, READ_TRACE ->
                 read(verb, arguments);
+            case QUERY -> {
+                QueryCallForm.Query query = QueryCallForm.query(Surface.MCP, arguments);
+                yield calls.query(reader(query.scope()), query, Surface.MCP);
+            }
+            case ANNOTATE, RELATE, UNRELATE, TAG_ATTACH, TAG_DETACH ->
+                besideTheWork(verb, arguments);
+        };
+    }
+
+    /**
+     * Makes one of the calls on a sent task beside the work -- an addendum, a
+     * curation, a tag -- as {@link #make} makes every call.
+     */
+    private Object besideTheWork(ProcessVerb verb, Map<String, Object> arguments) {
+        return switch (verb) {
+            case ANNOTATE -> {
+                CallForm.Annotate annotate = CallForm.annotate(Surface.MCP, arguments);
+                yield calls.annotate(writer(annotate.address().instance().scope()), annotate,
+                    Surface.MCP);
+            }
+            case RELATE -> {
+                CallForm.Relate relate = CallForm.relate(Surface.MCP, arguments);
+                yield calls.relate(writer(relate.address().instance().scope()), relate,
+                    Surface.MCP);
+            }
+            case UNRELATE -> {
+                CallForm.OnADraft unrelate = CallForm.onADraft(verb, Surface.MCP, arguments);
+                yield calls.unrelate(writer(unrelate.address().instance().scope()), unrelate,
+                    Surface.MCP);
+            }
+            case TAG_ATTACH, TAG_DETACH -> {
+                CallForm.Tag tag = CallForm.tag(verb, Surface.MCP, arguments);
+                Actor actor = writer(tag.address().instance().scope());
+                yield verb == ProcessVerb.TAG_ATTACH ? calls.tagAttach(actor, tag, Surface.MCP)
+                    : calls.tagDetach(actor, tag, Surface.MCP);
+            }
+            default -> throw new IllegalArgumentException(verb.call() + " stands in the work");
         };
     }
 

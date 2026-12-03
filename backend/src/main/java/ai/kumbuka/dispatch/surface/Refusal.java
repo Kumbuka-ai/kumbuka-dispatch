@@ -609,6 +609,26 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     }
 
     /**
+     * A sort {@code query} does not take: none of its keys, or a control
+     * field that no version of the selector declares with one sortable type.
+     */
+    public static Refusal sortUndeclaredOfAListing(VerbName call, List<?> sort) {
+        return of(Message.SORT_UNDECLARED_OF_A_LISTING,
+            Texts.refusals().sortUndeclaredOfAListing(call), Data.attempted(call).offenders(sort));
+    }
+
+    /**
+     * A name under {@code fields} of a listing that no version of the
+     * selector declares as a control field. The name sent is in neither the
+     * message nor {@code data}; {@code data.accepts} lists the fields the
+     * versions declare, by their paths, as the kernel gives them (C7.8).
+     */
+    public static Refusal filterFieldUndeclared(VerbName call, List<String> accepts) {
+        return of(Message.FILTER_FIELD_UNDECLARED, Texts.refusals().filterFieldUndeclared(call),
+            Data.attempted(call).accepts(accepts));
+    }
+
+    /**
      * Names at one level of a call that the declaration does not have. The
      * refusal carries none of them (DEC-0043 R19): it lists what the level
      * accepts, under {@code data.accepts}.
@@ -902,6 +922,10 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             case ADDRESS_OF_A_TASK -> refusals.invalidAddressOfATask(call, at);
             case ADDRESS_OF_AN_INSTANCE -> refusals.invalidAddressOfAnInstance(call, at);
             case PART_OF_AN_INSTANCE -> refusals.invalidPartOfAnInstance(call, at);
+            case OBJECT_FILTER -> refusals.invalidObjectFilter(call, at);
+            case REFERENCE_PAIR -> refusals.invalidReferencePair(call, at);
+            case FIELD_VALUE -> refusals.invalidFieldValue(call, at);
+            case PART_MEMBER -> refusals.invalidPartMember(call, at);
         };
     }
 }

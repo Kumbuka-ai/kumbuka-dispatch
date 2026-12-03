@@ -28,9 +28,10 @@ import java.util.UUID;
  * defer} may carry, and the three a {@code deliver} writes: the return, the
  * translation basis of its outcome label, and the evidence of a criterion it
  * reports, hung on the row of that report by its column. Each is plain text.
- * An addendum is the kind of another act, which no call of this service
- * writes yet; the two columns that name what it supplements are mapped for
- * the reads alone (T10), and no constructor here sets them.
+ * An addendum is the text an {@code annotate} writes on its act, supplementing
+ * the text of the commission in force or of one of its criteria by its column
+ * (data model A.6); this service names what it supplements by that text and
+ * never by an act, which the copy of the stock alone writes.
  */
 @Entity
 @Immutable
@@ -40,7 +41,7 @@ public class Content extends RuntimeRow {
     /** The kinds of content the acts of this service write, as the store names them. */
     public enum Kind {
         INSTANCE_INPUT, INSTANCE_RETURN, INSTANCE_TRANSLATION_BASIS, COMMISSION, CRITERION,
-        REMARK, RETURN, TRANSLATION_BASIS, CRITERION_EVIDENCE;
+        REMARK, RETURN, TRANSLATION_BASIS, CRITERION_EVIDENCE, ADDENDUM;
 
         /** The kind as the store writes it. */
         public String wireName() {
@@ -99,6 +100,18 @@ public class Content extends RuntimeRow {
     static Content criterion(UUID scopeId, long actId, long commissionCriterionId, String body) {
         Content text = new Content(scopeId, actId, Kind.CRITERION, body);
         text.commissionCriterionId = commissionCriterionId;
+        return text;
+    }
+
+    /**
+     * An addendum, written by the act {@code annotate}: it supplements the
+     * text of the commission in force or of one of its criteria.
+     *
+     * @param supplements the text it supplements
+     */
+    static Content addendum(UUID scopeId, long actId, long supplements, String body) {
+        Content text = new Content(scopeId, actId, Kind.ADDENDUM, body);
+        text.supplementsContentId = supplements;
         return text;
     }
 

@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  * about its caller, the form its HTTP request takes, what it answers and the
  * arguments it takes.
  *
- * <p><strong>Twenty-nine calls are declared.</strong> The service is rebuilt on the
+ * <p><strong>Thirty-five calls are declared.</strong> The service is rebuilt on the
  * store line, and a call is declared in the same change that binds it to the
  * new kernel, never before: a call declared without a binding would be offered
  * and could not be made. {@code read_definition} came first; the acts on an
@@ -47,6 +47,13 @@ import java.util.function.Supplier;
  * read_text} and {@code read_own_text}, one named part of the texts; {@code
  * read_free_fields}, the documents of free fields of one object; and {@code
  * read_trace}, the acts of an instance a page at a time. No read writes.
+ * Six calls follow them (D40, D41, D42): {@code query}, which lists the tasks
+ * or the instances of a selector a page at a time; {@code annotate}, the
+ * commissioner's addendum to the commission or to an answer; {@code relate}
+ * and {@code unrelate}, the curation of a closed task; and {@code tag_attach}
+ * and {@code tag_detach}, the tags of a task. {@code read_definition} reads on
+ * the collection with its call in colon notation, under {@code
+ * COLLECTION_READ_CALL}, since {@code query} takes the plain GET there.
  *
  * <p><strong>This is the single source of the surface.</strong> The MCP tool
  * list, the input schemas, the closure of every call's arguments and the
@@ -76,7 +83,7 @@ public enum ProcessVerb {
      * (DEC-0056/C5, C6). It writes nothing.
      */
     READ_DEFINITION("read_definition", DispatchPermission.INSTANCE_READ,
-        EffectClass.COLLECTION_READ, AnswerShape.DEFINITION,
+        EffectClass.COLLECTION_READ_CALL, AnswerShape.DEFINITION,
         () -> Texts.tools().readDefinition(),
         List.of(
             Argument.top(Name.SCOPE, Argument.STRING, () -> Texts.arguments().scope()),
@@ -141,12 +148,12 @@ public enum ProcessVerb {
             Argument.top(Name.SELECTOR, Argument.STRING, () -> Texts.arguments().selector()),
             Argument.top("parent", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createParent()),
-            Argument.top("idempotency_key", Argument.STRING, Argument.UNSET,
+            Argument.top(Name.IDEMPOTENCY_KEY, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createIdempotencyKey()),
             Argument.field(Name.TITLE, Argument.STRING, () -> Texts.arguments().createTitle()),
-            Argument.field("apparatus", Argument.STRING, Argument.UNSET,
+            Argument.field(Name.APPARATUS, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createApparatus()),
-            Argument.field("activity", Argument.STRING, Argument.UNSET,
+            Argument.field(Name.ACTIVITY, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createActivity()),
             Argument.field("concerns", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createConcerns()),
@@ -172,9 +179,9 @@ public enum ProcessVerb {
                 () -> Texts.arguments().updateClear()),
             Argument.field(Name.TITLE, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateTitle()),
-            Argument.field("apparatus", Argument.STRING, Argument.UNSET,
+            Argument.field(Name.APPARATUS, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateApparatus()),
-            Argument.field("activity", Argument.STRING, Argument.UNSET,
+            Argument.field(Name.ACTIVITY, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateActivity()),
             Argument.field("concerns", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateConcerns()),
@@ -204,7 +211,7 @@ public enum ProcessVerb {
             Argument.top(Name.ADDRESS, Argument.STRING, () -> Texts.arguments().address()),
             Argument.top(Name.DURATION, Argument.STRING, Name.DEFAULT_DURATION,
                 () -> Texts.arguments().duration()),
-            Argument.top("idempotency_key", Argument.STRING, Argument.UNSET,
+            Argument.top(Name.IDEMPOTENCY_KEY, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().claimIdempotencyKey()))),
 
     /** Extends the holder's lease, under its receipt and the conflict token. */
@@ -326,7 +333,7 @@ public enum ProcessVerb {
                     Argument.value("declined", () -> Texts.values().answerOutcomeDeclined())),
                 () -> Texts.arguments().answerOutcome()),
             Argument.optionalFieldObjects("answers", List.of(
-                    Argument.member("question", Argument.STRING, true,
+                    Argument.member(Name.QUESTION, Argument.STRING, true,
                         () -> Texts.arguments().answerQuestion()),
                     Argument.member("options", Argument.ARRAY, false,
                         () -> Texts.arguments().answerOptions()),
@@ -432,7 +439,99 @@ public enum ProcessVerb {
             Argument.oneOf("direction", Argument.Placement.TOP, "asc", List.of(
                     Argument.value("asc", () -> Texts.values().directionAsc()),
                     Argument.value("desc", () -> Texts.values().directionDesc())),
-                () -> Texts.arguments().traceDirection())));
+                () -> Texts.arguments().traceDirection()))),
+
+    /**
+     * Lists the tasks or the instances of a selector a page at a time, by
+     * ADR-0049, narrowed by the declared filters of the object listed, and of
+     * instances sorted besides by a control field (D40, D41, D42). Each entry
+     * is the object as a call on it answers it; the rest is the read's.
+     */
+    QUERY("query", DispatchPermission.INSTANCE_READ, EffectClass.COLLECTION_READ,
+        AnswerShape.LISTING, () -> Texts.tools().query(),
+        List.of(
+            Argument.top(Name.SCOPE, Argument.STRING, () -> Texts.arguments().scope()),
+            Argument.top(Name.SELECTOR, Argument.STRING, () -> Texts.arguments().selector()),
+            Argument.oneOf("object", Argument.Placement.TOP, "task", List.of(
+                    Argument.value("task", () -> Texts.values().objectTask()),
+                    Argument.value("instance", () -> Texts.values().objectInstance())),
+                () -> Texts.arguments().queryObject()),
+            Argument.top(Name.STATE, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().queryState()),
+            Argument.top(Name.APPARATUS, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().queryApparatus()),
+            Argument.top("bracket", Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().queryBracket()),
+            Argument.top(Name.ADDRESS, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().queryAddress()),
+            Argument.top(Name.TAG, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().queryTag()),
+            Argument.top(Name.ACTIVITY, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().queryActivity()),
+            verdict(Argument.Placement.TOP, () -> Texts.arguments().queryVerdict()),
+            Argument.top(Name.OUTCOME, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().queryOutcome()),
+            Argument.top("reference", Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().queryReference()),
+            Argument.oneOf("reference_kind", Argument.Placement.TOP, Argument.UNSET,
+                referenceKinds(), () -> Texts.arguments().queryReferenceKind()),
+            Argument.top(Argument.FIELDS, Argument.OBJECT, Argument.UNSET,
+                () -> Texts.arguments().queryFields()),
+            Argument.top("page_size", Argument.INTEGER, Name.DEFAULT_PAGE_SIZE,
+                () -> Texts.arguments().queryPageSize()),
+            Argument.top("after", Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().queryAfter()),
+            Argument.openOneOf("sort", "id", List.of(
+                    Argument.value("id", () -> Texts.values().sortId()),
+                    Argument.value("created_at", () -> Texts.values().sortCreatedAt()),
+                    Argument.value("fields.<name>", () -> Texts.values().sortField())),
+                Argument.SORT_PATTERN, () -> Texts.arguments().querySort()),
+            Argument.oneOf("direction", Argument.Placement.TOP, "asc", List.of(
+                    Argument.value("asc", () -> Texts.values().directionAsc()),
+                    Argument.value("desc", () -> Texts.values().directionDesc())),
+                () -> Texts.arguments().queryDirection()))),
+
+    /**
+     * Adds an addendum to the commission in force, one of its criteria, or
+     * an answer the commissioner gave, on a task whose work runs (D37, D40).
+     */
+    ANNOTATE("annotate", DispatchPermission.TASK_COMMISSION, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().annotate(),
+        List.of(taskAddress(), taskToken(),
+            Argument.top(Name.IDEMPOTENCY_KEY, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().annotateIdempotencyKey()),
+            Argument.oneOf("part", Argument.Placement.FIELDS, null, List.of(
+                    Argument.value("dispatch", () -> Texts.values().annotatePartDispatch()),
+                    Argument.value("answer", () -> Texts.values().annotatePartAnswer())),
+                () -> Texts.arguments().annotatePart()),
+            Argument.field("criterion", Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().annotateCriterion()),
+            Argument.field(Name.QUESTION, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().annotateQuestion()),
+            Argument.field(Name.TEXT, Argument.STRING, () -> Texts.arguments().annotateText()))),
+
+    /** Records the task a closed task was curated into, as a reference with its act. */
+    RELATE("relate", DispatchPermission.TASK_COMMISSION, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().relate(),
+        List.of(taskAddress(), taskToken(),
+            Argument.field("curated_in", Argument.STRING,
+                () -> Texts.arguments().relateCuratedIn()))),
+
+    /** Ends the curation of a closed task. */
+    UNRELATE("unrelate", DispatchPermission.TASK_COMMISSION, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().unrelate(), onASentTask()),
+
+    /** Attaches a tag of the scope to a task from its first send on, by an act tag (D5). */
+    TAG_ATTACH("tag_attach", DispatchPermission.TASK_TAG, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().tagAttach(),
+        List.of(taskAddress(), Argument.field(Name.TAG, Argument.STRING,
+            () -> Texts.arguments().tagAttachTag()))),
+
+    /** Detaches a tag from a task, by an act untag that ends it (D5, D22). */
+    TAG_DETACH("tag_detach", DispatchPermission.TASK_TAG, EffectClass.ITEM_TRANSITION,
+        AnswerShape.TASK, () -> Texts.tools().tagDetach(),
+        List.of(taskAddress(), Argument.field(Name.TAG, Argument.STRING,
+            () -> Texts.arguments().tagDetachTag())));
 
     /** The prefix every call carries on the assistant surface. */
     public static final String PREFIX = "dispatch_";
@@ -453,11 +552,17 @@ public enum ProcessVerb {
         static final String TRANSLATION_BASIS = "translation_basis";
         static final String CRITERIA = "criteria";
         static final String FREE_FIELDS = "free_fields";
+        static final String STATE = "state";
+        static final String TAG = "tag";
+        static final String IDEMPOTENCY_KEY = "idempotency_key";
+        static final String APPARATUS = "apparatus";
+        static final String ACTIVITY = "activity";
+        static final String QUESTION = "question";
 
         /** The duration of a hold where a call names none (REA-0010, parameters of the wave). */
         static final String DEFAULT_DURATION = "PT30M";
 
-        /** The page size of a trace that names none (ADR-0049). */
+        /** The page size of a trace or a listing that names none (ADR-0049). */
         static final String DEFAULT_PAGE_SIZE = "50";
 
         private Name() {
@@ -499,11 +604,23 @@ public enum ProcessVerb {
 
     /** The verdict of a return, of a closing or of a delivery: optional, one of three values. */
     private static Argument verdict(Supplier<String> description) {
-        return Argument.oneOf("verdict", Argument.Placement.FIELDS, Argument.UNSET, List.of(
+        return verdict(Argument.Placement.FIELDS, description);
+    }
+
+    /** A verdict at a place: optional, one of three values; a filter's at the top level. */
+    private static Argument verdict(Argument.Placement placement, Supplier<String> description) {
+        return Argument.oneOf("verdict", placement, Argument.UNSET, List.of(
                 Argument.value("green", () -> Texts.values().verdictGreen()),
                 Argument.value("red", () -> Texts.values().verdictRed()),
                 Argument.value("question", () -> Texts.values().verdictQuestion())),
             description);
+    }
+
+    /** The two kinds of reference an instance carries beside its trigger (D12). */
+    private static List<Argument.Value> referenceKinds() {
+        return List.of(
+            Argument.value("item", () -> Texts.values().referenceKindItem()),
+            Argument.value("reference", () -> Texts.values().referenceKindReference()));
     }
 
     /** The arguments of {@code delete} and {@code send}: the task's address and its token. */
@@ -570,9 +687,7 @@ public enum ProcessVerb {
     private static List<Argument> reference(Supplier<String> value) {
         return List.of(
             Argument.top(Name.ADDRESS, Argument.STRING, () -> Texts.arguments().instanceAddress()),
-            Argument.oneOf("kind", Argument.Placement.FIELDS, null, List.of(
-                    Argument.value("item", () -> Texts.values().referenceKindItem()),
-                    Argument.value("reference", () -> Texts.values().referenceKindReference())),
+            Argument.oneOf("kind", Argument.Placement.FIELDS, null, referenceKinds(),
                 () -> Texts.arguments().referenceKind()),
             Argument.field("value", Argument.STRING, value));
     }
@@ -685,8 +800,11 @@ public enum ProcessVerb {
      * is refused neither for a locked scope, nor for one the caller may only
      * read, nor for a body; {@code read_own_text} is refused besides where
      * another holds the task, and where the caller neither holds it nor
-     * commissioned it; {@code read_trace} besides for a page size, a cursor
-     * and a sort it does not take.
+     * commissioned it; {@code read_trace} and {@code query} besides for a page
+     * size, a cursor and a sort they do not take. {@code annotate} is refused
+     * as a closing of an instance is for its token, and besides for a key
+     * spent otherwise; {@code relate} and {@code unrelate} for their token;
+     * {@code tag_attach} and {@code tag_detach} for nothing beyond their kind.
      */
     public Set<RefusalCode> refusals() {
         Set<RefusalCode> refusals = EnumSet.of(
@@ -710,11 +828,15 @@ public enum ProcessVerb {
     private Set<RefusalCode> own() {
         return switch (this) {
             case READ_DEFINITION, START, REFERENCE_ATTACH, REFERENCE_DETACH, READ, READ_TEXT,
-                 READ_FREE_FIELDS -> EnumSet.noneOf(RefusalCode.class);
+                 READ_FREE_FIELDS, TAG_ATTACH, TAG_DETACH -> EnumSet.noneOf(RefusalCode.class);
             case READ_OWN_TEXT -> EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT);
-            case READ_TRACE -> EnumSet.of(RefusalCode.PAGE_SIZE_REJECTED,
+            case READ_TRACE, QUERY -> EnumSet.of(RefusalCode.PAGE_SIZE_REJECTED,
                 RefusalCode.CURSOR_MALFORMED, RefusalCode.CURSOR_FOREIGN,
                 RefusalCode.SORT_UNDECLARED);
+            case ANNOTATE -> EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
+                RefusalCode.CONFLICT_TOKEN_STALE, RefusalCode.IDEMPOTENCY_KEY_REUSED);
+            case RELATE, UNRELATE -> EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
+                RefusalCode.CONFLICT_TOKEN_STALE);
             case CONCLUDE, INSTANCE_WITHDRAW -> EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
                 RefusalCode.CONFLICT_TOKEN_STALE, RefusalCode.CHILDREN_UNFINISHED);
             case CREATE -> EnumSet.of(RefusalCode.TRANSITION_REFUSED,
@@ -737,7 +859,8 @@ public enum ProcessVerb {
     /** Whether this call reads and writes nothing: a GET on the REST surface. */
     public boolean reads() {
         return effectClass == EffectClass.ITEM_READ || effectClass == EffectClass.ITEM_READ_CALL
-            || effectClass == EffectClass.COLLECTION_READ;
+            || effectClass == EffectClass.COLLECTION_READ
+            || effectClass == EffectClass.COLLECTION_READ_CALL;
     }
 
     /** The call of this name on one surface; empty when no call goes by it. */

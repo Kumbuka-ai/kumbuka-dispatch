@@ -19,6 +19,7 @@ import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.TenantId;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -86,6 +87,13 @@ public class Instance {
     @Column(name = "title", updatable = false)
     private @Nullable String title;
 
+    /**
+     * The time of the call that started the instance (V7). Absent on a row
+     * the service did not write, until the fill of V7 runs over it.
+     */
+    @Column(name = "created_at", updatable = false)
+    private @Nullable Instant createdAt;
+
     /** The sub the next task of the instance takes: from 1, never 0 (D24). */
     @Column(name = "next_sub")
     private int nextSub;
@@ -99,7 +107,19 @@ public class Instance {
 
     /**
      * An instance of a selector under the number its counter handed out,
-     * bound to the version in force, running, with no task yet.
+     * bound to the version in force, running, with no task yet, and the time
+     * of the call that starts it (V7).
+     */
+    static Instance started(UUID scopeId, long selectorId, long number, long versionId,
+                            String title, Instant createdAt) {
+        Instance instance = started(scopeId, selectorId, number, versionId, title);
+        instance.createdAt = createdAt;
+        return instance;
+    }
+
+    /**
+     * An instance as above without the time of its creation: the row an image
+     * before V7 writes, which the fill of V7 completes.
      */
     static Instance started(UUID scopeId, long selectorId, long number, long versionId,
                             String title) {
@@ -152,6 +172,14 @@ public class Instance {
     /** The title its start gave it; empty on an instance whose stock recorded none. */
     public Optional<String> title() {
         return Optional.ofNullable(title);
+    }
+
+    /**
+     * The time of the call that started the instance; empty on a row the
+     * service did not write, until the fill of V7 runs over it.
+     */
+    public Optional<Instant> createdAt() {
+        return Optional.ofNullable(createdAt);
     }
 
     /** The state as the store wrote it. */

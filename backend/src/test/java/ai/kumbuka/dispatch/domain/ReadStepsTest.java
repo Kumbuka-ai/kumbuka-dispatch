@@ -54,15 +54,17 @@ class ReadStepsTest {
     @Test
     void on_a_delivered_task_whoever_may_confirm_is_offered_the_read_of_the_answer_first() {
         assertThat(TaskCall.openTo(CONSOLE, Task.DELIVERED, false, false))
+            .as("and after the transitions the tag of a sent task (T11)")
             .containsExactly(TaskCall.READ_RETURN, TaskCall.REWORK, TaskCall.ACCEPT,
-                TaskCall.WITHDRAW);
+                TaskCall.WITHDRAW, TaskCall.TAG_ATTACH);
         Actor confirmsOwn = new Actor("confirms-own", DispatchPermission.TASK_CONFIRM,
             DispatchPermission.INSTANCE_READ_TEXT_OWN);
         assertThat(TaskCall.openTo(confirmsOwn, Task.DELIVERED, false, false))
             .containsExactly(TaskCall.READ_OWN_RETURN, TaskCall.REWORK, TaskCall.ACCEPT);
         assertThat(TaskCall.openTo(EXECUTOR, Task.DELIVERED, true, false))
-            .as("the holder of a delivered task, who may not confirm it, is offered nothing")
-            .isEmpty();
+            .as("the holder of a delivered task, who may not confirm it, is offered no "
+                + "transition, and the tag beside the work")
+            .containsExactly(TaskCall.TAG_ATTACH);
         Actor confirmsBlind = new Actor("confirms-blind", DispatchPermission.TASK_CONFIRM);
         assertThat(TaskCall.openTo(confirmsBlind, Task.DELIVERED, false, false))
             .as("a confirmer without a permission to read is offered the judgement alone")

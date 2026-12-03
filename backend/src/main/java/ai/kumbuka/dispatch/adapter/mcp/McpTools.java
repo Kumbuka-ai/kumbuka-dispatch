@@ -123,6 +123,12 @@ public final class McpTools {
             items = new SchemaPayload(Argument.STRING, null, null, null, null, null,
                 argument.itemPattern(), null, null);
         }
+        if (!list && argument.itemPattern() != null) {
+            // A value open beyond the ones it names: the pattern stands for
+            // them all, and an enumeration would refuse the open ones (C4.7).
+            return new SchemaPayload(argument.type(), null, null, null, null, null,
+                argument.itemPattern(), null, argument.description());
+        }
         return new SchemaPayload(argument.type(), null, null, null, items, minItems, null,
             argument.values().isEmpty() ? null : argument.valueNames(),
             argument.description());

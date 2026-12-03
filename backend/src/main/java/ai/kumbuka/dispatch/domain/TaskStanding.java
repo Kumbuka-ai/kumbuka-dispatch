@@ -278,14 +278,37 @@ final class TaskStanding {
         boolean pending = notBefore != null && now.isBefore(notBefore);
         TaskView.Standing standing = new TaskView.Standing(state.holdReason(), state.parked(),
             notBefore, pending, holder && state.held() ? at.leaseEnd() : null, receipt);
-        List<TaskCall> open = TaskCall.openTo(actor, state.state(), state.holdReason(), holder,
-            pending);
+        List<TaskCall> open = TaskCall.openTo(actor, state.state(), state.holdReason(),
+            new TaskCall.Part(holder, commissioner(actor, scopeId, task, state)), pending);
         return new TaskView(task.id(), address, state.state(), task.resolution().orElse(null),
             token(scopeId, task), receipt == null ? open : TaskCall.afterClaim(actor, open),
             standing);
     }
 
-    /** The task's conflict token: the time of its last act (D29). */
+    /**
+     * Whether the actor sent the commission in force on a task whose work
+     * runs, the one condition of {@code annotate} beside its permission (D17):
+     * asked only where the answer opens a call, so a task in another state, or
+     * an actor without the permission, reads no act for it.
+     */
+    private boolean commissioner(Actor actor, UUID scopeId, Task task, EffectiveState state) {
+        boolean running = Task.ACTIVE.equals(state.state()) || Task.ON_HOLD.equals(state.state());
+        return running && actor.holds(DispatchPermission.TASK_COMMISSION)
+            && commissionedBy(actor, scopeId, task);
+    }
+
+    /** Whether the actor wrote the act {@code send} of the commission in force (D17). */
+    boolean commissionedBy(Actor actor, UUID scopeId, Task task) {
+        return tasks.youngestOfKind(scopeId, task.id(), Act.Kind.SEND.wireName())
+            .map(Act::actorSubject)
+            .filter(actor.subject()::equals)
+            .isPresent();
+    }
+
+    /**
+     * The task's conflict token: the time of its last act but a {@code tag}
+     * or an {@code untag} (D29).
+     */
     String token(UUID scopeId, Task task) {
         return actRows.lastTaskAt(scopeId, task.id()).map(Object::toString).orElse("");
     }

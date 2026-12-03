@@ -213,12 +213,11 @@ public final class ReadCallForm {
     }
 
     /**
-     * The page size of a trace: absent where none arrived, otherwise a whole
+     * The page size of a trace or a listing: absent where none arrived, otherwise a whole
      * number from 1 to 200; any other value, a fraction or a text among them,
      * is {@code PAGE_SIZE_REJECTED} (ADR-0049).
      */
-    private static @Nullable Long pageSize(ProcessVerb verb, VerbName call,
-                                           @Nullable Object value) {
+    static @Nullable Long pageSize(ProcessVerb verb, VerbName call, @Nullable Object value) {
         if (value == null) {
             return null;
         }

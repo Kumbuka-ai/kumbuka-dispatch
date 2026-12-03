@@ -65,6 +65,13 @@ public final class NextList {
             case REJECT -> new Step(VerbName.of(ProcessVerb.REJECT, surface), texts.reject());
             case WITHDRAW -> new Step(VerbName.of(ProcessVerb.WITHDRAW, surface),
                 texts.withdraw());
+            case ANNOTATE -> new Step(VerbName.of(ProcessVerb.ANNOTATE, surface),
+                texts.annotate());
+            case RELATE -> new Step(VerbName.of(ProcessVerb.RELATE, surface), texts.relate());
+            case UNRELATE -> new Step(VerbName.of(ProcessVerb.UNRELATE, surface),
+                texts.unrelate());
+            case TAG_ATTACH -> new Step(VerbName.of(ProcessVerb.TAG_ATTACH, surface),
+                texts.tagAttach());
             case READ_COMMISSION -> new Step(VerbName.of(ProcessVerb.READ_TEXT, surface),
                 texts.readTheCommission());
             case READ_OWN_COMMISSION -> new Step(VerbName.of(ProcessVerb.READ_OWN_TEXT, surface),
@@ -89,11 +96,14 @@ public final class NextList {
     }
 
     /**
-     * What a task waits for where no call is open to the caller on it and it
-     * is unfinished (C6.1); absent where a call is open or the task is closed.
+     * What a task waits for where no call that moves its work on is open to
+     * the caller and it is unfinished (C6.1); absent where such a call is
+     * open or the task is closed. The calls beside the work -- an addendum, a
+     * curation, a tag -- move nothing on, so a task on which they alone are
+     * open still waits, and says for what.
      */
-    public static @Nullable String waitingFor(TaskView task, List<Step> next) {
-        if (!next.isEmpty() || task.closed()) {
+    public static @Nullable String waitingFor(TaskView task) {
+        if (task.open().stream().anyMatch(call -> !call.besideTheWork()) || task.closed()) {
             return null;
         }
         Notices notices = Texts.notices();
@@ -119,8 +129,8 @@ public final class NextList {
 
     /** Where a task stands, for a refusal about it: its state, the calls open, what it waits for. */
     public static Refusal.Situation situation(TaskView task, Surface surface) {
-        List<Step> next = ofTask(task.open(), surface);
-        return new Refusal.Situation(task.state(), next, waitingFor(task, next));
+        return new Refusal.Situation(task.state(), ofTask(task.open(), surface),
+            waitingFor(task));
     }
 
     /** One open call: its name on the caller's surface, and what it does. */

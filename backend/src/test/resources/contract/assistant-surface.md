@@ -250,55 +250,52 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > page.
 
 **`dispatch_query`**
-> Lists the tasks of one bracket kind in a scope, each with its head: its state, attributes, tags
-> and the calls open to you. Narrow by state, apparatus, bracket or address, where comma-separated
-> values are alternatives, and by tag, one token; the declared filters combine.
->
-> One page per call, in address order or in the order sort names. While next_cursor is in the
-> answer, more follow: pass it as after, with the same other arguments, for the next page.
+> Lists the tasks of a selector or, with object instance, its instances, a page at a time, each as a
+> call on it answers it: a task with its tags, an instance with its title. Narrow tasks by state,
+> apparatus, bracket, address, tag, activity, verdict and outcome; instances by state, reference
+> with reference_kind, and fields, control field values by name. Comma-separated values are
+> alternatives. Sort by id, created_at or, for instances, fields.<name>. Pass next_cursor as after
+> for the next page.
 
 **`dispatch_annotate`**
-> Adds an addendum to a text of a task whose work runs, active or on_hold: a supplement with its own
-> time and author that stays for good. Name the part it supplements. Call as the identity that wrote
-> that text; the task keeps its state.
->
-> Before the first take-up, change the commission through dispatch_recall; a delivered answer goes
-> back with dispatch_rework. Read addenda with dispatch_read_text, part "addenda".
+> Adds an addendum to a task whose work runs, active or on_hold: to the commission in force, to one
+> of its criteria, or to your own answer to a question, where an answer given by its options alone
+> takes the addendum on its question's text. Only the commissioner who sent the commission in force
+> adds one. Send the conflict token of your last answer on the task; the task keeps its state. Read
+> the addenda with dispatch_read_text, part "addenda".
 
 **`dispatch_relate`**
-> Records the object a closed task was curated into: another task you can see, in any scope and
-> bracket kind, other than the task itself. Call as the commissioner, with the conflict token of
-> your last read. The task stays closed.
->
-> Remove the relation with dispatch_unrelate.
+> Records the task a closed task was curated into: another task you can see, in any scope and
+> selector, named by its complete address. Call with the permission to commission tasks and the
+> conflict token of your last answer on the task. A relate to a new target ends the one before, so a
+> task carries one curation at most; the task stays closed, and dispatch_read shows the target as
+> curated_in. Remove it with dispatch_unrelate.
 
 **`dispatch_unrelate`**
-> Removes the record of the object a closed task was curated into. Call as the commissioner, with
-> the conflict token of your last read. The task stays closed.
+> Ends the curation of a closed task, the record of the task it was curated into. Call with the
+> permission to commission tasks and the conflict token of your last answer on the task. The ended
+> curation stays on record with its act, and the task stays closed; a task that carries a curation
+> takes the act, and any other is answered as it stands.
 
-### 3.2a Calls on the tags of a task (sprint/210, tag system v1)
+### 3.2a Calls on the tags of a task
 
 The vocabulary of tags is the platform's: a tag is declared in a scope there and read through
-`platform.tag_access`. The service holds which task carries which tag. A tag is no field of the
-task: attaching and detaching leave its state, its text and its conflict token as they are, in
-every state, and take no conflict token. Whoever may write in the scope attaches and detaches, in
-whatever part it takes in the task. The tag travels under `fields`, as `fields.tag`.
+`platform.tag_access`. The service holds which task carries which tag, as a reference of the task
+of kind `tag` whose act stays in the trail. A tag is no field of the task: attaching and detaching
+leave its state, its text and its conflict token as they are, in every state from the first send
+on, and take no conflict token; a draft takes no tag. Both calls check `dispatch.task.tag` and
+nothing else about the caller. The tag travels under `fields`, as `fields.tag`.
 
 **`dispatch_tag_attach`**
-> Attaches a tag of the task's scope to the task, in any state of the task. Call with the write
-> right in the scope, in whatever part you take in the task; a tag the task carries already stays
-> as it is. The platform declares the tags of a scope.
->
-> The task keeps its state, its text and its conflict token. The answer lists every tag the task
-> carries; remove one with dispatch_tag_detach.
+> Attaches a tag of the task's scope to a task, in any state from its first send on; name the tag by
+> its token, as the platform declares it in the scope. A tag the task carries already stays as it
+> is. The task keeps its state, its texts and its conflict token, and its trace records the act;
+> dispatch_read and dispatch_query list the tags a task carries.
 
 **`dispatch_tag_detach`**
-> Detaches a tag from the task, in any state of the task, a withdrawn tag included. Call with the
-> write right in the scope, in whatever part you take in the task; a tag already absent from the
-> task leaves it as it is.
->
-> The task keeps its state, its text and its conflict token. The answer lists every tag the task
-> carries afterwards.
+> Detaches a tag from a task, in any state from its first send on, a withdrawn tag included. A tag
+> absent from the task leaves it as it is. The task keeps its state, its texts and its conflict
+> token, and its trace records the act.
 
 ## 4. Answers
 
@@ -320,20 +317,25 @@ instance). `dispatch_read_trace` answers `{ "objects": [...], "next_cursor": "..
 entry with `sequence`, `kind`, `task`, `at`, `to_state`, `refers_to`, `actor`, `owner`,
 `permission`, `path` and the control of its kind, and takes `page_size`, `after`, `sort` and
 `direction` as `dispatch_query` does; both sorts read the acts in the order of their sequence.
-`dispatch_query` answers the full head of a task as `dispatch_read` does and, in addition, `tags`,
-the tokens of the tags the task carries, ascending, withdrawn ones included, an empty list where it
-carries none. `dispatch_tag_attach` and `dispatch_tag_detach` answer lean with `tags`
-besides. `dispatch_query` narrowed by `tag` lists the tasks that carry it; a token the scope does
-not declare lists none and is no refusal.
+`dispatch_read` of a task adds `tags`, the tokens of the tags the task carries in character order,
+withdrawn ones included, absent where it carries none, and `curated_in`, the complete address of
+the task it was curated into, only where the caller sees that task's scope. `dispatch_query` answers
+each task with the lean head a call on it answers and `tags`, and each instance with the lean head
+and its `title`; an entry carries no text, no free field and no curation. `dispatch_tag_attach`
+and `dispatch_tag_detach` answer lean. `dispatch_query` narrowed by `tag` lists the tasks that
+carry it; a token the scope does not declare lists none and is no refusal.
 `dispatch_query` answers `{ "objects": [...], "next_cursor": "..." }`, one page; `next_cursor` is
 absent on the last page. It takes `page_size` (50 if omitted, a whole number from 1 to 200; any
 other value is refused as `PAGE_SIZE_REJECTED`), `after` (the
-`next_cursor` of the previous page), `sort` (`id` or `created_at`, `id` if omitted) and `direction`
-(`asc` or `desc`, `asc` if omitted); `sort` and `direction` are closed sets of values, each value
-described in the declaration. `id` sorts by the address, number and sub numerically;
-`created_at` takes the address as its second key. A cursor continues only the listing that
-handed it out: the same scope, selector, filter, sort and direction. `dispatch_delete` answers the address
-and nothing else. No answer names the identity of an actor.
+`next_cursor` of the previous page), `sort` (`id` or `created_at`, `id` if omitted, and for
+instances `fields.<name>` of a control field the versions of the selector declare with one type of
+number, date, choice or boolean) and `direction` (`asc` or `desc`, `asc` if omitted); each value is
+described in the declaration, and `fields.<name>` travels as a pattern. `id` sorts by the address,
+number and sub numerically; `created_at` and `fields.<name>` take the address as their second key,
+a choice sorts by the order its enumeration declares, and the instances without a value for the
+field follow the others in either direction. A cursor continues only the listing that handed it
+out: the same scope, selector, object, filter, sort and direction. `dispatch_delete` answers the
+address and nothing else. No answer names the identity of an actor.
 
 Text comes only from `dispatch_read_text` and `dispatch_read_own_text`, one part per call. No other
 call, no listing and no refusal carries a text of a task.
@@ -495,7 +497,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidWholeNumberFromOne` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a whole number from 1.` |
 | `invalidParentElsewhere` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names another scope or bracket kind than the call does, and a child is created in its root's bracket.` |
 | `invalidParentNotARoot` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a parent is a bracket root, the <number>.0 of its bracket.` |
-| `invalidApparatusPattern` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a pattern is one or more of A-Z, a-z, 0-9, '+', '-' and '*', and '*' is the only wildcard; the underscore and the percent sign carry a meaning of their own in the comparison and are excluded.` |
+| `invalidApparatusPattern` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a pattern is 1 to 128 of A-Z, a-z, 0-9, '.', '_', '-' and '*', and '*' is the only wildcard, standing for any run of characters.` |
 | `invalidStateFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more of draft, open, active, on_hold, delivered and closed, comma-separated.` |
 | `invalidBracketFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more bracket numbers, comma-separated.` |
 | `invalidAddressFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more complete task addresses, comma-separated.` |
@@ -588,6 +590,12 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidAddressOfATask` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the call takes the address of an instance, dispatch://<scope>/<selector>/<number>, and this one names a task.` |
 | `invalidAddressOfAnInstance` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the call takes the address of a task, dispatch://<scope>/<selector>/<number>.<sub>, and this one names an instance.` |
 | `invalidPartOfAnInstance` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names a part a task carries, and an instance carries the parts input and return alone.` |
+| `invalidObjectFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it narrows the other object; object names the one the call lists, and the description of each filter names its object.` |
+| `invalidReferencePair` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: reference and reference_kind are given together.` |
+| `invalidFieldValue` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a value of the type a version of the selector declares for the field, and of a choice a value of its enumeration; the read of the definition lists them.` |
+| `invalidPartMember` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: criterion goes with the part dispatch, and question with the part answer.` |
+| `filterFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields a name no version of the selector declares as a control field; data.accepts lists the fields its versions declare.` |
+| `sortUndeclaredOfAListing` | `SORT_UNDECLARED` | `sort is not valid for {call}: it takes id, created_at, or of instances fields.<name> of a control field the versions of the selector declare with one type of number, date, choice or boolean.` |
 
 ## 6. The declaration
 
@@ -595,7 +603,7 @@ The service publishes its declaration on its REST surface at `GET /api/declarati
 else, for any caller with a valid token and no role (ADR-0039, service contract C5.1, C5.2). Per
 call it states the identity `dispatch_<verb>` and the REST name, the effect class by the router's
 name (`ITEM_TRANSITION`, `COLLECTION_COMPOUND`, `CREATE`, `FIELD_WRITE`, `ITEM_DELETE`,
-`ITEM_READ`, `ITEM_READ_CALL`, `COLLECTION_READ`), the role where the call is restricted, the
+`ITEM_READ`, `ITEM_READ_CALL`, `COLLECTION_READ`, `COLLECTION_READ_CALL`), the role where the call is restricted, the
 arguments with name, type, placement (`TOP` or `FIELDS`), requiredness, the default of an optional
 one in its own JSON type (absent where it sets nothing), the closed set of values with a
 description per value, the shape of the answer with its

@@ -10,15 +10,16 @@ package ai.kumbuka.dispatch.adapter.rest;
 import ai.kumbuka.dispatch.adapter.payload.AddressPayload;
 import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
-import ai.kumbuka.dispatch.adapter.payload.DefinitionPayload;
 import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.HeadPayload;
 import ai.kumbuka.dispatch.adapter.payload.InstancePayload;
+import ai.kumbuka.dispatch.adapter.payload.QueryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.ReadCallForm;
 import ai.kumbuka.dispatch.adapter.payload.TaskPayload;
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.TaskAddress;
 import ai.kumbuka.dispatch.surface.AddressParser;
+import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
 import ai.kumbuka.dispatch.surface.CallerActor;
 import ai.kumbuka.dispatch.surface.Form;
@@ -100,6 +101,9 @@ public class ProcessResource {
     /** The method of a field write. */
     private static final String METHOD_PATCH = "PATCH";
 
+    /** The prefix of a value in force a listing narrows by, as a query carries it. */
+    private static final String FIELD_PREFIX = Argument.FIELDS + ".";
+
     /** The argument and path parameter of the scope. */
     private static final String SCOPE = "scope";
 
@@ -116,12 +120,16 @@ public class ProcessResource {
     private static final java.util.Set<String> PATH_OR_HEADER = java.util.Set.of(SCOPE,
         SELECTOR, ADDRESS, CONFLICT_TOKEN, IDEMPOTENCY_KEY);
 
-    /** The custom methods on a sent task: its holding, its interruption and its closing. */
+    /**
+     * The custom methods on a sent task: its holding, its interruption and its
+     * closing, and the calls beside the work.
+     */
     private static final java.util.Set<ProcessVerb> ON_A_SENT_TASK = EnumSet.of(
         ProcessVerb.CLAIM, ProcessVerb.RENEW, ProcessVerb.RELEASE, ProcessVerb.DEFER,
         ProcessVerb.HOLD, ProcessVerb.RESUME, ProcessVerb.FAIL, ProcessVerb.REJECT,
         ProcessVerb.WITHDRAW, ProcessVerb.ASK, ProcessVerb.ANSWER, ProcessVerb.DELIVER,
-        ProcessVerb.REWORK, ProcessVerb.ACCEPT);
+        ProcessVerb.REWORK, ProcessVerb.ACCEPT, ProcessVerb.ANNOTATE, ProcessVerb.RELATE,
+        ProcessVerb.UNRELATE, ProcessVerb.TAG_ATTACH, ProcessVerb.TAG_DETACH);
 
     /** A body read as the arguments of a call: a JSON object. */
     private static final TypeReference<Map<String, Object>> OBJECT = new TypeReference<>() {
@@ -132,15 +140,22 @@ public class ProcessResource {
     @Inject CallerActor caller;
     @Inject ObjectMapper json;
 
-    /** GET on a collection: {@code read_definition}, the one call carried there. */
+    /**
+     * GET on a collection: {@code query} as the plain GET, and {@code
+     * read_definition} with its colon verb (D33, D41). Every argument arrives
+     * in the query, once; the values in force a listing of instances narrows
+     * by arrive each as {@code fields.<name>}, the path the declaration gives
+     * them (D42).
+     */
     @GET
     @Path("{selector}")
-    public DefinitionPayload collectionGet(@PathParam(SCOPE) String scope,
-                                           @PathParam(SELECTOR) String segment,
-                                           @Context HttpHeaders http, @Context UriInfo uri) {
+    public Object collectionGet(@PathParam(SCOPE) String scope,
+                                @PathParam(SELECTOR) String segment,
+                                @Context HttpHeaders http, @Context UriInfo uri) {
         Surface surface = RefusalMapper.surfaceOf(http);
         String[] at = CustomMethod.split(segment);
-        CustomMethod route = CustomMethod.find("GET", CustomMethod.Depth.COLLECTION, at[1])
+        CustomMethod route = CustomMethod.find(HttpMethod.GET, CustomMethod.Depth.COLLECTION,
+                at[1])
             .orElseThrow(() -> notHere(surface, CustomMethod.Depth.COLLECTION));
         ProcessVerb verb = route.verb();
         VerbName call = VerbName.of(verb, surface);
@@ -148,12 +163,52 @@ public class ProcessResource {
         Map<String, Object> arguments = new LinkedHashMap<>();
         arguments.put(SCOPE, scope);
         arguments.put(SELECTOR, at[0]);
+        Actor actor;
+        if (verb == ProcessVerb.QUERY) {
+            listed(verb, call, arguments, uri);
+            QueryCallForm.Query query = QueryCallForm.query(surface, arguments);
+            actor = caller.current();
+            verbs.resolveScope(actor, query.scope());
+            return calls.query(actor, query, surface);
+        }
         queried(verb, call, arguments, uri);
-
         CallForm.ReadDefinition read = CallForm.readDefinition(surface, arguments);
-        Actor actor = caller.current();
+        actor = caller.current();
         verbs.resolveScope(actor, read.scope());
         return calls.readDefinition(actor, read);
+    }
+
+    /**
+     * Puts the arguments of the query of a listing beside those the path
+     * carries, as {@link #queried} does, with each {@code fields.<name>} under
+     * {@code fields} by its name.
+     */
+    private static void listed(ProcessVerb verb, VerbName call, Map<String, Object> arguments,
+                               UriInfo uri) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        uri.getQueryParameters().forEach((name, values) -> {
+            boolean field = name.startsWith(FIELD_PREFIX) && name.length() > FIELD_PREFIX.length();
+            if (!field && arguments.containsKey(name)) {
+                throw new SurfaceException(Refusal.valueGivenTwice(call));
+            }
+            if (values.size() > 1) {
+                throw new SurfaceException(verb.argument(name)
+                    .map(argument -> Refusal.argumentInvalid(call, ArgumentPath.of(argument),
+                        Form.ONCE))
+                    .orElseGet(() -> Refusal.valueGivenTwice(call)));
+            }
+            if (field) {
+                fields.put(name.substring(FIELD_PREFIX.length()), values.get(0));
+            } else {
+                arguments.put(name, number(values.get(0)));
+            }
+        });
+        if (!fields.isEmpty()) {
+            if (arguments.containsKey(Argument.FIELDS)) {
+                throw new SurfaceException(Refusal.valueGivenTwice(call));
+            }
+            arguments.put(Argument.FIELDS, fields);
+        }
     }
 
     /**
@@ -478,6 +533,35 @@ public class ProcessResource {
             case ANSWER -> {
                 CallForm.Answer answer = CallForm.answer(surface, arguments);
                 yield calls.answer(writer(answer.address()), answer, surface);
+            }
+            default -> besideTheWork(verb, surface, arguments);
+        };
+    }
+
+    /**
+     * One of the calls on a sent task beside the work, as {@link #onASentTask}
+     * makes them: an addendum, a curation, a tag.
+     */
+    private TaskPayload besideTheWork(ProcessVerb verb, Surface surface,
+                                      Map<String, Object> arguments) {
+        return switch (verb) {
+            case ANNOTATE -> {
+                CallForm.Annotate annotate = CallForm.annotate(surface, arguments);
+                yield calls.annotate(writer(annotate.address()), annotate, surface);
+            }
+            case RELATE -> {
+                CallForm.Relate relate = CallForm.relate(surface, arguments);
+                yield calls.relate(writer(relate.address()), relate, surface);
+            }
+            case UNRELATE -> {
+                CallForm.OnADraft unrelate = CallForm.onADraft(verb, surface, arguments);
+                yield calls.unrelate(writer(unrelate.address()), unrelate, surface);
+            }
+            case TAG_ATTACH, TAG_DETACH -> {
+                CallForm.Tag tag = CallForm.tag(verb, surface, arguments);
+                Actor actor = writer(tag.address());
+                yield verb == ProcessVerb.TAG_ATTACH ? calls.tagAttach(actor, tag, surface)
+                    : calls.tagDetach(actor, tag, surface);
             }
             default -> throw notHere(surface, CustomMethod.Depth.ITEM);
         };

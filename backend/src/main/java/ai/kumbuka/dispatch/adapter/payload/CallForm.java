@@ -85,6 +85,11 @@ public final class CallForm {
     private static final String HUMAN_REQUIRED = "human_required";
     private static final String OUTCOME = "outcome";
     private static final String ANSWERS = "answers";
+    private static final String TAG = "tag";
+    private static final String PART = "part";
+    private static final String CRITERION = "criterion";
+    private static final String QUESTION = "question";
+    private static final String CURATED_IN = "curated_in";
 
     /** An idempotency key: 1 to 255 printable ASCII characters, from the space to the tilde. */
     private static final Pattern KEY_FORM = Pattern.compile("[\\x20-\\x7E]{1,255}");
@@ -122,7 +127,9 @@ public final class CallForm {
     }
 
     /**
-     * The arguments of {@code delete} or {@code send}, read.
+     * The arguments of a call that takes a task's address and its conflict
+     * token and nothing else -- {@code delete}, {@code send} and {@code
+     * unrelate} -- read.
      *
      * @param conflictToken the token of the caller's last answer; absent where
      *                      none arrived, which the kernel refuses
@@ -438,12 +445,82 @@ public final class CallForm {
             fields.optionalText(TEXT), clear));
     }
 
-    /** Reads the arguments of {@code delete} or {@code send}, or refuses their form. */
+    /** Reads the arguments of {@code delete}, {@code send} or {@code unrelate}, or refuses them. */
     public static OnADraft onADraft(ProcessVerb verb, Surface surface, Map<String, Object> given) {
         VerbName call = VerbName.of(verb, surface);
         Map<String, Object> present = closed(verb, call, given);
         return new OnADraft(task(verb, call, present),
             optionalTop(verb, call, present, CONFLICT_TOKEN));
+    }
+
+    /** The arguments of {@code tag_attach} or {@code tag_detach}, read: the task and the token. */
+    public record Tag(TaskAddress address, String token) {
+    }
+
+    /** Reads the arguments of {@code tag_attach} or {@code tag_detach}, or refuses their form. */
+    public static Tag tag(ProcessVerb verb, Surface surface, Map<String, Object> given) {
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        return new Tag(address, FieldsForm.read(verb, call, present).text(TAG));
+    }
+
+    /** The arguments of {@code annotate}, read. */
+    public record Annotate(TaskAddress address, TaskService.Annotate annotate) {
+    }
+
+    /**
+     * Reads the arguments of {@code annotate}, or refuses their form: a part
+     * outside its values, a text without a character, a criterion beside the
+     * part answer and a question beside the part dispatch, a part answer
+     * without its question, and the form of the idempotency key.
+     */
+    public static Annotate annotate(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.ANNOTATE;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
+        IdempotencyKey key = IdempotencyKey.of(idempotencyKey(verb, call, present));
+        FieldsForm fields = FieldsForm.read(verb, call, present);
+        TaskService.Part part = TaskService.Part.valueOf(fields.oneOf(PART)
+            .toUpperCase(Locale.ROOT));
+        String criterion = fields.optionalText(CRITERION);
+        String question = fields.optionalText(QUESTION);
+        String stray = part == TaskService.Part.DISPATCH ? QUESTION : CRITERION;
+        if (fields.has(stray)) {
+            throw new SurfaceException(Refusal.argumentInvalid(call,
+                ArgumentPath.of(verb.declaredField(stray)), Form.PART_MEMBER));
+        }
+        if (part == TaskService.Part.ANSWER && question == null) {
+            throw new SurfaceException(Refusal.argumentMissing(call,
+                ArgumentPath.of(verb.declaredField(QUESTION))));
+        }
+        return new Annotate(address, new TaskService.Annotate(conflictToken, key,
+            new TaskService.Addendum(part, criterion, question, fields.filled(TEXT))));
+    }
+
+    /** The arguments of {@code relate}, read: the task, its token and the target. */
+    public record Relate(TaskAddress address, @Nullable String conflictToken,
+                         TaskAddress curatedIn) {
+    }
+
+    /**
+     * Reads the arguments of {@code relate}, or refuses their form: a target
+     * outside the grammar of a task's address.
+     */
+    public static Relate relate(Surface surface, Map<String, Object> given) {
+        ProcessVerb verb = ProcessVerb.RELATE;
+        VerbName call = VerbName.of(verb, surface);
+        Map<String, Object> present = closed(verb, call, given);
+        TaskAddress address = task(verb, call, present);
+        String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
+        TaskAddress target = FieldsForm.read(verb, call, present).task(CURATED_IN);
+        if (target == null) {
+            throw new SurfaceException(Refusal.argumentMissing(call,
+                ArgumentPath.of(verb.declaredField(CURATED_IN))));
+        }
+        return new Relate(address, conflictToken, target);
     }
 
     // ======================================================================
@@ -481,9 +558,8 @@ public final class CallForm {
      * missing; not a string, as not a string; outside the grammar, as outside
      * the address (C8.7, {@code ADDRESS_MALFORMED} naming the argument).
      */
-    private static String name(ProcessVerb verb, VerbName call, Map<String, Object> present,
-                               String name, Form grammar,
-                               Function<String, Optional<String>> parse) {
+    static String name(ProcessVerb verb, VerbName call, Map<String, Object> present,
+                       String name, Form grammar, Function<String, Optional<String>> parse) {
         Argument argument = verb.declared(name);
         ArgumentPath path = ArgumentPath.of(argument);
         Object value = present.get(name);

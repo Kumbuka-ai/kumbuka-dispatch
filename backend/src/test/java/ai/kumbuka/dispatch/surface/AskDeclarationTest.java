@@ -113,10 +113,10 @@ class AskDeclarationTest {
             }
         }
         assertThat(withElements).as("answer joins with T8 (D35, D36), deliver with T9 (D38); "
-                + "the five reads of T10 declare no elements")
+                + "the five reads of T10 and the six calls of T11 declare no elements")
             .containsExactly("dispatch_ask questions", "dispatch_answer answers",
                 "dispatch_deliver criteria");
-        assertThat(ProcessVerb.values()).hasSize(29);
+        assertThat(ProcessVerb.values()).hasSize(35);
     }
 
     @Test

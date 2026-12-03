@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.domain.DefinitionFixture;
 import ai.kumbuka.dispatch.platform.PlatformFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -14,16 +15,9 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import org.eclipse.microprofile.config.ConfigProvider;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,141 +26,174 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The tags of a task over the assistant surface (sprint/210, tag system v1):
- * {@code dispatch_tag_attach}, {@code dispatch_tag_detach}, the field {@code
- * tags} of a read and a listing, and the filter {@code tag}.
+ * The tags of a task (ADR-0054; REA-0010 D5, D22, D29, D40): {@code
+ * tag_attach}, {@code tag_detach}, the member {@code tags} of a read and of an
+ * entry of {@code query}, and the filter {@code tag}.
  *
- * <p>The vocabulary is staged in {@code platform.tag} as the platform declares
- * it, and the service reads it through {@code platform.tag_access} only. Every
- * token is fresh per test, so no test reads what another declared or attached.
+ * <p>The vocabulary is declared in {@code platform.tag} as the platform
+ * declares it, and the service reads it through {@code platform.tag_access}
+ * alone. That a task carries a tag is a reference of the kind {@code tag} of
+ * the task, its value the platform's identifier of the tag, set by an act
+ * {@code tag} and ended by an act {@code untag}; the tests read both rows by
+ * SQL as the store holds them. Every token is fresh per test, so no test reads
+ * what another declared or attached.
  *
- * <p>A tag is a relation of the task and no field of it: the tests hold the
- * conflict token and the change stamp of the row to that, and show the calls
- * open in a sent and a closed task, where no other write reaches.
+ * <p>A tag is no change of the task's work: the tests hold its conflict token
+ * to that, and show the calls taken from the first send on, in an open and a
+ * closed task, by both roles, and refused on a draft. The tags of a task the
+ * copy of the cut-over brought over are planted by SQL as the copy writes them
+ * and answered unchanged; the tags of another tenant are planted by the
+ * administrator and seen nowhere.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
-@Disabled("rebuilt in T11: the tags of a task are attached, detached, read and filtered")
 class TaskTagIT {
 
-    private static final String ATTACH_CALL = "dispatch_tag_attach";
-    private static final String DETACH_CALL = "dispatch_tag_detach";
-    private static final String TAGS_FIELD = "tags";
+    private static final String ATTACH = "dispatch_tag_attach";
+    private static final String DETACH = "dispatch_tag_detach";
+    private static final String TAGS = "tags";
+    private static final String OFFENDERS = "offenders";
+    private static final String INVALID = "ARGUMENT_INVALID";
 
     @Inject TestIdentityAssociation identity;
 
     /** A fresh prefix per test, so every token this test declares is its own. */
     private String run;
+    private String selector;
+    private String instance;
 
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
+        ReadWire.stage();
         SurfaceFixture.asConsole(identity);
-        run = "it" + UUID.randomUUID().toString().substring(0, 8);
+        run = "it" + InstanceWire.suffix();
+        selector = ReadWire.plant("tags");
+        instance = String.valueOf(ReadWire.started(selector, Map.of("title", "an instance"))
+            .get(InstanceWire.ADDRESS));
     }
 
     // =======================================================================
-    // Attach, detach, read
+    // Attach, read, filter, detach
     // =======================================================================
 
     @Test
-    void attach_answers_the_address_and_every_tag_and_read_lists_them_in_order() {
-        String task = SurfaceFixture.address(SurfaceFixture.open("tagged", "code"));
+    void attach_read_filter_and_detach_each_with_its_act_in_the_trace() {
+        String task = sent("tagged");
+        String untagged = sent("untagged");
         String router = declare("component:router");
         String alpha = declare("alpha");
+        assertThat(ReadWire.fields(ReadWire.head(task))).as("without a tag, no member tags")
+            .doesNotContainKey(TAGS);
 
-        assertThat(tags(Mcp.answer(read(task)))).as("without a tag, an empty list").isEmpty();
+        Map<String, Object> attached = InstanceWire.answer(attach(task, router));
+        assertThat(attached.get(InstanceWire.ADDRESS)).isEqualTo(task);
+        InstanceWire.answer(attach(task, alpha));
+        assertThat(tags(ReadWire.head(task))).as("a read lists them in the order of their "
+            + "characters").containsExactly(alpha, router);
 
-        Map<String, Object> first = Mcp.answer(attach(task, router));
-        assertThat(first.get("address")).isEqualTo(task);
-        assertThat(tags(first)).containsExactly(router);
-
-        Map<String, Object> second = Mcp.answer(attach(task, alpha));
-        assertThat(tags(second)).as("the answer lists every tag the task carries, ascending")
+        List<Map<String, Object>> listed = objects(query(Map.of("tag", router)));
+        assertThat(listed).extracting(entry -> entry.get(InstanceWire.ADDRESS))
+            .as("the filter lists the task that carries the tag").containsExactly(task);
+        assertThat(tags(listed.get(0))).as("and its entry lists its tags in the same order")
             .containsExactly(alpha, router);
-        assertThat(tags(Mcp.answer(read(task)))).as("and so does a read")
-            .containsExactly(alpha, router);
+        Map<String, Object> plain = objects(query(Map.of())).stream()
+            .filter(entry -> untagged.equals(entry.get(InstanceWire.ADDRESS)))
+            .findFirst().orElseThrow();
+        assertThat(ReadWire.fields(plain)).as("an entry without a tag has no member tags")
+            .doesNotContainKey(TAGS);
+
+        InstanceWire.answer(detach(task, router));
+        assertThat(tags(ReadWire.head(task))).containsExactly(alpha);
+        assertThat(objects(query(Map.of("tag", router)))).as("a detached tag lists nothing")
+            .isEmpty();
+        assertThat(InstanceWire.rows("SELECT value FROM dispatch.external_reference "
+                + "WHERE task_id = ? AND kind = 'tag' AND ended_by_act_id IS NOT NULL",
+                TaskWire.taskId(task)))
+            .as("the ended reference stays on record").hasSize(1);
+        assertThat(traceKinds(task)).as("the trace records each act on the task")
+            .containsSubsequence("tag", "tag", "untag");
     }
 
     @Test
-    void attaching_a_tag_the_task_carries_and_detaching_one_it_lacks_change_nothing() {
-        String task = SurfaceFixture.address(SurfaceFixture.open("no-op", "code"));
-        String tag = declare("component:noop");
-        Mcp.answer(attach(task, tag));
-        String before = Writes.snapshot();
+    void attaching_twice_writes_one_reference_and_detaching_a_tag_the_task_lacks_writes_nothing() {
+        String task = sent("once");
+        String tag = declare("component:once");
+        String never = declare("component:never");
+        InstanceWire.answer(attach(task, tag));
+        Map<String, Long> before = DefinitionFixture.rowCounts();
 
-        Map<String, Object> again = Mcp.answer(attach(task, tag));
-        assertThat(tags(again)).as("attached once, listed once").containsExactly(tag);
-        assertThat(Writes.snapshot()).as("a second attachment writes nothing").isEqualTo(before);
+        InstanceWire.answer(attach(task, tag));
+        assertThat(DefinitionFixture.rowCounts()).as("a second attachment writes nothing")
+            .isEqualTo(before);
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.external_reference "
+                + "WHERE task_id = ? AND kind = 'tag'", TaskWire.taskId(task)))
+            .as("one reference").isEqualTo(1);
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.act WHERE task_id = ? "
+                + "AND kind = 'tag'", TaskWire.taskId(task)))
+            .as("and one act").isEqualTo(1);
 
-        Map<String, Object> detached = Mcp.answer(detach(task, tag));
-        assertThat(tags(detached)).isEmpty();
-        String afterDetach = Writes.snapshot();
-        Map<String, Object> twice = Mcp.answer(detach(task, tag));
-        assertThat(tags(twice)).as("a tag the task lacks detaches as a success").isEmpty();
-        assertThat(Writes.snapshot()).as("and writes nothing").isEqualTo(afterDetach);
+        InstanceWire.answer(detach(task, never));
+        assertThat(DefinitionFixture.rowCounts()).as("detaching a tag the task lacks writes "
+            + "nothing").isEqualTo(before);
+        assertThat(tags(ReadWire.head(task))).containsExactly(tag);
     }
 
     @Test
-    void attaching_leaves_the_conflict_token_and_the_change_stamp_of_the_task_as_they_are() {
-        String task = SurfaceFixture.address(SurfaceFixture.open("untouched", "code"));
+    void attach_and_detach_leave_the_conflict_token_of_the_task_as_it_is() {
+        String task = sent("untouched");
         String tag = declare("component:token");
-        Map<String, Object> before = Mcp.answer(read(task));
-        String stampBefore = updatedAt(before);
+        Object before = ReadWire.head(task).get(InstanceWire.TOKEN);
 
-        Map<String, Object> attached = Mcp.answer(attach(task, tag));
-        assertThat(attached.get("conflict_token")).as("the token the answer carries")
-            .isEqualTo(before.get("conflict_token"));
-        Map<String, Object> after = Mcp.answer(read(task));
-        assertThat(after.get("conflict_token")).as("the token a read gives afterwards")
-            .isEqualTo(before.get("conflict_token"));
-        assertThat(updatedAt(after)).as("updated_at of the row").isEqualTo(stampBefore);
-
-        Mcp.answer(detach(task, tag));
-        assertThat(Mcp.answer(read(task)).get("conflict_token")).as("and after a detach")
-            .isEqualTo(before.get("conflict_token"));
-        assertThat(updatedAt(Mcp.answer(read(task)))).isEqualTo(stampBefore);
+        Map<String, Object> attached = InstanceWire.answer(attach(task, tag));
+        assertThat(attached.get(InstanceWire.TOKEN)).as("the token the answer carries")
+            .isEqualTo(before);
+        assertThat(ReadWire.head(task).get(InstanceWire.TOKEN)).as("the token a read gives")
+            .isEqualTo(before);
+        InstanceWire.answer(detach(task, tag));
+        assertThat(ReadWire.head(task).get(InstanceWire.TOKEN)).as("and after a detach")
+            .isEqualTo(before);
     }
 
     @Test
-    void a_sent_and_a_closed_task_take_a_tag_and_keep_state_text_and_token() {
-        String sent = SurfaceFixture.address(SurfaceFixture.open("sent", "code"));
-        String closed = SurfaceFixture.address(SurfaceFixture.open("closed", "code"));
-        Map<String, Object> open = Mcp.answer(read(closed));
-        Mcp.answer(Mcp.call("dispatch_withdraw", Map.of("address", closed,
-            "conflict_token", open.get("conflict_token"))));
-        String tag = declare("phase:any");
+    void a_closed_task_takes_a_tag_and_keeps_its_state() {
+        Map<String, Object> closing = ReadWire.sent(selector, instance, Map.of("title", "closed"));
+        ReadWire.on("dispatch_withdraw", closing, Map.of());
+        String task = String.valueOf(closing.get(InstanceWire.ADDRESS));
+        String tag = declare("phase:closed");
 
-        for (String task : List.of(sent, closed)) {
-            Map<String, Object> before = Mcp.answer(read(task));
-            String text = textOf(task);
+        InstanceWire.answer(attach(task, tag));
 
-            Map<String, Object> attached = Mcp.answer(attach(task, tag));
-            assertThat(tags(attached)).as("%s takes the tag", task).containsExactly(tag);
-
-            Map<String, Object> after = Mcp.answer(read(task));
-            assertThat(Mcp.field(after, "state")).as("%s keeps its state", task)
-                .isEqualTo(Mcp.field(before, "state"));
-            assertThat(Mcp.field(after, "outcome")).isEqualTo(Mcp.field(before, "outcome"));
-            assertThat(after.get("conflict_token")).as("%s keeps its token", task)
-                .isEqualTo(before.get("conflict_token"));
-            assertThat(textOf(task)).as("%s keeps its text", task).isEqualTo(text);
-            assertThat(Mcp.answer(detach(task, tag))).as("and a detach is open there too")
-                .containsKey("address");
-        }
-        assertThat(Mcp.field(Mcp.answer(read(sent)), "state")).isEqualTo("open");
-        assertThat(Mcp.field(Mcp.answer(read(closed)), "state")).isEqualTo("closed");
+        Map<String, Object> fields = ReadWire.fields(ReadWire.head(task));
+        assertThat(fields).containsEntry(InstanceWire.STATE, "closed")
+            .containsEntry(TAGS, List.of(tag));
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.act WHERE task_id = ? "
+                + "AND kind = 'tag' AND to_state = 'closed'", TaskWire.taskId(task)))
+            .as("the act leaves the task in the state it stands in").isEqualTo(1);
     }
 
     @Test
-    void whoever_may_write_in_the_scope_attaches_whatever_part_it_takes() {
-        String task = SurfaceFixture.address(SurfaceFixture.open("by an executor", "code"));
+    void both_roles_attach_and_detach_whatever_part_they_take() {
+        String task = sent("by an executor");
         String tag = declare("component:anyone");
+
         SurfaceFixture.asExecutor(identity);
-        assertThat(tags(Mcp.answer(attach(task, tag))))
+        InstanceWire.answer(attach(task, tag));
+        assertThat(tags(ReadWire.head(task)))
             .as("an executor that neither commissioned nor holds the task attaches")
             .containsExactly(tag);
-        assertThat(tags(Mcp.answer(detach(task, tag)))).isEmpty();
+        InstanceWire.answer(detach(task, tag));
+        assertThat(ReadWire.fields(ReadWire.head(task))).doesNotContainKey(TAGS);
+
+        SurfaceFixture.asConsole(identity);
+        InstanceWire.answer(attach(task, tag));
+        assertThat(tags(ReadWire.head(task))).as("and so does the console").containsExactly(tag);
+
+        SurfaceFixture.asCapacitylessToken(identity);
+        assertThat(InstanceWire.refusal(detach(task, tag)).get(InstanceWire.REASON))
+            .as("a token without either role sees no scope of the service")
+            .isEqualTo("NOT_FOUND");
+        SurfaceFixture.asConsole(identity);
+        assertThat(tags(ReadWire.head(task))).as("and the tag stays").containsExactly(tag);
     }
 
     // =======================================================================
@@ -174,258 +201,201 @@ class TaskTagIT {
     // =======================================================================
 
     @Test
-    void an_unknown_token_is_refused_naming_the_tag_and_never_the_token() {
-        String task = SurfaceFixture.address(SurfaceFixture.open("unknown", "code"));
-        String token = run + "-undeclared";
-        String before = Writes.snapshot();
+    void a_draft_takes_no_tag_and_nothing_is_written() {
+        String draft = String.valueOf(ReadWire.drafted(selector, instance,
+            Map.of("title", "a draft")).get(InstanceWire.ADDRESS));
+        String tag = declare("component:draft");
+        Map<String, Long> before = DefinitionFixture.rowCounts();
 
-        for (String call : List.of(ATTACH_CALL, DETACH_CALL)) {
-            Map<String, Object> refusal = Mcp.refusal(Mcp.call(call, arguments(task, token)));
-            assertThat(refusal.get("reason")).as(call).isEqualTo("ARGUMENT_INVALID");
-            assertThat(data(refusal)).as(call).containsEntry("offenders", List.of("fields.tag"));
-            assertThat(String.valueOf(refusal.get("message"))).as(call)
-                .startsWith("fields.tag is not valid for " + call)
-                .doesNotContain(token);
-            assertThat(String.valueOf(refusal.get("data"))).as(call).doesNotContain(token);
+        for (Response refused : List.of(attach(draft, tag), detach(draft, tag))) {
+            Map<String, Object> refusal = InstanceWire.refusal(refused);
+            assertThat(refusal.get(InstanceWire.REASON)).isEqualTo(InstanceWire.TRANSITION_REFUSED);
+            assertThat(InstanceWire.data(refusal)).containsEntry(InstanceWire.STATE, "draft");
         }
-        assertThat(Writes.snapshot()).as("nothing was written").isEqualTo(before);
+        assertThat(DefinitionFixture.rowCounts()).as("nothing was written").isEqualTo(before);
+    }
+
+    @Test
+    void an_unknown_token_is_refused_naming_the_tag_and_never_the_token() {
+        String task = sent("unknown");
+        String token = run + "-undeclared";
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+
+        for (String call : List.of(ATTACH, DETACH)) {
+            Response refused = InstanceWire.mcp(call, arguments(task, token));
+            Map<String, Object> refusal = InstanceWire.refusal(refused);
+            assertThat(refusal.get(InstanceWire.REASON)).as(call).isEqualTo(INVALID);
+            assertThat(InstanceWire.data(refusal).get(OFFENDERS)).as(call)
+                .isEqualTo(List.of("fields.tag"));
+            assertThat(refused.asString()).as("%s names no token", call).doesNotContain(token);
+        }
+        assertThat(DefinitionFixture.rowCounts()).as("nothing was written").isEqualTo(before);
     }
 
     @Test
     void a_withdrawn_tag_is_refused_on_attach_and_detaches_from_a_task_that_carries_it() {
-        String task = SurfaceFixture.address(SurfaceFixture.open("withdrawn", "code"));
+        String task = sent("withdrawn");
+        String other = sent("withdrawn other");
         String tag = declare("component:retiring");
-        Mcp.answer(attach(task, tag));
-        withdraw(tag);
+        InstanceWire.answer(attach(task, tag));
+        PlatformFixture.run("UPDATE platform.tag SET status = 'withdrawn', withdrawn_at = now() "
+            + "WHERE token = '" + tag + "'");
 
-        assertThat(tags(Mcp.answer(read(task)))).as("a withdrawn tag stays readable")
+        assertThat(tags(ReadWire.head(task))).as("a withdrawn tag stays readable")
             .containsExactly(tag);
-        String other = SurfaceFixture.address(SurfaceFixture.open("withdrawn other", "code"));
-        Map<String, Object> refusal = Mcp.refusal(attach(other, tag));
-        assertThat(refusal.get("reason")).isEqualTo("ARGUMENT_INVALID");
-        assertThat(data(refusal)).containsEntry("offenders", List.of("fields.tag"));
-        assertThat(String.valueOf(refusal.get("message"))).as("the message says it is withdrawn")
-            .contains("withdrawn");
-        assertThat(tags(Mcp.answer(read(other)))).isEmpty();
+        Response refused = attach(other, tag);
+        Map<String, Object> refusal = InstanceWire.refusal(refused);
+        assertThat(refusal.get(InstanceWire.REASON)).isEqualTo(INVALID);
+        assertThat(InstanceWire.data(refusal).get(OFFENDERS)).isEqualTo(List.of("fields.tag"));
+        assertThat(refused.asString()).doesNotContain(tag);
+        assertThat(ReadWire.fields(ReadWire.head(other))).doesNotContainKey(TAGS);
 
-        assertThat(tags(Mcp.answer(detach(task, tag)))).as("detaching it is open").isEmpty();
-    }
-
-    @Test
-    void without_the_write_right_in_the_scope_both_calls_are_refused_as_read_only() {
-        String task = SurfaceFixture.address(SurfaceFixture.open("muted", "code"));
-        String tag = declare("component:muted");
-        Mcp.answer(attach(task, tag));
-        SurfaceFixture.asMutedConsole(identity);
-
-        for (String call : List.of(ATTACH_CALL, DETACH_CALL)) {
-            assertThat(Mcp.reason(Mcp.call(call, arguments(task, tag)))).as(call)
-                .isEqualTo("SCOPE_READ_ONLY");
-        }
-        SurfaceFixture.asConsole(identity);
-        assertThat(tags(Mcp.answer(read(task)))).as("the tag stays").containsExactly(tag);
-    }
-
-    @Test
-    void a_token_of_another_scope_or_another_tenant_cannot_be_attached() {
-        String task = SurfaceFixture.address(SurfaceFixture.open("elsewhere", "code"));
-        String global = run + "-global";
-        declareIn(SubstrateDatabaseResource.TENANT_ID, SubstrateDatabaseResource.GLOBAL_SCOPE_ID,
-            global, "declared");
-        String foreign = run + "-foreign";
-        declareIn(UUID.randomUUID().toString(), SubstrateDatabaseResource.SCOPE_ID, foreign,
-            "declared");
-
-        for (String token : List.of(global, foreign)) {
-            Map<String, Object> refusal = Mcp.refusal(attach(task, token));
-            assertThat(refusal.get("reason")).as(token).isEqualTo("ARGUMENT_INVALID");
-            assertThat(data(refusal)).containsEntry("offenders", List.of("fields.tag"));
-        }
-        assertThat(tags(Mcp.answer(read(task)))).isEmpty();
+        InstanceWire.answer(detach(task, tag));
+        assertThat(ReadWire.fields(ReadWire.head(task))).as("detaching it is open")
+            .doesNotContainKey(TAGS);
     }
 
     // =======================================================================
-    // The filter
+    // The copy, and another tenant
     // =======================================================================
 
     @Test
-    void the_filter_tag_lists_the_tasks_that_carry_it_and_combines_with_state() {
-        String tag = declare("component:listed");
-        String open = SurfaceFixture.open("listed open", "code");
-        String closed = SurfaceFixture.open("listed closed", "code");
-        String untagged = SurfaceFixture.open("listed untagged", "code");
-        Mcp.answer(attach(SurfaceFixture.address(open), tag));
-        Mcp.answer(attach(SurfaceFixture.address(closed), tag));
-        Map<String, Object> toClose = Mcp.answer(read(SurfaceFixture.address(closed)));
-        Mcp.answer(Mcp.call("dispatch_withdraw", Map.of("address",
-            SurfaceFixture.address(closed), "conflict_token", toClose.get("conflict_token"))));
+    void the_tags_of_a_copied_task_are_answered_unchanged_by_read_and_by_the_filter() {
+        String task = sent("copied");
+        String tag = declare("component:copied");
+        String tagId = tagId(tag);
+        long id = TaskWire.taskId(task);
+        // As section 12 of the cut-over copy writes it: a reference of the
+        // task, the platform's identifier as text, set by the first act of
+        // the instance.
+        PlatformFixture.run("INSERT INTO dispatch.external_reference (tenant_id, scope_id, "
+            + "task_id, kind, value, set_by_act_id) SELECT t.tenant_id, t.scope_id, t.id, "
+            + "'tag', '" + tagId + "', a.id FROM dispatch.task t JOIN dispatch.act a "
+            + "ON a.tenant_id = t.tenant_id AND a.scope_id = t.scope_id "
+            + "AND a.instance_id = t.instance_id AND a.sequence = 1 WHERE t.id = " + id);
 
-        List<Map<String, Object>> tagged = objects(query(Map.of("tag", tag)));
-        assertThat(tagged).extracting(t -> t.get("address"))
-            .containsExactlyInAnyOrder(SurfaceFixture.address(open),
-                SurfaceFixture.address(closed))
-            .doesNotContain(SurfaceFixture.address(untagged));
-        assertThat(tagged).as("each row carries its tags").hasSize(2)
-            .allSatisfy(t -> assertThat(tags(t)).containsExactly(tag));
-
-        assertThat(objects(query(Map.of("tag", tag, "state", "open"))))
-            .as("tag and state combine as AND").extracting(t -> t.get("address"))
-            .containsExactly(SurfaceFixture.address(open));
-        assertThat(objects(query(Map.of("tag", tag, "state", "closed"))))
-            .extracting(t -> t.get("address"))
-            .containsExactly(SurfaceFixture.address(closed));
-
-        assertThat(objects(query(Map.of("state", "open"))))
-            .as("without the filter, every row of a listing carries tags")
-            .isNotEmpty()
-            .allSatisfy(t -> assertThat(t.get("fields"))
-                .asInstanceOf(org.assertj.core.api.InstanceOfAssertFactories.MAP)
-                .containsKey(TAGS_FIELD));
-    }
-
-    @Test
-    void an_unknown_token_lists_an_empty_page_and_a_list_of_tokens_is_refused() {
-        Map<String, Object> empty = Mcp.answer(query(Map.of("tag", run + "-nowhere")));
-        assertThat(objects(empty)).as("an unknown token is an empty page, no refusal").isEmpty();
-        assertThat(empty).doesNotContainKey("next_cursor");
-
-        Map<String, Object> refusal = Mcp.refusal(query(Map.of("tag", "alpha,beta")));
-        assertThat(refusal.get("reason")).as("the filter takes one token, no list")
-            .isEqualTo("ARGUMENT_INVALID");
-        assertThat(data(refusal)).containsEntry("offenders", List.of("tag"));
+        assertThat(tags(ReadWire.head(task))).containsExactly(tag);
+        assertThat(objects(query(Map.of("tag", tag))))
+            .extracting(entry -> entry.get(InstanceWire.ADDRESS)).containsExactly(task);
+        InstanceWire.answer(detach(task, tag));
+        assertThat(ReadWire.fields(ReadWire.head(task))).as("and detached as any other")
+            .doesNotContainKey(TAGS);
     }
 
     @Test
     void the_tags_of_another_tenant_are_seen_neither_in_a_read_nor_through_the_filter() {
-        String id = SurfaceFixture.open("tenant a", "code");
-        String task = SurfaceFixture.address(id);
+        String task = sent("tenant a");
         String own = declare("tenant:own");
-        Mcp.answer(attach(task, own));
+        InstanceWire.answer(attach(task, own));
 
         // Tenant B: the same scope, the same selector, a task at the same
-        // address, a tag of its own attached to it. Planted by the
-        // administrator, as the platform and another deployment would.
+        // address, a tag of its own attached to it, and A's tag as well.
+        // Planted by the administrator, as another deployment would.
         String tenantB = UUID.randomUUID().toString();
         String foreign = run + "-tenant-b";
-        String foreignTag = declareIn(tenantB, SubstrateDatabaseResource.SCOPE_ID, foreign,
-            "declared");
-        String[] numberSub = id.split("\\.");
-        PlatformFixture.run(
-            "INSERT INTO dispatch.selector (tenant_id, scope_id, name, next_number) VALUES ('"
-                + tenantB + "', '" + SubstrateDatabaseResource.SCOPE_ID + "', '"
-                + SurfaceFixture.SELECTOR + "', 1000)",
-            "INSERT INTO dispatch.task (tenant_id, scope_id, selector_id, number, sub, title, "
-                + "apparatus, updated_at) SELECT '" + tenantB + "', '"
-                + SubstrateDatabaseResource.SCOPE_ID + "', s.id, " + numberSub[0] + ", "
-                + numberSub[1] + ", 'tenant b', 'code', now() "
-                + "FROM dispatch.selector s WHERE s.tenant_id = '" + tenantB + "'",
-            "INSERT INTO dispatch.task_tag (tenant_id, task_id, tag_id, attached_by) "
-                + "SELECT t.tenant_id, t.id, '" + foreignTag + "', 'tenant-b' "
-                + "FROM dispatch.task t WHERE t.tenant_id = '" + tenantB + "'",
-            // And B's relation names A's tag too: only the tenant keeps them apart.
-            "INSERT INTO dispatch.task_tag (tenant_id, task_id, tag_id, attached_by) "
-                + "SELECT t.tenant_id, t.id, g.id, 'tenant-b' FROM dispatch.task t, platform.tag g "
-                + "WHERE t.tenant_id = '" + tenantB + "' AND g.token = '" + own + "'");
+        String foreignId = declareIn(tenantB, foreign);
+        long number = InstanceWire.number(instance);
+        String sub = task.substring(task.lastIndexOf('.') + 1);
+        String tenant = "CAST('" + tenantB + "' AS uuid), CAST('"
+            + SubstrateDatabaseResource.SCOPE_ID + "' AS uuid)";
+        PlatformFixture.run("WITH s AS (INSERT INTO dispatch.selector (tenant_id, scope_id, name) "
+            + "VALUES (" + tenant + ", '" + selector + "') RETURNING id), "
+            + "v AS (INSERT INTO dispatch.definition_version (tenant_id, scope_id, selector_id, "
+            + "version, verdict_required, outcome_required, state) SELECT " + tenant
+            + ", s.id, 1, false, false, 'active' FROM s RETURNING id, selector_id), "
+            + "i AS (INSERT INTO dispatch.instance (tenant_id, scope_id, selector_id, number, "
+            + "definition_version_id) SELECT " + tenant + ", v.selector_id, " + number
+            + ", v.id FROM v RETURNING id), "
+            + "a AS (INSERT INTO dispatch.act (tenant_id, scope_id, instance_id, sequence, kind, "
+            + "actor_subject, path, at, to_state) SELECT " + tenant + ", i.id, 1, 'import', "
+            + "'tenant-b', 'interface', now(), 'running' FROM i RETURNING id, instance_id), "
+            + "t AS (INSERT INTO dispatch.task (tenant_id, scope_id, instance_id, sub, title, "
+            + "state) SELECT " + tenant + ", a.instance_id, " + sub + ", 'tenant b', 'open' "
+            + "FROM a RETURNING id) "
+            + "INSERT INTO dispatch.external_reference (tenant_id, scope_id, task_id, kind, value, "
+            + "set_by_act_id) SELECT " + tenant + ", t.id, 'tag', x.value, a.id "
+            + "FROM t, a, (VALUES ('" + foreignId + "'), ('" + tagId(own) + "')) AS x (value)");
 
-        assertThat(tags(Mcp.answer(read(task)))).as("the read of A's task at the same address")
+        assertThat(tags(ReadWire.head(task))).as("the read of A's task at the same address")
             .containsExactly(own);
-        assertThat(objects(query(Map.of("tag", foreign))))
-            .as("B's token lists nothing in A").isEmpty();
-        assertThat(objects(query(Map.of("tag", own)))).extracting(t -> t.get("address"))
-            .as("A's token lists A's task once, and nothing of B")
-            .containsExactly(task);
-        assertThat(Mcp.refusal(attach(task, foreign)).get("reason"))
-            .as("B's token is no token of A's scope").isEqualTo("ARGUMENT_INVALID");
+        assertThat(objects(query(Map.of("tag", foreign)))).as("B's token lists nothing in A")
+            .isEmpty();
+        assertThat(objects(query(Map.of("tag", own))))
+            .extracting(entry -> entry.get(InstanceWire.ADDRESS))
+            .as("A's token lists A's task once, and nothing of B").containsExactly(task);
+        assertThat(InstanceWire.refusal(attach(task, foreign)).get(InstanceWire.REASON))
+            .as("B's token is no token of A's scope").isEqualTo(INVALID);
     }
 
     // -----------------------------------------------------------------------
 
+    /** A task created and sent by the console in the instance of the test; answers its address. */
+    private String sent(String title) {
+        return String.valueOf(ReadWire.sent(selector, instance, Map.of("title", title))
+            .get(InstanceWire.ADDRESS));
+    }
+
     /** Declares a tag in the probe's own scope and tenant; answers its token. */
     private String declare(String name) {
         String token = run + "-" + name;
-        declareIn(SubstrateDatabaseResource.TENANT_ID, SubstrateDatabaseResource.SCOPE_ID, token,
-            "declared");
+        declareIn(SubstrateDatabaseResource.TENANT_ID, token);
         return token;
     }
 
-    /** Declares a tag as the platform does, as the administrator; answers its id. */
-    private static String declareIn(String tenant, String scope, String token, String status) {
+    /** Declares a tag of the probe's scope as the platform does, as the administrator. */
+    private static String declareIn(String tenant, String token) {
         String id = UUID.randomUUID().toString();
-        PlatformFixture.run("INSERT INTO platform.tag (id, tenant_id, scope_id, token, status, "
-            + "created_by) VALUES ('" + id + "', '" + tenant + "', '" + scope + "', '" + token
-            + "', '" + status + "', 'platform-fixture')");
+        PlatformFixture.run("INSERT INTO platform.tag (id, tenant_id, scope_id, token, "
+            + "created_by) VALUES ('" + id + "', '" + tenant + "', '"
+            + SubstrateDatabaseResource.SCOPE_ID + "', '" + token + "', 'platform-fixture')");
         return id;
     }
 
-    private static void withdraw(String token) {
-        PlatformFixture.run("UPDATE platform.tag SET status = 'withdrawn', withdrawn_at = now() "
-            + "WHERE token = '" + token + "'");
+    /** The platform's identifier of a tag of the probe's tenant, by its token. */
+    private static String tagId(String token) {
+        return String.valueOf(InstanceWire.rows("SELECT id::text AS id FROM platform.tag "
+            + "WHERE token = ? AND tenant_id = ?::uuid", token, SubstrateDatabaseResource.TENANT_ID)
+            .get(0).get("id"));
     }
 
     private static Map<String, Object> arguments(String address, String token) {
-        return Map.of("address", address, "fields", Map.of("tag", token));
+        return Map.of(InstanceWire.ADDRESS, address, InstanceWire.FIELDS, Map.of("tag", token));
     }
 
     private static Response attach(String address, String token) {
-        return Mcp.call(ATTACH_CALL, arguments(address, token));
+        return InstanceWire.mcp(ATTACH, arguments(address, token));
     }
 
     private static Response detach(String address, String token) {
-        return Mcp.call(DETACH_CALL, arguments(address, token));
+        return InstanceWire.mcp(DETACH, arguments(address, token));
     }
 
-    private static Response read(String address) {
-        return Mcp.call("dispatch_read", Map.of("address", address));
-    }
-
-    private static Response query(Map<String, Object> filters) {
+    /** {@code query} of the tasks of the selector of the test, with the filters given. */
+    private Map<String, Object> query(Map<String, Object> filters) {
         Map<String, Object> call = new LinkedHashMap<>();
-        call.put("scope", SurfaceFixture.SCOPE);
-        call.put("selector", SurfaceFixture.SELECTOR);
+        call.put("scope", InstanceWire.SLUG);
+        call.put("selector", selector);
         call.put("page_size", 200);
         call.putAll(filters);
-        return Mcp.call("dispatch_query", call);
+        return InstanceWire.answer(InstanceWire.mcp("dispatch_query", call));
     }
 
-    private static String textOf(String address) {
-        return String.valueOf(Mcp.answer(Mcp.call("dispatch_read_text",
-            Map.of("address", address, "part", "dispatch"))).get("texts"));
+    /** The kinds of the acts on a task, as {@code read_trace} of its instance answers them. */
+    private List<Object> traceKinds(String task) {
+        return objects(InstanceWire.answer(InstanceWire.mcp(ReadWire.READ_TRACE,
+                Map.of(InstanceWire.ADDRESS, instance, "page_size", 200)))).stream()
+            .filter(entry -> task.equals(entry.get("task")))
+            .map(entry -> entry.get("kind"))
+            .toList();
     }
 
     @SuppressWarnings("unchecked")
     private static List<String> tags(Map<String, Object> answer) {
-        return (List<String>) ((Map<String, Object>) answer.get("fields")).get(TAGS_FIELD);
-    }
-
-    private static List<Map<String, Object>> objects(Response listing) {
-        return objects(Mcp.answer(listing));
+        return (List<String>) ReadWire.fields(answer).get(TAGS);
     }
 
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> objects(Map<String, Object> listing) {
         return (List<Map<String, Object>>) listing.get("objects");
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> data(Map<String, Object> refusal) {
-        return (Map<String, Object>) refusal.get("data");
-    }
-
-    /** The stored change stamp of a task, by its technical address, read as the administrator. */
-    private static String updatedAt(Map<String, Object> head) {
-        String uuid = Mcp.field(head, "identity").substring("dispatch://".length());
-        var config = ConfigProvider.getConfig();
-        try (Connection c = DriverManager.getConnection(
-                config.getValue("test.db.url", String.class),
-                config.getValue("test.db.admin.username", String.class),
-                config.getValue("test.db.admin.password", String.class));
-             Statement s = c.createStatement();
-             ResultSet rs = s.executeQuery("SELECT updated_at::text FROM dispatch.task "
-                 + "WHERE uuid = '" + uuid + "'")) {
-            rs.next();
-            return rs.getString(1);
-        } catch (SQLException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

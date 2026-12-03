@@ -26,9 +26,9 @@ import java.util.UUID;
  * the text of one answer, hung on the act {@code answer} and on its answer,
  * each as plain text. The texts of a bundle and of its answer stand here and
  * never in {@code content}; an answer without a text writes none, not even an
- * empty one (D37). An addendum is the kind of another act, which no call of
- * this service writes yet; the column that names the text it supplements is
- * mapped for the reads alone (T10), and no constructor here sets it.
+ * empty one (D37). An addendum is the text an {@code annotate} writes on its
+ * act: it supplements the text of an answer, or where the answer carries none
+ * the text of the question it answers (D37), by the column that names it.
  */
 @Entity
 @Immutable
@@ -37,7 +37,7 @@ public class ElicitationContent extends RuntimeRow {
 
     /** The kinds of text of the complex this service writes, as the store names them. */
     public enum Kind {
-        QUESTION, ANSWER;
+        QUESTION, ANSWER, ADDENDUM;
 
         /** The kind as the store writes it. */
         public String wireName() {
@@ -110,5 +110,19 @@ public class ElicitationContent extends RuntimeRow {
     static ElicitationContent answer(UUID scopeId, ElicitationAnswer answer, String text) {
         return new ElicitationContent(scopeId, answer.answerActId(), Kind.ANSWER, null,
             answer.id(), text);
+    }
+
+    /**
+     * An addendum, written by the act {@code annotate}: it supplements the
+     * text of an answer, or the text of the question an answer without a text
+     * answers (D37).
+     *
+     * @param supplements the text of the complex it supplements
+     */
+    static ElicitationContent addendum(UUID scopeId, long actId, long supplements, String text) {
+        ElicitationContent addendum = new ElicitationContent(scopeId, actId, Kind.ADDENDUM, null,
+            null, text);
+        addendum.supplementsContentId = supplements;
+        return addendum;
     }
 }

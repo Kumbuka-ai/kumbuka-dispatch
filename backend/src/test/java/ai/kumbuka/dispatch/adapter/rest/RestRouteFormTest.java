@@ -64,13 +64,16 @@ class RestRouteFormTest {
     void the_check_reports_a_route_whose_form_is_not_that_of_its_effect_class() {
         assertThat(formOffences(List.of(CustomMethod.values()), EffectClass.ITEM_TRANSITION))
             .as("RED STATE, observed: every call declared as ITEM_TRANSITION, for the check, "
-                + "turns it red on the three calls of a collection -- read_definition a GET on "
-                + "a collection, start a custom method on one, create the plain POST on one -- "
-                + "on the plain PATCH and DELETE of a task, and on the five reads, a GET on an "
-                + "item with and without a colon verb; ITEM_TRANSITION is a custom method on an "
-                + "item by POST, so the four calls on an instance and send pass")
+                + "turns it red on the four calls of a collection -- read_definition a GET on "
+                + "a collection with a colon verb, query the plain GET on one, start a custom "
+                + "method on one, create the plain POST on one -- on the plain PATCH and DELETE "
+                + "of a task, and on the five reads, a GET on an item with and without a colon "
+                + "verb; ITEM_TRANSITION is a custom method on an item by POST, so the four "
+                + "calls on an instance, send and the five calls beside the work pass")
             .containsExactly(
                 "dispatch_read_definition is declared ITEM_TRANSITION and routed "
+                    + "GET COLLECTION :call, where the class takes POST ITEM :call",
+                "dispatch_query is declared ITEM_TRANSITION and routed "
                     + "GET COLLECTION, where the class takes POST ITEM :call",
                 "dispatch_start is declared ITEM_TRANSITION and routed "
                     + "POST COLLECTION :call, where the class takes POST ITEM :call",
@@ -120,6 +123,7 @@ class RestRouteFormTest {
                 case ITEM_TRANSITION -> "POST ITEM :call";
                 case ITEM_READ_CALL -> "GET ITEM :call";
                 case COLLECTION_COMPOUND -> "POST COLLECTION :call";
+                case COLLECTION_READ_CALL -> "GET COLLECTION :call";
                 default -> "a class this service declares for no call";
             };
             if (!form.equals(expected)) {
@@ -197,20 +201,22 @@ class RestRouteFormTest {
                 .isEqualTo(carriedAt(depth));
         }
         assertThat(carriedAt(CustomMethod.Depth.COLLECTION))
-            .as("a collection carries read_definition, start and create")
-            .containsExactly("create", "read_definition", "start");
+            .as("a collection carries query, read_definition, start and create")
+            .containsExactly("create", "query", "read_definition", "start");
         assertThat(CustomMethod.allow(CustomMethod.Depth.COLLECTION))
             .as("and is reached there with GET and POST").contains("GET, POST");
         assertThat(carriedAt(CustomMethod.Depth.ITEM))
             .as("an instance carries its two closings and the two calls on a reference, and a "
                 + "task update, delete, send, claim, renew, release and defer, and hold, "
                 + "resume, fail, reject, withdraw, ask and answer, and deliver, rework and "
-                + "accept; both carry the five reads")
-            .containsExactly("accept", "answer", "ask", "claim", "conclude", "defer", "delete",
-                "deliver", "fail", "hold", "instance_withdraw", "read", "read_free_fields",
-                "read_own_text", "read_text", "read_trace", "reference_attach",
-                "reference_detach", "reject", "release", "renew", "resume", "rework", "send",
-                "update", "withdraw");
+                + "accept, and annotate, relate, unrelate, tag_attach and tag_detach; both "
+                + "carry the five reads")
+            .containsExactly("accept", "annotate", "answer", "ask", "claim", "conclude",
+                "defer", "delete", "deliver", "fail", "hold", "instance_withdraw", "read",
+                "read_free_fields", "read_own_text", "read_text", "read_trace",
+                "reference_attach", "reference_detach", "reject", "relate", "release", "renew",
+                "resume", "rework", "send", "tag_attach", "tag_detach", "unrelate", "update",
+                "withdraw");
         assertThat(CustomMethod.allow(CustomMethod.Depth.ITEM))
             .as("and is reached there with POST, PATCH, DELETE and GET")
             .contains("POST, PATCH, DELETE, GET");

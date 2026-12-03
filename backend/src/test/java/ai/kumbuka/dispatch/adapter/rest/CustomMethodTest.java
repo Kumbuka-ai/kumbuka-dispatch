@@ -38,18 +38,23 @@ class CustomMethodTest {
     }
 
     @Test
-    void a_get_on_a_collection_is_read_definition_and_nothing_else_is_a_route() {
+    void a_get_on_a_collection_is_query_and_read_definition_its_colon_verb() {
         assertThat(CustomMethod.of("GET", "/api/probe/sprint"))
-            .as("GET on a collection").contains(CustomMethod.READ_DEFINITION);
+            .as("the plain GET on a collection is query (D33)").contains(CustomMethod.QUERY);
         assertThat(CustomMethod.of("GET", "api/probe/sprint/"))
             .as("without the leading slash and with a trailing one alike")
+            .contains(CustomMethod.QUERY);
+        assertThat(CustomMethod.of("GET", "/api/probe/sprint:read_definition"))
+            .as("read_definition is the GET on a collection in colon notation (D41)")
             .contains(CustomMethod.READ_DEFINITION);
         assertThat(CustomMethod.of("POST", "/api/probe/sprint"))
             .as("the plain POST on a collection is create").contains(CustomMethod.CREATE);
         assertThat(CustomMethod.of("PUT", "/api/probe/sprint"))
             .as("another method on a collection").isEmpty();
-        assertThat(CustomMethod.of("GET", "/api/probe/sprint:read_definition"))
-            .as("the call in colon notation, which it does not take").isEmpty();
+        assertThat(CustomMethod.of("GET", "/api/probe/sprint:definition"))
+            .as("a colon verb the collection does not carry").isEmpty();
+        assertThat(CustomMethod.of("POST", "/api/probe/sprint/1.0:annotate"))
+            .as("a call beside the work, by POST on a task").contains(CustomMethod.ANNOTATE);
         assertThat(CustomMethod.of("GET", "/api/whoami")).as("a literal path").isEmpty();
         assertThat(CustomMethod.of("GET", "/mcp/probe/sprint")).as("a path outside the base")
             .isEmpty();

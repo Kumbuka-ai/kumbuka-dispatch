@@ -66,7 +66,10 @@ public class DispatchException extends RuntimeException {
          * looking at the address, which was right.
          */
         ADDENDUM_TEXT_MISSING,
-        /** Letter suffixes past `z` are deferred, so this is refused rather than wrapped. */
+        /**
+         * Letter suffixes past `z` are deferred, so an addendum to a text that
+         * carries twenty-six is refused rather than wrapped.
+         */
         ADDENDUM_SUFFIX_EXHAUSTED,
         /** The scope could not be resolved against the platform's read contract. */
         SCOPE_UNRESOLVED,
@@ -123,6 +126,11 @@ public class DispatchException extends RuntimeException {
          * transition IS permitted from this state, just not to this caller,
          * and an adapter that could not tell the two apart would report "you
          * cannot do that yet" where the truth is "not you, ever".
+         *
+         * <p>Raised besides, for the same reason, where an addendum comes from
+         * another identity than the one that wrote the text it supplements:
+         * the identity that sent the commission in force, and for an answer
+         * the one that gave it (D17, D40).
          */
         RATIFICATION_NOT_PERMITTED,
         /**
@@ -350,6 +358,9 @@ public class DispatchException extends RuntimeException {
         /**
          * A reference was to be ended that the instance does not carry, or
          * carries no longer: a reference ends once, and its ending stays.
+         * Raised besides where an addendum names a part, a criterion or a
+         * question the task carries no text of (D42); the offenders name the
+         * argument.
          */
         REFERENCE_ABSENT,
 

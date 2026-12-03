@@ -88,4 +88,16 @@ public interface NextStepTexts {
 
     @Message
     String delete();
+
+    @Message
+    String annotate();
+
+    @Message
+    String relate();
+
+    @Message
+    String unrelate();
+
+    @Message
+    String tagAttach();
 }

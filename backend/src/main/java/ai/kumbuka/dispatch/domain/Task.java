@@ -87,6 +87,21 @@ public class Task extends RuntimeRow {
     @Column(name = "sub", nullable = false, updatable = false)
     private int sub;
 
+    /**
+     * The time of the call that created the task (V7). Absent on a row the
+     * service did not write, until the fill of V7 runs over it.
+     */
+    @Column(name = "created_at", updatable = false)
+    private @Nullable Instant createdAt;
+
+    /** The selector of the task's instance, copied for the listing (V7); absent as above. */
+    @Column(name = "selector_id", updatable = false)
+    private @Nullable Long selectorId;
+
+    /** The number of the task's instance, copied for the listing (V7); absent as above. */
+    @Column(name = "instance_number", updatable = false)
+    private @Nullable Long instanceNumber;
+
     /** Absent until the task is sent. */
     @Column(name = "title")
     private @Nullable String title;
@@ -133,9 +148,29 @@ public class Task extends RuntimeRow {
         this.state = DRAFT;
     }
 
-    /** A task in draft, at the place its instance's counter handed out. */
+    private Task(UUID scopeId, Instance instance, int sub, Instant createdAt) {
+        this(scopeId, instance.id, sub);
+        this.createdAt = createdAt;
+        this.selectorId = instance.selectorId();
+        this.instanceNumber = instance.number();
+    }
+
+    /**
+     * A task in draft of an instance known by its surrogate alone, without
+     * the time of its creation and the copies of V7: the row an image before
+     * V7 writes, which the fill of V7 completes.
+     */
     static Task drafted(UUID scopeId, long instanceId, int sub) {
         return new Task(scopeId, instanceId, sub);
+    }
+
+    /**
+     * A task in draft, at the place its instance's counter handed out, with
+     * the time of the call that creates it and the copies of its instance's
+     * selector and number the listing walks (V7).
+     */
+    static Task drafted(UUID scopeId, Instance instance, int sub, Instant createdAt) {
+        return new Task(scopeId, instance, sub, createdAt);
     }
 
     /** The instance the task belongs to, by its surrogate. */
@@ -151,6 +186,22 @@ public class Task extends RuntimeRow {
     /** The state as the store wrote it. */
     public String state() {
         return state;
+    }
+
+    /**
+     * The time of the call that created the task; empty on a row the service
+     * did not write, until the fill of V7 runs over it.
+     */
+    public Optional<Instant> createdAt() {
+        return Optional.ofNullable(createdAt);
+    }
+
+    /**
+     * The number of the task's instance, as the listing walks it; empty on a
+     * row the service did not write, until the fill of V7 runs over it.
+     */
+    public Optional<Long> instanceNumber() {
+        return Optional.ofNullable(instanceNumber);
     }
 
     /** Whether the task is a draft, the one state its draft workspace is changed in. */

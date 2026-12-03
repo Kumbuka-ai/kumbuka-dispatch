@@ -31,7 +31,9 @@ import java.util.function.Supplier;
  *                    messages/argument.properties}, read when the text is
  *                    needed and never when the declaration is built
  * @param itemPattern for an {@link #ARRAY} argument, the regular expression
- *                    every element obeys; absent for every other argument. It travels into the
+ *                    every element obeys, and for a {@link #STRING} argument
+ *                    whose values are open beyond those it names, the one its
+ *                    value obeys; absent for every other argument. It travels into the
  *                    published schema so a conforming client can refuse a
  *                    malformed element before sending it; the surface enforces
  *                    the same rule
@@ -274,6 +276,25 @@ public record Argument(String name, String type, boolean required, Placement pla
         return new Argument(name, STRING, fallback == null, placement, description, null,
             values, fallback, null);
     }
+
+    /**
+     * An optional top-level string that takes one of its named values or a
+     * value of a form one of them names, such as {@code fields.<name>}: the
+     * pattern every value obeys travels as its {@code item_pattern}, and the
+     * tool schema carries the pattern and leaves the values open (C4.7); the
+     * surface decides the rest in its check order.
+     */
+    public static Argument openOneOf(String name, String fallback, List<Value> values,
+                                     String pattern, Supplier<String> description) {
+        return new Argument(name, STRING, false, Placement.TOP, description, pattern, values,
+            fallback, null);
+    }
+
+    /**
+     * The pattern of the sort of a listing: the address, the instant of
+     * creation, or a control field by its name (D41, D42).
+     */
+    public static final String SORT_PATTERN = "^(id|created_at|fields\\.[a-z][a-z0-9_]{0,62})$";
 
     /** One value of a closed set. */
     public static Value value(String name, Supplier<String> description) {

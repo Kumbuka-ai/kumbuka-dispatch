@@ -421,3 +421,35 @@ an instance does not carry. Every other refusal of the reads is raised under a m
 names: `argumentMissing`, `argumentUnknown`, `invalidString`, `invalidOneOf`, `invalidAddress`,
 `invalidInstanceAddress`, `textHolderOther`, `textHolderNobody`, `textHolderLapsed`,
 `pageSizeRejected`, `cursorMalformed`, `cursorForeign` and `sortUndeclared`.
+
+## The amendment of 2026-12-02: the listing, the addendum, the curation and the tags (REA-0010 S5, eleventh order)
+
+From REA-0010 D40, D41 and D42 (platform-specs `727ab312`), with D17, D18 and D37, ADR-0049 and C6.5,
+C7.8 and C8.7 of the service contract, and the operator's answers of 2026-12-02 to the questions of
+this order: `query` under `dispatch.instance.read`, `annotate`, `relate` and `unrelate` under
+`dispatch.task.commission`, and `tag_attach` and `tag_detach` under `dispatch.task.tag` join the
+twenty-nine calls; thirty-five calls are declared. `query` is the plain GET on a collection, and
+`read_definition` moves to its colon verb, `GET /api/{scope}/{selector}:read_definition`, under the
+effect class `COLLECTION_READ_CALL` (D41). Sections 3.2 and 3.2a state the six descriptions as the
+bundle holds them, each written with this surface and the service's proposal: `dispatch_query`
+lists tasks or, with `object` `instance`, instances, with the filters of D40 and D42 and the sort
+`fields.<name>` for instances; `dispatch_annotate` names the commissioner who sent the commission in
+force and the three parts an addendum supplements; `dispatch_relate` and `dispatch_unrelate` name the
+permission and the one curation a task carries; the tag calls take effect from the first send on, a
+draft takes none, and answer lean. Section 4 states the answers: `tags` and `curated_in` in the
+head of `read`, `curated_in` only where the caller sees the target's scope (C6.5), and the entries
+of a listing in the lean head of a call, a task with `tags`, an instance with its `title`, without
+text, free field or curation; the sort by a field takes the address as its second key and lists the
+instances without a value last. No code joins the catalogue. Six messages join the table, each
+written with this surface and the service's proposal, where none of the messages the table names
+states the rule: under `ARGUMENT_INVALID` `invalidObjectFilter` for a filter of the other object,
+`invalidReferencePair` for `reference` without `reference_kind` or the reverse, `invalidFieldValue`
+for a value under `fields` the field cannot take, and `invalidPartMember` for a criterion beside the
+part `answer` or a question beside the part `dispatch`; under `ARGUMENT_UNKNOWN`
+`filterFieldUndeclared`, which names the declared fields under `data.accepts` and never the name sent
+(C7.8); and under `SORT_UNDECLARED` `sortUndeclaredOfAListing`. One message changes:
+`invalidApparatusPattern` states the form of D16 with `*` as the only wildcard, since the comparison
+escapes every other character. An addendum by another identity than the commissioner is
+`ROLE_INSUFFICIENT`, a target the task does not carry `ARGUMENT_INVALID` under
+`invalidAddendumTarget`, and an addendum to the commission of a delivered task `TRANSITION_REFUSED`
+naming `dispatch_rework`, as the amendment of 2026-10-16, fourth, has it.

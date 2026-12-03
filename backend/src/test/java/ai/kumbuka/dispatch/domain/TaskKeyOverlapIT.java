@@ -16,14 +16,12 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Two creates of one caller under one idempotency key, at once.
@@ -60,8 +58,13 @@ import static org.junit.jupiter.api.Assertions.fail;
  * the key after the first committed, finds the caller holding the task by the
  * holding the first opened, and answers the task with a new receipt, as a
  * repeat after the commit does. Its red state is the read the lock replaces,
- * as above. The placeholder rebuilt in T11 observes nothing yet; it observes
- * its red state once its order builds it.
+ * as above.
+ *
+ * <p>Two addenda of one caller under one key, at once, take the lock of the
+ * task the same way: the second decides on the key after the first committed,
+ * finds it spent on the same arguments with the first's act on the task, and
+ * answers the task, so one addendum stands. Its red state is the read the lock
+ * replaces, as above.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -232,9 +235,38 @@ class TaskKeyOverlapIT {
     }
 
     @Test
-    @Disabled("rebuilt in T11: an overlapping addendum under one key is attached once")
-    void an_overlapping_addendum_under_one_key_is_attached_once() {
-        fail("rebuilt in T11");
+    void an_overlapping_addendum_under_one_key_is_attached_once() throws Exception {
+        TaskAddress task = annotatable("addendum-overlap");
+        String key = "addendum-" + InstanceWire.suffix();
+        TaskService.Annotate annotate = new TaskService.Annotate(
+            HoldingFixture.token(holdings, task), IdempotencyKey.of(key),
+            new TaskService.Addendum(TaskService.Part.DISPATCH, null, null, "an addendum"));
+
+        Overlap overlap = stage().run(() -> {
+            TaskView first = tasks.annotate(CONSOLE, task, InstanceWire.SCOPE, annotate,
+                PROVENANCE);
+            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                    + "WHERE idempotency_key = ?", key))
+                .as("RED STATE: while the first addendum is open, a read of the ledger without "
+                    + "the lock finds no key, and an addendum deciding on it would attach a "
+                    + "second")
+                .isZero();
+            return first;
+        }, () -> tasks.annotate(CONSOLE, task, InstanceWire.SCOPE, annotate, PROVENANCE));
+
+        assertThat(overlap.waited()).as("the second waited on the lock of the task").isTrue();
+        assertThat(overlap.second()).as("and answered the task the first annotated")
+            .isInstanceOfSatisfying(TaskView.class, second -> assertThat(second.address())
+                .isEqualTo(((TaskView) overlap.first()).address()));
+        long id = HoldingFixture.taskId(task);
+        assertThat(List.of(
+                InstanceWire.single("SELECT count(*) FROM dispatch.act WHERE task_id = ? "
+                    + "AND kind = 'annotate'", id),
+                InstanceWire.single("SELECT count(*) FROM dispatch.content c JOIN dispatch.act a "
+                    + "ON a.id = c.act_id WHERE a.task_id = ? AND c.kind = 'addendum'", id),
+                InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                    + "WHERE idempotency_key = ?", key)))
+            .as("one act, one addendum and one key").containsExactly(1L, 1L, 1L);
     }
 
     // -----------------------------------------------------------------------
@@ -275,6 +307,22 @@ class TaskKeyOverlapIT {
             new InstanceService.Start("an instance", null, null, List.of(), List.of(), Map.of()),
             new Provenance(InstanceWire.SUBJECT, null, DispatchPermission.INSTANCE_START,
                 Provenance.Path.INTERFACE, null)).address();
+    }
+
+    /**
+     * A task with a commission text, sent by the console identity and taken
+     * up by an executor, so its work runs and its commissioner may add an
+     * addendum; answers its address.
+     */
+    private TaskAddress annotatable(String prefix) {
+        String selector = TaskWire.plant(prefix, "review").selector();
+        TaskView draft = create(selector, new TaskService.Create(start(selector),
+            new TaskService.Drafting("a title", null, "review", null, List.of(), null,
+                "the commission"), null, List.of(), IdempotencyKey.NONE));
+        TaskAddress sent = tasks.send(CONSOLE, draft.address(), InstanceWire.SCOPE,
+            draft.conflictToken(), PROVENANCE).address();
+        HoldingFixture.claim(holdings, HoldingFixture.EXECUTOR, sent);
+        return sent;
     }
 
     private TaskView create(String selector, TaskService.Create create) {

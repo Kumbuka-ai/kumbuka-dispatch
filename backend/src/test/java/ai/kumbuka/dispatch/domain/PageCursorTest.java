@@ -126,10 +126,100 @@ class PageCursorTest {
         }
     }
 
+    /**
+     * A v1 cursor carries the number of an instance whole, as the store holds
+     * it, beyond four bytes too; one written in the form the earlier kernel
+     * wrote, a number of four bytes, is read as before.
+     */
+    @Test
+    void a_v1_cursor_carries_a_number_beyond_four_bytes_and_reads_the_earlier_form() {
+        PageCursor.Binding listing = PageCursor.Binding.of(SCOPE, "sprint", "", FIRST);
+        Instant at = Instant.parse("2026-11-22T10:15:30Z");
+        PageCursor.Position beyond = new PageCursor.Position(Integer.MAX_VALUE + 5L, 3, at);
+
+        assertThat(PageCursor.decode(new PageCursor(listing, beyond).encode()).position())
+            .as("the number comes back whole").isEqualTo(beyond);
+
+        String earlier = raw(String.join("|", "v1", listing.scope(), listing.selector(),
+            listing.filter(), "id", "asc", "12", "0", at.toString()));
+        assertThat(PageCursor.decode(earlier))
+            .as("a cursor handed out before, with a number of four bytes, continues as it did")
+            .isEqualTo(new PageCursor(listing, new PageCursor.Position(12L, 0, at)));
+    }
+
     /** A cursor's plain form as it travels, base64url without padding. */
     private static String raw(String plain) {
         return java.util.Base64.getUrlEncoder().withoutPadding()
             .encodeToString(plain.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void a_cursor_of_a_field_sort_comes_back_as_handed_out_with_a_value_and_without() {
+        PageCursor.Binding listing = PageCursor.Binding.of(SCOPE, "sprint", "object=instance",
+            FIRST, "estimate");
+        PageCursor.FieldPosition valued = new PageCursor.FieldPosition(7L, "12.5");
+        PageCursor.FieldPosition unvalued = new PageCursor.FieldPosition(9L, null);
+
+        PageCursor withValue = PageCursor.decode(new PageCursor(listing, valued).encode());
+        PageCursor withoutValue = PageCursor.decode(new PageCursor(listing, unvalued).encode());
+
+        assertThat(listing.sort()).as("the sort travels as the wire names it")
+            .isEqualTo("fields.estimate");
+        assertThat(withValue.continuingField(PageCursor.Binding.of(SCOPE, "sprint",
+                "object=instance", FIRST, "estimate"), FILTERS))
+            .as("the last instance listed with a value of the field comes back with it")
+            .isEqualTo(valued);
+        assertThat(withoutValue.continuingField(PageCursor.Binding.of(SCOPE, "sprint",
+                "object=instance", FIRST, "estimate"), FILTERS))
+            .as("the last instance listed without a value comes back among those without one")
+            .isEqualTo(unvalued);
+        assertThat(withoutValue.field().valued()).isFalse();
+        assertThat(withoutValue.position()).as("a cursor carries one position").isNull();
+    }
+
+    @Test
+    void a_v2_cursor_of_another_sort_and_a_v1_cursor_of_a_field_sort_are_malformed() {
+        List<String> unwritten = List.of(
+            raw("v2|scope|sprint|filter|id|asc|1|value|3"),
+            raw("v2|scope|sprint|filter|created_at|asc|1|none|"),
+            raw("v1|scope|sprint|filter|fields.estimate|asc|1|0|2026-11-22T10:15:30Z"),
+            raw("v2|scope|sprint|filter|fields.Estimate|asc|1|value|3"),
+            raw("v2|scope|sprint|filter|fields.estimate|asc|0|value|3"),
+            raw("v2|scope|sprint|filter|fields.estimate|asc|1|value|"),
+            raw("v2|scope|sprint|filter|fields.estimate|asc|1|none|3"),
+            raw("v2|scope|sprint|filter|fields.estimate|asc|1|some|3"));
+
+        for (String cursor : unwritten) {
+            assertThatThrownBy(() -> PageCursor.decode(cursor))
+                .as("a cursor of a form this service never writes is malformed: %s", cursor)
+                .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                    assertThat(refused.reason())
+                        .isEqualTo(DispatchException.Reason.CURSOR_MALFORMED);
+                    assertThat(refused.offenders()).containsExactly("after");
+                });
+        }
+    }
+
+    @Test
+    void a_cursor_of_a_field_sort_continues_that_field_alone_naming_the_sort_otherwise() {
+        PageCursor handedOut = new PageCursor(
+            PageCursor.Binding.of(SCOPE, "sprint", "object=instance", FIRST, "estimate"),
+            new PageCursor.FieldPosition(3L, "5"));
+        PageCursor.Binding otherField = PageCursor.Binding.of(SCOPE, "sprint", "object=instance",
+            FIRST, "due");
+        PageCursor.Binding byId = PageCursor.Binding.of(SCOPE, "sprint", "object=instance",
+            FIRST);
+
+        assertThatThrownBy(() -> handedOut.continuingField(otherField, FILTERS))
+            .as("another field is another sort")
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason()).isEqualTo(DispatchException.Reason.CURSOR_FOREIGN);
+                assertThat(refused.offenders()).containsExactly("sort");
+            });
+        assertThatThrownBy(() -> handedOut.continuing(byId, FILTERS))
+            .as("a sort by the address is another sort")
+            .isInstanceOfSatisfying(DispatchException.class, refused ->
+                assertThat(refused.offenders()).containsExactly("sort"));
     }
 
     @Test

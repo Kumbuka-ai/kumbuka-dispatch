@@ -29,7 +29,8 @@ import static org.assertj.core.api.Assertions.fail;
 
 /**
  * What the database secures about the task store of the store line (V1, V2,
- * V4, V6): the column order of a task, its draft and the ledger of keys, the
+ * V4, V6, V7): the column order of a task, its draft and the ledger of keys,
+ * the indexes the open tasks of a role and a listing of tasks walk, the
  * value sets and the shape of a row, the draft workspace deleted children
  * first, a task with an act kept, and a key that outlives its draft. Each rule
  * is proven by a statement in plain SQL that the database refuses, issued
@@ -44,11 +45,15 @@ import static org.assertj.core.api.Assertions.fail;
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class TaskStoreShapeIT {
 
-    /** The column order of a task, written out rather than read from anywhere: V1, then V4. */
+    /**
+     * The column order of a task, written out rather than read from anywhere: V1,
+     * then V4, then the time of creation and the copies of the selector and the
+     * number of its instance V7 adds.
+     */
     private static final List<String> TASK_COLUMNS = List.of(
         "id", "tenant_id", "scope_id", "instance_id", "sub", "title", "activity_id",
         "concerns_task_id", "state", "hold_reason", "resolution", "not_before", "parked",
-        "addressed_role");
+        "addressed_role", "created_at", "selector_id", "instance_number");
 
     /** The column order of a draft: V2, then V4 and V6. */
     private static final List<String> DRAFT_COLUMNS = List.of(
@@ -67,7 +72,8 @@ class TaskStoreShapeIT {
     @Test
     void the_columns_stand_in_the_order_of_the_store_line() throws SQLException {
         try (Connection c = admin()) {
-            assertThat(columns(c, "task")).isEqualTo(TASK_COLUMNS);
+            assertThat(columns(c, "task")).as("V7 appends the time of creation and the copies")
+                .isEqualTo(TASK_COLUMNS);
             assertThat(columns(c, "draft")).as("V6 appends the token of a draft")
                 .isEqualTo(DRAFT_COLUMNS);
             assertThat(columns(c, "idempotency_key")).as("V6 appends the digest of a key")
@@ -115,6 +121,52 @@ class TaskStoreShapeIT {
                 c.rollback();
             }
         }
+    }
+
+    /** The orders a listing of tasks walks, written out (V7): by creation, and by the address. */
+    private static final List<String> BY_CREATION = List.of(
+        "tenant_id", "scope_id", "selector_id", "created_at", "instance_number", "sub");
+    private static final List<String> BY_ADDRESS = List.of(
+        "tenant_id", "scope_id", "selector_id", "instance_number", "sub");
+
+    @Test
+    void the_listing_of_tasks_has_its_two_indexes_and_loses_them_when_dropped()
+            throws SQLException {
+        try (Connection c = admin()) {
+            assertThat(indexes(c, "task")).as("V7: the tasks of a selector by creation and by "
+                    + "their address walk an index each")
+                .contains(BY_CREATION, BY_ADDRESS);
+            c.setAutoCommit(false);
+            try {
+                exec(c, "DROP INDEX dispatch.idx_task_listing_created");
+                exec(c, "DROP INDEX dispatch.idx_task_listing_address");
+                assertThat(indexes(c, "task"))
+                    .as("RED STATE, observed: without the indexes the orders have none")
+                    .doesNotContain(BY_CREATION, BY_ADDRESS);
+            } finally {
+                c.rollback();
+            }
+        }
+    }
+
+    /**
+     * The image before V7 names none of its columns; its insert of a task
+     * stands, takes the time of the store, and carries no copy (N-1).
+     */
+    @Test
+    void a_task_inserted_without_the_columns_of_v7_takes_the_default_time() throws SQLException {
+        withServiceRole(c -> {
+            long instance = plantInstance(c);
+            long task = id(c, insertTask(instance, 70, "state", "'draft'") + " RETURNING id");
+            try (Statement st = c.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT created_at, selector_id, instance_number "
+                     + "FROM dispatch.task WHERE id = " + task)) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getTimestamp(1)).as("the default fills the time").isNotNull();
+                assertThat(rs.getObject(2)).as("no copy until the fill runs").isNull();
+                assertThat(rs.getObject(3)).isNull();
+            }
+        });
     }
 
     // ------------------------------------------------------------------
