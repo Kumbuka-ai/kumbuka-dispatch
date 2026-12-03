@@ -22,8 +22,8 @@ import java.util.Map;
  * or the adapters they check.
  *
  * <p>The calls stand in the order of the catalogue: the fifteen transitions
- * of a task, the five acts on an instance, the eleven calls on a task or a
- * selector that are no transition, and the reads. The form of each follows
+ * of a task, the five acts on an instance, the eight calls on a task or a
+ * selector that are no transition, and the seven reads. The form of each follows
  * ADR-0039: a call that is the plain read, write or delete of what its path
  * names takes the plain method; every other is a custom method in colon
  * notation on the task, the instance or the selector it acts on.

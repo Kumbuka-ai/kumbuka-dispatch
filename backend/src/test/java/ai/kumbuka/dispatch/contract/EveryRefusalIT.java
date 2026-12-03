@@ -67,8 +67,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * carries the open task); {@code
  * a_root_with_unfinished_children_closes_only_on_its_confirmation}, whose
  * bracket the store line does not have ({@code CHILDREN_UNFINISHED} is the
- * closing of an instance now, carried by {@code
- * InstanceCloseIT#conclude_closes_the_instance_with_its_return}); and {@code
+ * closing of an instance with an unfinished task now, which closes only on its
+ * confirmation: carried by {@code
+ * TaskBracketIT#closing_an_instance_with_unfinished_tasks_needs_a_confirmation_and_then_withdraws_them},
+ * and refused as the case of {@link CatalogueRefusals} for it, made here by
+ * {@link #every_refusal_names_the_call_the_reason_the_state_and_the_way_out}
+ * and by {@code CodeTableIT#every_code_raised_answers_the_status_and_the_members_of_its_row});
+ * and {@code
  * an_undeclared_bracket_kind_is_refused_naming_no_bracket_kind}, since no call
  * raises {@code SELECTOR_UNDECLARED} (see the written list). The messages the
  * old methods quoted are the patterns of the contract copy here, matched for

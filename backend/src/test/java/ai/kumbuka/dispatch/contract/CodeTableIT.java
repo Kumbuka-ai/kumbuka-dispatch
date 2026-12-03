@@ -50,8 +50,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * contract/shared-code-table.md}, read here row by row: the status of each code
  * and the members of {@code data} its row names beyond {@code attempted}, the
  * names taken from the table of members of the same copy. The codes the
- * service declares beyond the table are written here in {@link #OWN}, with the
- * status and the members the test copy of the contract gives them. A refusal
+ * service declares beyond the table are written here in {@link #OWN}, a list
+ * written by hand in this test: each status as {@code RefusalCode} declares
+ * it, and the members of {@code CHILDREN_UNFINISHED} and {@code
+ * OPTION_UNOFFERED} as section 5 of the test copy of the contract describes
+ * them in prose. The copy gives none of these codes a status and names no
+ * members of {@code DEFERRAL_PENDING}, and nothing compares {@link #OWN} with
+ * the copy or with {@code RefusalCode}. A refusal
  * that falls once the route stands carries {@code attempted}; {@code
  * HEADER_INVALID} and {@code NOT_FOUND} carry no {@code data}, and {@code
  * VERB_NOT_CARRIED}, whose route does not stand, carries its {@code accepts}
@@ -78,8 +83,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * (the store line keeps no withdrawn selector, see {@link
  * CatalogueRefusals#UNRAISED}), {@code a_root_with_unfinished_children_is_children_unfinished_409}
  * (no task stands under another; {@code CHILDREN_UNFINISHED} is raised here by
- * the closing of an instance with an unfinished task, as {@code
- * InstanceCloseIT} holds it), and the draw's route in {@code
+ * the closing of an instance with an unfinished task, the case of {@link
+ * CatalogueRefusals} for it, made by {@link
+ * #every_code_raised_answers_the_status_and_the_members_of_its_row}, and {@code
+ * TaskBracketIT#closing_an_instance_with_unfinished_tasks_needs_a_confirmation_and_then_withdraws_them}
+ * holds that such an instance closes only on its confirmation), and the draw's route in {@code
  * a_verb_not_carried_at_an_address_is_verb_not_carried_405_with_allow} ({@code
  * claim_next} left the surface). {@code a_token_without_a_capacity_is_role_insufficient_without_a_situation}
  * is dropped as well: a token that carries no role of the service is answered
@@ -107,7 +115,7 @@ class CodeTableIT {
 
     /**
      * This service's own codes: their status and the members of {@code data}
-     * beyond {@code attempted}, as the test copy of the contract gives them.
+     * beyond {@code attempted}, written by hand as the class comment says.
      */
     static final Map<String, Row> OWN = Map.of(
         "CHILDREN_UNFINISHED", new Row(409, Set.of("children", "confirmation")),

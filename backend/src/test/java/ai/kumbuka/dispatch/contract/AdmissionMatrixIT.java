@@ -64,9 +64,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  * of {@code recall}, which the catalogue no longer knows (T12 removed it, and
  * {@code ToolNameTest} holds the tool list to the catalogue), and the cells
  * that told a holder's call by another executor as {@code CLAIM_HELD} or
- * {@code CLAIM_ABSENT}: they concern the hold, not the admission, and {@code
- * HoldingCallsIT#a_receipt_another_executor_presents_and_a_wrong_one_are_refused_with_the_state}
- * and {@code CodeTableIT} carry them. The old methods
+ * {@code CLAIM_ABSENT}: they concern the hold, not the admission. The cases
+ * of {@link CatalogueRefusals} carry them -- {@code CLAIM_HELD} for a holder's
+ * call and for {@code read_own_text} by an executor on a task another executor
+ * holds, {@code CLAIM_ABSENT} for a holder's call on a task nobody holds and
+ * after the lease lapsed -- and {@code
+ * CodeTableIT#every_code_raised_answers_the_status_and_the_members_of_its_row}
+ * and {@code EveryRefusalIT#every_refusal_names_the_call_the_reason_the_state_and_the_way_out}
+ * make each of them on both surfaces and hold that it is refused with its
+ * code. The old methods
  * {@code the_table_carries_every_call_of_the_surface_with_every_role_combination}
  * and {@code the_completeness_check_reports_a_missing_combination_and_a_foreign_call}
  * are rebuilt as {@link #the_catalogue_names_each_call_of_the_tool_list_once_with_one_right}

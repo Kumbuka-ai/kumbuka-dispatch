@@ -77,11 +77,24 @@ and referred to by `dispatch_start`, `dispatch_conclude`, `dispatch_instance_wit
 `next`: the calls open to this caller on this task now, in their order, each with one sentence
 saying what it does (`{ "call": "...", "does": "..." }`). It is computed from the state as it
 stands, the hold reason, whether the caller holds the task, whether the caller sent the commission
-in force, and the caller's permissions; a call that is not in `next` is refused if it is made.
-Right after a claim the first entry is the read of the commission (`dispatch_read_own_text`, or
-`dispatch_read_text` for a caller who may read every text), and before `dispatch_rework` and
-`dispatch_accept` stands the read of the delivered return. Where no call moves the task on for the
-caller, `waiting_for` says what the task waits for.
+in force, and the caller's permissions. Right after a claim the first entry is the read of the
+commission (`dispatch_read_own_text`, or `dispatch_read_text` for a caller who may read every
+text), and before `dispatch_rework` and `dispatch_accept` stands the read of the delivered return.
+Where no call moves the task on for the caller, `waiting_for` says what the task waits for.
+
+`next` is the measure for the fifteen transitions above, for `dispatch_update` and
+`dispatch_delete` of a draft, and for the calls beside the work it names, `dispatch_annotate`,
+`dispatch_relate`, `dispatch_unrelate` and `dispatch_tag_attach`: one of them that is not in `next`
+is refused if it is made. Other calls are taken outside `next`.
+`dispatch_tag_detach` stands in no `next` and is taken on every task from its first send on, in
+every state, from a caller holding `task.tag`. The reads `dispatch_read`, `dispatch_query`,
+`dispatch_read_trace` and `dispatch_read_free_fields` stand in no `next` and are taken from a caller
+holding their permission. `dispatch_read_text` and `dispatch_read_own_text` stand in `next` only as
+the two reads named above, and are taken outside it: `dispatch_read_text` from a caller holding
+`instance.read-text`, `dispatch_read_own_text` from a caller holding `instance.read-text-own` who
+holds the task or sent the commission in force.
+`dispatch_create`, `dispatch_read_definition` and the calls on the instance concern no single task
+and stand in no `next`.
 
 **The conflict token.** Every answer about a task carries `conflict_token`, the time of the task's
 last act (on REST also as `ETag`). The calls marked so in section 3 are fenced by it: without it a
