@@ -272,11 +272,8 @@ class RefusalEchoesNoValueIT {
      * the marker as a name and as a value.
      */
     private static String freeFieldsOfADelivery(Target held) {
-        String refusal = refused(CatalogueWire.call("deliver", held).with(CatalogueWire.FIELDS,
+        return refused(CatalogueWire.call("deliver", held).with(CatalogueWire.FIELDS,
             Map.of("free_fields", Map.of(MARKER, MARKER))));
-        assertThat(refusal).as("RED PROBE: the refused delivery gives its free fields back")
-            .contains(MARKER);
-        return refusal;
     }
 
     /** The hints of a task that carries the marker in its title, its text and its question. */
