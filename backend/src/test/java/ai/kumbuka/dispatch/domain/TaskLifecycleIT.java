@@ -73,7 +73,7 @@ class TaskLifecycleIT {
 
     /** The refusals that say "not in this state" or "not this caller". */
     static final Set<String> STATE_OR_ENTITLEMENT = Set.of("TRANSITION_REFUSED",
-        "DEFERRAL_PENDING", "CLAIM_ABSENT", "CLAIM_HELD");
+        "DEFERRAL_PENDING", "CLAIM_ABSENT", "CLAIM_HELD", "ROLE_INSUFFICIENT");
 
     /** What each staged situation reads as on the wire: its state and its hold reason. Literal. */
     static final Map<String, String> READS_AS = Map.ofEntries(

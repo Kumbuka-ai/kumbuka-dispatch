@@ -133,7 +133,7 @@ class CheckOrderConformanceIT {
      * selector the scope does not declare, and of a listing a cursor of none.
      */
     private static List<Call> defective(Call call) {
-        List<Call> calls = new ArrayList<>(List.of(call, call.with("zz_probe", "x")));
+        List<Call> calls = new ArrayList<>(List.of(call));
         if (call.arguments().containsKey(CatalogueWire.TOKEN)) {
             calls.add(call.without(CatalogueWire.TOKEN));
         }

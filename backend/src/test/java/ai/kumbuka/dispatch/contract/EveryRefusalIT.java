@@ -86,7 +86,7 @@ class EveryRefusalIT {
     private static final String MISSING = "ARGUMENT_MISSING";
 
     /** The refusals about an object the caller sees: its state and the way out. */
-    static final Set<String> WITH_STATE = Set.of("ROLE_INSUFFICIENT", "TRANSITION_REFUSED", "CLAIM_HELD",
+    static final Set<String> WITH_STATE = Set.of("TRANSITION_REFUSED", "CLAIM_HELD",
         "CLAIM_ABSENT", "RECEIPT_WRONG", "DEFERRAL_PENDING", "CONFLICT_TOKEN_STALE");
 
     /** The refusals decided before the object is read: no state. */

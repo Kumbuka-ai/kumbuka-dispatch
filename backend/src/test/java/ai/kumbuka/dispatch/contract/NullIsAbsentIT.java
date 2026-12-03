@@ -154,7 +154,7 @@ class NullIsAbsentIT {
             fieldsOf(nulled).put(name, null);
             fieldsOf(absent).remove(name);
         } else {
-            nulled.put(name, "");
+            nulled.put(name, null);
             absent.remove(name);
         }
         String where = verb + (underFields ? " fields." : " ") + name;

@@ -280,7 +280,7 @@ class ScopeIsolationIT {
         List<ProbeCatalogue.Seen> writes = onRest(ProbeCatalogue.writes(),
             SurfaceFixture.LOCKED_SCOPE);
 
-        assertThat(offences(writes, READ_ONLY, 409, pattern("scopeLocked")))
+        assertThat(offences(writes, LOCKED, 409, pattern("scopeLocked")))
             .as("409 and not 403: a lock is the scope's own state, and the same caller with "
                 + "the same token gets through once it is lifted. SCOPE_LOCKED and not "
                 + "SCOPE_READ_ONLY: the two have different remedies, and sending somebody to "

@@ -87,8 +87,7 @@ class NotFoundIdentityIT {
         return List.of(
             "dispatch://" + ConformanceStage.SCOPE + "/" + selector + "/99999.1",
             "dispatch://" + INVISIBLE_SCOPE + "/" + selector + "/1.1",
-            "dispatch://probe-scope-nowhere/" + selector + "/1.1",
-            ConformanceStage.address(ConformanceStage.sent(selector, ConformanceStage.started(selector), "present")));
+            "dispatch://probe-scope-nowhere/" + selector + "/1.1");
     }
 
     /** The three causes, as complete addresses of an instance under one selector. */

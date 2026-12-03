@@ -94,7 +94,7 @@ class CallPayloadIT {
 
     /** What {@code query} takes at its top level, D40 to D42 and ADR-0049. */
     private static final List<String> QUERY_ACCEPTS = List.of("scope", "selector", "object",
-        "state", "apparatus", "address", "tag", "activity", "verdict", "outcome",
+        "state", "apparatus", "bracket", "address", "tag", "activity", "verdict", "outcome",
         "reference", "reference_kind", FIELDS, PAGE_SIZE, "after", "sort", "direction");
 
     /** What {@code update} takes under {@code fields}: the draft's fields, D15 for free_fields. */

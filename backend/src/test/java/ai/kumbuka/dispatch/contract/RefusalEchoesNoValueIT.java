@@ -315,7 +315,7 @@ class RefusalEchoesNoValueIT {
             data.remove(CatalogueWire.ADDRESS);
             data.remove(CatalogueWire.FIELDS);
         }
-        return (answer.reason() + " " + answer.message() + " " + data).contains(String.valueOf(answer.reason()));
+        return (answer.reason() + " " + answer.message() + " " + data).contains(MARKER);
     }
 
     /**

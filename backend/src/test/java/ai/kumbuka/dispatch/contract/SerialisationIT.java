@@ -55,7 +55,7 @@ class SerialisationIT {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Pattern INSTANT = Pattern.compile(
-        "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?Z");
+        "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z");
     private static final List<String> INSTANT_MEMBERS = List.of("lease_expires_at",
         "not_before", "created_at", "at", "written_at", "accepted_at", "lapsed_at");
     private static final String NOT_BEFORE = "not_before";

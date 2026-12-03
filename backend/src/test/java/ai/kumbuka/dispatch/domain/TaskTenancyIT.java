@@ -89,7 +89,7 @@ class TaskTenancyIT {
         String token = ofA.conflictToken();
         Map<String, Long> rowsOfA = rowsOf(tenantA);
 
-        try (AutoCloseable ignored = tenantContext.bind(tenantA)) {
+        try (AutoCloseable ignored = tenantContext.bind(tenantB)) {
             assertThat(holdings.standing(EXECUTOR, sameAddress, scope))
                 .as("B is told no task stands at A's address").isEmpty();
             assertAbsent(() -> reads.task(COMMISSIONER, sameAddress, scope));

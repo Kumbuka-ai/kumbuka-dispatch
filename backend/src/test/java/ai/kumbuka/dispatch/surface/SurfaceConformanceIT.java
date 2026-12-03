@@ -95,6 +95,6 @@ class SurfaceConformanceIT {
         }
         Map<String, Object> body = answer.jsonPath().getMap("$");
         return body.get("reason") != null
-            && ("probe-" + form.verb()).equals(answer.jsonPath().getString("data.attempted"));
+            && form.verb().equals(answer.jsonPath().getString("data.attempted"));
     }
 }

@@ -236,7 +236,7 @@ public final class DeclarationTranscript {
             TOKEN_ARGUMENT, KEY, "part:string:FIELDS:required",
             "criterion:string:FIELDS:optional", "question:string:FIELDS:optional",
             RETURN_TEXT);
-        put(calls, "relate", new Shape("GRAPH_ADD_OR_REMOVE", "TASK", OBJECT), reasons(WRITE, TOKEN, STATE), ADDRESS, TOKEN_ARGUMENT,
+        put(calls, "relate", task(), reasons(WRITE, TOKEN, STATE), ADDRESS, TOKEN_ARGUMENT,
             "curated_in:string:FIELDS:required");
         put(calls, "unrelate", task(), reasons(WRITE, TOKEN, STATE), ADDRESS, TOKEN_ARGUMENT);
         // A tag leaves the conflict token as it is and takes none; a draft

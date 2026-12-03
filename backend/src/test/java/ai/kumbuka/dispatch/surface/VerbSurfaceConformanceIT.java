@@ -128,7 +128,7 @@ class VerbSurfaceConformanceIT {
                 "accept", "annotate", "relate", "unrelate", "tag_attach", "tag_detach")) {
             forms.put(act, POST + ITEM + ":" + act);
         }
-        forms.put("update", "POST " + ITEM + ":update");
+        forms.put("update", "PATCH " + ITEM);
         forms.put("delete", "DELETE " + ITEM);
         forms.put("read", GET + ITEM);
         for (String read : List.of("read_text", "read_own_text", "read_free_fields",

@@ -99,7 +99,7 @@ class AdmissionMatrixIT {
      */
     static final Map<String, Set<String>> GRANTED = Map.of(
         "console", Set.of("instance.start", "instance.conclude", "instance.withdraw",
-            "instance.refer", "task.commission", "task.confirm",
+            "instance.refer", "task.commission", "task.decide", "task.confirm",
             "task.withdraw", TASK_TAG, INSTANCE_READ, READ_FREE_FIELDS, "instance.read-text"),
         "executor", Set.of(TASK_EXECUTE, TASK_TAG, INSTANCE_READ, READ_FREE_FIELDS,
             "instance.read-text-own"));

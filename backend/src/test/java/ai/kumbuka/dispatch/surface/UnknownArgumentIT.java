@@ -54,7 +54,7 @@ class UnknownArgumentIT {
     /** A name no declaration holds; the refusal names what is accepted, never this. */
     private static final String UNDECLARED = "zz_undeclared_7781";
 
-    private static final String UNKNOWN = "ARGUMENT_INVALID";
+    private static final String UNKNOWN = "ARGUMENT_UNKNOWN";
     private static final String MCP = "mcp";
     private static final String REST = "rest";
     private static final String FIELDS = InstanceWire.FIELDS;

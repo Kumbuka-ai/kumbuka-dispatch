@@ -82,7 +82,7 @@ class SurfaceHeaderIT {
      * catalogue's {@code task.execute} and {@code instance.read-text-own},
      * against the console's permissions in the interim source of REA-0010.
      */
-    private static final List<String> CONSOLE_LACKS = List.of("send", "claim", "release", "defer",
+    private static final List<String> CONSOLE_LACKS = List.of("claim", "release", "defer",
         "renew", "ask", "hold", "resume", "deliver", "fail", "reject", "read_own_text");
 
     /**

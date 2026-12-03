@@ -145,7 +145,7 @@ receipt and are not the holder's; and no lease runs on a task on hold, so `resum
 | Act | Permission | Receipt | Conflict token | Lease | Holding | Lease lapsed | Receipt foreign or stale | Wrong state |
 |---|---|---|---|---|---|---|---|---|
 | `claim` | `task.execute` | hands one out | no | begins | opens | — | — | `draft`: `TRANSITION_REFUSED` |
-| `renew` | `task.execute` | yes | yes | begins | kept | `CLAIM_ABSENT` | `RECEIPT_WRONG` | `on_hold`: `TRANSITION_REFUSED` |
+| `renew` | `task.execute` | yes | yes | extends | kept | `CLAIM_ABSENT` | `RECEIPT_WRONG` | `on_hold`: `TRANSITION_REFUSED` |
 | `release` | `task.execute` | yes | no | ends | ends | `CLAIM_ABSENT` | `RECEIPT_WRONG` | `on_hold`: `TRANSITION_REFUSED` |
 | `defer` | `task.execute` | yes | yes | ends | ends | `CLAIM_ABSENT` | `RECEIPT_WRONG` | `on_hold`: `TRANSITION_REFUSED` |
 | `ask` | `task.execute` | yes | yes | ends | kept | `CLAIM_ABSENT` | `RECEIPT_WRONG` | `on_hold`: `TRANSITION_REFUSED` |
@@ -154,6 +154,7 @@ receipt and are not the holder's; and no lease runs on a task on hold, so `resum
 | `deliver` | `task.execute` | yes | yes | ends | kept | `CLAIM_ABSENT` | `RECEIPT_WRONG` | `on_hold`: `TRANSITION_REFUSED` |
 | `fail` | `task.execute` | yes | yes | ends | ends | `CLAIM_ABSENT` | `RECEIPT_WRONG` | `delivered`: `TRANSITION_REFUSED` |
 | `answer` | `task.decide` | no | yes | begins | kept | — | — | `active`: `TRANSITION_REFUSED` |
+| `rework` | `task.confirm` | no | yes | begins | kept | — | — | `active`: `TRANSITION_REFUSED` |
 
 The values mean exactly this, and the contract test observes each of them on the wire:
 
