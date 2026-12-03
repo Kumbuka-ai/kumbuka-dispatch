@@ -176,9 +176,8 @@ class ColdStartIT {
      * edit that gets forgotten produces a failure describing the wrong thing.
      */
     private static List<String> versionedMigrationFiles() throws IOException {
-        Path dir = Files.isDirectory(Paths.get("src/main/resources/db/store"))
-            ? Paths.get("src/main/resources/db/store")
-            : Paths.get("backend/src/main/resources/db/store");
+        String store = "src/main/resources/db/store";
+        Path dir = Paths.get(Files.isDirectory(Paths.get(store)) ? store : "backend/" + store);
         Pattern versioned = Pattern.compile("V(\\d+)(?:_(\\d+))?__.*\\.sql");
         try (Stream<Path> files = Files.list(dir)) {
             return files.map(f -> versioned.matcher(f.getFileName().toString()))

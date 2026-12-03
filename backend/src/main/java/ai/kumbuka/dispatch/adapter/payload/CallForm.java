@@ -372,7 +372,7 @@ public final class CallForm {
             optionalTop(verb, call, present, CONFLICT_TOKEN),
             optionalTop(verb, call, present, "confirmation"),
             fields.text(TEXT), fields.optionalOneOf("verdict"),
-            fields.optionalText("outcome"), fields.optionalText("translation_basis")));
+            fields.optionalText(OUTCOME), fields.optionalText("translation_basis")));
     }
 
     /** Reads the arguments of {@code reference_attach} or {@code reference_detach}. */

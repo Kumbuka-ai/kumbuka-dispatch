@@ -91,9 +91,8 @@ public class ActService {
     public Act write(UUID scopeId, long instanceId, Act.Kind kind, Act.State toState,
                      @Nullable Long taskId, Provenance provenance,
                      @Nullable Long refersToActId) {
-        Instance instance = locked(scopeId, instanceId);
-        return acts.append(Act.of(instance, acts.lastSequence(scopeId, instanceId) + 1, kind,
-            toState, taskId, provenance, nextTime(scopeId, instanceId), refersToActId));
+        return acts.append(Act.of(place(scopeId, instanceId), kind, toState, taskId, provenance,
+            refersToActId));
     }
 
     /**
@@ -158,9 +157,14 @@ public class ActService {
     /** The next act of a task, numbered and timed under its instance's lock, not yet written. */
     private Act next(UUID scopeId, long instanceId, Act.Kind kind, Act.State toState, long taskId,
                      Provenance provenance) {
+        return Act.of(place(scopeId, instanceId), kind, toState, taskId, provenance, null);
+    }
+
+    /** The place of the next act of an instance: locked, numbered and timed under its lock. */
+    private Act.Place place(UUID scopeId, long instanceId) {
         Instance instance = locked(scopeId, instanceId);
-        return Act.of(instance, acts.lastSequence(scopeId, instanceId) + 1, kind, toState, taskId,
-            provenance, nextTime(scopeId, instanceId), null);
+        return new Act.Place(instance, acts.lastSequence(scopeId, instanceId) + 1,
+            nextTime(scopeId, instanceId));
     }
 
     private Instance locked(UUID scopeId, long instanceId) {

@@ -328,7 +328,7 @@ public enum ProcessVerb {
     ANSWER("answer", DispatchPermission.TASK_DECIDE, EffectClass.ITEM_TRANSITION,
         AnswerShape.TASK, () -> Texts.tools().answer(),
         onASentTask(
-            Argument.oneOf("outcome", Argument.Placement.FIELDS, null, List.of(
+            Argument.oneOf(Name.OUTCOME, Argument.Placement.FIELDS, null, List.of(
                     Argument.value("answered", () -> Texts.values().answerOutcomeAnswered()),
                     Argument.value("declined", () -> Texts.values().answerOutcomeDeclined())),
                 () -> Texts.arguments().answerOutcome()),
@@ -612,7 +612,7 @@ public enum ProcessVerb {
         return Argument.oneOf("verdict", placement, Argument.UNSET, List.of(
                 Argument.value("green", () -> Texts.values().verdictGreen()),
                 Argument.value("red", () -> Texts.values().verdictRed()),
-                Argument.value("question", () -> Texts.values().verdictQuestion())),
+                Argument.value(Name.QUESTION, () -> Texts.values().verdictQuestion())),
             description);
     }
 

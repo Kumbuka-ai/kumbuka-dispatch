@@ -219,7 +219,6 @@ public enum TaskCall {
         if (!holder) {
             return question ? Stream.of(ANSWER, WITHDRAW) : Stream.of(WITHDRAW);
         }
-        return question ? Stream.of(ANSWER, FAIL, WITHDRAW)
-            : Stream.of(RESUME, FAIL, WITHDRAW);
+        return Stream.of(question ? ANSWER : RESUME, FAIL, WITHDRAW);
     }
 }

@@ -55,8 +55,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * it, and the members of {@code CHILDREN_UNFINISHED} and {@code
  * OPTION_UNOFFERED} as section 5 of the test copy of the contract describes
  * them in prose. The copy gives none of these codes a status and names no
- * members of {@code DEFERRAL_PENDING}, and nothing compares {@link #OWN} with
- * the copy or with {@code RefusalCode}. A refusal
+ * members of {@code DEFERRAL_PENDING}, and nothing compares the statuses and
+ * members in {@link #OWN} with the copy or with {@code RefusalCode}. A refusal
  * that falls once the route stands carries {@code attempted}; {@code
  * HEADER_INVALID} and {@code NOT_FOUND} carry no {@code data}, and {@code
  * VERB_NOT_CARRIED}, whose route does not stand, carries its {@code accepts}

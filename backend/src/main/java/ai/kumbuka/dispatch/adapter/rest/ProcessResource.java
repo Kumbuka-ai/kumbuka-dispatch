@@ -87,7 +87,7 @@ import java.util.regex.Pattern;
 public class ProcessResource {
 
     /** A whole number as a query carries it, up to the digits a version can have. */
-    private static final Pattern WHOLE = Pattern.compile("[0-9]{1,10}");
+    private static final Pattern WHOLE = Pattern.compile("\\d{1,10}");
 
     /** The argument a closing takes its fence in; on this surface it arrives as {@code If-Match}. */
     private static final String CONFLICT_TOKEN = "conflict_token";
