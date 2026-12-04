@@ -166,7 +166,7 @@ class CutoverRefusalIT {
     @Test
     void the_copy_refuses_a_store_line_below_version_8_and_takes_the_current_one()
             throws SQLException {
-        String url = CutoverStock.oldStore(harness, "refusal_store_line_below_5");
+        String url = CutoverStock.oldStore(harness, "refusal_store_line_below_8");
         try (Connection admin = harness.adminConnection(url)) {
             CutoverStock.stage(admin, TENANT_A, SCOPE_A, "a");
         }
@@ -260,7 +260,7 @@ class CutoverRefusalIT {
         }
     }
 
-    /** Records V5 to V8 of the store line as applied, or as not applied. */
+    /** Records V5 to V9 of the store line as applied, or as not applied. */
     private static void setApplied(Connection admin, boolean applied) throws SQLException {
         try (var st = admin.prepareStatement("UPDATE dispatch.flyway_schema_history "
                 + "SET success = ? WHERE version IN ('5', '6', '7', '8', '9')")) {

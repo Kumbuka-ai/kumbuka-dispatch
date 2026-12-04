@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The cut-over on a database of its own: the old line db/migration V1 to V25,
- * a stock in two tenants, the rename, the line db/store V1 to V5, and the copy
+ * a stock in two tenants, the rename, the whole line db/store, and the copy
  * (migration/cutover-copy.sql), each as the operator runs it.
  *
  * <p>Every run happens once, in {@link #cutOver}, in the order of the
