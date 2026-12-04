@@ -9,7 +9,7 @@
 --
 -- The copy of the stock: reads the old store dispatch_legacy (line
 -- db/migration, V1 to V25, renamed by cutover-rename.sql) and writes the new
--- store dispatch (line db/store, V1 to V8). Not a migration; no build and no
+-- store dispatch (line db/store, V1 to V9). Not a migration; no build and no
 -- service runs it. The operator runs it with psql:
 --
 --     psql -v ON_ERROR_STOP=1 -U <role reading every tenant> -d <database> \
@@ -29,7 +29,10 @@
 --   - dispatch_legacy.cutover.opened_at is set (or the table does not hold
 --     exactly one row): after the opening the copy would empty what the new
 --     store took since;
---   - the schemas do not stand as expected, or the role reads not every tenant;
+--   - dispatch_legacy with its table cutover is not there, or the schema
+--     dispatch does not hold the tables of the new store;
+--   - the store line stands below V8 ("expected 8 or later");
+--   - the role reads not every tenant;
 --   - a derived act lacks its recorded actor;
 --   - return_metadata stands on a task without a return text;
 --   - a bracket has no root task <number>.0;
@@ -42,9 +45,13 @@
 --     determined.
 --
 -- OTHERWISE it empties every table of the new store and copies the stock. A
--- second run gives the same stock; only the time of the import acts, the time
--- of the run, differs. At the end it reports numbers and addresses only, in
--- the table pg_temp.cutover_copy_report, which the last statement prints.
+-- second run gives the same stock but for two columns that take the time of
+-- the run: the time of the import acts, and draft.changed_at, the conflict
+-- token of a draft, which keeps its default now() (V6) because the insert of
+-- the drafts does not name it. At the end it reports numbers, the keys of the
+-- metadata and the names of tables, never an address, a title, a text or a
+-- value, in the table pg_temp.cutover_copy_report, which the last statement
+-- prints.
 --
 -- THE RULES, in short (migration/README.md has them in full):
 --

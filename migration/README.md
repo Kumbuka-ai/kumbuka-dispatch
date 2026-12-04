@@ -350,7 +350,7 @@ on 2026-10-17. Never against production.
 # The cut-over to the store line db/store
 
 Three scripts move the stock of the old store (line `db/migration`, V1 to V25)
-into the new store (line `db/store`, V1 to V8) once, at the cut-over. The copy
+into the new store (line `db/store`, V1 to V9) once, at the cut-over. The copy
 takes a line from V8 on, since V8 brings the table `appendix`, which the copy
 empties and never writes, and writes the columns V7 adds itself: an instance and a
 task carry the time the old store created them as `created_at`, never the time
@@ -382,6 +382,13 @@ The rename runs as the role that owns the schema `dispatch` (the migrating
 role). The copy runs as a role that reads every tenant: the superuser, or a role
 with `BYPASSRLS`. Both stores are under `FORCE ROW LEVEL SECURITY`, and any other
 role would copy the bound tenant and nothing of the others; the copy refuses it.
+
+The opening in step 7 runs the fill of V7 (section 2 of its header) once more
+after the copy, for `instance_field_value` only: the statements that give a
+value in force its copies of the selector and the number of its instance, the
+name of its control field and the place of its choice in its enumeration. On a
+stock of the old store it writes nothing, because the copy leaves
+`instance_field_value` empty. No script of this directory carries it.
 
 The history of the old line, `dispatch.flyway_schema_history`, moves with the
 rename into `dispatch_legacy`; the new line writes its own into the new
@@ -434,8 +441,12 @@ The copy refuses, writing nothing, when
 - `dispatch_legacy.cutover.opened_at` is set, or the table does not hold
   exactly one row: after the opening the copy would empty what the new store
   took since;
-- `dispatch_legacy` or the store line V5 is not there, or the role does not read
-  every tenant;
+- `dispatch_legacy` with its table `cutover` is not there, or the schema
+  `dispatch` does not hold the tables of the new store (no
+  `flyway_schema_history`, no `elicitation_content`);
+- the store line stands below V8 (`expected 8 or later`): the copy writes the
+  columns V7 adds and empties `appendix`, which V8 adds;
+- the role does not read every tenant;
 - an act the copy derives has no recorded actor;
 - `return_metadata` stands on a task without a return text;
 - a bracket has no root task `<number>.0`;
@@ -456,8 +467,11 @@ suffix). It names no title, no text and no value.
 ## What the copy does
 
 It empties every table of the new store first (`TRUNCATE … RESTART IDENTITY`),
-then copies. A second run gives the same stock; only the time of the import acts
-differs, which is the time of the run. The principle: no text is rewritten, and
+then copies. A second run gives the same stock with two exceptions, both the
+time of the run: the time of the import acts, and the conflict token of a draft,
+`draft.changed_at`, which takes its default `now()` (V6) because the copy does
+not name the column. `CutoverStock` leaves the token out when it compares two
+runs. The principle: no text is rewritten, and
 no event the old store did not record is made up. Every act of the copy names
 the recorded actor as `actor_subject` and `actor_owner_subject` and leaves
 `permission`, `path` and `authentication_level` empty.

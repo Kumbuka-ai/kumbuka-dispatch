@@ -37,10 +37,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The store line ({@code db/store}) on a database of its own, with nothing
  * but that line applied.
  *
- * <p>The line stands beside {@code db/migration} and the service does not
- * read it yet, so nothing else in the suite reaches it: what is asserted about
- * it is asserted here. Every expectation is written in this class, from the
- * orders that specified the line; none is read from the migrations.
+ * <p>The line is the one the service migrates and reads; here it stands
+ * alone, without the service and without a stock, so that what is asserted
+ * about the line itself is asserted in one place. Every expectation is written
+ * in this class, from the orders that specified the line; none is read from
+ * the migrations.
  *
  * <p>Every case that writes does so in a transaction it rolls back, so the
  * database stays as the migration left it.
