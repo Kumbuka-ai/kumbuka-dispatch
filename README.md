@@ -236,11 +236,15 @@ as it was; state, holder and lapses are derived as every call derives them:
 
 - `read` (`dispatch.instance.read`) answers the control of a task or an
   instance by its `address`, without its texts and its free fields: of a task
-  as a transition answers it, and its title, role, activity, `holder` (`self`,
-  `other` or `nobody`), `lapse_count`, `parked`, the identifiers of its
-  criteria, on hold for a question the control of the open bundle, the
-  delivery waiting for its judgement or accepted (verdict, label, statuses and
-  values), and its texts by type and suffix; of an instance as an act on it
+  as a transition answers it, and its title, role, activity, `due_date` (the
+  calendar day its create or an update of its draft named, absent where none
+  is set), `holder` (`self`, `other` or `nobody`), `lapse_count`, `parked`, the
+  identifiers of its criteria, on hold for a question the control of the open
+  bundle, the delivery waiting for its judgement or accepted (verdict, label,
+  statuses and values), `tags`, the tokens of the tags it carries, `curated_in`,
+  the address of the task it was curated into where the caller sees that
+  task's scope, `appendices`, the number of its appendices, each of the three
+  absent where there is none, and its texts by type and suffix; of an instance as an act on it
   answers it, and its trigger, references, values in force with `written_at`
   and `accepted_at`, the outcome of its return once closed, and its texts. A
   draft answers with the token of its last change. No answer carries a uuid

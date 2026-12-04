@@ -26,6 +26,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
@@ -49,6 +50,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * dispatch_relate} declared as {@code GRAPH_ADD_OR_REMOVE} for the run turns
  * this red on that call alone, and so does a refusal code dropped from the
  * set of {@code dispatch_query}.
+ *
+ * <p>RED STATE of the comparison of {@code answer.fields}, observed
+ * 2026-12-04 in the checks of the pull request that added it, at the commit
+ * that held the declaration of the time against the transcript: it turned
+ * red on {@code dispatch_read} alone, with {@code due_date} the one member
+ * missing.
  */
 @CounterProbe
 @QuarkusTest
@@ -68,7 +75,8 @@ class DeclarationEndpointIT {
 
     /**
      * Every call of the catalogue as the transcript states it: its effect
-     * class, the name and the members of its answer, the reasons it may be
+     * class, the name and the members of its answer and what it carries under
+     * {@code fields}, the reasons it may be
      * refused for, its description as the contract copy words it, and its
      * arguments with type, placement, requiredness, default and closed set of
      * values, the members of a list of objects included; every argument, every
@@ -99,6 +107,8 @@ class DeclarationEndpointIT {
             check(wrong, identityOf, "answer.members",
                 new TreeSet<>(strings(map(call.get("answer")).get("members"))),
                 new TreeSet<>(expected.answerMembers()));
+            checkFields(wrong, identityOf, strings(map(call.get("answer")).get("fields")),
+                DeclarationTranscript.FIELDS_OF.getOrDefault(expected.answerShape(), List.of()));
             check(wrong, identityOf, "refusals", new TreeSet<>(strings(call.get("refusals"))),
                 new TreeSet<>(expected.refusals()));
             check(wrong, identityOf, "description",
@@ -246,6 +256,23 @@ class DeclarationEndpointIT {
         if (!String.valueOf(expected).equals(String.valueOf(actual))) {
             wrong.add(call + " " + what + ": " + actual + " where the transcript has "
                 + expected);
+        }
+    }
+
+    /**
+     * That the answer declares under {@code fields} the members the
+     * transcript gives its shape, naming each member missing and each one the
+     * transcript does not have.
+     */
+    private static void checkFields(List<String> wrong, String call, List<String> actual,
+                                    List<String> expected) {
+        Set<String> missing = new TreeSet<>(expected);
+        missing.removeAll(actual);
+        Set<String> unexpected = new TreeSet<>(actual);
+        unexpected.removeAll(expected);
+        if (!missing.isEmpty() || !unexpected.isEmpty()) {
+            wrong.add(call + " answer.fields: missing " + missing + ", not in the transcript "
+                + unexpected);
         }
     }
 
