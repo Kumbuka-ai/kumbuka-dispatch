@@ -13,8 +13,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -151,14 +156,15 @@ class CutoverRefusalIT {
     }
 
     /**
-     * The copy runs on the store line from V7 on, since it writes the time of
-     * creation and the listing keys V7 adds: a line that stands below V7 is
-     * refused before anything is written. The line below is the full line
-     * with V5 to V8 recorded as not applied, so that the history alone stands
-     * at 4 and the check of the version is the one that refuses.
+     * The copy runs on the store line from V8 on, since it writes the time of
+     * creation and the listing keys V7 adds and empties the appendix V8 adds: a
+     * line that stands below V8 is refused before anything is written. The
+     * line below is the full line with V5 to V8 recorded as not applied, so
+     * that the history alone stands at 4 and the check of the version is the
+     * one that refuses.
      */
     @Test
-    void the_copy_refuses_a_store_line_below_version_7_and_takes_the_current_one()
+    void the_copy_refuses_a_store_line_below_version_8_and_takes_the_current_one()
             throws SQLException {
         String url = CutoverStock.oldStore(harness, "refusal_store_line_below_5");
         try (Connection admin = harness.adminConnection(url)) {
@@ -174,9 +180,9 @@ class CutoverRefusalIT {
             setApplied(admin, false);
             Map<String, String> before = CutoverStock.rows(admin, OLD_SCHEMA);
             String refused = CutoverStock.copy(admin, ACTOR);
-            assertThat(refused).as("a line below 7 is refused")
+            assertThat(refused).as("a line below 8 is refused")
                 .isEqualTo("cutover copy refused: the store line stands at version 4, "
-                    + "expected 7 or later");
+                    + "expected 8 or later");
             assertThat(CutoverStock.rows(admin, OLD_SCHEMA)).as("and nothing was written")
                 .isEqualTo(before);
 
@@ -184,6 +190,73 @@ class CutoverRefusalIT {
             assertThat(CutoverStock.copy(admin, ACTOR))
                 .as("RED STATE, observed: the current line, at 8, is taken")
                 .isEqualTo(NOT_REFUSED);
+        }
+    }
+
+    /**
+     * A store line that stands at V7, migrated so far and no further, has no
+     * appendix to empty: the copy refuses it by its version, naming the
+     * version it found, before anything is written. The red state runs the
+     * same script with the bound it had before V8, 7: that bound takes the
+     * line and the copy breaks on the missing table without a refusal of its
+     * own.
+     */
+    @Test
+    void the_copy_refuses_a_store_line_at_version_7_which_has_no_appendix()
+            throws SQLException {
+        String url = CutoverStock.oldStore(harness, "refusal_store_line_at_7");
+        try (Connection admin = harness.adminConnection(url)) {
+            CutoverStock.stage(admin, TENANT_A, SCOPE_A, "a");
+        }
+        try (Connection owner = CutoverStock.asMigrator(url)) {
+            assertThat(CutoverStock.outcome(owner, CutoverStock.RENAME)).as("the rename ran")
+                .isEqualTo(NOT_REFUSED);
+        }
+        harness.migrateLineTo(url, CutoverStock.MIGRATOR, CutoverStock.MIGRATOR_PASSWORD,
+            "classpath:db/store", "7", new TenantMigrationCallback());
+
+        try (Connection admin = harness.adminConnection(url)) {
+            assertThat(CutoverStock.scalar(admin, "SELECT (to_regclass('dispatch.appendix') "
+                    + "IS NULL)::int")).as("the line stands at V7: no appendix").isEqualTo("1");
+            Map<String, String> before = CutoverStock.rows(admin, OLD_SCHEMA);
+            assertThat(CutoverStock.copy(admin, ACTOR)).as("a line at 7 is refused by its version")
+                .isEqualTo("cutover copy refused: the store line stands at version 7, "
+                    + "expected 8 or later");
+            assertThat(CutoverStock.rows(admin, OLD_SCHEMA)).as("and nothing was written")
+                .isEqualTo(before);
+
+            assertThat(underTheBoundOfSeven(admin))
+                .as("RED STATE, observed: with the bound it had before V8 the copy takes the "
+                    + "line at 7 and breaks on the missing appendix, untyped")
+                .contains("relation \"dispatch.appendix\" does not exist");
+            assertThat(CutoverStock.rows(admin, OLD_SCHEMA)).as("and the break wrote nothing")
+                .isEqualTo(before);
+        }
+    }
+
+    /**
+     * The copy with the bound of its version check set back to 7, run as the
+     * operator runs the script; answers the message it broke with.
+     */
+    private static String underTheBoundOfSeven(Connection admin) throws SQLException {
+        String script;
+        try {
+            script = Files.readString(Path.of("..", "migration", CutoverStock.COPY));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        String bound = "latest::numeric < 8";
+        assertThat(script).as("the script checks the bound of V8").contains(bound);
+        try (Statement s = admin.createStatement()) {
+            s.execute("SELECT set_config('kumbuka.cutover_actor', '" + ACTOR + "', false)");
+            s.setEscapeProcessing(false);
+            s.execute(script.replace(bound, "latest::numeric < 7"));
+            return NOT_REFUSED;
+        } catch (SQLException broke) {
+            try (Statement s = admin.createStatement()) {
+                s.execute("ROLLBACK");
+            }
+            return String.valueOf(broke.getMessage());
         }
     }
 
