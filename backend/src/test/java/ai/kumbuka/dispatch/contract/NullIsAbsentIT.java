@@ -318,6 +318,8 @@ class NullIsAbsentIT {
             case "fields.activity", "activity" -> "review";
             case "fields.apparatus", "apparatus" -> "code";
             case "tag", "fields.tag" -> "component:probe";
+            case "fields.due_date", "due_until" -> "2031-03-04";
+            case "overdue" -> "true";
             default -> "a value";
         };
     }

@@ -225,8 +225,8 @@ class StoreLineIT {
         try (Connection c = harness.adminConnection(url)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "
                     + "dispatch." + HISTORY + " WHERE success AND version IS NOT NULL"))
-                .as("the line's eight migrations are recorded as applied, V1 to V8 in order")
-                .isEqualTo("1,2,3,4,5,6,7,8");
+                .as("the line's nine migrations are recorded as applied, V1 to V9 in order")
+                .isEqualTo("1,2,3,4,5,6,7,8,9");
         }
         Map<String, Long> expected = new TreeMap<>();
         TABLES.forEach(table -> expected.put(table, 0L));

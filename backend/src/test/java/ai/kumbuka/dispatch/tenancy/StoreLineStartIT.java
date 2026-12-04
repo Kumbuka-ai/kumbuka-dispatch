@@ -58,9 +58,9 @@ class StoreLineStartIT {
         try (Connection c = Db.asAdmin()) {
             assertThat(strings(c, "SELECT version FROM dispatch.flyway_schema_history "
                     + "WHERE success AND version IS NOT NULL ORDER BY installed_rank"))
-                .as("the database holds the eight versions of the store line, in their order, "
+                .as("the database holds the nine versions of the store line, in their order, "
                     + "and no version of the line before it")
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
             assertThat(strings(c, "SELECT table_name FROM information_schema.tables "
                     + "WHERE table_schema = 'dispatch' AND table_name IN "
                     + "('instance', 'act', 'task_text', 'task_tag', 'task_idempotency_key') "

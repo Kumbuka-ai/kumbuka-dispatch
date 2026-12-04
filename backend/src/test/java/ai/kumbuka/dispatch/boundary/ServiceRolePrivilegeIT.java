@@ -427,11 +427,11 @@ class ServiceRolePrivilegeIT {
                 exec(c, "ALTER TABLE " + table + " OWNER TO "
                     + SubstrateDatabaseResource.MIGRATOR_ROLE);
                 // The owner change carries the implicit ACL with it, so the
-                // explicit grants are re-issued exactly as V1 and V4 write them.
+                // explicit grants are re-issued exactly as V1, V4 and V9 write them.
                 exec(c, "GRANT SELECT, INSERT, DELETE ON " + table + " TO " + role());
                 exec(c, "GRANT UPDATE (title, activity_id, concerns_task_id, state, hold_reason, "
-                    + "resolution, not_before, parked, addressed_role) ON " + table + " TO "
-                    + role());
+                    + "resolution, not_before, parked, addressed_role, due_date) ON " + table
+                    + " TO " + role());
             }
 
             assertThat(relationsNotOwnedBy(c, SubstrateDatabaseResource.MIGRATOR_ROLE))

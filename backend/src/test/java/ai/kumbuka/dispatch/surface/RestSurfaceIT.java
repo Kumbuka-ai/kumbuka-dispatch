@@ -209,7 +209,7 @@ class RestSurfaceIT {
             .body(Map.of(PARENT, staged.instance(), FIELDS, Map.of(TITLE, "t"), INVENTED, 1))
             .post(collection());
         Response inFields = given().contentType(ContentType.JSON)
-            .body(Map.of(PARENT, staged.instance(), FIELDS, Map.of(TITLE, "t", "date", "x")))
+            .body(Map.of(PARENT, staged.instance(), FIELDS, Map.of(TITLE, "t", "deadline", "x")))
             .post(collection());
         Response inQuery = given().post(InstanceWire.path(staged.open()) + ":withdraw?invented=1");
         Response onAWrite = given().contentType(ContentType.JSON)
@@ -226,7 +226,7 @@ class RestSurfaceIT {
             assertThat(refused.jsonPath().getString(REASON)).isEqualTo(UNKNOWN);
         }
         assertThat(inBody.asString()).doesNotContain(INVENTED);
-        assertThat(inFields.asString()).doesNotContain("date");
+        assertThat(inFields.asString()).doesNotContain("deadline");
         assertThat(inQuery.asString()).doesNotContain(INVENTED);
         assertThat(onAWrite.jsonPath().getList(ACCEPTS, String.class))
             .as("remark is written, so it belongs under fields, which reject declares")
