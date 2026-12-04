@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Every surface refuses an argument it does not declare, at every depth, with
  * {@code ARGUMENT_UNKNOWN}; nothing is dropped silently (C7.8).
  *
- * <p>Every call of the catalogue of REA-0010, thirty-five, as {@link
+ * <p>Every call of the catalogue of REA-0010, thirty-seven, as {@link
  * ProbeCatalogue} writes them with arguments that pass their form check: on
  * the assistant surface an undeclared member at the top level and one inside
  * {@code fields}; on REST one in the query, and for a call whose route takes a
@@ -107,9 +107,9 @@ class UnknownArgumentIT {
         List<String> tools = Mcp.rpc("tools/list", Map.of())
             .jsonPath().getList("result.tools.name", String.class);
         assertThat(ProbeCatalogue.all().stream().map(ProbeCatalogue.Call::tool).toList())
-            .as("the calls probed below are the thirty-five of the catalogue, and every call "
+            .as("the calls probed below are the thirty-seven of the catalogue, and every call "
                 + "the service declares")
-            .hasSize(35)
+            .hasSize(37)
             .containsExactlyInAnyOrderElementsOf(tools);
     }
 

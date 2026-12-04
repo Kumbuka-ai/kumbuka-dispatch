@@ -279,7 +279,8 @@ final class TaskStanding {
         TaskView.Standing standing = new TaskView.Standing(state.holdReason(), state.parked(),
             notBefore, pending, holder && state.held() ? at.leaseEnd() : null, receipt);
         List<TaskCall> open = TaskCall.openTo(actor, state.state(), state.holdReason(),
-            new TaskCall.Part(holder, commissioner(actor, scopeId, task, state)), pending);
+            new TaskCall.Part(holder, commissioner(actor, scopeId, task, state),
+                appender(actor, scopeId, task, at)), pending);
         return new TaskView(task.id(), address, state.state(), task.resolution().orElse(null),
             token(scopeId, task), receipt == null ? open : TaskCall.afterClaim(actor, open),
             standing);
@@ -297,6 +298,38 @@ final class TaskStanding {
             && commissionedBy(actor, scopeId, task);
     }
 
+    /**
+     * Whether the actor may append an appendix to the task as it stands, the
+     * one condition of {@code appendix_attach} beside its permission and its
+     * state (D46): asked only where the answer opens the call, so a task in
+     * another state, or an actor without the permission, reads no act for it.
+     */
+    private boolean appender(Actor actor, UUID scopeId, Task task, Situation at) {
+        return takesAnAppendix(at.state().state())
+            && actor.holds(DispatchPermission.TASK_APPENDIX_ATTACH)
+            && commissionerOrHolder(actor, scopeId, task, at);
+    }
+
+    /**
+     * Whether a task in this state, as a reader is told it, takes an
+     * appendix: from {@code open} to {@code delivered}, and neither as a
+     * draft nor once closed (D46).
+     */
+    static boolean takesAnAppendix(String state) {
+        return Task.OPEN.equals(state) || Task.ACTIVE.equals(state)
+            || Task.ON_HOLD.equals(state) || Task.DELIVERED.equals(state);
+    }
+
+    /**
+     * Whether the actor sent the commission in force or holds the task, by
+     * the subject compared (D17): the identities an appendix is open to
+     * (D46). The holder is the one the derivation of where the task stands
+     * names, so a lapsed or a parked holding holds nothing.
+     */
+    boolean commissionerOrHolder(Actor actor, UUID scopeId, Task task, Situation at) {
+        return at.heldBy(actor) || commissionedBy(actor, scopeId, task);
+    }
+
     /** Whether the actor wrote the act {@code send} of the commission in force (D17). */
     boolean commissionedBy(Actor actor, UUID scopeId, Task task) {
         return tasks.youngestOfKind(scopeId, task.id(), Act.Kind.SEND.wireName())
@@ -306,8 +339,8 @@ final class TaskStanding {
     }
 
     /**
-     * The task's conflict token: the time of its last act but a {@code tag}
-     * or an {@code untag} (D29).
+     * The task's conflict token: the time of its last act but a {@code tag},
+     * an {@code untag} or an {@code appendix_attach} (D29, D46).
      */
     String token(UUID scopeId, Task task) {
         return actRows.lastTaskAt(scopeId, task.id()).map(Object::toString).orElse("");

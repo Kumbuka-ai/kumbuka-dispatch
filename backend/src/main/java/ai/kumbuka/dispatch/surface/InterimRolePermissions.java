@@ -59,12 +59,14 @@ public class InterimRolePermissions implements SecurityIdentityAugmentor {
             DispatchPermission.TASK_CONFIRM,
             DispatchPermission.TASK_WITHDRAW,
             DispatchPermission.TASK_TAG,
+            DispatchPermission.TASK_APPENDIX_ATTACH,
             DispatchPermission.INSTANCE_READ,
             DispatchPermission.INSTANCE_READ_FREE_FIELDS,
             DispatchPermission.INSTANCE_READ_TEXT),
         EXECUTOR_ROLE, EnumSet.of(
             DispatchPermission.TASK_EXECUTE,
             DispatchPermission.TASK_TAG,
+            DispatchPermission.TASK_APPENDIX_ATTACH,
             DispatchPermission.INSTANCE_READ,
             DispatchPermission.INSTANCE_READ_FREE_FIELDS,
             DispatchPermission.INSTANCE_READ_TEXT_OWN));

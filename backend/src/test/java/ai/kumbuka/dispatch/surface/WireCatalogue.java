@@ -15,15 +15,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The thirty-five calls of the catalogue of REA-0010 step 5, written by hand:
+ * The thirty-seven calls of the catalogue of REA-0010 step 5, written by hand:
  * the name of each, the HTTP form it takes on REST, what its path names, and
  * the arguments a complete call of it carries. What the surface tests of the
  * calls on the wire hold the service to, and never read from the declaration
  * or the adapters they check.
  *
  * <p>The calls stand in the order of the catalogue: the fifteen transitions
- * of a task, the five acts on an instance, the eight calls on a task or a
- * selector that are no transition, and the seven reads. The form of each follows
+ * of a task, the five acts on an instance, the nine calls on a task or a
+ * selector that are no transition, and the eight reads. The form of each follows
  * ADR-0039: a call that is the plain read, write or delete of what its path
  * names takes the plain method; every other is a custom method in colon
  * notation on the task, the instance or the selector it acts on.
@@ -103,7 +103,7 @@ public final class WireCatalogue {
         }
     }
 
-    /** The thirty-five calls, in the order of the catalogue. */
+    /** The thirty-seven calls, in the order of the catalogue. */
     public static final List<Call> CALLS = List.of(
         onTask("send", false),
         onTask("claim", false),
@@ -133,20 +133,22 @@ public final class WireCatalogue {
         onTask("unrelate", false),
         onTask("tag_attach", true),
         onTask("tag_detach", true),
+        onTask("appendix_attach", true),
         new Call("read", GET, Target.TASK, false, false),
         new Call("query", GET, Target.SELECTOR, false, false),
         new Call("read_trace", GET, Target.INSTANCE, true, false),
         new Call("read_definition", GET, Target.SELECTOR, true, false),
         new Call("read_free_fields", GET, Target.TASK, true, false),
         new Call("read_text", GET, Target.TASK, true, false),
-        new Call("read_own_text", GET, Target.TASK, true, false));
+        new Call("read_own_text", GET, Target.TASK, true, false),
+        new Call("read_appendices", GET, Target.TASK, true, false));
 
-    /** The names of the thirty-five calls on REST, in the order of the catalogue. */
+    /** The names of the thirty-seven calls on REST, in the order of the catalogue. */
     public static List<String> verbs() {
         return CALLS.stream().map(Call::verb).toList();
     }
 
-    /** The names of the thirty-five calls on the assistant surface. */
+    /** The names of the thirty-seven calls on the assistant surface. */
     public static List<String> tools() {
         return CALLS.stream().map(Call::tool).toList();
     }
@@ -221,6 +223,7 @@ public final class WireCatalogue {
             case "annotate" -> Map.of("part", "dispatch", TEXT, "an addendum");
             case "relate" -> Map.of("curated_in", place.task());
             case "tag_attach", "tag_detach" -> Map.of("tag", "a-tag");
+            case "appendix_attach" -> Map.of(TITLE, "a title", "body", "an appendix");
             default -> Map.of();
         };
     }

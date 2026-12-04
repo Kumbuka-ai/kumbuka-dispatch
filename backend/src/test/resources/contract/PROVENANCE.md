@@ -523,3 +523,24 @@ C8.7 as `code-conventions/service-contract.md` holds it at that commit, word for
 refusals as the service now answers them: a stale token with the object as the caller's read
 answers it, and a call whose permission the caller lacks with the calls open to the caller on the
 object it names.
+
+## The amendment of 2026-12-03, fourth: the appendices of a task (REA-0010 D46)
+
+From REA-0010 D46 (platform-specs `d83506e4`), which adds `appendix_attach` and `read_appendices`
+to the catalogue. The title counts thirty-seven calls in place of thirty-five. A section 3.2b
+describes the two calls, each with its description word for word as `tool.properties` holds it,
+and the prose before them states what D46 fixes: an appendix in `open`, `active`, `on_hold` and
+`delivered`, by the commissioner of the commission in force or the holder, no conflict token, an
+optional idempotency key, the permission `dispatch.task.appendix-attach` for the one and
+`dispatch.instance.read-text` for the other. Section 4 names the answer member `ordinal` of
+`dispatch_appendix_attach`, the member `appendices` of `dispatch_read` of a task and the page of
+`dispatch_read_appendices`, and the sentence on where text comes from names that read beside the
+two reads of text. Section 5 adds two messages, `roleAppender` under `ROLE_INSUFFICIENT` for a
+caller that is neither the commissioner nor the holder, and `invalidTitle` under `ARGUMENT_INVALID`
+for a title outside 1 to 200 characters, since no message of the table states either condition; no
+code changes. The descriptions, the two member names and the two messages are the service's
+proposal, as D46 leaves their wording to it.
+
+The counter-probes beside this copy name the two calls as well: `contract/DeclarationTranscript.java`
+with their effect classes, answer shapes `APPENDED` and `APPENDICES`, refusals and arguments, and
+`contract/TargetSurface.java` with their arguments. Neither reads the service.

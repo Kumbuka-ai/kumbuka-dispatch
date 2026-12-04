@@ -22,7 +22,9 @@ package ai.kumbuka.dispatch.domain;
  * references (REA-0010, catalogue "Acts on an instance"). {@code
  * instance.read}, {@code instance.read-free-fields}, {@code
  * instance.read-text} and {@code instance.read-text-own} are checked by the
- * reads (catalogue "Calls that are not transitions", D15, D39).
+ * reads (catalogue "Calls that are not transitions", D15, D39). {@code
+ * task.appendix-attach} is checked by {@code appendix_attach}, the appendix
+ * the commissioner or the holder of a task appends to it (D46).
  */
 public enum DispatchPermission {
 
@@ -32,6 +34,7 @@ public enum DispatchPermission {
     TASK_CONFIRM(Name.TASK_CONFIRM),
     TASK_WITHDRAW(Name.TASK_WITHDRAW),
     TASK_TAG(Name.TASK_TAG),
+    TASK_APPENDIX_ATTACH(Name.TASK_APPENDIX_ATTACH),
     INSTANCE_START(Name.INSTANCE_START),
     INSTANCE_CONCLUDE(Name.INSTANCE_CONCLUDE),
     INSTANCE_WITHDRAW(Name.INSTANCE_WITHDRAW),
@@ -53,6 +56,7 @@ public enum DispatchPermission {
         public static final String TASK_CONFIRM = "dispatch.task.confirm";
         public static final String TASK_WITHDRAW = "dispatch.task.withdraw";
         public static final String TASK_TAG = "dispatch.task.tag";
+        public static final String TASK_APPENDIX_ATTACH = "dispatch.task.appendix-attach";
         public static final String INSTANCE_START = "dispatch.instance.start";
         public static final String INSTANCE_CONCLUDE = "dispatch.instance.conclude";
         public static final String INSTANCE_WITHDRAW = "dispatch.instance.withdraw";

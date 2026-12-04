@@ -1,6 +1,6 @@
 ---
 type: contract-copy
-title: "The dispatch service's verb surface: thirty-five calls, two sizes of answer, refusals that explain themselves"
+title: "The dispatch service's verb surface: thirty-seven calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
 amended: 2026-12-03
 sources:
@@ -20,6 +20,7 @@ sources:
   - "REA-0010 D39 as the tracker recorded it on 2026-12-01 (platform-specs 9c7e683f): the five reads read, read_text, read_own_text, read_free_fields and read_trace, their arguments and answers, and the first entry of next after a claim"
   - "REA-0010 step 5 (platform-specs f6ca9280), with D13, D15 and D38: recall leaves the surface, and the messages no call raises leave the table"
   - "REA-0010 step 5 (platform-specs 4971f0e4), the catalogue of thirty-five calls: the copy describes them all and nothing more, the bracket rule of the old kernel leaves the prose, and the descriptions stand as the bundle holds them"
+  - "REA-0010 D46 (platform-specs d83506e4), the appendices of a task: appendix_attach and read_appendices join the catalogue, thirty-seven calls; their descriptions, the answer member ordinal, the member appendices of the read of a task, and the messages roleAppender and invalidTitle are the service's proposal"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -280,6 +281,32 @@ nothing else about the caller. The tag travels under `fields`, as `fields.tag`.
 > absent from the task leaves it as it is. The task keeps its state, its texts and its conflict
 > token, and its trace records the act.
 
+### 3.2b Calls on the appendices of a task
+
+An appendix is a titled text the commissioner or the holder of a task appends to it while the work
+runs: a record, a measurement, an interim result. It is appended in `open`, `active`, `on_hold`
+and `delivered`, never changed and never deleted, and takes the next `ordinal` of its task, from
+`1` without an upper bound; a draft takes none, and a closed task no further one. Appending leaves
+the task's state and its conflict token as they are and takes no conflict token; it takes an
+optional `idempotency_key`. `dispatch_appendix_attach` checks `dispatch.task.appendix-attach` and,
+after it, that the caller sent the commission in force or holds the task; any other caller is
+refused as `ROLE_INSUFFICIENT`. `dispatch_read_appendices` checks `dispatch.instance.read-text` and
+is taken on every task from its first send on. The title and the body travel under `fields`.
+
+**`dispatch_appendix_attach`**
+> Appends an appendix to a task: a titled text in Markdown, such as a record, a measurement or an
+> interim result, accepted with the task. Call as the identity that sent the commission in force or
+> as the task's holder, while the task is open, active, on_hold or delivered. The answer carries the
+> task and the appendix's ordinal, the next of the task. An appendix stays as written; a correction
+> is a further one. The task keeps its state and its conflict token. Read them with
+> dispatch_read_appendices.
+
+**`dispatch_read_appendices`**
+> Reads the appendices of one task, a page at a time, in the order of their ordinal: per appendix
+> its ordinal, its title, its body with its media_type, the time it was appended and who appended
+> it. Taken on every task from its first send on. While next_cursor is in the answer, pass it as
+> after, with the same address, for the next page.
+
 ### 3.3 The definition and the acts on an instance
 
 A version of a definition enters the store only as a seed, never by a call. The acts on an
@@ -351,7 +378,12 @@ withdrawn ones included, absent where it carries none, and `curated_in`, the com
 the task it was curated into, only where the caller sees that task's scope. `dispatch_query` answers
 each task with the lean head a call on it answers and `tags`, and each instance with the lean head
 and its `title`; an entry carries no text, no free field and no curation. `dispatch_tag_attach`
-and `dispatch_tag_detach` answer lean. `dispatch_query` narrowed by `tag` lists the tasks that
+and `dispatch_tag_detach` answer lean. `dispatch_appendix_attach` answers lean and adds `ordinal`,
+the place of the appendix among the appendices of the task; `dispatch_read` of a task adds
+`appendices`, the number of its appendices, absent where it has none. `dispatch_read_appendices`
+answers `{ "objects": [...], "next_cursor": "..." }`, one appendix per entry with `ordinal`,
+`title`, `body`, `media_type`, `at` and `actor` as `dispatch_read_trace` names the actor of an
+act, in the order of `ordinal`, and takes `page_size` and `after` as `dispatch_read_trace` does. `dispatch_query` narrowed by `tag` lists the tasks that
 carry it; a token the scope does not declare lists none and is no refusal.
 `dispatch_query` answers `{ "objects": [...], "next_cursor": "..." }`, one page; `next_cursor` is
 absent on the last page. It takes `page_size` (50 if omitted, a whole number from 1 to 200; any
@@ -366,8 +398,9 @@ field follow the others in either direction. A cursor continues only the listing
 out: the same scope, selector, object, filter, sort and direction. `dispatch_delete` answers the
 address and nothing else. No answer names the identity of an actor.
 
-Text comes only from `dispatch_read_text` and `dispatch_read_own_text`, one part per call. No other
-call, no listing and no refusal carries a text of a task.
+Text comes only from `dispatch_read_text` and `dispatch_read_own_text`, one part per call, and the
+titles and bodies of the appendices of a task from `dispatch_read_appendices`. No other call, no
+listing and no refusal carries a text of a task.
 
 `next` lists the transitions open to the caller, each with one sentence. Right after a claim, its
 first entry for the holder is (concept section 3.5, word for word, the name of the call the one the
@@ -405,7 +438,7 @@ and a call this service does not have is answered with the calls there are under
 and no `attempted`. `CHILDREN_UNFINISHED` names the unfinished tasks of the instance a closing
 names under `data.children`, each by its complete address, beside `data.confirmation`, the one
 handed out now. `ROOT_UNSENT`, `ROOT_CLOSED`, `CHILDREN_PRESENT`, `SELECTOR_UNDECLARED` and
-`SELECTOR_WITHDRAWN` are raised by no call of the thirty-five: their rules left with the old kernel,
+`SELECTOR_WITHDRAWN` are raised by no call of the thirty-seven: their rules left with the old kernel,
 and a selector a scope does not hold is `NOT_FOUND`; each keeps its remedy and its one message below,
 since a code stays declared until the contract changes its set. An addendum is added to a task whose work runs, `active` or `on_hold`:
 on any other task it is `TRANSITION_REFUSED`; on a delivered one the message names the rework that
@@ -479,6 +512,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `stateClosed` | `TRANSITION_REFUSED` | `{call} is not possible on this task: it is closed and finished. Nothing further can be done with it.` |
 | `addendumAfterDelivery` | `TRANSITION_REFUSED` | `{call} adds to a task while its work runs, active or on_hold, and this one is delivered: {rework} sends the answer back with a remark.` |
 | `roleAuthor` | `ROLE_INSUFFICIENT` | `{call} is the call of the identity that wrote the text it supplements.` |
+| `roleAppender` | `ROLE_INSUFFICIENT` | `{call} is the call of the identity that sent the commission in force, or of the task's holder.` |
 | `rolePermission` | `ROLE_INSUFFICIENT` | `{call} needs the permission the declaration names for it, and you do not hold it in this scope.` |
 | `holderOther` | `CLAIM_HELD` | `{call} is the holder's call, and another executor holds this task.` |
 | `holderNobody` | `CLAIM_ABSENT` | `{call} is the holder's call, and nobody holds this task.` |
@@ -597,6 +631,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidReferencePair` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: reference and reference_kind are given together.` |
 | `invalidFieldValue` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a value of the type a version of the selector declares for the field, and of a choice a value of its enumeration; the read of the definition lists them.` |
 | `invalidPartMember` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: criterion goes with the part dispatch, and question with the part answer.` |
+| `invalidTitle` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a title has 1 to {max} characters.` |
 | `filterFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields a name no version of the selector declares as a control field; data.accepts lists the fields its versions declare.` |
 | `sortUndeclaredOfAListing` | `SORT_UNDECLARED` | `sort is not valid for {call}: it takes id, created_at, or of instances fields.<name> of a control field the versions of the selector declare with one type of number, date, choice or boolean.` |
 

@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.repository.ActRepository;
+import ai.kumbuka.dispatch.repository.AppendixRepository;
 import ai.kumbuka.dispatch.repository.DefinitionRepository;
 import ai.kumbuka.dispatch.repository.ElicitationRepository;
 import ai.kumbuka.dispatch.repository.HoldingRepository;
@@ -107,6 +108,9 @@ public class ReadService {
      */
     @Inject ScopeAccessRepository directory;
 
+    /** The appendices of a task, whose number the head of a task names (D46). */
+    @Inject AppendixRepository appendices;
+
     @Inject
     ReadService(TaskRepository tasks, InstanceRepository instances, HoldingRepository holdings,
                 ActRepository acts, ElicitationRepository elicitations,
@@ -129,7 +133,8 @@ public class ReadService {
      * The head of a task: as a transition answers it, and its control.
      *
      * <p>The tokens of the tags it carries, read as a page of {@code query}
-     * reads them, and the task it was curated into close the head (D39, D40).
+     * reads them, the task it was curated into and the number of its
+     * appendices close the head (D39, D40, D46).
      *
      * @throws DispatchException {@code NOT_FOUND} where the scope holds no such task
      */
@@ -164,7 +169,7 @@ public class ReadService {
                 .orElse(null),
             written.heads(), new TaskHeadView.References(
                 tags.tokens(scopeId, List.of(task.id())).getOrDefault(task.id(), List.of()),
-                curatedIn(scopeId, task)));
+                curatedIn(scopeId, task), appendices.count(scopeId, task.id())));
     }
 
     /**

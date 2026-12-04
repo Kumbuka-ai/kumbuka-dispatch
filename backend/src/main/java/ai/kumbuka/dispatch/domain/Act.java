@@ -43,7 +43,7 @@ public class Act {
     public enum Kind {
         START, SEND, RECALL, CLAIM, RENEW, RELEASE, DEFER, ASK, ANSWER, HOLD, RESUME, DELIVER,
         REWORK, ACCEPT, REJECT, FAIL, WITHDRAW, CONCLUDE, ANNOTATE, TAG, UNTAG, REFER, UNREFER,
-        RELATE, UNRELATE, IMPORT;
+        RELATE, UNRELATE, IMPORT, APPENDIX_ATTACH;
 
         /** The kind as the store writes it. */
         public String wireName() {

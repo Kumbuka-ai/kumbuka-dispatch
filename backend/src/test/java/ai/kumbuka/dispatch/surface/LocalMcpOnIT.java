@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The service built with {@code kumbuka.local-mcp.enabled=true}, set
  * explicitly: the assistant surface is there, with the same tool list as a
  * build that does not name the setting, which every other test runs -- the
- * thirty-five tools of the catalogue of REA-0010, {@code dispatch_recall} not
+ * thirty-seven tools of the catalogue of REA-0010, {@code dispatch_recall} not
  * among them.
  */
 @QuarkusTest

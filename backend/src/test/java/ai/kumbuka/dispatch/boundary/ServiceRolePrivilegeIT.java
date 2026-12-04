@@ -143,6 +143,8 @@ class ServiceRolePrivilegeIT {
         Map.entry("elicitation_answer", APPEND),
         Map.entry("elicitation_answer_option", APPEND),
         Map.entry("elicitation_content", APPEND),
+        // An appendix is appended and never changed or deleted (V8, D46).
+        Map.entry("appendix", APPEND),
         Map.entry(HISTORY_TABLE, Set.of()));
 
     /**

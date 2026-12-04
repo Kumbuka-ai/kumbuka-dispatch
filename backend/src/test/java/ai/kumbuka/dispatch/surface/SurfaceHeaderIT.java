@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The REST surface with {@code Kumbuka-Surface: assistant}: it answers in the
  * vocabulary of the assistant surface, and that is all the header changes --
- * held for each of the thirty-five calls of the catalogue of REA-0010 step 5.
+ * held for each of the thirty-seven calls of the catalogue of REA-0010 step 5.
  *
  * <p>Each comparison is a JSON value against a JSON value -- the body of the
  * REST answer against {@code structuredContent} of the service's own MCP
@@ -47,7 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * else: before the route, the address, the body and the task (C14.4, C14.5).
  * The MCP adapter does not read the header at all.
  *
- * <p>The thirty-five calls and their forms are written in {@link
+ * <p>The thirty-seven calls and their forms are written in {@link
  * WireCatalogue}; the prefix {@code dispatch_} is the assistant surface's of
  * TAR-0004 section 3; the header and its one value are C14.4's.
  *
@@ -89,23 +89,24 @@ class SurfaceHeaderIT {
      * The calls whose permission the executor's realm role does not hold:
      * {@code task.commission}, {@code task.decide}, {@code task.confirm},
      * {@code task.withdraw}, the four of an instance and {@code
-     * instance.read-text}.
+     * instance.read-text}, which the read of the appendices checks too.
      */
     private static final List<String> EXECUTOR_LACKS = List.of("send", "answer", "rework",
         "accept", "withdraw", "start", "conclude", "instance_withdraw", "reference_attach",
         "reference_detach", "create", "update", "delete", "annotate", "relate", "unrelate",
-        "read_text");
+        "read_text", "read_appendices");
 
     /**
      * The calls whose permission both roles hold -- {@code task.tag}, {@code
-     * instance.read} and {@code instance.read-free-fields} -- so no role of
+     * task.appendix-attach}, {@code instance.read} and {@code
+     * instance.read-free-fields} -- so no role of
      * the two meets their refusal for the permission, and a caller without
      * any role meets the not-found of an object it may not see, which names
      * no call. Their names under the header are held by
      * {@link #with_the_header_every_call_of_the_catalogue_is_named_by_its_assistant_name}.
      */
-    private static final List<String> BOTH_HOLD = List.of("tag_attach", "tag_detach", "read",
-        "query", "read_trace", "read_definition", "read_free_fields");
+    private static final List<String> BOTH_HOLD = List.of("tag_attach", "tag_detach",
+        "appendix_attach", "read", "query", "read_trace", "read_definition", "read_free_fields");
 
     @Inject TestIdentityAssociation identity;
 
@@ -202,7 +203,7 @@ class SurfaceHeaderIT {
         }
         assertThat(differing)
             .as("and differs from the refusal without the header in the names alone, for each "
-                + "of the thirty-five")
+                + "of the thirty-seven")
             .isEmpty();
     }
 
@@ -271,7 +272,7 @@ class SurfaceHeaderIT {
     @Test
     void the_header_decides_nothing_but_the_names() {
         assertThat(concat(concat(CONSOLE_LACKS, EXECUTOR_LACKS), BOTH_HOLD))
-            .as("the three lists name the thirty-five calls of the catalogue, each once")
+            .as("the three lists name the thirty-seven calls of the catalogue, each once")
             .containsExactlyInAnyOrderElementsOf(WireCatalogue.verbs());
         Map<String, Object> before = WireStore.fingerprint();
         List<String> differing = new ArrayList<>();

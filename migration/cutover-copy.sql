@@ -9,7 +9,7 @@
 --
 -- The copy of the stock: reads the old store dispatch_legacy (line
 -- db/migration, V1 to V25, renamed by cutover-rename.sql) and writes the new
--- store dispatch (line db/store, V1 to V7). Not a migration; no build and no
+-- store dispatch (line db/store, V1 to V8). Not a migration; no build and no
 -- service runs it. The operator runs it with psql:
 --
 --     psql -v ON_ERROR_STOP=1 -U <role reading every tenant> -d <database> \
@@ -118,9 +118,10 @@ BEGIN
      WHERE h.version IS NOT NULL AND h.success
      ORDER BY h.installed_rank DESC
      LIMIT 1;
-    -- From V7 on: the copy writes the time of creation and the listing keys V7 adds.
-    IF latest IS NULL OR latest::numeric < 7 THEN
-        RAISE EXCEPTION 'cutover copy refused: the store line stands at version %, expected 7 or later',
+    -- From V8 on: the copy writes the time of creation and the listing keys V7 adds,
+    -- and empties appendix, which V8 adds.
+    IF latest IS NULL OR latest::numeric < 8 THEN
+        RAISE EXCEPTION 'cutover copy refused: the store line stands at version %, expected 8 or later',
             coalesce(latest, 'none')
             USING ERRCODE = 'KC001';
     END IF;
@@ -295,8 +296,10 @@ END
 $stock$;
 
 -- ---------------------------------------------------------------------------
--- 4. The new store, emptied. Every table of V1 to V5; the identities restart,
--- so that a second run gives the same stock.
+-- 4. The new store, emptied. Every table of V1 to V5, and appendix of V8, which
+-- no rule of the copy writes and which references task and act, so that the
+-- store truncates neither without it; the identities restart, so that a
+-- second run gives the same stock.
 -- ---------------------------------------------------------------------------
 TRUNCATE TABLE
     dispatch.selector, dispatch.definition_version, dispatch.definition_act,
@@ -311,7 +314,8 @@ TRUNCATE TABLE
     dispatch.enumeration, dispatch.enumeration_value, dispatch.control_field,
     dispatch.contract_field, dispatch.field_value, dispatch.instance_field_value,
     dispatch.elicitation_question, dispatch.elicitation_option, dispatch.elicitation_answer,
-    dispatch.elicitation_answer_option, dispatch.elicitation_content
+    dispatch.elicitation_answer_option, dispatch.elicitation_content,
+    dispatch.appendix
     RESTART IDENTITY;
 
 -- ---------------------------------------------------------------------------
@@ -1096,7 +1100,8 @@ UNION ALL SELECT 'rows', 'dispatch.elicitation_question', count(*) FROM dispatch
 UNION ALL SELECT 'rows', 'dispatch.elicitation_option', count(*) FROM dispatch.elicitation_option
 UNION ALL SELECT 'rows', 'dispatch.elicitation_answer', count(*) FROM dispatch.elicitation_answer
 UNION ALL SELECT 'rows', 'dispatch.elicitation_answer_option', count(*) FROM dispatch.elicitation_answer_option
-UNION ALL SELECT 'rows', 'dispatch.elicitation_content', count(*) FROM dispatch.elicitation_content;
+UNION ALL SELECT 'rows', 'dispatch.elicitation_content', count(*) FROM dispatch.elicitation_content
+UNION ALL SELECT 'rows', 'dispatch.appendix', count(*) FROM dispatch.appendix;
 
 COMMIT;
 

@@ -67,9 +67,9 @@ class RestRouteFormTest {
                 + "turns it red on the four calls of a collection -- read_definition a GET on "
                 + "a collection with a colon verb, query the plain GET on one, start a custom "
                 + "method on one, create the plain POST on one -- on the plain PATCH and DELETE "
-                + "of a task, and on the five reads, a GET on an item with and without a colon "
+                + "of a task, and on the six reads, a GET on an item with and without a colon "
                 + "verb; ITEM_TRANSITION is a custom method on an item by POST, so the four "
-                + "calls on an instance, send and the five calls beside the work pass")
+                + "calls on an instance, send and the six calls beside the work pass")
             .containsExactly(
                 "dispatch_read_definition is declared ITEM_TRANSITION and routed "
                     + "GET COLLECTION :call, where the class takes POST ITEM :call",
@@ -92,6 +92,8 @@ class RestRouteFormTest {
                 "dispatch_read_free_fields is declared ITEM_TRANSITION and routed "
                     + "GET ITEM :call, where the class takes POST ITEM :call",
                 "dispatch_read_trace is declared ITEM_TRANSITION and routed "
+                    + "GET ITEM :call, where the class takes POST ITEM :call",
+                "dispatch_read_appendices is declared ITEM_TRANSITION and routed "
                     + "GET ITEM :call, where the class takes POST ITEM :call");
     }
 
@@ -209,11 +211,12 @@ class RestRouteFormTest {
             .as("an instance carries its two closings and the two calls on a reference, and a "
                 + "task update, delete, send, claim, renew, release and defer, and hold, "
                 + "resume, fail, reject, withdraw, ask and answer, and deliver, rework and "
-                + "accept, and annotate, relate, unrelate, tag_attach and tag_detach; both "
-                + "carry the five reads")
-            .containsExactly("accept", "annotate", "answer", "ask", "claim", "conclude",
-                "defer", "delete", "deliver", "fail", "hold", "instance_withdraw", "read",
-                "read_free_fields", "read_own_text", "read_text", "read_trace",
+                + "accept, and annotate, relate, unrelate, tag_attach, tag_detach and "
+                + "appendix_attach; both carry the five reads, and a task read_appendices")
+            .containsExactly("accept", "annotate", "answer", "appendix_attach", "ask", "claim",
+                "conclude", "defer", "delete", "deliver", "fail", "hold", "instance_withdraw",
+                "read", "read_appendices", "read_free_fields", "read_own_text", "read_text",
+                "read_trace",
                 "reference_attach", "reference_detach", "reject", "relate", "release", "renew",
                 "resume", "rework", "send", "tag_attach", "tag_detach", "unrelate", "update",
                 "withdraw");

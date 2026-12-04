@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @PermissionsAllowed} (concept roles and permissions, R20; DEC-0052).
  *
  * <p>The expectation is {@link #CATALOGUE}: the permission of each of the
- * thirty-five calls of the catalogue of REA-0010, written here call by call
+ * thirty-seven calls of the catalogue of REA-0010, written here call by call
  * and never read from the declaration or from the adapters. A call declares
  * exactly one permission and checks nothing else about its caller (ADR-0053,
  * D40), so a row names one permission and a call naming more than one is
@@ -62,6 +62,7 @@ class PermissionConformanceTest {
     private static final String CONFIRM = PREFIX + "task.confirm";
     private static final String TAG = PREFIX + "task.tag";
     private static final String READ = PREFIX + "instance.read";
+    private static final String READ_TEXT = PREFIX + "instance.read-text";
     private static final String REFER = PREFIX + "instance.refer";
 
     /** The permission of each call, as the catalogue of REA-0010 assigns it. */
@@ -101,15 +102,17 @@ class PermissionConformanceTest {
             rows.put(call, READ);
         }
         rows.put("read_free_fields", PREFIX + "instance.read-free-fields");
-        rows.put("read_text", PREFIX + "instance.read-text");
+        rows.put("read_text", READ_TEXT);
         rows.put("read_own_text", PREFIX + "instance.read-text-own");
+        rows.put("appendix_attach", PREFIX + "task.appendix-attach");
+        rows.put("read_appendices", READ_TEXT);
         return Map.copyOf(rows);
     }
 
     @Test
-    void the_catalogue_has_a_row_for_each_of_its_thirty_five_calls() {
-        assertThat(CATALOGUE).as("the catalogue of REA-0010 names thirty-five calls")
-            .hasSize(35);
+    void the_catalogue_has_a_row_for_each_of_its_thirty_seven_calls() {
+        assertThat(CATALOGUE).as("the catalogue of REA-0010 names thirty-seven calls")
+            .hasSize(37);
     }
 
     @Test
@@ -150,7 +153,7 @@ class PermissionConformanceTest {
         Map<String, List<String>> planted = new LinkedHashMap<>();
         planted.put("send", List.of(COMMISSION));
         planted.put("claim", List.of());
-        planted.put("read", List.of(READ, PREFIX + "instance.read-text"));
+        planted.put("read", List.of(READ, READ_TEXT));
         planted.put("relate", List.of(TAG));
         planted.put("stray", List.of(TAG));
 

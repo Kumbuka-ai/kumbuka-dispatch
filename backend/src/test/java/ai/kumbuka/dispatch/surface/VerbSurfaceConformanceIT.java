@@ -50,7 +50,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * calls of the declaration -- one route per call, no route without a call --
  * is the test that holds the two statements together while REST is not
  * generated. And whether those routes take the outward forms the
- * specification writes is read against {@link #FORMS}, the thirty-five calls
+ * specification writes is read against {@link #FORMS}, the thirty-seven calls
  * of the catalogue of REA-0010 each with its method and its path, written here
  * by hand from the catalogue and from the path form of the service contract
  * (C3.1): {@code /api/{scope}/{selector}} for a collection, {@code
@@ -60,7 +60,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The forms are read from {@link #FORMS}, and {@code verb-surface.tsv} for
  * its bindings and extensions alone: its rows {@code call} name the same
- * thirty-five calls, written by hand for the readers of the file, and one
+ * thirty-seven calls, written by hand for the readers of the file, and one
  * written list per probe is enough.
  *
  * <p>The assistant surface carries the same calls under the prefix {@code
@@ -125,14 +125,15 @@ class VerbSurfaceConformanceIT {
         for (String act : List.of("conclude", "instance_withdraw", "reference_attach",
                 "reference_detach", "send", "claim", "renew", "release", "defer", "hold",
                 "resume", "fail", "reject", "withdraw", "ask", "answer", "deliver", "rework",
-                "accept", "annotate", "relate", "unrelate", "tag_attach", "tag_detach")) {
+                "accept", "annotate", "relate", "unrelate", "tag_attach", "tag_detach",
+                "appendix_attach")) {
             forms.put(act, POST + ITEM + ":" + act);
         }
         forms.put("update", "PATCH " + ITEM);
         forms.put("delete", "DELETE " + ITEM);
         forms.put("read", GET + ITEM);
         for (String read : List.of("read_text", "read_own_text", "read_free_fields",
-                "read_trace")) {
+                "read_trace", "read_appendices")) {
             forms.put(read, GET + ITEM + ":" + read);
         }
         return Map.copyOf(forms);
@@ -206,7 +207,7 @@ class VerbSurfaceConformanceIT {
                 + "writes it by hand")
             .isEqualTo(FORMS);
         assertThat(FORMS.keySet())
-            .as("and the specification names the thirty-five calls of the catalogue of "
+            .as("and the specification names the thirty-seven calls of the catalogue of "
                 + "REA-0010")
             .containsExactlyInAnyOrderElementsOf(TargetSurface.REST);
     }

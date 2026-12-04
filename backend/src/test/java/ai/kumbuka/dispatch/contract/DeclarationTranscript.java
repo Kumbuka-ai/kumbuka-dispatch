@@ -19,8 +19,8 @@ import java.util.TreeSet;
 /**
  * The declaration this service must publish, transcribed by hand (ADR-0039).
  *
- * <p>The counter-probe, never the source. The thirty-five calls are those of
- * the catalogue of REA-0010; the effect classes are the router's names as
+ * <p>The counter-probe, never the source. The thirty-seven calls are those of
+ * the catalogue of REA-0010, the two of the appendices (D46) among them; the effect classes are the router's names as
  * contract copy section 6 lists them, with {@code COLLECTION_READ_CALL} for
  * {@code read_definition} (D33) and {@code ITEM_READ_CALL} for the reads in
  * colon notation (D39); the members of each answer are those contract copy
@@ -137,6 +137,7 @@ public final class DeclarationTranscript {
     private static final String SORT = "sort:string:TOP:optional=id";
     private static final String DIRECTION = "direction:string:TOP:optional=asc";
     private static final String TAG = "tag:string:FIELDS:required";
+    private static final String TITLE_REQUIRED = "title:string:FIELDS:required";
 
     /**
      * Every call by its identity, in the order of the catalogue. An argument
@@ -154,6 +155,7 @@ public final class DeclarationTranscript {
         instanceActs(calls);
         others(calls);
         reads(calls);
+        appendices(calls);
         return Collections.unmodifiableMap(calls);
     }
 
@@ -203,7 +205,7 @@ public final class DeclarationTranscript {
     private static void instanceActs(Map<String, Call> calls) {
         Shape instance = new Shape(TRANSITION, "INSTANCE", INSTANCE);
         put(calls, "start", new Shape("COLLECTION_COMPOUND", "INSTANCE", INSTANCE),
-            reasons(WRITE), SCOPE, SELECTOR, "title:string:FIELDS:required",
+            reasons(WRITE), SCOPE, SELECTOR, TITLE_REQUIRED,
             "input:string:FIELDS:optional", TRIGGER, "items:array:FIELDS:optional", REFERENCES,
             VALUES);
         for (String closing : List.of("conclude", "instance_withdraw")) {
@@ -224,7 +226,7 @@ public final class DeclarationTranscript {
         String concerns = "concerns:string:FIELDS:optional";
         put(calls, "create", new Shape("CREATE", "TASK", OBJECT),
             reasons(WRITE, List.of(KEY_REUSED), STATE), SCOPE, SELECTOR,
-            "parent:string:TOP:optional", KEY, "title:string:FIELDS:required", apparatus,
+            "parent:string:TOP:optional", KEY, TITLE_REQUIRED, apparatus,
             activity, concerns, CRITERIA_LIST, FREE_FIELDS, OPTIONAL_TEXT, TRIGGER, REFERENCES);
         put(calls, "update", new Shape("FIELD_WRITE", "TASK", OBJECT),
             reasons(WRITE, TOKEN, STATE), ADDRESS, TOKEN_ARGUMENT, "clear:array:TOP:optional",
@@ -268,6 +270,21 @@ public final class DeclarationTranscript {
         put(calls, "read_definition", new Shape("COLLECTION_READ_CALL", "DEFINITION",
             List.of("fields")), reasons(List.of()), SCOPE, SELECTOR,
             "version:integer:TOP:optional");
+    }
+
+    /**
+     * The two calls of the appendices of a task (D46): the append, which takes
+     * a key and no conflict token and answers the task with the ordinal of its
+     * appendix, and the read of them a page at a time, which a draft refuses
+     * by its state and which takes no sort.
+     */
+    private static void appendices(Map<String, Call> calls) {
+        put(calls, "appendix_attach", new Shape(TRANSITION, "APPENDED", with(OBJECT, "ordinal")),
+            reasons(WRITE, List.of(KEY_REUSED), STATE), ADDRESS, KEY,
+            TITLE_REQUIRED, "body:string:FIELDS:required");
+        put(calls, "read_appendices", new Shape(READ_CALL, "APPENDICES", PAGED),
+            reasons(List.of("PAGE_SIZE_REJECTED", "CURSOR_MALFORMED", "CURSOR_FOREIGN"), STATE),
+            ADDRESS, PAGE_SIZE, AFTER);
     }
 
     /**

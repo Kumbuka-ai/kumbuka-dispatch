@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The acceptance of step 5 on the admission of the service: for every row of
- * the catalogue, thirty-five calls, an admitted and a refused call are
+ * the catalogue, thirty-seven calls, an admitted and a refused call are
  * recorded, on both surfaces, under every combination of the two realm roles
  * (ADR-0053, REA-0010 step 5).
  *
@@ -95,6 +95,7 @@ class AdmissionMatrixIT {
 
     private static final String TASK_EXECUTE = "task.execute";
     private static final String TASK_TAG = "task.tag";
+    private static final String APPENDIX_ATTACH = "task.appendix-attach";
     private static final String INSTANCE_READ = "instance.read";
     private static final String READ_FREE_FIELDS = "instance.read-free-fields";
 
@@ -106,9 +107,10 @@ class AdmissionMatrixIT {
     static final Map<String, Set<String>> GRANTED = Map.of(
         "console", Set.of("instance.start", "instance.conclude", "instance.withdraw",
             "instance.refer", "task.commission", "task.decide", "task.confirm",
-            "task.withdraw", TASK_TAG, INSTANCE_READ, READ_FREE_FIELDS, "instance.read-text"),
-        "executor", Set.of(TASK_EXECUTE, TASK_TAG, INSTANCE_READ, READ_FREE_FIELDS,
-            "instance.read-text-own"));
+            "task.withdraw", TASK_TAG, APPENDIX_ATTACH, INSTANCE_READ, READ_FREE_FIELDS,
+            "instance.read-text"),
+        "executor", Set.of(TASK_EXECUTE, TASK_TAG, APPENDIX_ATTACH, INSTANCE_READ,
+            READ_FREE_FIELDS, "instance.read-text-own"));
 
     /** The four combinations of the two roles, by the names the tables use. */
     private static final Map<String, Caller> ROLES = roles();
@@ -129,7 +131,7 @@ class AdmissionMatrixIT {
     @Test
     void the_catalogue_names_each_call_of_the_tool_list_once_with_one_right() {
         Map<String, String> catalogue = catalogue();
-        assertThat(catalogue).as("thirty-five calls, each with one right").hasSize(35);
+        assertThat(catalogue).as("thirty-seven calls, each with one right").hasSize(37);
         assertThat(catalogue.keySet()).as("the catalogue of the order, in its order")
             .containsExactlyElementsOf(CatalogueWire.CALLS);
         assertThat(uncovered(catalogue, tools()))
@@ -178,7 +180,7 @@ class AdmissionMatrixIT {
             .as("each call is admitted where one of the caller's roles stands for its right, and "
                 + "refused otherwise")
             .isEmpty();
-        assertThat(recorded).as("every row of the catalogue was made").hasSize(35);
+        assertThat(recorded).as("every row of the catalogue was made").hasSize(37);
         assertThat(recorded.values())
             .as("for each row an admitted and a refused call are recorded")
             .allSatisfy(outcomes -> assertThat(outcomes).contains(ADMITTED)

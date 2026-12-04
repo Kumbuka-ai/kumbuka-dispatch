@@ -65,13 +65,16 @@ A task comes into being as a draft by `dispatch_create` (`task.commission`), whi
 running instance named as `parent` or starts an instance whose first task it is; the draft is
 changed by `dispatch_update` and discarded by `dispatch_delete`. Beside the work stand
 `dispatch_annotate`, `dispatch_relate`, `dispatch_unrelate` (`task.commission`) and
-`dispatch_tag_attach`, `dispatch_tag_detach` (`task.tag`); they leave the state as it is. The
+`dispatch_tag_attach`, `dispatch_tag_detach` (`task.tag`) and `dispatch_appendix_attach`
+(`task.appendix-attach`), which appends a titled text to a task from `open` to `delivered` for the
+identity that sent the commission in force and for the holder; they leave the state as it is. The
 reads `dispatch_read`, `dispatch_query` and `dispatch_read_trace` check `instance.read`,
 `dispatch_read_text` `instance.read-text`, `dispatch_read_own_text` `instance.read-text-own` and
-`dispatch_read_free_fields` `instance.read-free-fields`. The instance itself is started, closed
+`dispatch_read_free_fields` `instance.read-free-fields`, and `dispatch_read_appendices`, the
+appendices of a task a page at a time, `instance.read-text`. The instance itself is started, closed
 and referred to by `dispatch_start`, `dispatch_conclude`, `dispatch_instance_withdraw`,
 `dispatch_reference_attach` and `dispatch_reference_detach`, and its definition is read by
-`dispatch_read_definition`. These are the thirty-five calls of the service.
+`dispatch_read_definition`. These are the thirty-seven calls of the service.
 
 **`next`.** Every answer about a task, and every refusal about a task the caller may see, carries
 `next`: the calls open to this caller on this task now, in their order, each with one sentence
@@ -84,12 +87,13 @@ Where no call moves the task on for the caller, `waiting_for` says what the task
 
 `next` is the measure for the fifteen transitions above, for `dispatch_update` and
 `dispatch_delete` of a draft, and for the calls beside the work it names, `dispatch_annotate`,
-`dispatch_relate`, `dispatch_unrelate` and `dispatch_tag_attach`: one of them that is not in `next`
-is refused if it is made. Other calls are taken outside `next`.
+`dispatch_appendix_attach`, `dispatch_relate`, `dispatch_unrelate` and `dispatch_tag_attach`: one
+of them that is not in `next` is refused if it is made. Other calls are taken outside `next`.
 `dispatch_tag_detach` stands in no `next` and is taken on every task from its first send on, in
 every state, from a caller holding `task.tag`. The reads `dispatch_read`, `dispatch_query`,
-`dispatch_read_trace` and `dispatch_read_free_fields` stand in no `next` and are taken from a caller
-holding their permission. `dispatch_read_text` and `dispatch_read_own_text` stand in `next` only as
+`dispatch_read_trace`, `dispatch_read_free_fields` and `dispatch_read_appendices` stand in no `next`
+and are taken from a caller holding their permission; `dispatch_read_appendices` from the first send
+of the task on. `dispatch_read_text` and `dispatch_read_own_text` stand in `next` only as
 the two reads named above, and are taken outside it: `dispatch_read_text` from a caller holding
 `instance.read-text`, `dispatch_read_own_text` from a caller holding `instance.read-text-own` who
 holds the task or sent the commission in force.
@@ -102,7 +106,8 @@ once the instance is closed.
 **The conflict token.** Every answer about a task carries `conflict_token`, the time of the task's
 last act (on REST also as `ETag`). The calls marked so in section 3 are fenced by it: without it a
 call is refused as `CONFLICT_TOKEN_MISSING`, with an older one as `CONFLICT_TOKEN_STALE`, which
-carries the task as it stands now. Attaching and detaching a tag do not move it.
+carries the task as it stands now. Attaching and detaching a tag and appending an appendix do not
+move it.
 
 ## 2. Holding a task
 

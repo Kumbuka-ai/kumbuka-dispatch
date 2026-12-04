@@ -46,7 +46,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * below it is called, how a call that passes it reaches the kernel, and how a
  * kernel refusal is told -- with the task as it stands.
  *
- * <p><strong>Refused before the kernel.</strong> Every one of the thirty-five
+ * <p><strong>Refused before the kernel.</strong> Every one of the thirty-seven
  * calls of the catalogue is made on the assistant surface with its required
  * arguments in their forms, in a scope the directory does not know: whole,
  * it passes the form check and is answered {@code NOT_FOUND} by the
@@ -334,9 +334,10 @@ class CallBindingIT {
             Caller.H);
         Caller.C.act(identity);
         assertThat(MatrixWire.next(MatrixWire.read(delivered.task())))
-            .as("the read of the answer first, then the judgement, the withdraw, and the tag "
-                + "beside the work")
-            .containsExactly("read_text", "rework", "accept", "withdraw", "tag_attach");
+            .as("the read of the answer first, then the judgement, the withdraw, and the "
+                + "appendix and the tag beside the work")
+            .containsExactly("read_text", "rework", "accept", "withdraw", "appendix_attach",
+                "tag_attach");
     }
 
     @Test

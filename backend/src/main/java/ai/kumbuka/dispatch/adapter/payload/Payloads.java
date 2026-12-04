@@ -7,6 +7,8 @@
  */
 package ai.kumbuka.dispatch.adapter.payload;
 
+import ai.kumbuka.dispatch.domain.Appended;
+import ai.kumbuka.dispatch.domain.AppendixView;
 import ai.kumbuka.dispatch.domain.DefinitionView;
 import ai.kumbuka.dispatch.domain.FreeFieldsView;
 import ai.kumbuka.dispatch.domain.InstanceHeadView;
@@ -36,8 +38,11 @@ import java.util.Objects;
  * of a task or an instance, {@code read_free_fields} its documents in the same
  * form, {@code read_text} and {@code read_own_text} one part of its texts, the
  * one answer that carries a text, and {@code read_trace} one page of the acts
- * of an instance. No answer but the trace's names the identity of an actor,
- * and the trace names the subjects of the acts (D13, D17).
+ * of an instance; {@code appendix_attach} answers the task with the ordinal
+ * of its appendix, and {@code read_appendices} one page of the appendices of
+ * a task, each with its title and body. No answer but the trace's and the
+ * appendices' names the identity of an actor, and those name the subjects of
+ * the acts (D13, D17, D46).
  */
 public final class Payloads {
 
@@ -106,6 +111,17 @@ public final class Payloads {
             view.standing().receipt());
     }
 
+    /**
+     * A task as {@code appendix_attach} answers it: as every call on a task
+     * answers it, and the ordinal of the appendix appended (D46).
+     */
+    public static TaskPayload appended(Appended appended, Surface surface) {
+        TaskView view = appended.task();
+        return new TaskPayload(view.address().complete(), view.fields(), view.conflictToken(),
+            next(NextList.ofTask(view.open(), surface)), NextList.waitingFor(view),
+            view.standing().receipt(), appended.ordinal());
+    }
+
     /** The address a deleted draft had, as {@code delete} answers it. */
     public static AddressPayload deleted(TaskView view) {
         return new AddressPayload(view.address().complete());
@@ -144,6 +160,14 @@ public final class Payloads {
     public static TracePayload trace(Page<TraceEntryView> page) {
         return new TracePayload(page.objects().stream().map(Payloads::traceEntry).toList(),
             page.nextCursor().orElse(null));
+    }
+
+    /** One page of the appendices of a task, as {@code read_appendices} answers it (C9.2). */
+    public static AppendicesPayload appendices(Page<AppendixView> page) {
+        return new AppendicesPayload(page.objects().stream()
+            .map(entry -> new AppendixPayload(entry.ordinal(), entry.title(), entry.body(),
+                entry.mediaType(), entry.at(), entry.actor()))
+            .toList(), page.nextCursor().orElse(null));
     }
 
     /**

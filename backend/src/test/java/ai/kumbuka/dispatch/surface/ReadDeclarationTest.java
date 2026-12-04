@@ -23,7 +23,7 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 /**
  * The declaration of the five reads (REA-0010 D15, D39; ADR-0049; C5.4): the
- * thirty-five calls in their order, each read with its one permission, its
+ * thirty-seven calls in their order, each read with its one permission, its
  * effect class, its arguments with their placement, requiredness and fallback,
  * the closed sets of {@code part}, {@code sort} and {@code direction} each
  * value described, the refusals it may name, and descriptions that name no
@@ -41,15 +41,15 @@ class ReadDeclarationTest {
     private static final String PART = "part";
 
     /**
-     * The thirty-five calls of T11, in their order: the twenty-four up to T9,
-     * the reads of T10, then the six of T11.
+     * The thirty-seven calls of T14, in their order: the twenty-four up to T9,
+     * the reads of T10, the six of T11, then the two of T14.
      */
-    private static final List<String> THIRTY_FIVE = List.of("read_definition", "start",
+    private static final List<String> THIRTY_SEVEN = List.of("read_definition", "start",
         "conclude", "instance_withdraw", "reference_attach", "reference_detach", "create",
         "update", "delete", "send", "claim", "renew", "release", "defer", "hold", "resume",
         "fail", "reject", "withdraw", "ask", "answer", "deliver", "rework", "accept", "read",
         "read_text", "read_own_text", "read_free_fields", "read_trace", "query", "annotate",
-        "relate", "unrelate", "tag_attach", "tag_detach");
+        "relate", "unrelate", "tag_attach", "tag_detach", "appendix_attach", "read_appendices");
 
     /** The codes every read may name, as C8.7 and the order list them. */
     private static final Set<RefusalCode> EVERY_READ = EnumSet.of(RefusalCode.ADDRESS_MALFORMED,
@@ -59,10 +59,10 @@ class ReadDeclarationTest {
         RefusalCode.UNEXPECTED_FAILURE);
 
     @Test
-    void the_service_declares_thirty_five_calls_the_six_of_t11_after_the_five_reads() {
-        assertThat(ProcessVerb.names(Surface.REST)).containsExactlyElementsOf(THIRTY_FIVE);
+    void the_service_declares_thirty_seven_calls_the_six_of_t11_after_the_five_reads() {
+        assertThat(ProcessVerb.names(Surface.REST)).containsExactlyElementsOf(THIRTY_SEVEN);
         assertThat(ProcessVerb.names(Surface.MCP))
-            .containsExactlyElementsOf(THIRTY_FIVE.stream().map(name -> PREFIX + name).toList());
+            .containsExactlyElementsOf(THIRTY_SEVEN.stream().map(name -> PREFIX + name).toList());
     }
 
     @Test
@@ -176,7 +176,7 @@ class ReadDeclarationTest {
         List<String> overBudget = new ArrayList<>();
         for (String key : List.of("read", "readText", "readOwnText", "readFreeFields",
                 "readTrace", "claim", "query", "annotate", "relate", "unrelate", "tagAttach",
-                "tagDetach", "send", "defer")) {
+                "tagDetach", "send", "defer", "appendixAttach", "readAppendices")) {
             String description = BundleFile.template("tool", key);
             assertThat(description.toLowerCase(java.util.Locale.ROOT))
                 .as("no description names metadata, a uuid or recall").doesNotContain("metadata")
@@ -186,13 +186,13 @@ class ReadDeclarationTest {
             }
             Matcher call = named.matcher(description);
             while (call.find()) {
-                if (!THIRTY_FIVE.contains(call.group().substring(PREFIX.length()))) {
+                if (!THIRTY_SEVEN.contains(call.group().substring(PREFIX.length()))) {
                     unoffered.add(call.group());
                 }
             }
         }
         assertThat(unoffered).as("every call a description of a read, of claim or of a call of "
-                + "T11 names is offered")
+                + "T11 or T14 names is offered")
             .isEmpty();
         assertThat(overBudget).as("every description within the budget of 500 characters")
             .isEmpty();
@@ -203,7 +203,7 @@ class ReadDeclarationTest {
         Matcher call = Pattern.compile("dispatch_[a-z_]+")
             .matcher("The texts come back to draft with dispatch_recall.");
         assertThat(call.find()).isTrue();
-        assertThat(THIRTY_FIVE).as("RED STATE, observed: a description naming dispatch_recall, "
+        assertThat(THIRTY_SEVEN).as("RED STATE, observed: a description naming dispatch_recall, "
                 + "which the service does not offer, is reported by the check above")
             .doesNotContain(call.group().substring(PREFIX.length()));
     }

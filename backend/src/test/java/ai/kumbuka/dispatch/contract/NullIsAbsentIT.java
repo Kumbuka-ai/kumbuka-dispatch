@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * every call made once with {@code null} and once without the argument
  * answers alike, on the assistant surface and on REST.
  *
- * <p>Two halves. The first walks the thirty-five calls of the catalogue and
+ * <p>Two halves. The first walks the thirty-seven calls of the catalogue and
  * every argument each takes from the table of {@link TargetSurface} -- the
  * expectation is written by hand from the catalogue of REA-0010 and its
  * decisions, never read from the declaration -- and compares the two answers
@@ -85,7 +85,8 @@ class NullIsAbsentIT {
 
     /** The calls REST reaches by GET or DELETE: no body. */
     private static final List<String> WITHOUT_A_BODY = List.of("read", "read_text",
-        "read_own_text", "read_free_fields", "read_trace", "query", "read_definition", "delete");
+        "read_own_text", "read_free_fields", "read_trace", "query", "read_definition", "delete",
+        "read_appendices");
 
     /**
      * The optional arguments a complete call leaves out, since each excludes
@@ -97,7 +98,7 @@ class NullIsAbsentIT {
      */
     private static final List<String> LEFT_OUT = List.of("query.reference",
         "query.reference_kind", "query.fields", "query.after", "read_trace.after",
-        "annotate.fields.question", "update.clear", "create.parent");
+        "read_appendices.after", "annotate.fields.question", "update.clear", "create.parent");
 
     /** The calls REST makes on the collection of a selector. */
     private static final List<String> ON_THE_COLLECTION = List.of("create", "start");
@@ -117,7 +118,7 @@ class NullIsAbsentIT {
 
     @Test
     void every_argument_sent_as_null_answers_as_the_argument_left_out_on_both_surfaces() {
-        assertThat(TargetSurface.ARGUMENTS.keySet()).as("the thirty-five calls of the catalogue")
+        assertThat(TargetSurface.ARGUMENTS.keySet()).as("the thirty-seven calls of the catalogue")
             .containsExactlyInAnyOrderElementsOf(TargetSurface.REST);
         SurfaceFixture.asBoth(identity);
         List<String> differing = new ArrayList<>();

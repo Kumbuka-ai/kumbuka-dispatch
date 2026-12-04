@@ -629,7 +629,7 @@ public final class CallForm {
      * printable ASCII characters, the space among them (C10.4). An empty key is
      * a key outside its form, never no key.
      */
-    private static @Nullable String idempotencyKey(ProcessVerb verb, VerbName call,
+    static @Nullable String idempotencyKey(ProcessVerb verb, VerbName call,
                                                    Map<String, Object> present) {
         String key = optionalTop(verb, call, present, IDEMPOTENCY_KEY);
         if (key != null && !KEY_FORM.matcher(key).matches()) {

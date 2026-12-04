@@ -42,6 +42,9 @@ public interface RefusalMessages {
     String roleAuthor(VerbName call);
 
     @Message
+    String roleAppender(VerbName call);
+
+    @Message
     String rolePermission(VerbName call);
 
     @Message
@@ -392,6 +395,9 @@ public interface RefusalMessages {
 
     @Message
     String invalidPartMember(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidTitle(VerbName call, ArgumentPath path, Bound max);
 
     @Message
     String filterFieldUndeclared(VerbName call);

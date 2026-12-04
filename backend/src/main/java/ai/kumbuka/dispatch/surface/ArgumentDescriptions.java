@@ -196,6 +196,21 @@ public interface ArgumentDescriptions {
     String tagDetachTag();
 
     @Message
+    String appendixAttachIdempotencyKey();
+
+    @Message
+    String appendixAttachTitle(Bound max);
+
+    @Message
+    String appendixAttachBody();
+
+    @Message
+    String appendicesPageSize();
+
+    @Message
+    String appendicesAfter();
+
+    @Message
     String readDefinitionVersion();
 
     @Message

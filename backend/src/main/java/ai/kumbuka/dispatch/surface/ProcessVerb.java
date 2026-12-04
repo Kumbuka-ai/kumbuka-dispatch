@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  * about its caller, the form its HTTP request takes, what it answers and the
  * arguments it takes.
  *
- * <p><strong>Thirty-five calls are declared.</strong> The service is rebuilt on the
+ * <p><strong>Thirty-seven calls are declared.</strong> The service is rebuilt on the
  * store line, and a call is declared in the same change that binds it to the
  * new kernel, never before: a call declared without a binding would be offered
  * and could not be made. {@code read_definition} came first; the acts on an
@@ -51,7 +51,9 @@ import java.util.function.Supplier;
  * or the instances of a selector a page at a time; {@code annotate}, the
  * commissioner's addendum to the commission or to an answer; {@code relate}
  * and {@code unrelate}, the curation of a closed task; and {@code tag_attach}
- * and {@code tag_detach}, the tags of a task. {@code read_definition} reads on
+ * and {@code tag_detach}, the tags of a task. Two calls close the list
+ * (D46): {@code appendix_attach}, which appends an appendix to a task, and
+ * {@code read_appendices}, which reads them. {@code read_definition} reads on
  * the collection with its call in colon notation, under {@code
  * COLLECTION_READ_CALL}, since {@code query} takes the plain GET there.
  *
@@ -428,9 +430,9 @@ public enum ProcessVerb {
         AnswerShape.TRACE, () -> Texts.tools().readTrace(),
         List.of(
             Argument.top(Name.ADDRESS, Argument.STRING, () -> Texts.arguments().instanceAddress()),
-            Argument.top("page_size", Argument.INTEGER, Name.DEFAULT_PAGE_SIZE,
+            Argument.top(Name.PAGE_SIZE, Argument.INTEGER, Name.DEFAULT_PAGE_SIZE,
                 () -> Texts.arguments().tracePageSize()),
-            Argument.top("after", Argument.STRING, Argument.UNSET,
+            Argument.top(Name.AFTER, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().traceAfter()),
             Argument.oneOf("sort", Argument.Placement.TOP, "id", List.of(
                     Argument.value("id", () -> Texts.values().traceSortId()),
@@ -477,9 +479,9 @@ public enum ProcessVerb {
                 referenceKinds(), () -> Texts.arguments().queryReferenceKind()),
             Argument.top(Argument.FIELDS, Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().queryFields()),
-            Argument.top("page_size", Argument.INTEGER, Name.DEFAULT_PAGE_SIZE,
+            Argument.top(Name.PAGE_SIZE, Argument.INTEGER, Name.DEFAULT_PAGE_SIZE,
                 () -> Texts.arguments().queryPageSize()),
-            Argument.top("after", Argument.STRING, Argument.UNSET,
+            Argument.top(Name.AFTER, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().queryAfter()),
             Argument.openOneOf("sort", "id", List.of(
                     Argument.value("id", () -> Texts.values().sortId()),
@@ -531,7 +533,35 @@ public enum ProcessVerb {
     TAG_DETACH("tag_detach", DispatchPermission.TASK_TAG, EffectClass.ITEM_TRANSITION,
         AnswerShape.TASK, () -> Texts.tools().tagDetach(),
         List.of(taskAddress(), Argument.field(Name.TAG, Argument.STRING,
-            () -> Texts.arguments().tagDetachTag())));
+            () -> Texts.arguments().tagDetachTag()))),
+
+    /**
+     * Appends an appendix to a task from open to delivered, for the
+     * commissioner of its commission in force and for its holder, by an act
+     * appendix_attach that leaves its state and its conflict token; no
+     * conflict token, an idempotency key may come with it (D30, D46).
+     */
+    APPENDIX_ATTACH("appendix_attach", DispatchPermission.TASK_APPENDIX_ATTACH,
+        EffectClass.ITEM_TRANSITION, AnswerShape.APPENDED, () -> Texts.tools().appendixAttach(),
+        List.of(taskAddress(),
+            Argument.top(Name.IDEMPOTENCY_KEY, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().appendixAttachIdempotencyKey()),
+            Argument.field(Name.TITLE, Argument.STRING,
+                () -> Texts.arguments().appendixAttachTitle(Bound.APPENDIX_TITLE_MAX)),
+            Argument.field("body", Argument.STRING,
+                () -> Texts.arguments().appendixAttachBody()))),
+
+    /**
+     * Reads the appendices of a task a page at a time, by ADR-0049, in the
+     * order of their ordinal, from its first send on (D46).
+     */
+    READ_APPENDICES("read_appendices", DispatchPermission.INSTANCE_READ_TEXT,
+        EffectClass.ITEM_READ_CALL, AnswerShape.APPENDICES, () -> Texts.tools().readAppendices(),
+        List.of(taskAddress(),
+            Argument.top(Name.PAGE_SIZE, Argument.INTEGER, Name.DEFAULT_PAGE_SIZE,
+                () -> Texts.arguments().appendicesPageSize()),
+            Argument.top(Name.AFTER, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().appendicesAfter())));
 
     /** The prefix every call carries on the assistant surface. */
     public static final String PREFIX = "dispatch_";
@@ -558,6 +588,8 @@ public enum ProcessVerb {
         static final String APPARATUS = "apparatus";
         static final String ACTIVITY = "activity";
         static final String QUESTION = "question";
+        static final String PAGE_SIZE = "page_size";
+        static final String AFTER = "after";
 
         /** The duration of a hold where a call names none (REA-0010, parameters of the wave). */
         static final String DEFAULT_DURATION = "PT30M";
@@ -804,7 +836,10 @@ public enum ProcessVerb {
      * size, a cursor and a sort they do not take. {@code annotate} is refused
      * as a closing of an instance is for its token, and besides for a key
      * spent otherwise; {@code relate} and {@code unrelate} for their token;
-     * {@code tag_attach} and {@code tag_detach} for nothing beyond their kind.
+     * {@code tag_attach} and {@code tag_detach} for nothing beyond their kind;
+     * {@code appendix_attach} besides for a key spent otherwise; and {@code
+     * read_appendices} besides for a draft, which has no appendix yet, and for
+     * a page size and a cursor it does not take.
      */
     public Set<RefusalCode> refusals() {
         Set<RefusalCode> refusals = EnumSet.of(
@@ -835,6 +870,10 @@ public enum ProcessVerb {
                 RefusalCode.SORT_UNDECLARED);
             case ANNOTATE -> EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
                 RefusalCode.CONFLICT_TOKEN_STALE, RefusalCode.IDEMPOTENCY_KEY_REUSED);
+            case APPENDIX_ATTACH -> EnumSet.of(RefusalCode.IDEMPOTENCY_KEY_REUSED);
+            case READ_APPENDICES -> EnumSet.of(RefusalCode.TRANSITION_REFUSED,
+                RefusalCode.PAGE_SIZE_REJECTED, RefusalCode.CURSOR_MALFORMED,
+                RefusalCode.CURSOR_FOREIGN);
             case RELATE, UNRELATE -> EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,
                 RefusalCode.CONFLICT_TOKEN_STALE);
             case CONCLUDE, INSTANCE_WITHDRAW -> EnumSet.of(RefusalCode.CONFLICT_TOKEN_MISSING,

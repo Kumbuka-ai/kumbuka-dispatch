@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * container. The one service-specific part is {@link #declared()}.
  *
  * <p>Beside the form of each name, the set of names: the tool list and the
- * identities of the declaration are the thirty-five calls of the catalogue of
+ * identities of the declaration are the thirty-seven calls of the catalogue of
  * REA-0010, nothing more and nothing less. {@link #CATALOGUE} is written here
  * from the catalogue, call by call, and never read from the declaration or the
  * tool list, so a call that joins or leaves the surface without the catalogue
@@ -51,9 +51,9 @@ class ToolNameTest {
 
     /**
      * The calls of the catalogue of REA-0010, as tools: fifteen transitions of
-     * a task, five acts on an instance, and fifteen calls that are no
-     * transition. {@code recall} is none of them: it left the surface with
-     * the fifth step of the dispatch wave.
+     * a task, five acts on an instance, and seventeen calls that are no
+     * transition, two of them the appendices of D46. {@code recall} is none of
+     * them: it left the surface with the fifth step of the dispatch wave.
      */
     static final List<String> CATALOGUE = List.of(
         // Transitions of a task
@@ -68,7 +68,8 @@ class ToolNameTest {
         "dispatch_create", "dispatch_update", "dispatch_delete", "dispatch_annotate",
         "dispatch_relate", "dispatch_unrelate", "dispatch_tag_attach", "dispatch_tag_detach",
         "dispatch_read", "dispatch_query", "dispatch_read_trace", "dispatch_read_definition",
-        "dispatch_read_free_fields", "dispatch_read_text", "dispatch_read_own_text");
+        "dispatch_read_free_fields", "dispatch_read_text", "dispatch_read_own_text",
+        "dispatch_appendix_attach", "dispatch_read_appendices");
 
     /** One call's three names. */
     record Names(String identity, String restName, String toolName) {
@@ -101,9 +102,9 @@ class ToolNameTest {
     }
 
     @Test
-    void the_catalogue_names_thirty_five_calls_once_each() {
-        assertThat(CATALOGUE).as("the catalogue of REA-0010 names thirty-five calls")
-            .hasSize(35).doesNotHaveDuplicates();
+    void the_catalogue_names_thirty_seven_calls_once_each() {
+        assertThat(CATALOGUE).as("the catalogue of REA-0010 names thirty-seven calls")
+            .hasSize(37).doesNotHaveDuplicates();
     }
 
     @Test

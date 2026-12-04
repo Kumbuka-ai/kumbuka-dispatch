@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.adapter.mcp;
 
+import ai.kumbuka.dispatch.adapter.payload.AppendixCallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallRefusals;
 import ai.kumbuka.dispatch.adapter.payload.CapabilitiesPayload;
@@ -247,20 +248,20 @@ public class McpAdapter {
             case CLAIM, RENEW, RELEASE, DEFER -> hold(verb, arguments);
             case HOLD, RESUME, FAIL, REJECT, WITHDRAW, ASK, ANSWER -> interrupt(verb, arguments);
             case DELIVER, REWORK, ACCEPT -> deliver(verb, arguments);
-            case READ, READ_TEXT, READ_OWN_TEXT, READ_FREE_FIELDS, READ_TRACE ->
+            case READ, READ_TEXT, READ_OWN_TEXT, READ_FREE_FIELDS, READ_TRACE, READ_APPENDICES ->
                 read(verb, arguments);
             case QUERY -> {
                 QueryCallForm.Query query = QueryCallForm.query(Surface.MCP, arguments);
                 yield calls.query(reader(query.scope()), query, Surface.MCP);
             }
-            case ANNOTATE, RELATE, UNRELATE, TAG_ATTACH, TAG_DETACH ->
+            case ANNOTATE, RELATE, UNRELATE, TAG_ATTACH, TAG_DETACH, APPENDIX_ATTACH ->
                 besideTheWork(verb, arguments);
         };
     }
 
     /**
-     * Makes one of the calls on a sent task beside the work -- an addendum, a
-     * curation, a tag -- as {@link #make} makes every call.
+     * Makes one of the calls on a sent task beside the work -- an addendum, an
+     * appendix, a curation, a tag -- as {@link #make} makes every call.
      */
     private Object besideTheWork(ProcessVerb verb, Map<String, Object> arguments) {
         return switch (verb) {
@@ -285,12 +286,18 @@ public class McpAdapter {
                 yield verb == ProcessVerb.TAG_ATTACH ? calls.tagAttach(actor, tag, Surface.MCP)
                     : calls.tagDetach(actor, tag, Surface.MCP);
             }
+            case APPENDIX_ATTACH -> {
+                AppendixCallForm.AppendixAttach attach =
+                    AppendixCallForm.appendixAttach(Surface.MCP, arguments);
+                yield calls.appendixAttach(writer(attach.address().instance().scope()), attach,
+                    Surface.MCP);
+            }
             default -> throw new IllegalArgumentException(verb.call() + " stands in the work");
         };
     }
 
     /**
-     * Makes one of the five reads, as {@link #make} makes every call: the
+     * Makes one of the reads, as {@link #make} makes every call: the
      * scope it names resolved for reading, which neither a lock nor a missing
      * write right refuses.
      */
@@ -315,6 +322,11 @@ public class McpAdapter {
             case READ_TRACE -> {
                 ReadCallForm.ReadTrace read = ReadCallForm.readTrace(Surface.MCP, arguments);
                 yield calls.readTrace(reader(read.address().scope()), read);
+            }
+            case READ_APPENDICES -> {
+                ReadCallForm.ReadAppendices read = ReadCallForm.readAppendices(Surface.MCP,
+                    arguments);
+                yield calls.readAppendices(reader(read.address().instance().scope()), read);
             }
             default -> throw new IllegalArgumentException(verb.call() + " reads no object");
         };

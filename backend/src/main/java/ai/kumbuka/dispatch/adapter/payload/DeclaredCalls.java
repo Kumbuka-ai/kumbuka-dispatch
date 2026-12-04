@@ -263,6 +263,20 @@ public class DeclaredCalls {
         return Payloads.task(verbs.tagDetach(actor, call.address(), call.token()), surface);
     }
 
+    /** {@code appendix_attach}, under {@code dispatch.task.appendix-attach}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_APPENDIX_ATTACH)
+    public TaskPayload appendixAttach(Actor actor, AppendixCallForm.AppendixAttach call,
+                                      Surface surface) {
+        return Payloads.appended(verbs.appendixAttach(actor, call.address(), call.attach()),
+            surface);
+    }
+
+    /** {@code read_appendices} of a task, under {@code dispatch.instance.read-text}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ_TEXT)
+    public AppendicesPayload readAppendices(Actor actor, ReadCallForm.ReadAppendices call) {
+        return Payloads.appendices(verbs.readAppendices(actor, call.address(), call.page()));
+    }
+
     /** {@code annotate}, under {@code dispatch.task.commission}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
     public TaskPayload annotate(Actor actor, CallForm.Annotate call, Surface surface) {

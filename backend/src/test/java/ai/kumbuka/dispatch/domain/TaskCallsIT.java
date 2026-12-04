@@ -407,9 +407,13 @@ class TaskCallsIT {
             Map<String, Object> data = InstanceWire.data(envelope);
             assertThat(data.get("state")).as("the state of the task, open").isEqualTo("open");
             assertThat(data.get("next")).as("and the calls open to the commissioner on it, "
-                    + "its withdraw (T6) and the tag beside the work (T11)")
+                    + "its withdraw (T6), and the appendix (T14) and the tag (T11) beside the "
+                    + "work")
                 .isEqualTo(List.of(Map.of("call", "dispatch_withdraw",
                     "does", "Withdraws the commission and closes the task."),
+                    Map.of("call", "dispatch_appendix_attach", "does", "Appends a titled text "
+                        + "to the task, such as a record or an interim result; its state and "
+                        + "its conflict token stay."),
                     Map.of("call", "dispatch_tag_attach", "does", "Attaches a tag of the scope "
                         + "to the task; its state and its conflict token stay.")));
             assertThat(refused.asString()).doesNotContain(MARKED);

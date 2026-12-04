@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the surface's refusal of a verb the address does not carry, which would
  * mean the form is named and no route reaches its call.
  *
- * <p>The thirty-five forms are written in {@link WireCatalogue}, from the
+ * <p>The thirty-seven forms are written in {@link WireCatalogue}, from the
  * catalogue of REA-0010 step 5 and the forms of ADR-0039, and never read from
  * the declaration or the routes this class checks. Each is called at a task,
  * an instance or a selector this class plants, with the arguments a complete
@@ -72,10 +72,10 @@ class SurfaceConformanceIT {
     }
 
     @Test
-    void the_catalogue_names_thirty_five_call_forms_each_once() {
+    void the_catalogue_names_thirty_seven_call_forms_each_once() {
         assertThat(WireCatalogue.CALLS).extracting(WireCatalogue.Call::form)
-            .as("thirty-five forms, no two the same route")
-            .hasSize(35)
+            .as("thirty-seven forms, no two the same route")
+            .hasSize(37)
             .doesNotHaveDuplicates();
     }
 

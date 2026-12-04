@@ -46,7 +46,7 @@ import static org.mockito.Mockito.mock;
  *
  * <p>The verb surface is replaced for the run by one whose every method fails
  * with a caller's value in its message, so the failure is provoked where a
- * real one would arise, below the adapter, for each of the thirty-five calls
+ * real one would arise, below the adapter, for each of the thirty-seven calls
  * of the catalogue of REA-0010 ({@link ProbeCatalogue}): each is made with
  * arguments that pass its form check, so that the first thing it reaches
  * beyond its adapter is the verb surface. The answer is read for that value,
