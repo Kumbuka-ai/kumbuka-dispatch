@@ -50,6 +50,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * dispatch_relate} declared as {@code GRAPH_ADD_OR_REMOVE} for the run turns
  * this red on that call alone, and so does a refusal code dropped from the
  * set of {@code dispatch_query}.
+ *
+ * <p>RED STATE of the comparison of {@code answer.fields}, observed
+ * 2026-12-04 in the checks of the pull request that added it, at the commit
+ * that held the declaration of the time against the transcript: it turned
+ * red on {@code dispatch_read} alone, with {@code due_date} the one member
+ * missing.
  */
 @CounterProbe
 @QuarkusTest
