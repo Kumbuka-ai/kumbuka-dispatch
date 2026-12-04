@@ -27,7 +27,7 @@ import java.util.TreeSet;
  * section 4 and D39 give it; the arguments with their placement,
  * requiredness, defaults and closed sets of values come from the realization
  * decisions that fix them (D15, D16, D25, D30, D32, D34, D36, D38, D39, D40 to
- * D42), from the parameters of the wave (a hold of thirty minutes) and from
+ * D42, D47), from the parameters of the wave (a hold of thirty minutes) and from
  * the pagination frame of ADR-0049; and the reasons each call may be refused
  * for are the conditions contract copy section 5 and the platform's code
  * table (service contract C8.7) name, applied to what the call is. It imports
@@ -118,6 +118,8 @@ public final class DeclarationTranscript {
     private static final String KEY = "idempotency_key:string:TOP:optional";
     private static final String CONFIRMATION = "confirmation:string:TOP:optional";
     private static final String REMARK = "remark:string:FIELDS:optional";
+    /** The due date of a task, a calendar day under fields of create and update (D47). */
+    private static final String DUE_DATE = "due_date:string:FIELDS:optional";
     private static final String REMARK_REQUIRED = "remark:string:FIELDS:required";
     private static final String SCOPE = "scope:string:TOP:required";
     private static final String SELECTOR = "selector:string:TOP:required";
@@ -227,11 +229,12 @@ public final class DeclarationTranscript {
         put(calls, "create", new Shape("CREATE", "TASK", OBJECT),
             reasons(WRITE, List.of(KEY_REUSED), STATE), SCOPE, SELECTOR,
             "parent:string:TOP:optional", KEY, TITLE_REQUIRED, apparatus,
-            activity, concerns, CRITERIA_LIST, FREE_FIELDS, OPTIONAL_TEXT, TRIGGER, REFERENCES);
+            activity, concerns, CRITERIA_LIST, FREE_FIELDS, OPTIONAL_TEXT, TRIGGER, REFERENCES,
+            DUE_DATE);
         put(calls, "update", new Shape("FIELD_WRITE", "TASK", OBJECT),
             reasons(WRITE, TOKEN, STATE), ADDRESS, TOKEN_ARGUMENT, "clear:array:TOP:optional",
             "title:string:FIELDS:optional", apparatus, activity, concerns, CRITERIA_LIST,
-            FREE_FIELDS, OPTIONAL_TEXT);
+            FREE_FIELDS, OPTIONAL_TEXT, DUE_DATE);
         put(calls, "delete", new Shape("ITEM_DELETE", "ADDRESS", List.of("address")),
             reasons(WRITE, TOKEN, STATE), ADDRESS, TOKEN_ARGUMENT);
         put(calls, "annotate", task(), reasons(WRITE, TOKEN, STATE, KEY_REUSED), ADDRESS,
@@ -256,7 +259,8 @@ public final class DeclarationTranscript {
             "apparatus:string:TOP:optional", "bracket:string:TOP:optional",
             "address:string:TOP:optional", "tag:string:TOP:optional",
             "activity:string:TOP:optional", "verdict:string:TOP:optional",
-            "outcome:string:TOP:optional", "reference:string:TOP:optional",
+            "outcome:string:TOP:optional", "due_until:string:TOP:optional",
+            "overdue:string:TOP:optional", "reference:string:TOP:optional",
             "reference_kind:string:TOP:optional", "fields:object:TOP:optional", PAGE_SIZE,
             AFTER, SORT, DIRECTION);
         put(calls, "read_trace", new Shape(READ_CALL, "TRACE", PAGED), reasons(PAGE), ADDRESS,
@@ -320,6 +324,7 @@ public final class DeclarationTranscript {
         values.put("read_trace.direction", directions);
         values.put("query.object", List.of("task", "instance"));
         values.put("query.verdict", verdicts);
+        values.put("query.overdue", List.of("true"));
         values.put("query.reference_kind", kinds);
         values.put("query.sort", List.of("id", "created_at", "fields.<name>"));
         values.put("query.direction", directions);

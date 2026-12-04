@@ -9,6 +9,7 @@ package ai.kumbuka.dispatch.domain;
 
 import org.jspecify.annotations.Nullable;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -27,6 +28,7 @@ import java.util.Map;
  * @param title       its title; absent on a task whose stock recorded none
  * @param apparatus   the role it is addressed to (D16); absent where it names none
  * @param activity    the name of its activity; absent where it has none
+ * @param dueDate     the day it is due; absent where none was named (D47)
  * @param holder      how the caller stands to the holder of the task
  * @param lapseCount  how many of its holdings lapsed
  * @param parked      whether its lapses parked it
@@ -43,7 +45,8 @@ import java.util.Map;
  *                    and the number of its appendices (D46)
  */
 public record TaskHeadView(TaskView view, @Nullable String title, @Nullable String apparatus,
-                           @Nullable String activity, Holder holder, int lapseCount,
+                           @Nullable String activity, @Nullable LocalDate dueDate,
+                           Holder holder, int lapseCount,
                            boolean parked, List<String> criteria, @Nullable Bundle bundle,
                            @Nullable DeliveryHead delivery, List<TextHead> texts,
                            References references) {
@@ -173,6 +176,7 @@ public record TaskHeadView(TaskView view, @Nullable String title, @Nullable Stri
         putPresent(fields, "title", title);
         putPresent(fields, "apparatus", apparatus);
         putPresent(fields, "activity", activity);
+        putPresent(fields, "due_date", dueDate == null ? null : dueDate.toString());
         fields.put("holder", holder.wireName());
         fields.put("lapse_count", lapseCount);
         fields.put("parked", parked);

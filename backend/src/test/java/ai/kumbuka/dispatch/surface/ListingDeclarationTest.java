@@ -63,7 +63,7 @@ class ListingDeclarationTest {
         "query", List.of(top("scope"), top("selector"), top("object", "task"),
             top("state", ""), top("apparatus", ""), top("bracket", ""), top("address", ""),
             top("tag", ""), top("activity", ""), top("verdict", ""), top("outcome", ""),
-            top("reference", ""), top("reference_kind", ""), top("fields", ""),
+            top("due_until", ""), top("overdue", ""), top("reference", ""), top("reference_kind", ""), top("fields", ""),
             top("page_size", "50"), top("after", ""), top("sort", "id"),
             top("direction", "asc")),
         "annotate", List.of(top("address"), top("conflict_token", ""),

@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -176,18 +177,27 @@ public class TaskService {
      * @param references the references of the instance the short form starts;
      *                   empty with a parent
      * @param key        the caller's idempotency key, or none
+     * @param dueDate    the calendar day the task is due; absent where the
+     *                   create names none, and the service derives none (D47)
      */
     public record Create(@Nullable InstanceAddress parent, Drafting drafting,
-                         @Nullable String trigger, List<String> references, IdempotencyKey key) {
+                         @Nullable String trigger, List<String> references, IdempotencyKey key,
+                         @Nullable LocalDate dueDate) {
 
         public Create {
             references = List.copyOf(references);
+        }
+
+        /** A create that names no due date. */
+        public Create(@Nullable InstanceAddress parent, Drafting drafting,
+                      @Nullable String trigger, List<String> references, IdempotencyKey key) {
+            this(parent, drafting, trigger, references, key, null);
         }
     }
 
     /** The fields of a draft an update may clear (C7.7); its title stays. */
     public enum Clearable {
-        APPARATUS, ACTIVITY, CONCERNS, CRITERIA, FREE_FIELDS, TEXT
+        APPARATUS, ACTIVITY, CONCERNS, CRITERIA, FREE_FIELDS, TEXT, DUE_DATE
     }
 
     /**
@@ -205,6 +215,8 @@ public class TaskService {
      * @param freeFields    the new document; absent where it stays or is cleared
      * @param text          the new text of the commission; absent where it stays or
      *                      is cleared
+     * @param dueDate       the new day the task is due; absent where it stays or
+     *                      is cleared (D47)
      * @param clear         the fields to clear; never one that is given as well,
      *                      which the form check refuses
      */
@@ -212,7 +224,7 @@ public class TaskService {
                          @Nullable String apparatus, @Nullable String activity,
                          @Nullable TaskAddress concerns, @Nullable List<String> criteria,
                          @Nullable Map<String, Object> freeFields, @Nullable String text,
-                         Set<Clearable> clear) {
+                         @Nullable LocalDate dueDate, Set<Clearable> clear) {
 
         public Update {
             criteria = criteria == null ? null : List.copyOf(criteria);
@@ -280,7 +292,9 @@ public class TaskService {
 
         int sub = instance.takeSub();
         Instant created = ActService.timeAfter(clock.instant(), null);
-        Task task = tasks.insert(Task.drafted(scopeId, instance, sub, created));
+        Task task = Task.drafted(scopeId, instance, sub, created);
+        task.due(create.dueDate());
+        tasks.insert(task);
         Draft draft = tasks.insert(new Draft(scopeId, task.id(), new Draft.Control(
             drafting.title(), activity, concerns, drafting.apparatus()), created));
         writeCriteria(scopeId, draft, drafting.criteria());
@@ -367,6 +381,12 @@ public class TaskService {
             update.clear().contains(Clearable.FREE_FIELDS), update.freeFields());
         changed |= replaceText(scopeId, draft, update.clear().contains(Clearable.TEXT),
             update.text());
+        LocalDate due = changed(update, Clearable.DUE_DATE, update.dueDate(),
+            task.dueDate().orElse(null));
+        if (!Objects.equals(due, task.dueDate().orElse(null))) {
+            task.due(due);
+            changed = true;
+        }
         if (changed) {
             draft.take(control);
             draft.changedAt(ActService.timeAfter(clock.instant(), draft.changedAt()));
@@ -1102,6 +1122,8 @@ public class TaskService {
      * The digest of a create's arguments, in a canonical form, that an
      * idempotency key is held against: every argument in its order, an
      * absent one as absent, and the caller's document with its keys sorted.
+     * The due date stands last and only where one is named, so a create
+     * without one keeps the digest it had before V9.
      */
     static String digest(String scope, String selector, Create create) {
         Drafting drafting = create.drafting();
@@ -1121,6 +1143,9 @@ public class TaskService {
         values.add(create.trigger());
         values.add("references " + create.references().size());
         values.addAll(create.references());
+        if (create.dueDate() != null) {
+            values.add("due_date " + create.dueDate());
+        }
         return IdempotencyService.digestOf(values);
     }
 

@@ -206,6 +206,8 @@ class CutoverCopyIT {
                 .containsExactlyInAnyOrder(TENANT_A + " sprint/1.4", TENANT_B + " sprint/1.4");
             assertThat(scalar(c, "SELECT count(*) FROM dispatch.task WHERE activity_id IS NOT NULL"))
                 .as("no task carries an activity").isEqualTo(NONE);
+            assertThat(scalar(c, "SELECT count(*) FROM dispatch.task WHERE due_date IS NOT NULL"))
+                .as("and none a due date, which the copy writes for no task (V9)").isEqualTo(NONE);
         }
     }
 

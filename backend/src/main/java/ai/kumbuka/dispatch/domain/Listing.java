@@ -9,6 +9,7 @@ package ai.kumbuka.dispatch.domain;
 
 import org.jspecify.annotations.Nullable;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -53,11 +54,15 @@ public final class Listing {
      * @param activity   the name of the task's activity
      * @param verdict    the verdict of the delivery in force
      * @param outcome    the outcome label of the delivery in force
+     * @param dueUntil   the last day a listed task is due on, the day included (D47)
+     * @param overdue    whether a listed task is not closed and due before the
+     *                   current day in UTC (D47)
      */
     public record TaskFilter(List<String> states, List<String> apparatus, List<Long> brackets,
                              List<TaskAddress> addresses, @Nullable String tag,
                              @Nullable String activity, @Nullable String verdict,
-                             @Nullable String outcome) {
+                             @Nullable String outcome, @Nullable LocalDate dueUntil,
+                             boolean overdue) {
 
         public TaskFilter {
             states = List.copyOf(states);
@@ -69,7 +74,7 @@ public final class Listing {
         /** No filter at all. */
         public static TaskFilter none() {
             return new TaskFilter(List.of(), List.of(), List.of(), List.of(), null, null, null,
-                null);
+                null, null, false);
         }
 
         /** The canonical text of the filter, whose fingerprint a cursor carries. */
@@ -84,6 +89,8 @@ public final class Listing {
             parts.add("activity=" + activity);
             parts.add("verdict=" + verdict);
             parts.add("outcome=" + outcome);
+            parts.add("due_until=" + dueUntil);
+            parts.add("overdue=" + overdue);
             return String.join("\u001F", parts);
         }
     }
@@ -141,14 +148,16 @@ public final class Listing {
 
     /**
      * One object of a page, as a call on it answers it (C6.1): a task with the
-     * tokens of the tags it carries, or an instance.
+     * tokens of the tags it carries and the day it is due, or an instance.
      *
      * @param task     the task; absent on an entry of an instance
      * @param tags     the tokens of the task's tags, in the order of their
      *                 characters; empty on an instance and on a task without one
+     * @param dueDate  the day the task is due; absent on an instance and on a
+     *                 task without one (D47)
      * @param instance the instance; absent on an entry of a task
      */
-    public record Entry(@Nullable TaskView task, List<String> tags,
+    public record Entry(@Nullable TaskView task, List<String> tags, @Nullable LocalDate dueDate,
                         @Nullable InstanceView instance) {
 
         public Entry {
@@ -157,7 +166,8 @@ public final class Listing {
 
         /**
          * The fields of the entry: those a call on the object answers, and of
-         * a task the tokens of its tags besides, left out where it carries none.
+         * a task the tokens of its tags and its due date besides, each left out
+         * where it carries none.
          */
         public Map<String, Object> fields() {
             if (task == null) {
@@ -166,6 +176,9 @@ public final class Listing {
             Map<String, Object> fields = new LinkedHashMap<>(task.fields());
             if (!tags.isEmpty()) {
                 fields.put("tags", tags);
+            }
+            if (dueDate != null) {
+                fields.put("due_date", dueDate.toString());
             }
             return Collections.unmodifiableMap(fields);
         }

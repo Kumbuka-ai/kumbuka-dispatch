@@ -152,7 +152,8 @@ class ServiceRolePrivilegeIT {
      * V7 grant them: the projections, the counters and the draft workspace.
      * A relation not named here takes no UPDATE on any column. V7 adds the
      * place of a choice in force in its enumeration, carried forward with the
-     * value; its time of creation and its copies take none.
+     * value; its time of creation and its copies take none. V9 adds the due
+     * date of a task, which an update of its draft changes.
      */
     private static final Map<String, Set<String>> UPDATE_COLUMNS = Map.ofEntries(
         Map.entry("selector", Set.of("next_number")),
@@ -160,7 +161,7 @@ class ServiceRolePrivilegeIT {
         Map.entry("instance", Set.of("next_sub", "definition_version_id", "state",
             "resolution")),
         Map.entry("task", Set.of("title", "activity_id", "concerns_task_id", "state",
-            "hold_reason", "resolution", "not_before", "parked", "addressed_role")),
+            "hold_reason", "resolution", "not_before", "parked", "addressed_role", "due_date")),
         Map.entry("holding", Set.of("ended_by_act_id")),
         Map.entry("external_reference", Set.of("ended_by_act_id")),
         // V6 adds changed_at, the conflict token of a draft (D29).

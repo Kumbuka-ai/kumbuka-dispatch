@@ -48,7 +48,7 @@ class StoreIndexIT {
     record Index(String name, String table, String columns) {
     }
 
-    /** The non-unique indexes of the store line after V7, written from its migrations. */
+    /** The non-unique indexes of the store line after V9, written from its migrations. */
     static final List<Index> NON_UNIQUE = List.of(
         new Index("idx_act_task_sequence", "act", "tenant_id,scope_id,task_id,sequence"),
         new Index("idx_content_act", "content", "tenant_id,scope_id,act_id"),
@@ -81,6 +81,8 @@ class StoreIndexIT {
             "tenant_id,scope_id,selector_id,instance_number,sub"),
         new Index("idx_task_listing_created", "task",
             "tenant_id,scope_id,selector_id,created_at,instance_number,sub"),
+        new Index("idx_task_listing_due_date", "task",
+            "tenant_id,scope_id,selector_id,due_date,instance_number,sub"),
         new Index("idx_task_state_addressed_role", "task",
             "tenant_id,scope_id,state,addressed_role,instance_id,sub"));
 

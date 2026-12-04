@@ -72,13 +72,15 @@ class RestSurfaceIT {
 
     /** The arguments of {@code query}, D40 to D42 and the pagination frame, in their order. */
     private static final String QUERY_ARGUMENTS = "scope, selector, object, state, apparatus, "
-        + "bracket, address, tag, activity, verdict, outcome, reference, reference_kind, fields, "
+        + "bracket, address, tag, activity, verdict, outcome, due_until, overdue, reference, "
+        + "reference_kind, fields, "
         + "page_size, after, sort, direction";
 
     /** The arguments of {@code create} under {@code fields}: the catalogue with D15. */
     private static final List<String> CREATE_FIELDS = List.of("fields.title",
         "fields.apparatus", "fields.activity", "fields.concerns", "fields.criteria",
-        "fields.free_fields", "fields.text", "fields.trigger", "fields.references");
+        "fields.free_fields", "fields.text", "fields.trigger", "fields.references",
+        "fields.due_date");
 
     @Inject TestIdentityAssociation identity;
 

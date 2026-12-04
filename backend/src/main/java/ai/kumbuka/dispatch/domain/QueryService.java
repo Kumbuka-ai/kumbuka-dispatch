@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -71,7 +72,7 @@ public class QueryService {
 
     /** The arguments a filter of a listing of tasks travels in, for a foreign cursor. */
     static final List<String> TASK_FILTERS = List.of("object", "state", "apparatus", "bracket",
-        "address", "tag", "activity", "verdict", "outcome");
+        "address", "tag", "activity", "verdict", "outcome", "due_until", "overdue");
 
     /** The arguments a filter of a listing of instances travels in, for a foreign cursor. */
     static final List<String> INSTANCE_FILTERS = List.of("object", "state", "reference",
@@ -169,7 +170,8 @@ public class QueryService {
             shown.stream().map(entry -> entry.task().id()).toList());
         List<Listing.Entry> entries = shown.stream()
             .map(entry -> new Listing.Entry(entry.view(),
-                tokens.getOrDefault(entry.task().id(), List.of()), null))
+                tokens.getOrDefault(entry.task().id(), List.of()),
+                entry.task().dueDate().orElse(null), null))
             .toList();
         Optional<String> next = Optional.empty();
         if (more) {
@@ -307,7 +309,13 @@ public class QueryService {
                 .toList(), filter.brackets(),
             filter.addresses().stream().map(address -> new TaskRepository.Address(
                 address.instance().number(), address.sub())).toList(),
-            tag, activities, filter.verdict() != null || filter.outcome() != null));
+            tag, activities, filter.verdict() != null || filter.outcome() != null,
+            filter.dueUntil(), filter.overdue() ? today(at) : null));
+    }
+
+    /** The current day in UTC by the service's clock, which overdue is measured against (D47). */
+    private static LocalDate today(Located at) {
+        return LocalDate.ofInstant(at.now(), ZoneOffset.UTC);
     }
 
     /**
@@ -424,7 +432,7 @@ public class QueryService {
 
     private List<Listing.Entry> entries(Located at, List<Instance> shown) {
         return shown.stream()
-            .map(instance -> new Listing.Entry(null, List.of(), instanceService.standing(
+            .map(instance -> new Listing.Entry(null, List.of(), null, instanceService.standing(
                 at.actor(), at.instance(instance.number()), instance)))
             .toList();
     }
@@ -500,7 +508,7 @@ public class QueryService {
                 new InstanceRepository.Typed(NUMBER_COLUMN, number));
             case "date" -> date(text).map(date ->
                 new InstanceRepository.Typed(DATE_COLUMN, date));
-            case "text" -> Optional.ofNullable(text).map(string ->
+            case "text", "ref" -> Optional.ofNullable(text).map(string ->
                 new InstanceRepository.Typed("value.textValue", string));
             case "choice" -> choice(scopeId, field, text).map(choice ->
                 new InstanceRepository.Typed("value.choiceId", choice));

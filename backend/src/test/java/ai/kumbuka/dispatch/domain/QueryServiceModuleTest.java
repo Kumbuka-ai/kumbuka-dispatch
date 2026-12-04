@@ -19,7 +19,9 @@ import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -135,7 +137,7 @@ class QueryServiceModuleTest {
 
         Page<Listing.Entry> page = service.query(CAROL, "probe", SCOPE, "sprint",
             taskQuery(new Listing.TaskFilter(List.of("open"), List.of(), List.of(), List.of(),
-                null, null, null, null)));
+                null, null, null, null, null, false)));
 
         assertThat(page.objects()).extracting(entry -> entry.task().id())
             .as("the open tasks, two to a page, from both chunks the store read")
@@ -162,7 +164,7 @@ class QueryServiceModuleTest {
 
         Page<Listing.Entry> page = service.query(CAROL, "probe", SCOPE, "sprint",
             taskQuery(new Listing.TaskFilter(List.of("open"), List.of(), List.of(), List.of(),
-                null, null, null, null)));
+                null, null, null, null, null, false)));
 
         assertThat(page.objects()).extracting(entry -> entry.task().id()).containsExactly(301L);
         assertThat(page.nextCursor()).isEmpty();
@@ -186,16 +188,58 @@ class QueryServiceModuleTest {
     }
 
     @Test
+    void due_until_and_overdue_narrow_in_the_store_overdue_by_the_current_day_in_utc() {
+        stateOfSub.put(1, "open");
+        Task due = task(1, 301L);
+        due.due(LocalDate.of(2026, 12, 1));
+        when(tasks.listed(eq(SCOPE), any(), any(), any())).thenReturn(List.of(due));
+
+        Page<Listing.Entry> page = service.query(CAROL, "probe", SCOPE, "sprint",
+            taskQuery(new Listing.TaskFilter(List.of(), List.of(), List.of(), List.of(), null,
+                null, null, null, LocalDate.of(2026, 12, 31), true)));
+        service.query(CAROL, "probe", SCOPE, "sprint", taskQuery(Listing.TaskFilter.none()));
+
+        ArgumentCaptor<TaskRepository.Narrowing> narrowing = ArgumentCaptor.forClass(
+            TaskRepository.Narrowing.class);
+        verify(tasks, times(2)).listed(eq(SCOPE), narrowing.capture(), any(), any());
+        TaskRepository.Narrowing dated = narrowing.getAllValues().get(0);
+        assertThat(dated.dueUntil()).as("the day given, included in the store's comparison")
+            .isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(dated.dueBefore()).as("the day of %s in UTC, by the service's clock", NOW)
+            .isEqualTo(LocalDate.of(2026, 12, 2));
+        TaskRepository.Narrowing plain = narrowing.getAllValues().get(1);
+        assertThat(Arrays.asList(plain.dueUntil(), plain.dueBefore()))
+            .as("RED STATE, observed: a listing without the two filters narrows by neither")
+            .containsOnlyNulls();
+        assertThat(page.objects()).singleElement().satisfies(entry -> {
+            assertThat(entry.dueDate()).isEqualTo(LocalDate.of(2026, 12, 1));
+            assertThat(entry.fields()).containsEntry("due_date", "2026-12-01");
+        });
+    }
+
+    @Test
+    void the_filter_of_a_cursor_carries_the_two_filters_of_the_due_date() {
+        Listing.TaskFilter none = Listing.TaskFilter.none();
+        Listing.TaskFilter until = new Listing.TaskFilter(List.of(), List.of(), List.of(),
+            List.of(), null, null, null, null, LocalDate.of(2026, 12, 31), false);
+        Listing.TaskFilter overdue = new Listing.TaskFilter(List.of(), List.of(), List.of(),
+            List.of(), null, null, null, null, null, true);
+        assertThat(List.of(none.canonical(), until.canonical(), overdue.canonical()))
+            .as("a cursor of one listing is foreign to the others").doesNotHaveDuplicates();
+        assertThat(QueryService.TASK_FILTERS).contains("due_until", "overdue");
+    }
+
+    @Test
     void a_tag_or_an_activity_the_scope_does_not_declare_lists_no_task() {
         when(tags.find(SCOPE, "unknown")).thenReturn(Optional.empty());
         when(tasks.activitiesNamed(SCOPE, SELECTOR, "unknown")).thenReturn(List.of());
 
         Page<Listing.Entry> byTag = service.query(CAROL, "probe", SCOPE, "sprint",
             taskQuery(new Listing.TaskFilter(List.of(), List.of(), List.of(), List.of(),
-                "unknown", null, null, null)));
+                "unknown", null, null, null, null, false)));
         Page<Listing.Entry> byActivity = service.query(CAROL, "probe", SCOPE, "sprint",
             taskQuery(new Listing.TaskFilter(List.of(), List.of(), List.of(), List.of(),
-                null, "unknown", null, null)));
+                null, "unknown", null, null, null, false)));
 
         assertThat(byTag.objects()).isEmpty();
         assertThat(byTag.nextCursor()).isEmpty();

@@ -61,6 +61,8 @@ class ContractCheckModuleTest {
     private static final String PRIORITY_PATH = "fields.values.priority";
     private static final String URGENT_PATH = "fields.values.urgent";
     private static final String SUMMARY_PATH = "fields.values.summary";
+    private static final String SOURCE = "source";
+    private static final String SOURCE_PATH = "fields.values.source";
 
     /** The paths of every field the start contract names, in its order. */
     private static final List<String> CONTRACT = List.of(AMOUNT_PATH, PRIORITY_PATH,
@@ -85,6 +87,31 @@ class ContractCheckModuleTest {
             new TypedValue(true, null, null, null, null),
             new TypedValue(null, null, LocalDate.of(2026, 12, 1), null, null),
             new TypedValue(null, null, null, "a text", null));
+    }
+
+    @Test
+    void a_ref_takes_the_complete_address_of_a_delivery_an_item_or_a_document_as_given() {
+        for (String address : List.of("dispatch://probe/review/7.2", "worklist://probe/item/12",
+                "document://probe/contracts/frame-2026", "worklist://" + "x".repeat(4085))) {
+            assertThat(ContractCheck.startValues(withRef(), Map.of(SOURCE, address)))
+                .extracting(ContractCheck.Checked::value)
+                .as("the address as given, in text_value (V9)")
+                .containsExactly(new TypedValue(null, null, null, address, null));
+        }
+    }
+
+    @Test
+    void a_value_that_is_no_complete_address_is_refused_as_a_ref_by_its_path() {
+        for (Object wrong : List.<Object>of("", MARKED, "https://" + MARKED,
+                "worklist://" + MARKED + " 12", "dispatch://", "mailto://" + MARKED,
+                "WORKLIST://" + MARKED, " worklist://" + MARKED, "worklist://" + MARKED + "\n",
+                "worklist:/" + MARKED, 12, true, "worklist://" + "x".repeat(4086))) {
+            assertRefused(() -> ContractCheck.startValues(withRef(), Map.of(SOURCE, wrong)),
+                DispatchException.Reason.CONTRACT_FIELD_MISTYPED, List.of(SOURCE_PATH));
+        }
+        assertThat(ContractCheck.startValues(withRef(), Map.of(SOURCE,
+                "worklist://" + MARKED)))
+            .as("RED STATE, observed: the same field with an address is taken").hasSize(1);
     }
 
     @Test
@@ -292,6 +319,13 @@ class ContractCheckModuleTest {
                 assertThat(refused.getMessage() + refused.offenders())
                     .as("and never the value sent").doesNotContain(MARKED);
             });
+    }
+
+    /** A version whose start contract names the optional ref {@code source} alone. */
+    private static DefinitionRepository.Declared withRef() {
+        return new DefinitionRepository.Declared(Mockito.mock(DefinitionVersion.class),
+            List.of(), List.of(), List.of(), List.of(), List.of(field(7, SOURCE, "ref", null)),
+            List.of(start(7, false)));
     }
 
     /** The planted version, with what its return requires. */

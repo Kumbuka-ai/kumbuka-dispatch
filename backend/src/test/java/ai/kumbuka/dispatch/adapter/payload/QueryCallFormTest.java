@@ -16,6 +16,7 @@ import ai.kumbuka.dispatch.domain.TaskAddress;
 import ai.kumbuka.dispatch.surface.Surface;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +95,20 @@ class QueryCallFormTest {
         assertThat(tasks.outcome()).isEqualTo("done");
         assertThat(read.query().page()).isEqualTo(new PageRequest(200, SortKey.CREATED_AT,
             SortKey.Direction.DESC, Optional.empty()));
+    }
+
+    @Test
+    void due_until_reads_a_calendar_day_and_overdue_its_one_value_true() {
+        QueryCallForm.Query read = QueryCallForm.query(Surface.REST, call(
+            "due_until", "2031-03-04", "overdue", "true"));
+
+        Listing.TaskFilter tasks = read.query().tasks();
+        assertThat(tasks.dueUntil()).isEqualTo(LocalDate.of(2031, 3, 4));
+        assertThat(tasks.overdue()).isTrue();
+        assertThat(QueryCallForm.query(Surface.MCP, call("due_until", null, "overdue", null))
+                .query().tasks())
+            .as("RED STATE, observed: null is a filter not sent, so the filter above stands by "
+                + "the two values").isEqualTo(Listing.TaskFilter.none());
     }
 
     @Test

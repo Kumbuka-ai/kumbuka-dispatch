@@ -544,3 +544,22 @@ proposal, as D46 leaves their wording to it.
 The counter-probes beside this copy name the two calls as well: `contract/DeclarationTranscript.java`
 with their effect classes, answer shapes `APPENDED` and `APPENDICES`, refusals and arguments, and
 `contract/TargetSurface.java` with their arguments. Neither reads the service.
+
+## The amendment of 2026-12-04: the field type ref and the due date of a task (REA-0010 D47)
+
+From REA-0010 S10, D44 and D47 (platform-specs `4803d682`), the first two of the three additions S10
+names; the status `not_assessed` of a criterion is not part of this amendment, since the return of a
+closing carries no criteria yet. No call joins the catalogue, and the title keeps thirty-seven calls.
+Section 3.2 quotes the descriptions of `dispatch_read` and `dispatch_query` word for word as
+`tool.properties` now holds them: the read of a task names its due date, and the listing names its
+two new filters. Section 4 names the answer member `due_date` of the read of a task and of the entry
+of a task in a listing, the filters `due_until` and `overdue`, and the form of a value of the field
+type `ref`. Section 5 adds `fields.due_date` to the paths `invalidClear` names, and one message,
+`invalidDate` under `ARGUMENT_INVALID`, for a due date or a `due_until` that is no calendar day; no
+code changes. The descriptions, the member name and the message are the service's proposal, as D47
+leaves their wording to it.
+
+The counter-probes beside this copy name the arguments as well: `contract/DeclarationTranscript.java`
+with `due_date` under `fields` of `create` and `update`, `due_until` and `overdue` at the top of
+`query`, and `true` as the one value of `overdue`; `contract/TargetSurface.java` with the same
+arguments. Neither reads the service.

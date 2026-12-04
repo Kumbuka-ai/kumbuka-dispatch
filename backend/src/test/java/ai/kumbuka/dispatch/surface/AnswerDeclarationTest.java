@@ -124,9 +124,10 @@ class AnswerDeclarationTest {
             "value"));
         calls.put("create", call(DispatchPermission.TASK_COMMISSION, SCOPE, SELECTOR, "parent",
             "idempotency_key", TITLE, "apparatus", "activity", "concerns", "criteria",
-            "free_fields", TEXT, "trigger", "references"));
+            "free_fields", TEXT, "trigger", "references", "due_date"));
         calls.put("update", call(DispatchPermission.TASK_COMMISSION, ADDRESS, TOKEN, "clear",
-            TITLE, "apparatus", "activity", "concerns", "criteria", "free_fields", TEXT));
+            TITLE, "apparatus", "activity", "concerns", "criteria", "free_fields", TEXT,
+            "due_date"));
         calls.put("delete", call(DispatchPermission.TASK_COMMISSION, ADDRESS, TOKEN));
         calls.put("send", call(DispatchPermission.TASK_COMMISSION, ADDRESS, TOKEN));
         calls.put("claim", call(DispatchPermission.TASK_EXECUTE, ADDRESS, DURATION,

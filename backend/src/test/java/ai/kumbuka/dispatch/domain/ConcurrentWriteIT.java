@@ -133,6 +133,6 @@ class ConcurrentWriteIT {
     private TaskView update(TaskView standing, String title) {
         return tasks.update(CONSOLE, standing.address(), InstanceWire.SCOPE,
             new TaskService.Update(standing.conflictToken(), title, null, null, null, null, null,
-                null, Set.of()));
+                null, null, Set.of()));
     }
 }

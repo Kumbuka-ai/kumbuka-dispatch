@@ -168,7 +168,9 @@ public enum ProcessVerb {
             Argument.field("trigger", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().createTrigger()),
             Argument.fieldList("references", Argument.REFERENCE_PATTERN,
-                () -> Texts.arguments().createReferences()))),
+                () -> Texts.arguments().createReferences()),
+            Argument.field(Name.DUE_DATE, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().createDueDate()))),
 
     /** Changes the draft of a task, under its conflict token, with {@code clear} (C7.7). */
     UPDATE("update", DispatchPermission.TASK_COMMISSION, EffectClass.FIELD_WRITE,
@@ -192,7 +194,9 @@ public enum ProcessVerb {
             Argument.field(Name.FREE_FIELDS, Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().updateFreeFields()),
             Argument.field(Name.TEXT, Argument.STRING, Argument.UNSET,
-                () -> Texts.arguments().updateText()))),
+                () -> Texts.arguments().updateText()),
+            Argument.field(Name.DUE_DATE, Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().updateDueDate()))),
 
     /** Deletes a task in draft outright, under its conflict token (DEC-0015). */
     DELETE("delete", DispatchPermission.TASK_COMMISSION, EffectClass.ITEM_DELETE,
@@ -473,6 +477,11 @@ public enum ProcessVerb {
             verdict(Argument.Placement.TOP, () -> Texts.arguments().queryVerdict()),
             Argument.top(Name.OUTCOME, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().queryOutcome()),
+            Argument.top("due_until", Argument.STRING, Argument.UNSET,
+                () -> Texts.arguments().queryDueUntil()),
+            Argument.oneOf("overdue", Argument.Placement.TOP, Argument.UNSET, List.of(
+                    Argument.value("true", () -> Texts.values().overdueTrue())),
+                () -> Texts.arguments().queryOverdue()),
             Argument.top("reference", Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().queryReference()),
             Argument.oneOf("reference_kind", Argument.Placement.TOP, Argument.UNSET,
@@ -590,6 +599,7 @@ public enum ProcessVerb {
         static final String QUESTION = "question";
         static final String PAGE_SIZE = "page_size";
         static final String AFTER = "after";
+        static final String DUE_DATE = "due_date";
 
         /** The duration of a hold where a call names none (REA-0010, parameters of the wave). */
         static final String DEFAULT_DURATION = "PT30M";

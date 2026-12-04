@@ -25,7 +25,7 @@ delivery against its result contract.
 ## What is here
 
 The service is being rebuilt on its store line: the migrations
-`backend/src/main/resources/db/store`, V1 to V8. An **instance** is one run of
+`backend/src/main/resources/db/store`, V1 to V9. An **instance** is one run of
 a declared process, numbered under a selector of a scope; its tasks are
 addressed as `dispatch://<scope>/<selector>/<number>.<sub>`; every change of
 its control is an **act**, appended and never changed, with who made it, by
@@ -84,9 +84,13 @@ The draft and the commission of a task, each checking `dispatch.task.commission`
   for 24 hours: a repeat with the same arguments answers the task, also after
   its send; with other arguments, or once the draft is deleted, it is refused
   as `IDEMPOTENCY_KEY_REUSED`. It answers the task
-  `dispatch://<scope>/<selector>/<number>.<sub>`.
+  `dispatch://<scope>/<selector>/<number>.<sub>`. An optional `due_date`, a
+  calendar day `YYYY-MM-DD`, stands on the task as given; the service derives
+  none.
 - `update` changes the draft: each field given takes its value, each path in
-  `clear` is emptied (the title stays), every other stays.
+  `clear` is emptied (the title stays), every other stays; `due_date` is
+  changed or, by `fields.due_date` in `clear`, emptied while the task is a
+  draft.
 - `delete` deletes the task and its draft outright; a key on it stays, without
   its task.
 - `send` writes the act `send` and the commission from the draft -- its title,
@@ -194,7 +198,10 @@ Delivering and judging a delivery, each taking the task's conflict token:
   the activity of the task's commission) with its `translation_basis`,
   `criteria` (a list of reports, each with `criterion`, the identifier `c1`,
   `c2` and so on, `status`, `met`, `not_met` or `not_applicable`, and an
-  optional `evidence`), `values` (control fields by name) and `free_fields`.
+  optional `evidence`), `values` (control fields by name; a field of the type
+  `ref` takes the complete address of a delivery, an item or a document,
+  `dispatch://`, `worklist://` or `document://`, checked for its form and
+  never resolved) and `free_fields`.
   The return is held to the result contract of the activity once the state,
   the holder and the token let the call through: a verdict and a label where
   the activity requires them, a label of the activity's own alone, a
@@ -260,9 +267,12 @@ The listing and the calls beside the work of a task:
 - `query` (`dispatch.instance.read`) lists the tasks of a selector, or with
   `object` `instance` its instances, a page at a time by keyset (`page_size`,
   `after`, `sort`, `direction`), each entry as a call on the object answers
-  it. Tasks narrow by `state`, `apparatus`, `bracket`, `address`, `tag`,
-  `activity`, `verdict` and `outcome`; instances by `state`, `reference` with
-  `reference_kind`, and `fields`, the control field values in force by name.
+  it, a task with its `due_date`. Tasks narrow by `state`, `apparatus`,
+  `bracket`, `address`, `tag`, `activity`, `verdict`, `outcome`, `due_until`
+  (due on or before a day) and `overdue` (`true`: not closed and due before
+  the current day in UTC); instances by `state`, `reference` with
+  `reference_kind`, and `fields`, the control field values in force by name,
+  a `ref` compared for equality.
   Tasks sort by `id` or `created_at`, instances also by `fields.<name>`, the
   instances without a value last.
 - `annotate` (`dispatch.task.commission`) adds an addendum to a task whose work

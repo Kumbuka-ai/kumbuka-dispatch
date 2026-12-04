@@ -62,6 +62,7 @@ public final class TargetSurface {
     private static final String DIRECTION = "direction";
     private static final String TRIGGER = "trigger";
     private static final String REFERENCES = "references";
+    private static final String DUE_DATE = "due_date";
     private static final String APPARATUS = "apparatus";
     private static final String ACTIVITY = "activity";
     private static final String CONCERNS = "concerns";
@@ -159,12 +160,14 @@ public final class TargetSurface {
         table.put("reference_attach", reference);
         table.put("reference_detach", reference);
         // Calls that are not transitions: the draft, with free fields (D15),
-        // and the trigger and references of the short form (D30).
+        // the trigger and references of the short form (D30), and the due
+        // date of the task (D47).
         table.put("create", new Arguments(List.of(SCOPE, SELECTOR, "parent", KEY),
             List.of(TITLE, APPARATUS, ACTIVITY, CONCERNS, CRITERIA, FREE_FIELDS, TEXT, TRIGGER,
-                REFERENCES)));
+                REFERENCES, DUE_DATE)));
         table.put("update", new Arguments(List.of(ADDRESS, TOKEN, "clear"),
-            List.of(TITLE, APPARATUS, ACTIVITY, CONCERNS, CRITERIA, FREE_FIELDS, TEXT)));
+            List.of(TITLE, APPARATUS, ACTIVITY, CONCERNS, CRITERIA, FREE_FIELDS, TEXT,
+                DUE_DATE)));
         table.put("delete", top(ADDRESS, TOKEN));
         table.put("annotate", new Arguments(List.of(ADDRESS, TOKEN, KEY),
             List.of(PART, "criterion", "question", TEXT)));
@@ -174,11 +177,12 @@ public final class TargetSurface {
         table.put("tag_attach", new Arguments(List.of(ADDRESS), List.of(TAG)));
         table.put("tag_detach", new Arguments(List.of(ADDRESS), List.of(TAG)));
         // The reads (D39). The filters of query are those its description in
-        // the contract copy names; fields narrows instances by control field.
+        // the contract copy names; fields narrows instances by control field,
+        // due_until and overdue tasks by their due date (D47).
         table.put("read", top(ADDRESS));
         table.put("query", top(SCOPE, SELECTOR, "object", "state", APPARATUS, "bracket", ADDRESS,
-            TAG, ACTIVITY, VERDICT, OUTCOME, "reference", "reference_kind", "fields", PAGE_SIZE,
-            AFTER, SORT, DIRECTION));
+            TAG, ACTIVITY, VERDICT, OUTCOME, "due_until", "overdue", "reference", "reference_kind",
+            "fields", PAGE_SIZE, AFTER, SORT, DIRECTION));
         table.put("read_trace", top(ADDRESS, PAGE_SIZE, AFTER, SORT, DIRECTION));
         table.put("read_free_fields", top(ADDRESS));
         table.put("read_text", top(ADDRESS, PART));

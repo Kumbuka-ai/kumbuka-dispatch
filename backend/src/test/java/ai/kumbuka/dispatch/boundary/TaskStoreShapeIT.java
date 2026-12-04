@@ -48,12 +48,12 @@ class TaskStoreShapeIT {
     /**
      * The column order of a task, written out rather than read from anywhere: V1,
      * then V4, then the time of creation and the copies of the selector and the
-     * number of its instance V7 adds.
+     * number of its instance V7 adds, then the due date V9 adds.
      */
     private static final List<String> TASK_COLUMNS = List.of(
         "id", "tenant_id", "scope_id", "instance_id", "sub", "title", "activity_id",
         "concerns_task_id", "state", "hold_reason", "resolution", "not_before", "parked",
-        "addressed_role", "created_at", "selector_id", "instance_number");
+        "addressed_role", "created_at", "selector_id", "instance_number", "due_date");
 
     /** The column order of a draft: V2, then V4 and V6. */
     private static final List<String> DRAFT_COLUMNS = List.of(
