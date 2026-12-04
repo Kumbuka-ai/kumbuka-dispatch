@@ -24,7 +24,8 @@ import java.util.TreeSet;
  * contract copy section 6 lists them, with {@code COLLECTION_READ_CALL} for
  * {@code read_definition} (D33) and {@code ITEM_READ_CALL} for the reads in
  * colon notation (D39); the members of each answer are those contract copy
- * section 4 and D39 give it; the arguments with their placement,
+ * section 4 and D39 give it, and what each carries under {@code fields} those
+ * and D40, D46 and D47 give it; the arguments with their placement,
  * requiredness, defaults and closed sets of values come from the realization
  * decisions that fix them (D15, D16, D25, D30, D32, D34, D36, D38, D39, D40 to
  * D42, D47), from the parameters of the wave (a hold of thirty minutes) and from
@@ -76,6 +77,43 @@ public final class DeclarationTranscript {
         "ROOT_CLOSED", "the bracket rule of the old kernel: a closed instance refuses a create "
             + "as TRANSITION_REFUSED",
         "CHILDREN_PRESENT", "the bracket rule of the old kernel: a draft has no tasks under it");
+
+    /** The members of {@code fields} of a task as a transition answers it (C6.1, D39). */
+    private static final List<String> TASK_FIELDS = List.of("selector", "number", "sub",
+        "state", "hold_reason", "not_before", "lease_expires_at", "resolution");
+
+    /**
+     * What the member {@code fields} of an answer carries, by the name of its
+     * shape; a shape not named here carries nothing under {@code fields}.
+     * {@code TASK}, {@code CLAIMED} and {@code APPENDED} carry the head a
+     * transition answers: the state with its attributes, and how a closed
+     * task was closed (contract copy section 4, D39). {@code INSTANCE} carries
+     * the head an act on an instance answers, its title where its start gave
+     * one. {@code HEAD} is the read of a task or an instance (contract copy
+     * section 4, D39): beyond that a task's title, apparatus, activity, due
+     * date (D47), holder, lapses, parked mark, criteria, open bundle,
+     * delivery, tags (D40), curation (D40) and the number of its appendices
+     * (D46), and an instance's trigger, references, values in force and the
+     * outcome of its return; each object's texts by type. {@code FREE_FIELDS}
+     * carries the documents of free fields (D39, D15). {@code DEFINITION}
+     * carries the read of a version as contract copy section 3.3 describes
+     * it: its head with the outcome labels, its schema, its enumerations, its
+     * activities, its start contract and the system enumerations.
+     */
+    public static final Map<String, List<String>> FIELDS_OF = Map.of(
+        "TASK", TASK_FIELDS,
+        "CLAIMED", TASK_FIELDS,
+        "APPENDED", TASK_FIELDS,
+        "INSTANCE", List.of("selector", "number", "version", "title", "state", "resolution"),
+        "HEAD", List.of("selector", "number", "sub", "version", "title", "state",
+            "hold_reason", "not_before", "lease_expires_at", "resolution", "apparatus",
+            "activity", "due_date", "holder", "lapse_count", "parked", "criteria", "bundle",
+            "delivery", "tags", "curated_in", "appendices", "trigger", "references", "values",
+            "outcome", "texts"),
+        "FREE_FIELDS", List.of("commission", "start", "return"),
+        "DEFINITION", List.of("selector", "version", "state", "verdict_required",
+            "outcome_required", "outcome_labels", "schema", "enumerations", "activities",
+            "start_contract", "system_enumerations"));
 
     /** One call as the declaration states it. */
     public record Call(String effectClass, String answerShape, List<String> answerMembers,
