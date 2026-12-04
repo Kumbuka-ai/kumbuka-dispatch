@@ -151,6 +151,12 @@ public interface ArgumentDescriptions {
     String updateText();
 
     @Message
+    String createDueDate();
+
+    @Message
+    String updateDueDate();
+
+    @Message
     String readTextPart();
 
     @Message
@@ -323,6 +329,12 @@ public interface ArgumentDescriptions {
 
     @Message
     String queryOutcome();
+
+    @Message
+    String queryDueUntil();
+
+    @Message
+    String queryOverdue();
 
     @Message
     String queryReference();

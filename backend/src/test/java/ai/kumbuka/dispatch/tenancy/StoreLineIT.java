@@ -171,8 +171,9 @@ class StoreLineIT {
         Map.entry("selector", Set.of("next_number")),
         Map.entry("definition_version", Set.of("state")),
         Map.entry("instance", Set.of("next_sub", "definition_version_id", "state", "resolution")),
+        // V9 adds due_date, which an update of a draft changes.
         Map.entry("task", Set.of("title", "activity_id", "concerns_task_id", "state",
-            "hold_reason", "resolution", "not_before", "parked", "addressed_role")),
+            "hold_reason", "resolution", "not_before", "parked", "addressed_role", "due_date")),
         Map.entry("holding", Set.of("ended_by_act_id")),
         Map.entry("external_reference", Set.of("ended_by_act_id")),
         // V6 adds changed_at, the conflict token of a draft (REA-0010 D29).
@@ -224,8 +225,8 @@ class StoreLineIT {
         try (Connection c = harness.adminConnection(url)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "
                     + "dispatch." + HISTORY + " WHERE success AND version IS NOT NULL"))
-                .as("the line's eight migrations are recorded as applied, V1 to V8 in order")
-                .isEqualTo("1,2,3,4,5,6,7,8");
+                .as("the line's nine migrations are recorded as applied, V1 to V9 in order")
+                .isEqualTo("1,2,3,4,5,6,7,8,9");
         }
         Map<String, Long> expected = new TreeMap<>();
         TABLES.forEach(table -> expected.put(table, 0L));

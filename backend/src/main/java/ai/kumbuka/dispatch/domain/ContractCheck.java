@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * The checks of what a call hands in against the version of its instance:
@@ -53,6 +54,14 @@ final class ContractCheck {
     static final String VERDICT = "fields.verdict";
     static final String OUTCOME = "fields.outcome";
     static final String TRANSLATION_BASIS = "fields.translation_basis";
+
+    /**
+     * A value of the type ref: the complete address of an object of the
+     * platform, of the scheme dispatch, worklist or document, and a rest of at
+     * least one character without whitespace. The form alone is checked; the
+     * address is never resolved (TAR-0004 2.2, REA-0010 D47).
+     */
+    private static final Pattern REF = Pattern.compile("(dispatch|worklist|document)://\\S+");
 
     private ContractCheck() {
     }
@@ -164,6 +173,9 @@ final class ContractCheck {
                 ? Optional.of(TypedValue.ofText(text)) : Optional.empty();
             case "choice" -> value instanceof String choice
                 ? Optional.of(choice(declared, field, choice)) : Optional.empty();
+            case "ref" -> value instanceof String ref && ref.length() <= TypedValue.TEXT_BOUND
+                    && REF.matcher(ref).matches()
+                ? Optional.of(TypedValue.ofText(ref)) : Optional.empty();
             default -> Optional.empty();
         };
         return typed.orElseThrow(() -> refused(DispatchException.Reason.CONTRACT_FIELD_MISTYPED,

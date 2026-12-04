@@ -251,7 +251,7 @@ public record Argument(String name, String type, boolean required, Placement pla
      * draft an update may empty. The title of a task stays.
      */
     public static final String CLEAR_PATTERN =
-        "^fields\\.(apparatus|activity|concerns|criteria|free_fields|text)$";
+        "^fields\\.(apparatus|activity|concerns|criteria|free_fields|text|due_date)$";
 
     /**
      * An optional list of strings under {@code fields}, every element of which

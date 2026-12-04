@@ -75,7 +75,8 @@ public enum Form {
     REFERENCE_PAIR(RefusalCode.Message.INVALID_REFERENCE_PAIR),
     FIELD_VALUE(RefusalCode.Message.INVALID_FIELD_VALUE),
     PART_MEMBER(RefusalCode.Message.INVALID_PART_MEMBER),
-    TITLE(RefusalCode.Message.INVALID_TITLE);
+    TITLE(RefusalCode.Message.INVALID_TITLE),
+    DATE(RefusalCode.Message.INVALID_DATE);
 
     private final RefusalCode.Message message;
 

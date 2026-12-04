@@ -150,8 +150,9 @@ public class ReadService {
         if (draft != null) {
             return new TaskHeadView(read.view(), draft.title(),
                 draft.addressedRole().orElse(null),
-                activityName(declared, draft.activityId().orElse(null)), holder,
-                state.lapses(), state.parked(), tasks.criteria(scopeId, draft.id()).stream()
+                activityName(declared, draft.activityId().orElse(null)),
+                task.dueDate().orElse(null), holder, state.lapses(), state.parked(),
+                tasks.criteria(scopeId, draft.id()).stream()
                     .map(DraftCriterion::identifier).toList(),
                 null, null, draftTexts(scopeId, draft).stream()
                     .map(entry -> new TaskHeadView.TextHead(entry.type(), null)).toList(),
@@ -160,7 +161,8 @@ public class ReadService {
         Written written = written(scopeId, task);
         return new TaskHeadView(read.view(), task.title().orElse(null),
             task.addressedRole().orElse(null),
-            activityName(declared, task.activityId().orElse(null)), holder, state.lapses(),
+            activityName(declared, task.activityId().orElse(null)),
+            task.dueDate().orElse(null), holder, state.lapses(),
             state.parked(), tasks.commissionCriteria(scopeId, task.id()).stream()
                 .map(CommissionCriterion::identifier).toList(),
             bundle(scopeId, task, state),

@@ -72,6 +72,7 @@ public final class CallForm {
     private static final String TITLE = "title";
     private static final String ACTIVITY = "activity";
     private static final String CONCERNS = "concerns";
+    private static final String DUE_DATE = "due_date";
     private static final String CRITERIA = "criteria";
     private static final String FREE_FIELDS = "free_fields";
     private static final String TEXT = "text";
@@ -415,7 +416,8 @@ public final class CallForm {
             }
         }
         return new Create(scope, selector, new TaskService.Create(parent, drafting,
-            fields.optionalText(TRIGGER), fields.list(REFERENCES), key));
+            fields.optionalText(TRIGGER), fields.list(REFERENCES), key,
+            fields.optionalDate(DUE_DATE)));
     }
 
     /**
@@ -441,7 +443,7 @@ public final class CallForm {
             optionalTop(verb, call, present, CONFLICT_TOKEN), fields.optionalText(TITLE),
             fields.apparatus(), fields.optionalText(ACTIVITY), fields.task(CONCERNS),
             fields.optionalList(CRITERIA), fields.optionalObject(FREE_FIELDS),
-            fields.optionalText(TEXT), clear));
+            fields.optionalText(TEXT), fields.optionalDate(DUE_DATE), clear));
     }
 
     /** Reads the arguments of {@code delete}, {@code send} or {@code unrelate}, or refuses them. */

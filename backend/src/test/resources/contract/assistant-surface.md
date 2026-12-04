@@ -2,7 +2,7 @@
 type: contract-copy
 title: "The dispatch service's verb surface: thirty-seven calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-12-03
+amended: 2026-12-04
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -21,6 +21,7 @@ sources:
   - "REA-0010 step 5 (platform-specs f6ca9280), with D13, D15 and D38: recall leaves the surface, and the messages no call raises leave the table"
   - "REA-0010 step 5 (platform-specs 4971f0e4), the catalogue of thirty-five calls: the copy describes them all and nothing more, the bracket rule of the old kernel leaves the prose, and the descriptions stand as the bundle holds them"
   - "REA-0010 D46 (platform-specs d83506e4), the appendices of a task: appendix_attach and read_appendices join the catalogue, thirty-seven calls; their descriptions, the answer member ordinal, the member appendices of the read of a task, and the messages roleAppender and invalidTitle are the service's proposal"
+  - "REA-0010 S10 and D47 (platform-specs 4803d682), the field type ref and the due date of a task: due_date under fields of create and update and in the answers of read and query, the filters due_until and overdue of query, fields.due_date in clear; the descriptions and the message invalidDate are the service's proposal"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -200,8 +201,8 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 **`dispatch_read`**
 > Reads the head of one task or one instance: its state and attributes, whether you or another
 > executor holds a task, which texts it has, and the calls open to you with what each does, or what
-> it waits for. A task adds its title, role, activity, lapses, criteria, the open bundle of
-> questions and its delivery; an instance its trigger, references and values in force.
+> it waits for. A task adds its title, role, activity, due date, lapses, criteria, the open bundle
+> of questions and its delivery; an instance its trigger, references and values in force.
 >
 > The texts come from dispatch_read_text, the free fields from dispatch_read_free_fields.
 
@@ -235,9 +236,9 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 
 **`dispatch_query`**
 > Lists the tasks of a selector or, with object instance, its instances, a page at a time, each as a
-> call on it answers it: a task with its tags, an instance with its title. Narrow tasks by state,
-> apparatus, bracket, address, tag, activity, verdict and outcome; instances by state, reference
-> with reference_kind, and fields, control field values by name. Comma-separated values are
+> call on it answers it: a task with its tags and due date, an instance with its title. Narrow tasks
+> by state, apparatus, bracket, address, tag, activity, verdict, outcome, due_until and overdue;
+> instances by state, reference with reference_kind, and fields. Comma-separated values are
 > alternatives. Sort by id, created_at or, for instances, fields.<name>. Pass next_cursor as after
 > for the next page.
 
@@ -358,7 +359,8 @@ take its conflict token, and the act `dispatch_instance_withdraw` writes in the 
 A writing call answers lean: `address`, `fields` with the state and its attributes (`hold_reason`,
 `outcome`, `not_before`) and, for the holder, `lease_expires_at`; `conflict_token`; `next`.
 `dispatch_claim` adds `receipt`. `dispatch_read` answers the full head of a task (D39): in addition
-`title`, `apparatus`, `activity`, `holder` (`self`, `other` or `nobody`), `lapse_count`, `parked`,
+`title`, `apparatus`, `activity`, `due_date` (the calendar day `YYYY-MM-DD` its create or an update
+of its draft named, absent where none is set; D47), `holder` (`self`, `other` or `nobody`), `lapse_count`, `parked`,
 `criteria` (the identifiers of the criteria), on a task on hold for a question `bundle`, the
 control of the open bundle (`human_required`, and per question `id`, `selection`, `free_text`,
 `required` and `options` with `id` and `label`), the delivery waiting for its judgement or accepted
@@ -376,7 +378,7 @@ entry with `sequence`, `kind`, `task`, `at`, `to_state`, `refers_to`, `actor`, `
 `dispatch_read` of a task adds `tags`, the tokens of the tags the task carries in character order,
 withdrawn ones included, absent where it carries none, and `curated_in`, the complete address of
 the task it was curated into, only where the caller sees that task's scope. `dispatch_query` answers
-each task with the lean head a call on it answers and `tags`, and each instance with the lean head
+each task with the lean head a call on it answers, `tags` and `due_date`, and each instance with the lean head
 and its `title`; an entry carries no text, no free field and no curation. `dispatch_tag_attach`
 and `dispatch_tag_detach` answer lean. `dispatch_appendix_attach` answers lean and adds `ordinal`,
 the place of the appendix among the appendices of the task; `dispatch_read` of a task adds
@@ -384,7 +386,12 @@ the place of the appendix among the appendices of the task; `dispatch_read` of a
 answers `{ "objects": [...], "next_cursor": "..." }`, one appendix per entry with `ordinal`,
 `title`, `body`, `media_type`, `at` and `actor` as `dispatch_read_trace` names the actor of an
 act, in the order of `ordinal`, and takes `page_size` and `after` as `dispatch_read_trace` does. `dispatch_query` narrowed by `tag` lists the tasks that
-carry it; a token the scope does not declare lists none and is no refusal.
+carry it; a token the scope does not declare lists none and is no refusal. Narrowed by `due_until`,
+a calendar day `YYYY-MM-DD`, it lists the tasks due on or before that day; by `overdue`, whose one
+value is `true`, the tasks not closed whose due date lies before the current day in UTC by the
+service's clock (D47). A value of a control field of the type `ref` is the complete address of a
+delivery, an item or a document (`dispatch://`, `worklist://`, `document://`), checked for its form
+and never resolved; `fields` of a listing of instances compares it for equality, and no sort takes it.
 `dispatch_query` answers `{ "objects": [...], "next_cursor": "..." }`, one page; `next_cursor` is
 absent on the last page. It takes `page_size` (50 if omitted, a whole number from 1 to 200; any
 other value is refused as `PAGE_SIZE_REJECTED`), `after` (the
@@ -592,7 +599,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `referenceAbsent` | `ARGUMENT_INVALID` | `{call} names a reference the instance does not carry, or carries no longer: a reference ends once.` |
 | `invalidInstanceAddress` | `ADDRESS_MALFORMED` | `{path} is not valid for {call}: an instance's address is written dispatch://<scope>/<selector>/<number>.` |
 | `invalidApparatus` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a role is 1 to 128 of A-Z, a-z, 0-9, '.', '_' and '-', the first of them a letter or a digit.` |
-| `invalidClear` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: clear lists the fields to empty, each one of fields.apparatus, fields.activity, fields.concerns, fields.criteria, fields.free_fields and fields.text, once.` |
+| `invalidClear` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: clear lists the fields to empty, each one of fields.apparatus, fields.activity, fields.concerns, fields.criteria, fields.free_fields, fields.text and fields.due_date, once.` |
 | `invalidClearAndValue` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a field is given a value or cleared, and this one is both.` |
 | `invalidOnlyWithoutParent` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it belongs to the instance a create without parent starts, and a create with parent joins an instance that has it.` |
 | `invalidQuestions` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a list of {min} to {max} questions, each an object.` |
@@ -632,6 +639,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidFieldValue` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a value of the type a version of the selector declares for the field, and of a choice a value of its enumeration; the read of the definition lists them.` |
 | `invalidPartMember` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: criterion goes with the part dispatch, and question with the part answer.` |
 | `invalidTitle` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a title has 1 to {max} characters.` |
+| `invalidDate` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a date is a calendar day written YYYY-MM-DD, from 0001-01-01 to 9999-12-31.` |
 | `filterFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields a name no version of the selector declares as a control field; data.accepts lists the fields its versions declare.` |
 | `sortUndeclaredOfAListing` | `SORT_UNDECLARED` | `sort is not valid for {call}: it takes id, created_at, or of instances fields.<name> of a control field the versions of the selector declare with one type of number, date, choice or boolean.` |
 

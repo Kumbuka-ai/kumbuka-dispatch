@@ -74,10 +74,10 @@ class AppendixCallsTest {
     void the_head_of_a_task_names_the_number_of_its_appendices_where_it_has_any() {
         TaskAddress address = new TaskAddress(new InstanceAddress("probe", "sprint", 7), 2);
         TaskView view = new TaskView(1L, address, "open", null, "token", List.of());
-        TaskHeadView with = new TaskHeadView(view, "a title", null, null,
+        TaskHeadView with = new TaskHeadView(view, "a title", null, null, null,
             TaskHeadView.Holder.NOBODY, 0, false, List.of(), null, null, List.of(),
             new TaskHeadView.References(List.of(), null, 30));
-        TaskHeadView without = new TaskHeadView(view, "a title", null, null,
+        TaskHeadView without = new TaskHeadView(view, "a title", null, null, null,
             TaskHeadView.Holder.NOBODY, 0, false, List.of(), null, null, List.of(),
             TaskHeadView.References.NONE);
 

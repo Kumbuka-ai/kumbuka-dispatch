@@ -159,7 +159,7 @@ class CutoverRefusalIT {
      * The copy runs on the store line from V8 on, since it writes the time of
      * creation and the listing keys V7 adds and empties the appendix V8 adds: a
      * line that stands below V8 is refused before anything is written. The
-     * line below is the full line with V5 to V8 recorded as not applied, so
+     * line below is the full line with V5 to V9 recorded as not applied, so
      * that the history alone stands at 4 and the check of the version is the
      * one that refuses.
      */
@@ -188,7 +188,7 @@ class CutoverRefusalIT {
 
             setApplied(admin, true);
             assertThat(CutoverStock.copy(admin, ACTOR))
-                .as("RED STATE, observed: the current line, at 8, is taken")
+                .as("RED STATE, observed: the current line, at 9, is taken")
                 .isEqualTo(NOT_REFUSED);
         }
     }
@@ -263,7 +263,7 @@ class CutoverRefusalIT {
     /** Records V5 to V8 of the store line as applied, or as not applied. */
     private static void setApplied(Connection admin, boolean applied) throws SQLException {
         try (var st = admin.prepareStatement("UPDATE dispatch.flyway_schema_history "
-                + "SET success = ? WHERE version IN ('5', '6', '7', '8')")) {
+                + "SET success = ? WHERE version IN ('5', '6', '7', '8', '9')")) {
             st.setBoolean(1, applied);
             st.executeUpdate();
         }

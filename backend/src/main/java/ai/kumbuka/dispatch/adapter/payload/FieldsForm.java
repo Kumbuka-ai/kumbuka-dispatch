@@ -19,12 +19,14 @@ import ai.kumbuka.dispatch.surface.VerbName;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -47,6 +49,9 @@ record FieldsForm(ProcessVerb verb, VerbName call, Map<String, Object> members) 
 
     /** The first instant past what the store keeps. */
     private static final Instant BOUND_INSTANT = Instant.parse("+294276-01-01T00:00:00Z");
+
+    /** The written form of a calendar day: four digits of the year, two of month and day. */
+    private static final Pattern DAY = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
 
     /** A role a task is addressed to, as the store's check holds it (D16, V4). */
     private static final Pattern ROLE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,127}");
@@ -242,6 +247,36 @@ record FieldsForm(ProcessVerb verb, VerbName call, Map<String, Object> members) 
                 Form.INSTANT_RANGE));
         }
         return instant;
+    }
+
+    /**
+     * An optional calendar day, written {@code YYYY-MM-DD} from 0001-01-01 to
+     * 9999-12-31 (D47); absent where none arrived.
+     */
+    @Nullable LocalDate optionalDate(String name) {
+        String text = optionalText(name);
+        if (text == null) {
+            return null;
+        }
+        return day(text).orElseThrow(() -> new SurfaceException(
+            Refusal.argumentInvalid(call, ArgumentPath.of(verb.declaredField(name)), Form.DATE)));
+    }
+
+    /**
+     * A calendar day in its one written form, {@code YYYY-MM-DD}, from
+     * 0001-01-01 to 9999-12-31, a day the calendar has; empty for every other
+     * text, a day such as 2026-02-30 among them.
+     */
+    static Optional<LocalDate> day(String text) {
+        if (!DAY.matcher(text).matches()) {
+            return Optional.empty();
+        }
+        try {
+            LocalDate day = LocalDate.parse(text);
+            return day.getYear() >= 1 ? Optional.of(day) : Optional.empty();
+        } catch (DateTimeParseException notADay) {
+            return Optional.empty();
+        }
     }
 
     /** The complete address of a task; absent where none arrived. */

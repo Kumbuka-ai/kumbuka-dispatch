@@ -103,7 +103,7 @@ class TaskTenancyIT {
                 provenance(COMMISSIONER, DispatchPermission.TASK_WITHDRAW)));
             assertAbsent(() -> tasks.update(COMMISSIONER, sameAddress, scope,
                 new TaskService.Update(token, "zz-tenant-b-title", null, null, null, null, null,
-                    null, Set.of())));
+                    null, null, Set.of())));
             assertAbsent(() -> tasks.send(COMMISSIONER, sameAddress, scope, token,
                 commissioning()));
             assertThat(listings.query(COMMISSIONER, SCOPE, scope, SELECTOR, new Listing.Query(

@@ -72,13 +72,15 @@ class RestSurfaceIT {
 
     /** The arguments of {@code query}, D40 to D42 and the pagination frame, in their order. */
     private static final String QUERY_ARGUMENTS = "scope, selector, object, state, apparatus, "
-        + "bracket, address, tag, activity, verdict, outcome, reference, reference_kind, fields, "
+        + "bracket, address, tag, activity, verdict, outcome, due_until, overdue, reference, "
+        + "reference_kind, fields, "
         + "page_size, after, sort, direction";
 
     /** The arguments of {@code create} under {@code fields}: the catalogue with D15. */
     private static final List<String> CREATE_FIELDS = List.of("fields.title",
         "fields.apparatus", "fields.activity", "fields.concerns", "fields.criteria",
-        "fields.free_fields", "fields.text", "fields.trigger", "fields.references");
+        "fields.free_fields", "fields.text", "fields.trigger", "fields.references",
+        "fields.due_date");
 
     @Inject TestIdentityAssociation identity;
 
@@ -207,7 +209,7 @@ class RestSurfaceIT {
             .body(Map.of(PARENT, staged.instance(), FIELDS, Map.of(TITLE, "t"), INVENTED, 1))
             .post(collection());
         Response inFields = given().contentType(ContentType.JSON)
-            .body(Map.of(PARENT, staged.instance(), FIELDS, Map.of(TITLE, "t", "date", "x")))
+            .body(Map.of(PARENT, staged.instance(), FIELDS, Map.of(TITLE, "t", "deadline", "x")))
             .post(collection());
         Response inQuery = given().post(InstanceWire.path(staged.open()) + ":withdraw?invented=1");
         Response onAWrite = given().contentType(ContentType.JSON)
@@ -224,7 +226,7 @@ class RestSurfaceIT {
             assertThat(refused.jsonPath().getString(REASON)).isEqualTo(UNKNOWN);
         }
         assertThat(inBody.asString()).doesNotContain(INVENTED);
-        assertThat(inFields.asString()).doesNotContain("date");
+        assertThat(inFields.asString()).doesNotContain("deadline");
         assertThat(inQuery.asString()).doesNotContain(INVENTED);
         assertThat(onAWrite.jsonPath().getList(ACCEPTS, String.class))
             .as("remark is written, so it belongs under fields, which reject declares")

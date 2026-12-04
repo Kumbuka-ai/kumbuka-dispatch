@@ -24,6 +24,7 @@ import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -61,6 +62,7 @@ class TaskServiceModuleTest {
     private static final long INSTANCE = 77L;
     private static final long ONLY = 31L;
     private static final Instant NOW = Instant.parse("2026-11-24T08:00:00.000001Z");
+    private static final LocalDate DAY = LocalDate.of(2031, 3, 4);
     private static final InstanceAddress PARENT = new InstanceAddress(SLUG, SELECTOR, 4);
     private static final TaskAddress FIRST = new TaskAddress(PARENT, 1);
     private static final Actor CONSOLE = new Actor("ada", DispatchPermission.TASK_COMMISSION);
@@ -343,6 +345,50 @@ class TaskServiceModuleTest {
         verify(tasks).deleteCommissionText(SCOPE, 600L);
         verify(tasks, never()).deleteFreeFields(SCOPE, 600L);
         verify(tasks, never()).deleteCriteria(SCOPE, 600L);
+    }
+
+    @Test
+    void a_create_writes_the_due_date_it_names_on_the_task_and_one_without_writes_none() {
+        service.create(CONSOLE, SLUG, SCOPE, SELECTOR, new TaskService.Create(PARENT,
+            drafting(), null, List.of(), IdempotencyKey.NONE, DAY), PROVENANCE);
+        service.create(CONSOLE, SLUG, SCOPE, SELECTOR, create(drafting(), IdempotencyKey.NONE),
+            PROVENANCE);
+
+        List<Task> written = inserted.stream().filter(Task.class::isInstance)
+            .map(Task.class::cast).toList();
+        assertThat(written).extracting(Task::dueDate)
+            .as("the day the create named, and none where it named none (D47)")
+            .containsExactly(Optional.of(DAY), Optional.empty());
+    }
+
+    @Test
+    void an_update_sets_changes_and_clears_the_due_date_and_each_change_moves_the_token() {
+        Task task = draftAt(1);
+        Draft draft = draft(task.id(), ONLY);
+        when(tasks.lockDraft(SCOPE, task.id())).thenReturn(Optional.of(draft));
+
+        TaskView set = service.update(CONSOLE, FIRST, SCOPE, dueOn(NOW.toString(), DAY));
+        assertThat(task.dueDate()).contains(DAY);
+        assertThat(set.conflictToken()).as("a due date set is a change")
+            .isEqualTo(NOW.plusNanos(1000).toString());
+
+        TaskView same = service.update(CONSOLE, FIRST, SCOPE, dueOn(set.conflictToken(), DAY));
+        assertThat(same.conflictToken()).as("RED STATE, observed: the same day changes nothing, "
+            + "so the token above moved by the day").isEqualTo(set.conflictToken());
+
+        TaskView moved = service.update(CONSOLE, FIRST, SCOPE,
+            dueOn(same.conflictToken(), DAY.plusDays(1)));
+        assertThat(task.dueDate()).contains(DAY.plusDays(1));
+
+        TaskView cleared = service.update(CONSOLE, FIRST, SCOPE, update(moved.conflictToken(),
+            null, Set.of(TaskService.Clearable.DUE_DATE)));
+        assertThat(task.dueDate()).as("cleared by the clear of C7.7").isEmpty();
+        assertThat(cleared.conflictToken()).isNotEqualTo(moved.conflictToken());
+
+        service.update(CONSOLE, FIRST, SCOPE, update(cleared.conflictToken(), "other",
+            Set.of()));
+        assertThat(task.dueDate()).as("an update that names no day leaves it as it is")
+            .isEmpty();
     }
 
     @Test
@@ -829,6 +875,22 @@ class TaskServiceModuleTest {
                 null, null, null, List.of("a", "bc"), null, null), IdempotencyKey.NONE)));
     }
 
+    @Test
+    void the_digest_holds_a_due_date_and_a_create_without_one_keeps_the_digest_it_had() {
+        TaskService.Create undated = create(drafting(), IdempotencyKey.NONE);
+        TaskService.Create dated = new TaskService.Create(PARENT, drafting(), null, List.of(),
+            IdempotencyKey.NONE, DAY);
+
+        assertThat(TaskService.digest(SLUG, SELECTOR, undated))
+            .as("the arguments before V9, and the digest they had")
+            .isEqualTo(IdempotencyService.digestOf(java.util.Arrays.asList("create", SLUG,
+                SELECTOR, PARENT.complete(), "a title", null, null, null, "criteria 0", null,
+                null, null, "references 0")));
+        assertThat(TaskService.digest(SLUG, SELECTOR, dated))
+            .as("RED STATE, observed: a due date is among the arguments a key is held against")
+            .isNotEqualTo(TaskService.digest(SLUG, SELECTOR, undated));
+    }
+
     // -----------------------------------------------------------------------
 
     private void declare(Activity... declared) {
@@ -853,9 +915,15 @@ class TaskServiceModuleTest {
         return new TaskService.Create(PARENT, drafting, null, List.of(), key);
     }
 
+    private static TaskService.Update dueOn(String token, LocalDate day) {
+        return new TaskService.Update(token, null, null, null, null, null, null, null, day,
+            Set.of());
+    }
+
     private static TaskService.Update update(@Nullable String token, @Nullable String title,
                                              Set<TaskService.Clearable> clear) {
-        return new TaskService.Update(token, title, null, null, null, null, null, null, clear);
+        return new TaskService.Update(token, title, null, null, null, null, null, null, null,
+            clear);
     }
 
     /** A task in draft at a sub of the instance, locked as the store would answer it. */

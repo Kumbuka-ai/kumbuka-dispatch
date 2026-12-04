@@ -23,6 +23,7 @@ import ai.kumbuka.dispatch.surface.SurfaceException;
 import ai.kumbuka.dispatch.surface.VerbName;
 import org.jspecify.annotations.Nullable;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -44,7 +45,9 @@ import java.util.regex.Pattern;
  * the form of its filter, by its position where it is one of several; a filter
  * of the other object; a reference without its kind or a kind without its
  * reference; a value under {@code fields} that is no string, number or flag;
- * and the paging arguments (ADR-0049). Which control fields the selector
+ * a day of {@code due_until} that is no calendar day {@code YYYY-MM-DD}, and
+ * a value of {@code overdue} other than {@code true}; and the paging
+ * arguments (ADR-0049). Which control fields the selector
  * declares and what their values are is the kernel's to decide, once the
  * scope is resolved.
  */
@@ -59,6 +62,8 @@ public final class QueryCallForm {
     private static final String ACTIVITY = "activity";
     private static final String VERDICT = "verdict";
     private static final String OUTCOME = "outcome";
+    private static final String DUE_UNTIL = "due_until";
+    private static final String OVERDUE = "overdue";
     private static final String REFERENCE = "reference";
     private static final String REFERENCE_KIND = "reference_kind";
     private static final String PAGE_SIZE = "page_size";
@@ -68,7 +73,7 @@ public final class QueryCallForm {
 
     /** The filters of a listing of tasks alone. */
     private static final List<String> OF_TASKS = List.of(APPARATUS, BRACKET, ADDRESS, TAG,
-        ACTIVITY, VERDICT, OUTCOME);
+        ACTIVITY, VERDICT, OUTCOME, DUE_UNTIL, OVERDUE);
 
     /** The filters of a listing of instances alone. */
     private static final List<String> OF_INSTANCES = List.of(REFERENCE, REFERENCE_KIND,
@@ -177,7 +182,17 @@ public final class QueryCallForm {
                 throw invalid(TAG, Form.TAG_FILTER);
             }
             return new Listing.TaskFilter(states, apparatus, brackets, addresses, tag,
-                text(ACTIVITY), oneOf(VERDICT), text(OUTCOME));
+                text(ACTIVITY), oneOf(VERDICT), text(OUTCOME), day(DUE_UNTIL),
+                oneOf(OVERDUE) != null);
+        }
+
+        /** An optional calendar day, {@code YYYY-MM-DD}; absent where none arrived. */
+        private @Nullable LocalDate day(String name) {
+            String value = text(name);
+            if (value == null) {
+                return null;
+            }
+            return FieldsForm.day(value).orElseThrow(() -> invalid(name, Form.DATE));
         }
 
         /** The addresses of tasks of the scope and the selector listed, by their positions. */

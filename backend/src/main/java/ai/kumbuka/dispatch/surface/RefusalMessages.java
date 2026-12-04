@@ -400,6 +400,9 @@ public interface RefusalMessages {
     String invalidTitle(VerbName call, ArgumentPath path, Bound max);
 
     @Message
+    String invalidDate(VerbName call, ArgumentPath path);
+
+    @Message
     String filterFieldUndeclared(VerbName call);
 
     @Message

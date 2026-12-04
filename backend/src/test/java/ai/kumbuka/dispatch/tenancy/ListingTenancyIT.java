@@ -35,6 +35,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,6 +90,9 @@ class ListingTenancyIT {
     private static final InstanceAddress ONLY_B = new InstanceAddress(SCOPE_NAME,
         TenantTasks.SELECTOR, 2);
     private static final TaskAddress ONLY_B_TASK = new TaskAddress(ONLY_B, 1);
+
+    /** The day every task of both tenants is due, past, so that each is overdue (V9). */
+    private static final LocalDate DUE = LocalDate.of(2026, 1, 10);
 
     /** A caller that lists, tags, annotates and curates; the probes are about tenancy. */
     private static final Actor CALLER = new Actor(TenantTasks.ACTOR.subject(),
@@ -152,6 +156,8 @@ class ListingTenancyIT {
                 eachTable(c, tenantB, true, "RED STATE, observed: in the same state, a statement "
                     + "past the discriminator under the service role bound to A reads B's rows "
                     + "of %s, so the answers above were the discriminator's");
+                assertThat(due(c, tenantB)).as("RED STATE, observed: and B's due tasks, so the "
+                    + "listing by the due date above was the discriminator's").isEqualTo(2);
                 c.rollback();
             } finally {
                 security(c, true);
@@ -170,6 +176,9 @@ class ListingTenancyIT {
             Db.bindTenant(c, tenantA);
             eachTable(c, tenantA, true, "A reads its own rows of %s past the discriminator");
             eachTable(c, tenantB, false, "and none of B's rows of %s");
+            assertThat(due(c, tenantA)).as("A finds its own due task past the discriminator")
+                .isEqualTo(1);
+            assertThat(due(c, tenantB)).as("and none of B's").isZero();
             c.rollback();
 
             try {
@@ -177,6 +186,8 @@ class ListingTenancyIT {
                 Db.bindTenant(c, tenantA);
                 eachTable(c, tenantB, true, "RED STATE, observed: with the security of %s out "
                     + "of force, the service role bound to A reads B's rows");
+                assertThat(due(c, tenantB)).as("RED STATE, observed: and finds B's due tasks")
+                    .isEqualTo(2);
                 c.rollback();
             } finally {
                 security(c, true);
@@ -218,8 +229,15 @@ class ListingTenancyIT {
             .as("with A's title").isEqualTo(MARK_A);
         assertThat(asA(() -> queries.query(CALLER, SCOPE_NAME, scope, TenantTasks.SELECTOR,
                 query(Listing.Listed.TASK, new Listing.TaskFilter(List.of(), List.of(),
-                    List.of(), List.of(), tagB, null, null, null)))).objects())
+                    List.of(), List.of(), tagB, null, null, null, null, false)))).objects())
             .as("B's tag lists nothing in A, though B's task 1.1 carries it").isEmpty();
+        assertThat(asA(() -> queries.query(CALLER, SCOPE_NAME, scope, TenantTasks.SELECTOR,
+                query(Listing.Listed.TASK, new Listing.TaskFilter(List.of(), List.of(),
+                    List.of(), List.of(), null, null, null, null, DUE, true)))).objects())
+            .extracting(entry -> entry.task().address())
+            .as("due_until and overdue list A's task 1.1 alone, though B's 1.1 and 2.1 are due "
+                + "on the same day (V9)")
+            .containsExactly(TASK);
 
         refused("tag_attach of B's tag", () -> tasks.tagAttach(CALLER, TASK, scope, tagB,
             TenantTasks.PROVENANCE), DispatchException.Reason.TAG_UNKNOWN);
@@ -300,7 +318,7 @@ class ListingTenancyIT {
             TaskView draft = tasks.create(TenantTasks.ACTOR, SCOPE_NAME, scope,
                 TenantTasks.SELECTOR, new TaskService.Create(at, new TaskService.Drafting(mark,
                     null, "review", null, List.of(), null, mark + " commission"), null,
-                    List.of(), IdempotencyKey.NONE), TenantTasks.PROVENANCE);
+                    List.of(), IdempotencyKey.NONE, DUE), TenantTasks.PROVENANCE);
             return tasks.send(TenantTasks.ACTOR, draft.address(), scope, draft.conflictToken(),
                 TenantTasks.PROVENANCE);
         }
@@ -360,6 +378,15 @@ class ListingTenancyIT {
                 + "AND ended_by_act_id IS NOT NULL"), tenant));
         }
         return rows;
+    }
+
+    /**
+     * The tasks of one tenant in this test's scope the session finds by the
+     * condition the listing narrows by: due on or before the day, not closed.
+     */
+    private long due(Connection c, UUID tenant) throws SQLException {
+        return counted(c.prepareStatement("SELECT count(*) FROM dispatch.task WHERE tenant_id = ? "
+            + "AND scope_id = ? AND due_date <= DATE '2026-01-10' AND state <> 'closed'"), tenant);
     }
 
     /** The rows of one tenant in a table of this test's scope that the session sees. */

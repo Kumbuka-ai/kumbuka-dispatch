@@ -414,6 +414,7 @@ public enum RefusalCode {
         INVALID_FIELD_VALUE(RefusalCode.ARGUMENT_INVALID, "invalidFieldValue"),
         INVALID_PART_MEMBER(RefusalCode.ARGUMENT_INVALID, "invalidPartMember"),
         INVALID_TITLE(RefusalCode.ARGUMENT_INVALID, "invalidTitle"),
+        INVALID_DATE(RefusalCode.ARGUMENT_INVALID, "invalidDate"),
         FILTER_FIELD_UNDECLARED(RefusalCode.ARGUMENT_UNKNOWN, "filterFieldUndeclared"),
         SORT_UNDECLARED_OF_A_LISTING(RefusalCode.SORT_UNDECLARED, "sortUndeclaredOfAListing");
 

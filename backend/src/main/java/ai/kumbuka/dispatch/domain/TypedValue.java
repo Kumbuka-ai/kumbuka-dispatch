@@ -18,7 +18,8 @@ import java.time.LocalDate;
  * The value of a control field in its one typed column (D8): a boolean, a
  * number as a decimal, a date as a calendar day, a text of at most 4,096
  * characters, or a choice as a value of the field's enumeration. Exactly one
- * of the five is set; the store holds that by a check.
+ * of the five is set; the store holds that by a check. A value of the type
+ * ref is a text, the address as it was given (V9, REA-0010 D47).
  *
  * <p>Embedded in the field value an act writes and in the projection of the
  * value in force, which repeats it so that a listing can filter by it (D18).
@@ -26,7 +27,8 @@ import java.time.LocalDate;
  * @param booleanValue the value of a boolean field; absent for every other type
  * @param numberValue  the value of a number field; absent for every other type
  * @param dateValue    the value of a date field; absent for every other type
- * @param textValue    the value of a text field; absent for every other type
+ * @param textValue    the value of a text field or of a ref field; absent for
+ *                     every other type
  * @param choiceId     the enumeration value a choice field names; absent for
  *                     every other type
  */

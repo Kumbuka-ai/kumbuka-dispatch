@@ -14,6 +14,7 @@ import org.hibernate.annotations.DynamicUpdate;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -25,7 +26,9 @@ import java.util.UUID;
  * in the draft workspace until it is sent (data model A.7). {@code send} sets
  * the projection -- its title, its activity, the task it concerns and the role
  * it is addressed to (D16) -- from the commission it writes, and moves the
- * task to {@code open}. A draft is deleted outright (DEC-0015).
+ * task to {@code open}. A draft is deleted outright (DEC-0015). Its due date
+ * is no part of the draft workspace: it stands on the row from the create
+ * on, and an update changes it while the task is a draft (V9).
  *
  * <p>Read besides to tell the unfinished tasks of an instance -- every task
  * whose state is not {@code closed} -- and changed by the {@code withdraw} that
@@ -135,6 +138,14 @@ public class Task extends RuntimeRow {
 
     @Column(name = "parked", nullable = false)
     private boolean parked;
+
+    /**
+     * The calendar day the task is due (V9, REA-0010 D47): written with its
+     * create and changed by an update of its draft; absent where none was
+     * named. The service never derives one.
+     */
+    @Column(name = "due_date")
+    private @Nullable LocalDate dueDate;
 
     /** For the persistence provider only. */
     protected Task() {
@@ -250,6 +261,16 @@ public class Task extends RuntimeRow {
     /** Whether the store holds the task parked. */
     public boolean parked() {
         return parked;
+    }
+
+    /** The calendar day the task is due; empty where none was named. */
+    public Optional<LocalDate> dueDate() {
+        return Optional.ofNullable(dueDate);
+    }
+
+    /** Sets the day the task is due, or empties it: a create, or an update of its draft. */
+    void due(@Nullable LocalDate day) {
+        this.dueDate = day;
     }
 
     /**

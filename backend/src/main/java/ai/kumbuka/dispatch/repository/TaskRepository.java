@@ -32,6 +32,7 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -690,10 +691,16 @@ public class TaskRepository {
      * @param activities   the activities a listed task names; empty for every one
      * @param delivered    whether a listed task is delivered or accepted, the
      *                     two that have a delivery in force
+     * @param dueUntil     the last day a listed task is due on, the day
+     *                     included; absent for every task (D47)
+     * @param dueBefore    the day a listed task that is not closed is due
+     *                     before, the current day in UTC of an overdue listing;
+     *                     absent for every task (D47)
      */
     public record Narrowing(long selectorId, List<String> storedStates, List<String> apparatus,
                             List<Long> brackets, List<Address> addresses, @Nullable String tag,
-                            List<Long> activities, boolean delivered) {
+                            List<Long> activities, boolean delivered,
+                            @Nullable LocalDate dueUntil, @Nullable LocalDate dueBefore) {
 
         public Narrowing {
             storedStates = List.copyOf(storedStates);
@@ -781,6 +788,14 @@ public class TaskRepository {
         }
         if (narrowing.delivered()) {
             statement.line("  AND (t.state = 'delivered' OR t.resolution = 'accepted')\n");
+        }
+        if (narrowing.dueUntil() != null) {
+            statement.line("  AND t.dueDate <= :dueUntil\n");
+            statement.put("dueUntil", narrowing.dueUntil());
+        }
+        if (narrowing.dueBefore() != null) {
+            statement.line("  AND t.dueDate < :dueBefore AND t.state <> 'closed'\n");
+            statement.put("dueBefore", narrowing.dueBefore());
         }
     }
 

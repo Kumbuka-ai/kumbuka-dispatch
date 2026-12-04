@@ -134,7 +134,7 @@ class ConflictTokenIT {
     private TaskView update(TaskView standing, @Nullable String title, @Nullable String text) {
         return tasks.update(CONSOLE, standing.address(), InstanceWire.SCOPE,
             new TaskService.Update(standing.conflictToken(), title, null, null, null, null, null,
-                text, Set.of()));
+                text, null, Set.of()));
     }
 
     private static Instant changedAt(TaskView task) {

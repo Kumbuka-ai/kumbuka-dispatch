@@ -63,7 +63,12 @@ caller holds the task.
 
 A task comes into being as a draft by `dispatch_create` (`task.commission`), which either joins a
 running instance named as `parent` or starts an instance whose first task it is; the draft is
-changed by `dispatch_update` and discarded by `dispatch_delete`. Beside the work stand
+changed by `dispatch_update` and discarded by `dispatch_delete`. A task may carry a due date,
+`due_date`, a calendar day `YYYY-MM-DD` that `dispatch_create` names under `fields` and
+`dispatch_update` changes or empties (`clear` with `fields.due_date`) while the task is a draft; the
+service never derives one, and `dispatch_query` lists the tasks due on or before a day
+(`due_until`) and the tasks not closed that are due before the current day in UTC (`overdue=true`).
+Beside the work stand
 `dispatch_annotate`, `dispatch_relate`, `dispatch_unrelate` (`task.commission`) and
 `dispatch_tag_attach`, `dispatch_tag_detach` (`task.tag`) and `dispatch_appendix_attach`
 (`task.appendix-attach`), which appends a titled text to a task from `open` to `delivered` for the
@@ -253,7 +258,9 @@ checked against the **result contract** of the activity the commission names, wh
   and so on, `status` `met`, `not_met` or `not_applicable`, optional `evidence`), each once, where
   the activity requires them;
 - `values`, the control fields of the result contract, each of its declared type and, for a choice,
-  a value of its enumeration; the required ones present, none undeclared;
+  a value of its enumeration, for a `ref` the complete address of a delivery, an item or a
+  document (`dispatch://`, `worklist://`, `document://`), checked for its form and never resolved;
+  the required ones present, none undeclared;
 - `free_fields`, a document of the holder's own, unchecked.
 
 A part that is missing is refused as `ARGUMENT_MISSING`, and its `data.offenders` names the part
