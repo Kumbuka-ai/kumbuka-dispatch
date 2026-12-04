@@ -1,3 +1,10 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
 package ai.kumbuka.dispatch.tenancy;
 
 import org.eclipse.microprofile.config.ConfigProvider;
@@ -12,17 +19,19 @@ import java.sql.Statement;
 import java.util.Map;
 
 /**
- * Drives the service's real migration set against a container of the caller's
- * own, under a role of the caller's choosing.
+ * Drives a real migration line against a container of the caller's own, under
+ * a role of the caller's choosing: the store line the service ships, or the
+ * old line from the test tree that the tests of the cut-over build an old
+ * stock from.
  *
- * <p>Two probes need this and neither can use the ordinary test datasource.
+ * <p>The probes that use it cannot use the ordinary test datasource.
  * {@link MigrationCallbackWitnessIT} varies which callbacks are registered,
  * which is build-time configuration a running application cannot change.
  * {@link MigratorAttributeProbeIT} varies the ATTRIBUTES of the migrating
  * role, which is a property of a role the harness would otherwise have to
- * mutate underneath a booted service. Both therefore run Flyway directly —
- * over the same migration files the service ships, so what is observed is the
- * real migration set rather than a fixture resembling it.
+ * mutate underneath a booted service. They therefore run Flyway directly —
+ * over the real migration files, so what is observed is the real migration set
+ * rather than a fixture resembling it.
  *
  * <p>Each case migrates a database of its own. Sharing one would let whichever
  * ran first apply the set, and the second would find everything applied, do
@@ -89,8 +98,10 @@ final class MigrationHarness implements AutoCloseable {
     }
 
     /**
-     * Runs the service's migration set: the real files, the real placeholders,
-     * and exactly the callbacks the caller names.
+     * Runs the old line, {@code db/migration}: the real files, the real
+     * placeholders, and exactly the callbacks the caller names. The service no
+     * longer ships the line; it lies in the test tree until the cut-over, where
+     * the tests of the cut-over build an old stock from it.
      */
     void migrate(String url, String migrator, String password, Callback... callbacks) {
         migrateTo(url, migrator, password, null, callbacks);
@@ -119,6 +130,44 @@ final class MigrationHarness implements AutoCloseable {
             .placeholders(Map.of(
                 "dispatchTenantId", config.getValue("dispatch.tenant-id", String.class),
                 "dispatchScopeId", config.getValue("dispatch.scope-id", String.class)))
+            .callbacks(callbacks);
+        if (target != null) {
+            flyway = flyway.target(org.flywaydb.core.api.MigrationVersion.fromVersion(target));
+        }
+        flyway.load().migrate();
+    }
+
+    /**
+     * Runs one migration line by its location: the files there, with exactly
+     * the callbacks the caller names.
+     *
+     * <p>The store line, {@code db/store}, is the service's own and is applied
+     * this way to a database of its own. It carries no placeholder, so none is
+     * set: one it did carry would fail here unresolved rather than be filled
+     * silently.
+     *
+     * @param location the Flyway location of the line, e.g. {@code classpath:db/store}
+     */
+    void migrateLine(String url, String migrator, String password, String location,
+                     Callback... callbacks) {
+        migrateLineTo(url, migrator, password, location, null, callbacks);
+    }
+
+    /**
+     * The same, stopping at a named version: to stand a database in the state
+     * an earlier release left, fill it as that release wrote, and let the next
+     * migration run against it.
+     *
+     * @param target the version to stop at, or null for all of them
+     */
+    void migrateLineTo(String url, String migrator, String password, String location,
+                       String target, Callback... callbacks) {
+        var flyway = Flyway.configure()
+            .dataSource(url, migrator, password)
+            .schemas("dispatch")
+            .defaultSchema("dispatch")
+            .createSchemas(true)
+            .locations(location)
             .callbacks(callbacks);
         if (target != null) {
             flyway = flyway.target(org.flywaydb.core.api.MigrationVersion.fromVersion(target));

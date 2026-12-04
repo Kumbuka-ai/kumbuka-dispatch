@@ -11,7 +11,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/** One part of a task's text: the only answer that carries one. */
+/**
+ * One part of the texts of a task or an instance, as {@code read_text} and
+ * {@code read_own_text} answer it: the only answer that carries a text.
+ *
+ * @param addenda how many addenda supplement the texts read
+ */
 public record TextPayload(
     @JsonProperty("address") String address,
     @JsonProperty("part") String part,

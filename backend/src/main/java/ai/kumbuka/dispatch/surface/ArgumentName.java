@@ -7,7 +7,6 @@
  */
 package ai.kumbuka.dispatch.surface;
 
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -20,9 +19,6 @@ import java.util.Objects;
  */
 public final class ArgumentName {
 
-    /** The one nested object a call may carry. */
-    public static final ArgumentName FIELDS = new ArgumentName(Argument.FIELDS);
-
     private final String name;
 
     private ArgumentName(String name) {
@@ -31,11 +27,6 @@ public final class ArgumentName {
 
     public static ArgumentName of(Argument argument) {
         return new ArgumentName(argument.name());
-    }
-
-    /** The names of a list of declared arguments, in their order. */
-    public static List<ArgumentName> of(List<Argument> arguments) {
-        return arguments.stream().map(ArgumentName::of).toList();
     }
 
     @Override

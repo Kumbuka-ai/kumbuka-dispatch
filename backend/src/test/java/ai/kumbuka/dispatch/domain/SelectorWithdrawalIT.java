@@ -1,166 +1,121 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.surface.InstanceWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
-import ai.kumbuka.dispatch.tenancy.TenantContext;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestIdentityAssociation;
+import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import jakarta.persistence.EntityManager;
-import org.eclipse.microprofile.config.ConfigProvider;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.UUID;
-import java.util.concurrent.Callable;
+import java.util.List;
 
-import static ai.kumbuka.dispatch.domain.TaskHoldingIT.assertRefused;
-import static ai.kumbuka.dispatch.domain.TaskStage.C;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Withdrawing a selector, in the kernel and under the service role: a status
- * and never a deletion, only while nothing is numbered under the name, and
- * afterwards nothing new is.
+ * What a selector takes, rebuilt from the withdrawal of a selector of the old
+ * kernel onto the store line, which has no withdrawal: a selector is declared
+ * by a migration together with its definition (REA-0010 D10), and it takes an
+ * instance only under a version that is active and seeded. A selector without
+ * such a version takes none, answers {@code NOT_FOUND} as an unknown one does,
+ * and its counter stands: nothing is numbered under it.
  *
- * <p>No call of either surface withdraws a selector; this is the kernel's
- * method and the database's grant, measured together.
- *
- * <p>The two overlapping cases meet a withdrawal and a root's creation under
- * one selector ({@link Overlap}). Red probes, observed before the withdrawal
- * took the selector's lock: a withdrawal that overlapped a creation answered
- * success and left a withdrawn selector with a task under it; a creation that
- * overlapped a withdrawal numbered a root under the withdrawn selector.
+ * <p>Every version is planted by SQL; the red state of each case is the same
+ * start once the version it lacked stands, which is taken and numbered.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class SelectorWithdrawalIT {
 
-    static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-000000000010");
-    static final String UNUSED = "unused";
-    static final String USED = "used";
+    private static final String REASON = "result.structuredContent.reason";
+    private static final String NOT_FOUND = "NOT_FOUND";
 
-    @Inject SelectorRegistry selectors;
-    @Inject TaskService tasks;
-    @Inject TenantContext tenantContext;
-    @Inject EntityManager em;
+    @Inject TestIdentityAssociation identity;
 
-    private UUID tenant;
-    private AutoCloseable binding;
+    private final DefinitionFixture plant = new DefinitionFixture(InstanceWire.TENANT,
+        InstanceWire.SCOPE);
 
     @BeforeEach
-    void freshTenant() {
+    void stage() {
         PlatformFixture.grantDirectoryAccess();
-        tenant = UUID.randomUUID();
-        DomainFixture.declareSelector(tenant, SCOPE, UNUSED);
-        DomainFixture.declareSelector(tenant, SCOPE, USED);
-        binding = tenantContext.bind(tenant);
-    }
-
-    @AfterEach
-    void unbind() throws Exception {
-        binding.close();
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
     }
 
     @Test
-    void a_selector_without_a_task_is_withdrawn_as_a_status() {
-        selectors.withdraw(SCOPE, UNUSED);
+    void a_selector_without_a_version_takes_no_instance_and_numbers_nothing() {
+        String name = "bare-" + InstanceWire.suffix();
+        long selector = plant.selector(name);
 
-        assertThat(withdrawn(UNUSED)).as("the row stays, marked withdrawn").isTrue();
+        assertNothingStarted(name, "a selector with no version at all");
+
+        plant.version(selector, 1, "active", true, false, false);
+        assertStarted(name, "RED STATE, observed: once an active seeded version stands, the "
+            + "same start is taken and numbered");
     }
 
     @Test
-    void a_selector_with_a_task_under_it_is_not_withdrawn() {
-        tasks.create(SCOPE, USED, null, new TaskService.Draft("under it", "code", null, null), C,
-            IdempotencyKey.NONE);
+    void a_selector_whose_versions_are_retired_or_unseeded_takes_no_instance() {
+        String name = "retired-" + InstanceWire.suffix();
+        long selector = plant.selector(name);
+        plant.version(selector, 1, "retired", true, false, false);
+        long unseeded = plant.version(selector, 2, "active", false, false, false);
 
-        assertRefused(() -> selectors.withdraw(SCOPE, USED),
-            DispatchException.Reason.SELECTOR_IN_USE);
-        assertThat(withdrawn(USED)).isFalse();
+        assertNothingStarted(name, "a retired version and an active one that is no seed");
+
+        DefinitionFixture.markSeed(unseeded, true);
+        assertStarted(name, "RED STATE, observed: with the active version marked as a seed, "
+            + "the same start is taken and numbered");
     }
 
     @Test
-    void nothing_is_created_under_a_withdrawn_selector() {
-        selectors.withdraw(SCOPE, UNUSED);
+    void an_unknown_selector_answers_as_a_selector_without_a_version_does() {
+        String bare = "unversioned-" + InstanceWire.suffix();
+        plant.selector(bare);
 
-        assertRefused(() -> tasks.create(SCOPE, UNUSED, null,
-                new TaskService.Draft("too late", "code", null, null), C, IdempotencyKey.NONE),
-            DispatchException.Reason.SELECTOR_WITHDRAWN);
-        assertThat(tasksUnder(UNUSED)).isZero();
-    }
-
-    @Test
-    void a_selector_a_root_is_being_created_under_is_not_withdrawn() throws Exception {
-        Overlap overlap = overlap(
-            () -> tasks.create(SCOPE, UNUSED, null,
-                new TaskService.Draft("first", "code", null, null), C, IdempotencyKey.NONE),
-            () -> selectors.withdraw(SCOPE, UNUSED));
-
-        assertThat(overlap.second())
-            .as("the withdrawal counted under the selector's lock, after the creation committed")
-            .isInstanceOfSatisfying(DispatchException.class, refused ->
-                assertThat(refused.reason()).isEqualTo(DispatchException.Reason.SELECTOR_IN_USE));
-        assertThat(withdrawn(UNUSED)).isFalse();
-        assertThat(tasksUnder(UNUSED)).isEqualTo(1);
-        assertThat(overlap.waited()).as("the withdrawal waited on the creation").isTrue();
-    }
-
-    @Test
-    void no_root_is_created_under_a_selector_being_withdrawn() throws Exception {
-        int before = TaskStage.nextNumber(tenant, SCOPE, UNUSED);
-
-        Overlap overlap = overlap(
-            () -> selectors.withdraw(SCOPE, UNUSED),
-            () -> tasks.create(SCOPE, UNUSED, null,
-                new TaskService.Draft("too late", "code", null, null), C, IdempotencyKey.NONE));
-
-        assertThat(overlap.second())
-            .as("the creation read the selector under its lock, after the withdrawal committed")
-            .isInstanceOfSatisfying(DispatchException.class, refused ->
-                assertThat(refused.reason()).isEqualTo(DispatchException.Reason.SELECTOR_WITHDRAWN));
-        assertThat(tasksUnder(UNUSED)).isZero();
-        assertThat(TaskStage.nextNumber(tenant, SCOPE, UNUSED)).as("no number was taken")
-            .isEqualTo(before);
-        assertThat(overlap.waited()).as("the creation waited on the withdrawal").isTrue();
+        Response unknown = start("unknown-" + InstanceWire.suffix());
+        Response unversioned = start(bare);
+        assertThat(List.of(unknown.jsonPath().getString(REASON),
+                unversioned.jsonPath().getString(REASON)))
+            .containsExactly(NOT_FOUND, NOT_FOUND);
+        assertThat(unknown.jsonPath().getString("result.content[0].text"))
+            .as("byte for byte, saying nothing of which it was")
+            .isEqualTo(unversioned.jsonPath().getString("result.content[0].text"));
     }
 
     // -----------------------------------------------------------------------
 
-    private Overlap overlap(Callable<?> first, Callable<?> second) throws Exception {
-        return new Overlap.Stage(em, tenantContext, tenant).run(first, second);
+    private static Response start(String selector) {
+        return InstanceWire.mcp("dispatch_start",
+            InstanceWire.startArguments(selector, java.util.Map.of("title", "a title")));
     }
 
-
-    private boolean withdrawn(String name) {
-        return Boolean.parseBoolean(single("SELECT withdrawn::text FROM dispatch.selector WHERE tenant_id = '"
-            + tenant + "' AND name = '" + name + "'"));
+    private static void assertNothingStarted(String selector, String why) {
+        Response refused = start(selector);
+        assertThat(refused.jsonPath().getString(REASON))
+            .as("%s: NOT_FOUND", why).isEqualTo(NOT_FOUND);
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.instance i "
+                + "JOIN dispatch.selector s ON s.id = i.selector_id WHERE s.name = ?", selector))
+            .as("no instance under it").isZero();
+        assertThat(InstanceWire.single("SELECT next_number FROM dispatch.selector "
+                + "WHERE name = ?", selector))
+            .as("and its counter stands").isEqualTo(1);
     }
 
-    private int tasksUnder(String name) {
-        return Integer.parseInt(single("SELECT count(*) FROM dispatch.task t JOIN dispatch.selector s "
-            + "ON s.id = t.selector_id WHERE s.tenant_id = '" + tenant + "' AND s.name = '"
-            + name + "'"));
-    }
-
-    /** One value, read as the administrator: what the transaction committed. */
-    private static String single(String sql) {
-        var config = ConfigProvider.getConfig();
-        try (Connection c = DriverManager.getConnection(
-                config.getValue("test.db.url", String.class),
-                config.getValue("test.db.admin.username", String.class),
-                config.getValue("test.db.admin.password", String.class));
-             Statement s = c.createStatement();
-             ResultSet rs = s.executeQuery(sql)) {
-            rs.next();
-            return rs.getString(1);
-        } catch (SQLException e) {
-            throw new IllegalStateException(e);
-        }
+    private static void assertStarted(String selector, String redState) {
+        Response taken = start(selector);
+        assertThat(taken.jsonPath().getBoolean("result.isError")).as(redState).isFalse();
+        assertThat(InstanceWire.single("SELECT next_number FROM dispatch.selector "
+                + "WHERE name = ?", selector))
+            .as("and the counter moved on").isEqualTo(2);
     }
 }

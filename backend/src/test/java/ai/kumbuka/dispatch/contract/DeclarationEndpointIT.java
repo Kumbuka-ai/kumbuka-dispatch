@@ -26,6 +26,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
@@ -49,11 +50,19 @@ import static org.assertj.core.api.Assertions.assertThat;
  * dispatch_relate} declared as {@code GRAPH_ADD_OR_REMOVE} for the run turns
  * this red on that call alone, and so does a refusal code dropped from the
  * set of {@code dispatch_query}.
+ *
+ * <p>RED STATE of the comparison of {@code answer.fields}, observed
+ * 2026-12-04 in the checks of the pull request that added it, at the commit
+ * that held the declaration of the time against the transcript: it turned
+ * red on {@code dispatch_read} alone, with {@code due_date} the one member
+ * missing.
  */
 @CounterProbe
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class DeclarationEndpointIT {
+
+    private static final String PREFIX = "dispatch_";
 
     @Inject TestIdentityAssociation identity;
 
@@ -64,6 +73,15 @@ class DeclarationEndpointIT {
             .build());
     }
 
+    /**
+     * Every call of the catalogue as the transcript states it: its effect
+     * class, the name and the members of its answer and what it carries under
+     * {@code fields}, the reasons it may be
+     * refused for, its description as the contract copy words it, and its
+     * arguments with type, placement, requiredness, default and closed set of
+     * values, the members of a list of objects included; every argument, every
+     * member and every value described.
+     */
     @Test
     void the_declaration_states_every_call_as_the_transcript_does() {
         Map<String, Object> declaration = read();
@@ -74,8 +92,8 @@ class DeclarationEndpointIT {
 
         List<Map<String, Object>> calls = maps(declaration.get("calls"));
         assertThat(calls.stream().map(c -> c.get("identity")).toList())
-            .as("every call by its identity, dispatch_<verb>, in the order of the target")
-            .containsExactlyElementsOf(DeclarationTranscript.CALLS.keySet());
+            .as("every call of the catalogue by its identity, dispatch_<verb>, and no other")
+            .containsExactlyInAnyOrderElementsOf(DeclarationTranscript.CALLS.keySet());
 
         Map<String, String> described = Contract.describedCalls();
         List<String> wrong = new ArrayList<>();
@@ -86,41 +104,43 @@ class DeclarationEndpointIT {
                 expected.effectClass());
             check(wrong, identityOf, "answer.shape", map(call.get("answer")).get("shape"),
                 expected.answerShape());
-            assertThat(map(call.get("answer")).get("members")).as("%s answer members",
-                identityOf).isInstanceOf(List.class);
+            check(wrong, identityOf, "answer.members",
+                new TreeSet<>(strings(map(call.get("answer")).get("members"))),
+                new TreeSet<>(expected.answerMembers()));
+            checkFields(wrong, identityOf, strings(map(call.get("answer")).get("fields")),
+                DeclarationTranscript.FIELDS_OF.getOrDefault(expected.answerShape(), List.of()));
             check(wrong, identityOf, "refusals", new TreeSet<>(strings(call.get("refusals"))),
                 new TreeSet<>(expected.refusals()));
             check(wrong, identityOf, "description",
                 Contract.collapsed(String.valueOf(call.get("description"))),
                 described.get(identityOf));
-            if (Boolean.TRUE.equals(call.get("transition"))) {
-                assertThat(String.valueOf(call.get("next_step"))).as("%s next_step",
-                    identityOf).isNotBlank();
-            }
             List<String> arguments = new ArrayList<>();
+            String verb = identityOf.substring(PREFIX.length());
             for (Map<String, Object> argument : maps(call.get("arguments"))) {
-                arguments.add(argumentOf(argument));
-                assertThat(String.valueOf(argument.get("description")))
-                    .as("%s.%s is described", identityOf, argument.get("name")).isNotBlank();
-                String setKey = identityOf.substring("dispatch_".length()) + "."
-                    + argument.get("name");
-                List<String> values = DeclarationTranscript.VALUES.get(setKey);
-                if (values != null) {
-                    check(wrong, identityOf, argument.get("name") + ".values",
-                        argument.get("values"), values);
-                    List<Map<String, Object>> describedValues =
-                        maps(argument.get("value_descriptions"));
-                    check(wrong, identityOf, argument.get("name") + ".value_descriptions",
-                        describedValues.stream().map(v -> v.get("value")).toList(), values);
-                    assertThat(describedValues).as("%s every value is described", setKey)
-                        .allSatisfy(v -> assertThat(String.valueOf(v.get("description")))
-                            .isNotBlank());
-                }
+                arguments.add(argumentOf(argument, true));
+                checkDescribed(wrong, verb, argument);
             }
-            check(wrong, identityOf, "arguments", arguments, expected.arguments());
+            check(wrong, identityOf, "arguments", new TreeSet<>(arguments),
+                new TreeSet<>(expected.arguments()));
         }
         assertThat(wrong).as("what the declaration states otherwise than the transcript")
             .isEmpty();
+    }
+
+    /**
+     * The codes of the table no call of this wave raises: no call declares
+     * one, and the table keeps each, with its messages and remedy.
+     */
+    @Test
+    void no_call_declares_a_code_no_call_raises_and_the_table_keeps_each() {
+        Map<String, Object> declaration = read();
+        for (Map<String, Object> call : maps(declaration.get("calls"))) {
+            assertThat(strings(call.get("refusals"))).as("%s", call.get("identity"))
+                .doesNotContainAnyElementsOf(DeclarationTranscript.RAISED_BY_NO_CALL.keySet());
+        }
+        assertThat(maps(declaration.get("reasons")).stream().map(r -> r.get("reason")).toList())
+            .as("each stays a reason of the declaration")
+            .containsAll(DeclarationTranscript.RAISED_BY_NO_CALL.keySet());
     }
 
     @Test
@@ -183,11 +203,52 @@ class DeclarationEndpointIT {
         return answer.jsonPath().getMap("$");
     }
 
-    private static String argumentOf(Map<String, Object> argument) {
+    /**
+     * One argument in the transcript's form: {@code name:type:placement:
+     * required|optional[=default]}, without the placement for a member of the
+     * elements of a list, and the members of a list of objects in braces.
+     */
+    private static String argumentOf(Map<String, Object> argument, boolean placed) {
         boolean required = Boolean.TRUE.equals(argument.get("required"));
         Object fallback = argument.get("default");
-        return argument.get("name") + ":" + argument.get("type") + ":" + argument.get("placement")
+        String form = argument.get("name") + ":" + argument.get("type")
+            + (placed ? ":" + argument.get("placement") : "")
             + ":" + (required ? "required" : "optional" + (fallback == null ? "" : "=" + fallback));
+        if (argument.get("items") == null) {
+            return form;
+        }
+        List<String> members = new ArrayList<>();
+        for (Map<String, Object> member : maps(argument.get("items"))) {
+            members.add(argumentOf(member, false));
+        }
+        return form + "{" + String.join(";", members) + "}";
+    }
+
+    /**
+     * That an argument and each member of its elements is described, and that
+     * its closed set of values is the transcript's, each value described.
+     */
+    private static void checkDescribed(List<String> wrong, String path,
+                                       Map<String, Object> argument) {
+        String at = path + "." + argument.get("name");
+        if (String.valueOf(argument.get("description")).isBlank()) {
+            wrong.add(at + " is not described");
+        }
+        List<String> values = DeclarationTranscript.VALUES_OF.get(at);
+        check(wrong, at, "values", argument.get("values"), values);
+        if (values != null) {
+            List<Map<String, Object>> describedValues = maps(argument.get("value_descriptions"));
+            check(wrong, at, "value_descriptions",
+                describedValues.stream().map(v -> v.get("value")).toList(), values);
+            describedValues.stream()
+                .filter(v -> String.valueOf(v.get("description")).isBlank())
+                .forEach(v -> wrong.add(at + " value " + v.get("value") + " is not described"));
+        }
+        if (argument.get("items") != null) {
+            for (Map<String, Object> member : maps(argument.get("items"))) {
+                checkDescribed(wrong, at, member);
+            }
+        }
     }
 
     private static void check(List<String> wrong, String call, String what, Object actual,
@@ -195,6 +256,23 @@ class DeclarationEndpointIT {
         if (!String.valueOf(expected).equals(String.valueOf(actual))) {
             wrong.add(call + " " + what + ": " + actual + " where the transcript has "
                 + expected);
+        }
+    }
+
+    /**
+     * That the answer declares under {@code fields} the members the
+     * transcript gives its shape, naming each member missing and each one the
+     * transcript does not have.
+     */
+    private static void checkFields(List<String> wrong, String call, List<String> actual,
+                                    List<String> expected) {
+        Set<String> missing = new TreeSet<>(expected);
+        missing.removeAll(actual);
+        Set<String> unexpected = new TreeSet<>(actual);
+        unexpected.removeAll(expected);
+        if (!missing.isEmpty() || !unexpected.isEmpty()) {
+            wrong.add(call + " answer.fields: missing " + missing + ", not in the transcript "
+                + unexpected);
         }
     }
 

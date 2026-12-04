@@ -206,3 +206,360 @@ description, section 3.3, the argument `apparatus` of the draw, goes with it, an
 `invalidApparatusUnbounded`, which only the draw raised, leaves the table of messages. The reason
 `DRAW_EMPTY`, its remedy and its message `nothingToTake` leave the tables with it, since no call
 raises the code any more; the platform's code table keeps the code whatever the service answers.
+
+## The amendment of 2026-11-23: `read_definition` (REA-0010 S5, second order)
+
+From REA-0010 S5 and its catalogue as revised on 2026-11-23: `read_definition` declares the one
+permission `instance.read` and takes a version as a whole number from 1. Two messages join the
+table, both written with this surface and the service's proposal: `rolePermission`, under
+`ROLE_INSUFFICIENT`, for a caller that sees the scope and does not hold the one permission a call
+declares (ADR-0053/C10), where no message of a part fits, since the call belongs to no part of a
+task; and `invalidWholeNumberFromOne`, under `ARGUMENT_INVALID`, for a version outside its bound.
+
+## The amendment of 2026-11-24: the acts on an instance (REA-0010 S5, third order)
+
+From REA-0010 S5 and its catalogue "Acts on an instance" (platform-specs `e858bb1`), TAR-0004
+section 2.3, DEC-0056/C7 and C21, and the operator's answers of 2026-11-24 to the questions of this
+order: `start`, `conclude`, `withdraw`, `reference_attach` and `reference_detach` join
+`read_definition`. Twelve messages join the table, each written with this surface and the
+service's proposal; no code joins the catalogue, each is raised under a code the table names.
+`instanceClosed`, under `TRANSITION_REFUSED`, for an act on a closed instance. `tasksUnfinished`
+and `tasksConfirmationStale`, under `CHILDREN_UNFINISHED`, for a closing of an instance with
+unfinished tasks, which hands out a confirmation computed from their set and their closing, and
+names each task under `data.children`. `instanceTokenStale`, under `CONFLICT_TOKEN_STALE`, for a
+closing under a token that is not the time of the instance's last act. The four refusals of the
+start contract name the rule by their message and the field by its path, never its value:
+`contractFieldMissing` under `ARGUMENT_MISSING`, `contractFieldUndeclared` under
+`ARGUMENT_UNKNOWN` with the fields the contract names under `data.accepts`, since the name the
+caller sent is not repeated, and `contractFieldMistyped` and `contractValueUnenumerated` under
+`ARGUMENT_INVALID`. `returnPartMissing` under `ARGUMENT_MISSING` and `returnOutcomeUndeclared`
+under `ARGUMENT_INVALID` for the return of a closing; `referenceAbsent` under `ARGUMENT_INVALID`
+for ending a reference the instance does not carry; and `invalidInstanceAddress` under
+`ADDRESS_MALFORMED` for an address outside the form `dispatch://<scope>/<selector>/<number>`.
+`VALUE_UNDECLARED` stays a code this service does not carry: a value of the version's vocabulary
+outside it is `ARGUMENT_INVALID`, as `SharedCodeTableTest` records.
+
+## The amendment of 2026-11-24, second: the draft and the commission (REA-0010 S5, fourth order)
+
+From REA-0010 S5, its catalogues "Calls that are not transitions" and "Transitions of a task",
+D16, D24, D29 and D30 as revised on 2026-11-24 (platform-specs `0cdc111`), DEC-0014, DEC-0015,
+C7.7 and C10.4, and the operator's answers of 2026-11-24 to the questions of this order: `create`,
+`update`, `delete` and `send` join the six calls, each under `dispatch.task.commission`. `create`
+is the plain POST on the collection, with and without `parent`; `update` the PATCH and `delete`
+the DELETE on the address of a task; `send` a custom method on it. Eight messages join the table,
+each written with this surface and the service's proposal; no code joins the catalogue, each is
+raised under a code the table names. `invalidApparatus`, `invalidClear`, `invalidClearAndValue`
+and `invalidOnlyWithoutParent`, under `ARGUMENT_INVALID`, for a role outside the form of D16, a
+path in `clear` that is none of the fields a draft may empty (C7.7), a field both cleared and
+given, and a trigger or references beside a parent. `activityMissing`, under `ARGUMENT_MISSING`,
+for a task that names no activity in a version that declares several; `activityUndeclared` and
+`concernsUnrelated`, under `ARGUMENT_INVALID`, for an activity the version does not declare and a
+task concerned that is no other task of the same instance; each names the field under
+`data.offenders` and never the value. `draftIncomplete`, under `TRANSITION_REFUSED`, for the send
+of a draft that names no activity, with the state and the calls open, the update among them. A
+call on a task outside draft is refused with the messages of the state that stand already, and a
+stale token of a draft with `conflictTokenStale`, which carries the task as it stands (DEC-0041).
+A repeat under a spent key with other arguments, or after the draft was deleted, is
+`idempotencyKeyReused`.
+
+## The amendment of 2026-11-27: the holding of a task (REA-0010 S5, fifth order)
+
+From REA-0010 S5, its catalogue "Transitions of a task" and the parameters of the wave, TAR-0004
+sections 2.5, 2.8 and 4, DEC-0041 C1, the data model A.5, ADR-0002 and C10.4, C10.5, C11.1 and
+C11.2: `claim`, `renew`, `release` and `defer` join the ten calls, each under
+`dispatch.task.execute`, each a custom method on a task. Their descriptions in the bundle are
+those of section 3.1 here. Their answers are those of section 4: `fields` with the state and its
+attributes, `hold_reason` and `not_before`, and for the holder `lease_expires_at`, and the receipt
+beside them in the answer of a claim. No code and no message joins the catalogue; each refusal is
+raised under a code and a message the table names: `holderOther`, `holderNobody`,
+`holderLapsed`, `receiptWrong`, `deferralPending`, `claimDurationInvalid`, `invalidLeaseEnd`,
+`invalidInstant` and `invalidInstantRange`. One message changes: `deferralPending` named the read
+of a task, which the service does not offer before T10, as the call that shows the instant; it
+now says that the task is deferred until an instant that has not come, and names no call but the
+refused one.
+
+## The amendment of 2026-11-29: interrupting and closing a task (REA-0010 S5, sixth order)
+
+From REA-0010 S5, its catalogues "Transitions of a task" and "Acts on an instance", D27, D29 and
+D32, the data model A.5, "Lapses" and A.11, TAR-0004 sections 2.5, 2.8 and 4, DEC-0041 C1 and
+ADR-0053/C10: `hold`, `resume`, `fail`, `reject` and `withdraw` join the fourteen calls, the first
+four under `dispatch.task.execute`, `withdraw` under `dispatch.task.withdraw`, each a custom method
+on a task, and each carrying the conflict token (DEC-0041 C1 excepts `claim` and `release` alone).
+The closing of an instance, bound in T3 as `withdraw`, is renamed `instance_withdraw` (D32); the
+act it writes in the trail stays `withdraw`, and the task keeps `withdraw`. Section 3.1 changes in
+two descriptions, and the bundle carries the five as section 3.1 now states them. `dispatch_fail`
+loses the sentence on a bracket root with unfinished children, and `dispatch_withdraw` the two on
+it and its confirmation: the new model has no bracket root and a task no children, so neither call
+takes a confirmation. `dispatch_withdraw` no longer says "Call as the commissioner": the call checks
+the one permission it declares and nothing else about its caller (ADR-0053/C10), and the
+description names that permission and the token instead, and that a parked task leaves its hold
+this way (TAR-0004 2.5). No code and no message joins the catalogue; each refusal of the five is
+raised under a code and a message the table names: `holderOther`, `holderNobody`, `holderLapsed`,
+`receiptWrong`, the messages of the state, `conflictTokenMissing`, `conflictTokenStale`,
+`claimDurationInvalid` and `invalidLeaseEnd`. The step of `next` that names the closing of an
+instance is `instanceWithdraw` in the bundle, formerly `withdrawInstance`.
+
+## The amendment of 2026-12-01: asking a bundle of questions (REA-0010 S5, seventh order)
+
+From REA-0010 D25, D26, D34 and D35 (platform-specs `100a65b`), the concept of process
+interaction section 4a, the data model A.5, and C5.4 and C4.7 of the service contract as amended
+with D35: `ask` joins the nineteen calls under `dispatch.task.execute`, a custom method on a task,
+the holder's, with its receipt and the conflict token. Its description in section 3.1 changes to the
+bundle: one to eight questions in place of one, the conflict token named, and two sentences gone
+-- the commissioner as the one who answers, since the routing of a question comes with the rules of
+the next wave, and the read of part "thread", which `dispatch_read_text` offers from a later
+order on. The members of a question and of an option are declared under `items` of the argument
+`questions` (D35); their values `none`, `one`, `many`, `allowed` and `not_allowed` stand as
+declared values, each with its description. No code joins the catalogue. Seven messages join the
+table under `ARGUMENT_INVALID`, each written with this surface and the service's proposal:
+`invalidQuestions` and `invalidOptions` for a list of questions or options outside its bounds,
+`invalidIdentifier` for an identifier outside the form of D34, `invalidQuestionText` and
+`invalidOptionLabel` for a text or a label outside its length, counted in code points,
+`invalidSelectionNone` for options or a `free_text` other than `allowed` on a question answered in
+free text alone, and `invalidRepeated` for an identifier or a label that repeats within its list.
+Every other departure of a bundle is raised under a message the table names: `argumentMissing`,
+`argumentUnknownUnderFields`, `invalidString`, `invalidOneOf`, `invalidBoolean` and
+`invalidObject`, each naming the path of the part, such as
+`fields.questions[2].options[0].label`.
+
+## The amendment of 2026-12-01, second: answering a bundle (REA-0010 S5, eighth order)
+
+From REA-0010 D25, D26, D36 and D37 as the tracker recorded them on 2026-12-01, the concept of
+process interaction section 4a with its addendum "Wire form of the answer", the data model A.5
+and A.11, and C5.4 and C4.7 of the service contract: `answer` joins the twenty calls under
+`dispatch.task.decide`, a custom method on a task, with the conflict token and no receipt, since it
+is no holder's call. Its description in section 3.1 changes to the bundle: an answer is
+`answered`, with an entry per question naming its options by their identifiers or giving text, or
+`declined`; and two parts are gone -- "Call as the commissioner", since the routing of a question
+comes with the rules of the next wave, and the read of part "thread", which `dispatch_read_text`
+offers from a later order on. The members of an entry, `question`, `options` and `text`, are
+declared under `items` of the argument `answers` (D35); `outcome` declares its values `answered`
+and `declined`, each with its description. No code joins the catalogue: an option the question
+does not offer and a text it does not admit are `OPTION_UNOFFERED` under `optionUnoffered` and
+`freeTextUnoffered`, which the table names already. Seven messages join the table, each written
+with this surface and the service's proposal, where none of the messages the table names states
+the rule: under `ARGUMENT_INVALID` `invalidAnswers` for a list of more than eight entries or one
+that is no list, `invalidAnswerText` for an empty text, `invalidAnswersDeclined` for entries
+beside `declined`, `invalidQuestionUnasked` for an identifier no question of the youngest bundle
+carries, `invalidAnswerRepeated` for a question or an option named twice -- `invalidRepeated`
+states the rule of a bundle, not of its answer -- and `invalidAnswerOptions` for a number of
+options the selection does not take; and under `ARGUMENT_MISSING` `argumentMissingRequired` for a
+required question without an entry, which names the question by its place in the bundle, as the
+path its ask sent it under, and never by its identifier. Every other departure of an answer is
+raised under a message the table names: `argumentMissing`, `argumentUnknownUnderFields`,
+`invalidString`, `invalidOneOf`, `invalidListOfStrings` and `invalidObject`, each naming the path
+of the part, such as `fields.answers[1].options[0]`.
+
+## The amendment of 2026-12-01, third: delivery, rework and acceptance (REA-0010 S5, ninth order)
+
+From REA-0010 D9, D13, D18, D27, D35 and D38 as the tracker recorded them on 2026-12-01
+(platform-specs `4ec02ba`), the data model A.5 "Delivery and return" and "Holding" and A.11,
+TAR-0004 2.4, REQ-0034 as amended 2026-11-17, and C5.4 and C4.7 of the service contract:
+`deliver` joins under `dispatch.task.execute`, the holder's, with its receipt and the conflict
+token, and `rework` and `accept` under `dispatch.task.confirm`, with the conflict token and no
+receipt; each a custom method on a task. Twenty-four calls are declared. The three descriptions in
+section 3.1 change: `dispatch_deliver` names the parts of the return -- text, verdict, outcome label
+with its translation basis, the status of each criterion, field values and free fields -- in place
+of "its text and your metadata", and the conflict token; `dispatch_rework` and `dispatch_accept`
+name the permission to confirm in place of "Call as the commissioner", since the call checks the
+one permission it declares and nothing else about its caller (ADR-0053/C10); neither points to
+`dispatch_read_text` part "return", which a later order offers; `dispatch_accept` no longer says
+that acceptance is the act of an identity other than the one that delivered (D13), names no
+confirmation of a bracket root, and says that the hold ends and the values of the answer come
+into force for the instance (D18, D27). Section 1 states D13 in place of the stamp
+`self_accepted`, which section 4 no longer lists among the attributes of an answer; the steps of
+`next` for `dispatch_deliver` and `dispatch_accept` in section 4 change with the bundle. The
+members of a report on a criterion, `criterion`, `status` and `evidence`, are declared under
+`items` of the argument `criteria` (D35); `status` declares `met`, `not_met` and `not_applicable`,
+and `verdict` `green`, `red` and `question`, each value with its description. No code joins the
+catalogue and no code of the refusals is new. Ten messages join the table, each written with this
+surface and the service's proposal, where none of the messages the table names states the rule:
+under `ARGUMENT_INVALID` `returnBasisUnlabelled` for a translation basis without an outcome label,
+raised by `deliver`, `conclude` and `instance_withdraw` alike (D38), `deliveryOutcomeUndeclared`
+for a label outside the labels of the task's activity, `invalidCriteria` for reports that are no
+list, `invalidCriterionUnknown` for an identifier no criterion of the commission in force carries,
+`invalidCriterionRepeated` for a criterion reported twice and `invalidTextEmpty` for a text, a
+basis or an evidence without a character; under `ARGUMENT_MISSING` `deliveryPartMissing` for a
+verdict, a label or a basis the activity requires, `resultFieldMissing` for a field the result
+contract requires and `criterionUnreported` for a criterion of the commission without a report
+where the activity requires criteria, which names the criterion by its place in the commission, as
+the path its draft sent it under, and never by its identifier; and under `ARGUMENT_UNKNOWN`
+`resultFieldUndeclared` for a field the result contract does not name. `returnPartMissing`,
+`returnOutcomeUndeclared`, `contractFieldMissing` and `contractFieldUndeclared` name the version
+and the start contract, and stay the messages of `start`, `conclude` and `instance_withdraw`. Every
+other departure of a delivery is raised under a message the table names: `argumentMissing`,
+`argumentUnknownUnderFields`, `invalidString`, `invalidOneOf`, `invalidObject`,
+`contractFieldMistyped` and `contractValueUnenumerated`, each naming the path of the part, such as
+`fields.criteria[1].status` or `fields.values.amount`.
+
+## The amendment of 2026-12-01, fourth: the five reads (REA-0010 S5, tenth order)
+
+From REA-0010 D39 as the tracker recorded it on 2026-12-01 (platform-specs `9c7e683f`), with D13,
+D15, D17, D18 and D19, TAR-0004 2.9, ADR-0049 and C6.1 and C6.5 of the service contract: `read`
+under `dispatch.instance.read`, `read_text` under `dispatch.instance.read-text`, `read_own_text`
+under `dispatch.instance.read-text-own`, `read_free_fields` under
+`dispatch.instance.read-free-fields` and `read_trace` under `dispatch.instance.read` join the
+twenty-four calls; twenty-nine calls are declared. Section 3.2 states the descriptions of
+`dispatch_read` and `dispatch_read_text` adapted to D39 -- a task or an instance, no metadata, five
+parts with `input`, and `dispatch_read_own_text` for the holder and the commissioner -- and adds
+those of `dispatch_read_own_text`, `dispatch_read_free_fields` and `dispatch_read_trace`, each
+written with this surface and the service's proposal. Section 3.1 changes in the description of
+`dispatch_claim` alone: the commission comes from `dispatch_read_own_text`, or `dispatch_read_text`
+where the caller reads every text. Section 4 states the answers of the reads as D39 fixes
+them -- no `identity`, no metadata, no actor and no mark of self-acceptance in the head -- and the
+first entry of `next` after a claim with the name of the read the holder's permission admits, the
+sentence word for word; the read of the part `return` stands before `dispatch_rework` and
+`dispatch_accept` for whoever may confirm the task. The descriptions of `dispatch_query`,
+`dispatch_annotate`, `dispatch_relate` and `dispatch_unrelate` stay as they are, for the order
+that offers them. No code joins the catalogue. Four messages join the table, each written with
+this surface and the service's proposal, where none of the messages the table names states the
+rule: under `ADDRESS_MALFORMED` `invalidObjectAddress` for an address of `read`, `read_text` or
+`read_free_fields` in neither form; under `ARGUMENT_INVALID` `invalidAddressOfATask` for the
+address of a task where `read_trace` reads an instance, `invalidAddressOfAnInstance` for the
+address of an instance where `read_own_text` reads a task, and `invalidPartOfAnInstance` for a part
+an instance does not carry. Every other refusal of the reads is raised under a message the table
+names: `argumentMissing`, `argumentUnknown`, `invalidString`, `invalidOneOf`, `invalidAddress`,
+`invalidInstanceAddress`, `textHolderOther`, `textHolderNobody`, `textHolderLapsed`,
+`pageSizeRejected`, `cursorMalformed`, `cursorForeign` and `sortUndeclared`.
+
+## The amendment of 2026-12-02: the listing, the addendum, the curation and the tags (REA-0010 S5, eleventh order)
+
+From REA-0010 D40, D41 and D42 (platform-specs `727ab312`), with D17, D18 and D37, ADR-0049 and C6.5,
+C7.8 and C8.7 of the service contract, and the operator's answers of 2026-12-02 to the questions of
+this order: `query` under `dispatch.instance.read`, `annotate`, `relate` and `unrelate` under
+`dispatch.task.commission`, and `tag_attach` and `tag_detach` under `dispatch.task.tag` join the
+twenty-nine calls; thirty-five calls are declared. `query` is the plain GET on a collection, and
+`read_definition` moves to its colon verb, `GET /api/{scope}/{selector}:read_definition`, under the
+effect class `COLLECTION_READ_CALL` (D41). Sections 3.2 and 3.2a state the six descriptions as the
+bundle holds them, each written with this surface and the service's proposal: `dispatch_query`
+lists tasks or, with `object` `instance`, instances, with the filters of D40 and D42 and the sort
+`fields.<name>` for instances; `dispatch_annotate` names the commissioner who sent the commission in
+force and the three parts an addendum supplements; `dispatch_relate` and `dispatch_unrelate` name the
+permission and the one curation a task carries; the tag calls take effect from the first send on, a
+draft takes none, and answer lean. Section 4 states the answers: `tags` and `curated_in` in the
+head of `read`, `curated_in` only where the caller sees the target's scope (C6.5), and the entries
+of a listing in the lean head of a call, a task with `tags`, an instance with its `title`, without
+text, free field or curation; the sort by a field takes the address as its second key and lists the
+instances without a value last. No code joins the catalogue. Six messages join the table, each
+written with this surface and the service's proposal, where none of the messages the table names
+states the rule: under `ARGUMENT_INVALID` `invalidObjectFilter` for a filter of the other object,
+`invalidReferencePair` for `reference` without `reference_kind` or the reverse, `invalidFieldValue`
+for a value under `fields` the field cannot take, and `invalidPartMember` for a criterion beside the
+part `answer` or a question beside the part `dispatch`; under `ARGUMENT_UNKNOWN`
+`filterFieldUndeclared`, which names the declared fields under `data.accepts` and never the name sent
+(C7.8); and under `SORT_UNDECLARED` `sortUndeclaredOfAListing`. One message changes:
+`invalidApparatusPattern` states the form of D16 with `*` as the only wildcard, since the comparison
+escapes every other character. An addendum by another identity than the commissioner is
+`ROLE_INSUFFICIENT`, a target the task does not carry `ARGUMENT_INVALID` under
+`invalidAddendumTarget`, and an addendum to the commission of a delivered task `TRANSITION_REFUSED`
+naming `dispatch_rework`, as the amendment of 2026-10-16, fourth, has it.
+
+## The amendment of 2026-12-03: `recall` leaves, and the messages no call raises (REA-0010 S5, twelfth order)
+
+From REA-0010 step 5 (platform-specs `f6ca9280`), with D13, D15 and D38: `recall` leaves the verb
+surface with this step and returns as an intervention of a web surface in a later wave; the state
+`recalled` stays in the store and no call of this wave reaches it. Section 3.1 drops
+`dispatch_recall`, and `dispatch_send` no longer says that a sent task comes back to draft up to
+its first take-up: from the send on its text stays as sent. `dispatch_update` names free fields in
+place of metadata (D15) and no longer points to a recall. Section 5 no longer names the recall on an
+open task in the refusal of an addendum outside the work, nor a refusal of a recall of its own; the
+source citing DEC-0014 and REQ-0035 no longer lists the recall up to the first take-up. The copy
+still names neither a self-acceptance (D13) nor `metadata` (D15, D38) as offered.
+
+Twenty-seven messages leave the table, because no call of the thirty-five raises them: the three of
+the recall (`contentFrozen`, `bracketOccupied`, `addendumBeforeTakeUp`); `roleOtherThanTheDeliverer`
+(D13) and `invalidMetadata` (D15, D38); the role messages `roleCommissioner`, `roleExecutor`,
+`roleHolder` and `roleCapacity`, since a call checks one permission and the one role refusal left is
+`roleAuthor` for an addendum by another identity (D40); `childrenUnfinished` and
+`childrenConfirmationStale` of the bracket root, whose code `CHILDREN_UNFINISHED` the instance raises
+under `tasksUnfinished` and `tasksConfirmationStale`; `argumentMissingOptions`,
+`argumentMissingAnswer` and `argumentMissingChange`, since no call refuses a missing combination --
+an `update` without a change is answered, not refused -- so the message is removed rather than
+reworded; `invalidWholeNumber`, `invalidParentNotARoot`, `invalidValueFilter`,
+`invalidAnswerOneOfTwo` and `valueInvalid`; and the eight `route...` messages of the old routes.
+No code leaves the catalogue and no remedy changes. `ROOT_UNSENT`, `ROOT_CLOSED`, `CHILDREN_PRESENT`,
+`SELECTOR_UNDECLARED` and `SELECTOR_WITHDRAWN` are raised by no call either and keep their one
+message each, since a code stays declared with a message until the contract changes its set.
+
+## The amendment of 2026-12-03, second: the thirty-five calls and nothing more (REA-0010 S5, thirteenth order)
+
+From REA-0010 step 5 (platform-specs `4971f0e4`) and its catalogue of thirty-five calls. The title
+counts thirty-five calls in place of twenty-seven. The copy now describes every call of the
+catalogue: section 3.3 adds `dispatch_read_definition`, `dispatch_start`, `dispatch_conclude`,
+`dispatch_instance_withdraw`, `dispatch_reference_attach` and `dispatch_reference_detach`, which
+the service had offered since the second and third orders of the step without a description here.
+The copy says its texts are the texts of the bundles, and it now quotes them word for word: the
+descriptions of `dispatch_send`, `dispatch_create`, `dispatch_update` and `dispatch_delete` had
+drifted from `tool.properties` and are replaced by the bundle's text, unchanged.
+
+The prose of the old kernel's bracket rule leaves: section 1 describes instances and their tasks,
+numbered from `1`, in place of brackets with a root at `0`, and names no technical address, since
+no call takes or answers one; section 2 names the confirmation of a closing of an instance in place
+of one of a bracket root; section 5 names the unfinished tasks of an instance under
+`CHILDREN_UNFINISHED` and states that `ROOT_UNSENT`, `ROOT_CLOSED`, `CHILDREN_PRESENT`,
+`SELECTOR_UNDECLARED` and `SELECTOR_WITHDRAWN` are raised by no call. Their remedies and messages
+stay in the tables word for word, as the bundles hold them, since a code stays declared until the
+contract changes its set. Section 6 no longer says that the declaration names a role per call or
+the sentence of a step: it names neither, and the permission each call checks is the catalogue's.
+No code, no remedy, no message and no description of the service changes.
+
+The two counter-probes beside this copy are rewritten for the same thirty-five calls in the same
+order: `contract/DeclarationTranscript.java` no longer transcribes the router's definitions of the
+old kernel but the catalogue of REA-0010, this copy's sections 4 to 6 and the decisions that fix
+each argument, and names in a written list, with its reason, each code no call raises;
+`contract/TargetSurface.java` names per call the arguments of the catalogue and its decisions,
+`free_fields` (D15) and no `metadata` on `create`, `update` and `deliver`. Neither reads the
+service.
+
+## The amendment of 2026-12-03, third: the code table in force (REA-0010 D45)
+
+From REA-0010 D45 (platform-specs `8d3f0928`). `shared-code-table.md` is replaced by the table of
+C8.7 as `code-conventions/service-contract.md` holds it at that commit, word for word: the rule on
+`attempted` with its closing sentence, the codes, the two rules below the table, and the members of
+`data`. The rows `CONFLICT_TOKEN_STALE` (with `state`, `next` and `waiting_for` as the caller's own
+`read` answers them), `ROLE_INSUFFICIENT`, `SCOPE_READ_ONLY`, `IDEMPOTENCY_KEY_REUSED`,
+`SCOPE_LOCKED`, `ADDRESS_OCCUPIED` (in place of `ALREADY_EXISTS`), `PROCESS_RULE_VIOLATED` and
+`ACTOR_DELEGATED` are the contract's as of that commit. Section 5 of this copy states the two
+refusals as the service now answers them: a stale token with the object as the caller's read
+answers it, and a call whose permission the caller lacks with the calls open to the caller on the
+object it names.
+
+## The amendment of 2026-12-03, fourth: the appendices of a task (REA-0010 D46)
+
+From REA-0010 D46 (platform-specs `d83506e4`), which adds `appendix_attach` and `read_appendices`
+to the catalogue. The title counts thirty-seven calls in place of thirty-five. A section 3.2b
+describes the two calls, each with its description word for word as `tool.properties` holds it,
+and the prose before them states what D46 fixes: an appendix in `open`, `active`, `on_hold` and
+`delivered`, by the commissioner of the commission in force or the holder, no conflict token, an
+optional idempotency key, the permission `dispatch.task.appendix-attach` for the one and
+`dispatch.instance.read-text` for the other. Section 4 names the answer member `ordinal` of
+`dispatch_appendix_attach`, the member `appendices` of `dispatch_read` of a task and the page of
+`dispatch_read_appendices`, and the sentence on where text comes from names that read beside the
+two reads of text. Section 5 adds two messages, `roleAppender` under `ROLE_INSUFFICIENT` for a
+caller that is neither the commissioner nor the holder, and `invalidTitle` under `ARGUMENT_INVALID`
+for a title outside 1 to 200 characters, since no message of the table states either condition; no
+code changes. The descriptions, the two member names and the two messages are the service's
+proposal, as D46 leaves their wording to it.
+
+The counter-probes beside this copy name the two calls as well: `contract/DeclarationTranscript.java`
+with their effect classes, answer shapes `APPENDED` and `APPENDICES`, refusals and arguments, and
+`contract/TargetSurface.java` with their arguments. Neither reads the service.
+
+## The amendment of 2026-12-04: the field type ref and the due date of a task (REA-0010 D47)
+
+From REA-0010 S10, D44 and D47 (platform-specs `4803d682`), the first two of the three additions S10
+names; the status `not_assessed` of a criterion is not part of this amendment, since the return of a
+closing carries no criteria yet. No call joins the catalogue, and the title keeps thirty-seven calls.
+Section 3.2 quotes the descriptions of `dispatch_read` and `dispatch_query` word for word as
+`tool.properties` now holds them: the read of a task names its due date, and the listing names its
+two new filters. Section 4 names the answer member `due_date` of the read of a task and of the entry
+of a task in a listing, the filters `due_until` and `overdue`, and the form of a value of the field
+type `ref`. Section 5 adds `fields.due_date` to the paths `invalidClear` names, and one message,
+`invalidDate` under `ARGUMENT_INVALID`, for a due date or a `due_until` that is no calendar day; no
+code changes. The descriptions, the member name and the message are the service's proposal, as D47
+leaves their wording to it.
+
+The counter-probes beside this copy name the arguments as well: `contract/DeclarationTranscript.java`
+with `due_date` under `fields` of `create` and `update`, `due_until` and `overdue` at the top of
+`query`, and `true` as the one value of `overdue`; `contract/TargetSurface.java` with the same
+arguments. Neither reads the service.

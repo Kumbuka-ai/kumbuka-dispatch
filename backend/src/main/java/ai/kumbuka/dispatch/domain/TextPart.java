@@ -7,32 +7,44 @@
  */
 package ai.kumbuka.dispatch.domain;
 
-import com.fasterxml.jackson.annotation.JsonValue;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Optional;
 
 /**
- * The one part of a task's text that {@code read_text} answers.
- *
- * <p>One call, one part: no call answers several (concept section 3.4).
+ * The parts of the texts a read names (D19, D39): a task carries all five,
+ * an instance {@link #INPUT} and {@link #RETURN} alone.
  */
 public enum TextPart {
 
-    /** The commission. */
-    DISPATCH("dispatch"),
-    /** The valid answer: the youngest delivery. */
-    RETURN("return"),
-    /** Questions, their answers, remarks and earlier deliveries, in order. */
-    THREAD("thread"),
-    /** Every addendum, on whichever text it supplements. */
-    ADDENDA("addenda");
+    /** The commission, or the draft, with the text of each criterion. */
+    DISPATCH,
 
-    private final String wireName;
+    /** The return in force: of a task its delivery, of an instance its closing's. */
+    RETURN,
 
-    TextPart(String wireName) {
-        this.wireName = wireName;
+    /** The questions, answers, remarks and earlier returns of a task, in the order of the acts. */
+    THREAD,
+
+    /** The addenda to the texts of a task, in the order of the acts. */
+    ADDENDA,
+
+    /** The input text of an instance, which a task reads as its instance's (D19). */
+    INPUT;
+
+    /** The part as the wire names it. */
+    public String wireName() {
+        return name().toLowerCase(Locale.ROOT);
     }
 
-    @JsonValue
-    public String wireName() {
-        return wireName;
+    /** Whether an instance carries the part. */
+    public boolean ofAnInstance() {
+        return this == INPUT || this == RETURN;
+    }
+
+    /** The part of this name on the wire; empty where there is none. */
+    public static Optional<TextPart> of(String wireName) {
+        return Arrays.stream(values()).filter(part -> part.wireName().equals(wireName))
+            .findFirst();
     }
 }

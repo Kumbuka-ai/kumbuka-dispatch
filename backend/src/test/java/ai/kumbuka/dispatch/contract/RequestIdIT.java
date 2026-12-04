@@ -8,12 +8,11 @@
 package ai.kumbuka.dispatch.contract;
 
 import ai.kumbuka.dispatch.surface.Mcp;
-import ai.kumbuka.dispatch.surface.SurfaceFixture;
+import ai.kumbuka.dispatch.surface.TaskWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.jboss.logmanager.ExtLogRecord;
@@ -46,6 +45,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * one. The log side is read from the records the call itself writes, by the
  * MDC each record carries, not from the formatted line.
  *
+ * <p>The calls are made on the store line, on a selector planted for the
+ * test: a listing of its collection, the read of a task that does not exist,
+ * and a create, whose line {@code written: dispatch_create ...} is the record
+ * the call itself writes.
+ *
  * <p>RED STATE, observed against the tree without the filter: no response
  * carried the header, and the record of the creation carried no {@code
  * request_id}.
@@ -55,6 +59,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RequestIdIT {
 
     private static final String HEADER = "Kumbuka-Request-Id";
+    private static final String QUERY = "dispatch_query";
     private static final Pattern UUID_FORM = Pattern.compile(
         "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
@@ -82,10 +87,13 @@ class RequestIdIT {
     };
     private final Logger service = Logger.getLogger("ai.kumbuka.dispatch");
 
+    private String collection;
+    private String selector;
+
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
-        SurfaceFixture.asConsole(identity);
+        selector = ConformanceStage.plant(identity, "request-id");
+        collection = ConformanceStage.collection(selector);
         capture.setLevel(Level.ALL);
         service.addHandler(capture);
     }
@@ -98,12 +106,12 @@ class RequestIdIT {
     @Test
     void a_uuid_the_caller_sends_is_taken_and_returned() {
         String sent = UUID.randomUUID().toString();
-        Response answered = given().header(HEADER, sent).get(SurfaceFixture.collection());
+        Response answered = given().header(HEADER, sent).get(collection);
         assertThat(answered.statusCode()).as(answered.asString()).isEqualTo(200);
         assertThat(answered.header(HEADER)).isEqualTo(sent);
 
         Response refused = given().header(HEADER, sent)
-            .get(SurfaceFixture.item("99999.0"));
+            .get(ConformanceStage.path(ConformanceStage.nowhere(selector)));
         assertThat(refused.statusCode()).isEqualTo(404);
         assertThat(refused.header(HEADER)).as("a refusal carries it too").isEqualTo(sent);
     }
@@ -111,26 +119,27 @@ class RequestIdIT {
     @Test
     void anything_but_a_uuid_is_replaced_by_a_fresh_one() {
         for (String sent : List.of("zz-not-a-uuid", "1-1-1-1-1", "")) {
-            Response answered = given().header(HEADER, sent).get(SurfaceFixture.collection());
+            Response answered = given().header(HEADER, sent).get(collection);
             assertThat(answered.header(HEADER)).as("for %s", sent)
                 .matches(UUID_FORM).isNotEqualTo(sent);
         }
-        Response unsent = given().get(SurfaceFixture.collection());
+        Response unsent = given().get(collection);
         assertThat(unsent.header(HEADER)).as("none sent, one minted").matches(UUID_FORM);
-        assertThat(given().get(SurfaceFixture.collection()).header(HEADER))
+        assertThat(given().get(collection).header(HEADER))
             .as("each call its own").isNotEqualTo(unsent.header(HEADER));
     }
 
     @Test
     void the_call_s_log_lines_carry_the_request_id() {
         String sent = UUID.randomUUID().toString();
-        Response created = given().header(HEADER, sent).contentType(ContentType.JSON)
-            .body(Map.of("fields", Map.of("title", "logged", "apparatus", "code")))
-            .post(SurfaceFixture.collection());
-        assertThat(created.statusCode()).as(created.asString()).isEqualTo(201);
+        String instance = ConformanceStage.address(ConformanceStage.started(selector));
+        Response created = Mcp.callWithHeader(TaskWire.CREATE, TaskWire.create(selector,
+            instance, Map.of(ConformanceStage.TITLE, "logged")), HEADER, sent);
+        assertThat(created.jsonPath().getBoolean("result.isError")).as(created.asString())
+            .isFalse();
 
         List<ExtLogRecord> creation = records.stream()
-            .filter(r -> r.getFormattedMessage().startsWith("create "))
+            .filter(r -> r.getFormattedMessage().startsWith("written: " + TaskWire.CREATE + " "))
             .toList();
         assertThat(creation).as("the creation wrote its line").isNotEmpty();
         assertThat(creation).allSatisfy(r ->
@@ -140,10 +149,12 @@ class RequestIdIT {
     @Test
     void the_assistant_surface_carries_it_too() {
         String sent = UUID.randomUUID().toString();
-        Response answered = Mcp.callWithHeader("dispatch_query", Map.of("scope",
-            SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR), HEADER, sent);
+        Map<String, Object> listing = Map.of("scope", ConformanceStage.SCOPE, "selector",
+            selector);
+        Response answered = Mcp.callWithHeader(QUERY, listing, HEADER, sent);
+        assertThat(answered.jsonPath().getBoolean("result.isError")).as(answered.asString())
+            .isFalse();
         assertThat(answered.header(HEADER)).isEqualTo(sent);
-        assertThat(Mcp.call("dispatch_query", Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR)).header(HEADER)).matches(UUID_FORM);
+        assertThat(Mcp.call(QUERY, listing).header(HEADER)).matches(UUID_FORM);
     }
 }

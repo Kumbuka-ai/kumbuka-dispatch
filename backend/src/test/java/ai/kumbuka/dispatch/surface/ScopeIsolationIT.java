@@ -7,6 +7,9 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.contract.Contract;
+import ai.kumbuka.dispatch.domain.DefinitionFixture;
+import ai.kumbuka.dispatch.domain.InstanceFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -17,54 +20,73 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.function.Function;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * What the platform's read contract says about a scope, enforced — on both
- * address forms and on both surfaces.
+ * What the platform's read contract says about a scope, enforced for every
+ * call of the catalogue -- on both address forms and on both surfaces.
  *
- * <h2>Why both address forms, every time</h2>
+ * <h2>Why every call, both address forms, every time</h2>
  *
- * A caller reaches this service two ways: naming a scope and a selector, or
- * naming a whole address. They are two methods in {@link VerbSurface} and were
- * two places a check could be written, which is the shape a rule drifts out of
- * — the second form gets the check later, or differently, or not at all.
- * Measured in sprint 186 against the composed stack: a write without the write
- * right went through, and no test in this suite could have seen it, because
- * the suite had no scope that refused one.
+ * A caller reaches this service two ways: naming a scope and a selector
+ * ({@code start}, {@code create}, {@code query}, {@code read_definition}), or
+ * naming a whole address, of a task or of an instance (the other thirty-one).
+ * They are two forms a check could be written for, and thirty-seven places it
+ * could be forgotten, which is the shape a rule drifts out of -- the second
+ * form gets the check later, or differently, or not at all. So each statement
+ * below is held for all thirty-seven calls of the catalogue of REA-0010, a
+ * request of each made with arguments that pass its form check, and the
+ * answers are compared with each other across both address forms as well as
+ * against the expectation.
  *
  * <h2>Why both surfaces, every time</h2>
  *
- * The process verbs and the generic verbs are two expositions, and each one
- * builds its own refusal from its own vocabulary. That the rule holds on one
- * of them says nothing about the other: the scope check is shared, but the
- * ANSWER is not, and a code that reached a caller on one surface and fell
- * through to a state lookup on the other would be a rule half kept. Both are
- * probed for every duty, and the answers within a surface are compared with
- * each other rather than each against a literal — a comparison against a
- * literal passes on two separately-correct answers that differ.
+ * The assistant surface and REST are two expositions, and each builds its own
+ * refusal from its own vocabulary. That the rule holds on one of them says
+ * nothing about the other: the scope check is shared, but the ANSWER is not.
+ *
+ * <h2>Where the expectation comes from</h2>
+ *
+ * The calls, which of them read (the six permissions {@code instance.read*}
+ * of the catalogue) and their requests are written in {@link ProbeCatalogue};
+ * the messages are the patterns of the contract copy ({@link
+ * Contract#messages()}), the status of {@code SCOPE_READ_ONLY} is the shared
+ * code table's, and the statuses of {@code SCOPE_KIND_UNSUPPORTED} (422) and
+ * {@code SCOPE_LOCKED} (409) are written here, with their reason at the
+ * assertion. Nothing is read from the declaration or the adapters.
  *
  * <h2>What the fixture has to contain for any of this to be observable</h2>
  *
- * Four scopes and two subjects, staged in {@link SubstrateDatabaseResource}
- * against the V24 form of the view. A suite whose only scope is an ordinary
- * writable project scope cannot observe a single rule below, and would report
- * the service as covered.
+ * Four scopes and two subjects, staged in {@link SubstrateDatabaseResource}:
+ * the probing project scope, a global, a private and a locked one, a member
+ * and a muted member. {@link SurfaceFixture#stage} declares the selector
+ * {@code sprint} in the three beside the probing one, so a call there is not
+ * stopped at its selector; where a call has to be answered rather than
+ * refused, the version and the instance it needs are planted here in the
+ * scope it reads.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class ScopeIsolationIT {
 
-    @Inject TestIdentityAssociation identity;
+    private static final String KIND = "SCOPE_KIND_UNSUPPORTED";
+    private static final String READ_ONLY = "SCOPE_READ_ONLY";
+    private static final String LOCKED = "SCOPE_LOCKED";
+    private static final Set<String> SCOPE_CODES = Set.of(KIND, READ_ONLY, LOCKED);
+    private static final String ATTEMPTED = "attempted";
+    private static final String SELECTOR = SurfaceFixture.SELECTOR;
+    private static final String TITLE = "title";
 
-    /** An address in a scope, well formed, whose object need not exist. */
-    private static String addressIn(String scope) {
-        return "dispatch://" + scope + "/" + SurfaceFixture.SELECTOR + "/1.0";
-    }
+    @Inject TestIdentityAssociation identity;
 
     @BeforeEach
     void stage() {
@@ -77,231 +99,218 @@ class ScopeIsolationIT {
     // =======================================================================
 
     /**
-     * The half of the contract change that is not a refusal.
+     * The half of the contract that is not a refusal.
      *
      * <p>The view used to end in {@code WHERE kind = 'project'}, so a global
-     * scope did not exist as far as this service was concerned — it answered
-     * the not-found class, indistinguishable from a scope that is not there.
-     * Now it resolves and the verbs work in it.
+     * scope did not exist as far as this service was concerned. Now it
+     * resolves and the calls work in it: a {@code start} on the assistant
+     * surface and a {@code create} on REST write in it, and {@code read},
+     * {@code query} and {@code read_definition} read it on both surfaces. And
+     * no call of the catalogue meets a scope refusal there.
      *
      * <p>This is the assertion that keeps every refusal below honest. A
      * service that refused every scope would pass all of them.
      */
     @Test
     void a_global_scope_resolves_and_is_written_and_read_on_both_surfaces() {
-        assertThat(restCollectionWrite(SurfaceFixture.GLOBAL_SCOPE).statusCode())
+        String global = SurfaceFixture.GLOBAL_SCOPE;
+        String selector = seededVersionIn(SubstrateDatabaseResource.GLOBAL_SCOPE_ID, "global");
+
+        Map<String, Object> started = InstanceWire.answer(Mcp.call("dispatch_start",
+            Map.of("scope", global, "selector", selector,
+                InstanceWire.FIELDS, Map.of(TITLE, "started in a global scope"))));
+        Response created = given().contentType(ContentType.JSON)
+            .body(Map.of(InstanceWire.FIELDS, Map.of(TITLE, "created in a global scope")))
+            .post("/api/" + global + "/" + selector);
+        assertThat(created.statusCode())
             .as("the kind filter is gone from the view, so a global scope is a scope this "
-                + "service serves. Before V24 it answered the not-found class")
+                + "service serves: a create without a parent writes in it: %s", created.asString())
             .isEqualTo(201);
 
-        given().get("/api/" + SurfaceFixture.GLOBAL_SCOPE + "/" + SurfaceFixture.SELECTOR)
-            .then().statusCode(200);
+        String instance = String.valueOf(started.get(InstanceWire.ADDRESS));
+        InstanceWire.answer(Mcp.call(ReadWire.READ, Map.of(InstanceWire.ADDRESS, instance)));
+        assertThat(given().get(InstanceWire.path(instance)).statusCode()).isEqualTo(200);
+        InstanceWire.answer(Mcp.call("dispatch_query", Map.of("scope", global,
+            "selector", selector)));
+        assertThat(given().get("/api/" + global + "/" + selector).statusCode()).isEqualTo(200);
+        InstanceWire.answer(Mcp.call("dispatch_read_definition", Map.of("scope", global,
+            "selector", selector)));
+        assertThat(given().get("/api/" + global + "/" + selector + ":read_definition")
+            .statusCode()).isEqualTo(200);
 
-        Response commissioned = mcpCollectionWrite(SurfaceFixture.GLOBAL_SCOPE);
-        assertThat(isError(commissioned))
-            .as("the process verbs reach the same directory through the same call, so a "
-                + "global scope has to work here too — and it is worth asserting rather "
-                + "than assuming, because this surface builds its own answer")
-            .isFalse();
-
-        assertThat(isError(mcpCollectionRead(SurfaceFixture.GLOBAL_SCOPE))).isFalse();
+        assertThat(scopeRefusals(both(ProbeCatalogue.all(), global)))
+            .as("no call of the catalogue meets a scope refusal in a global scope, on either "
+                + "surface")
+            .isEmpty();
     }
 
     // =======================================================================
-    // Duty 3 — a private scope is refused, identically on both forms
+    // A private scope is refused, identically on both forms
     // =======================================================================
 
     /**
-     * A private scope is visible to this caller and still refused.
+     * A private scope is visible to this caller and still refused, by every
+     * call on REST, with one answer.
      *
-     * <p>That combination is the point. The contract publishes the scope — it
-     * answers for every service and the memory service serves it — so the
-     * refusal cannot be the not-found class without lying about what the
+     * <p>That combination is the point. The contract publishes the scope, so
+     * the refusal cannot be the not-found class without lying about what the
      * directory returned. It is a category statement: a task has no meaning
      * in a container for memory content.
      */
     @Test
     void a_private_scope_is_refused_the_same_way_on_both_address_forms_of_rest() {
-        Response collection = restCollectionRead(SurfaceFixture.PRIVATE_SCOPE);
-        Response item = restItemRead(SurfaceFixture.PRIVATE_SCOPE);
+        List<ProbeCatalogue.Seen> seen = onRest(ProbeCatalogue.all(),
+            SurfaceFixture.PRIVATE_SCOPE);
 
-        assertThat(collection.statusCode())
-            .as("422 and not 404: the scope is real and visible, and what is refused is "
-                + "a task in a scope of that kind. Nothing the caller presents "
-                + "changes it")
-            .isEqualTo(422);
-        assertThat(collection.jsonPath().getString("reason"))
-            .isEqualTo("SCOPE_KIND_UNSUPPORTED");
-        assertThat(collection.jsonPath().getMap("data"))
-            .as("a refusal about a scope names the call it refused and no offenders")
-            .containsKey("attempted").doesNotContainKey("offenders");
-        assertThat(collection.jsonPath().getString("message"))
-            .as("the message names the kinds this service carries tasks in, and neither the "
-                + "scope the caller named nor its kind, which is the caller's input to look "
-                + "up (DEC-0043 R18)")
-            .contains("project and global scopes")
-            .doesNotContain(SurfaceFixture.PRIVATE_SCOPE);
-
-        assertSameRestRefusal(collection, item,
-            "the collection form and the complete address are two methods on the surface, "
-                + "and a rule written into one of them is a rule the other does not have");
+        assertThat(offences(seen, KIND, 422, pattern("scopeKindUnsupported")))
+            .as("422 and not 404: the scope is real and visible, and what is refused is a "
+                + "task in a scope of that kind, by every call, the collection form and the "
+                + "complete address alike. The message is the contract's, names neither the "
+                + "scope nor its kind (DEC-0043 R18), and data names the call alone")
+            .isEmpty();
+        assertSameAnswer(seen, "the collection form and the complete address are two forms "
+            + "of the surface, and a rule written into one of them is a rule the other does "
+            + "not have");
     }
 
     @Test
     void a_private_scope_is_refused_the_same_way_on_both_address_forms_of_the_process_verbs() {
-        Response collection = mcpCollectionRead(SurfaceFixture.PRIVATE_SCOPE);
-        Response item = mcpItemRead(SurfaceFixture.PRIVATE_SCOPE);
+        List<ProbeCatalogue.Seen> seen = onMcp(ProbeCatalogue.all(),
+            SurfaceFixture.PRIVATE_SCOPE);
 
-        assertThat(reason(collection)).isEqualTo("SCOPE_KIND_UNSUPPORTED");
-        assertThat(message(collection)).contains("project and global scopes")
-            .doesNotContain(SurfaceFixture.PRIVATE_SCOPE);
-
-        assertSameMcpRefusal(collection, item,
-            "the two address forms are two methods here as well, and this surface builds "
-                + "its own answer from them");
+        assertThat(offences(seen, KIND, 200, pattern("scopeKindUnsupported")))
+            .as("every call of the assistant surface is refused for the kind of the scope, "
+                + "inside a 200 as every refusal of this surface travels")
+            .isEmpty();
+        assertSameAnswer(seen, "the two address forms are two forms here as well, and this "
+            + "surface builds its own answer from them");
     }
 
     /**
-     * Refused for a write as well, and with the same answer.
+     * Refused for a write as well as for a read, and with the same answer.
      *
      * <p>A service that refused only the write would be saying the read was
-     * fine — a statement about memory content it has no standing to make.
+     * fine -- a statement about memory content it has no standing to make.
      */
     @Test
     void a_private_scope_refuses_a_write_with_the_same_answer_as_a_read() {
-        assertSameRestRefusal(restCollectionRead(SurfaceFixture.PRIVATE_SCOPE),
-            restCollectionWrite(SurfaceFixture.PRIVATE_SCOPE),
-            "the kind of a scope is not a permission that a read happens to pass and a "
-                + "write happens to fail. It is what the scheme carries");
-
-        assertSameMcpRefusal(mcpCollectionRead(SurfaceFixture.PRIVATE_SCOPE),
-            mcpCollectionWrite(SurfaceFixture.PRIVATE_SCOPE),
-            "and the process verbs say the same, for the same reason");
+        for (Function<List<ProbeCatalogue.Call>, List<ProbeCatalogue.Seen>> surface
+                : List.<Function<List<ProbeCatalogue.Call>, List<ProbeCatalogue.Seen>>>of(
+                    calls -> onRest(calls, SurfaceFixture.PRIVATE_SCOPE),
+                    calls -> onMcp(calls, SurfaceFixture.PRIVATE_SCOPE))) {
+            List<ProbeCatalogue.Seen> reads = surface.apply(ProbeCatalogue.reads());
+            List<ProbeCatalogue.Seen> writes = surface.apply(ProbeCatalogue.writes());
+            assertThat(reads).as("the catalogue has its eight reads").hasSize(8);
+            assertThat(writes).as("and its twenty-nine writes").hasSize(29);
+            List<ProbeCatalogue.Seen> all = new ArrayList<>(reads);
+            all.addAll(writes);
+            assertSameAnswer(all, "the kind of a scope is not a permission that a read "
+                + "happens to pass and a write happens to fail. It is what the scheme carries");
+        }
     }
 
     // =======================================================================
-    // Duty 4a — no write right: refused, and reading still works
+    // No write right: refused, and reading still works
     // =======================================================================
 
     /**
      * The muted member: may read this scope, may not write to it.
      *
-     * <p>Two write forms are probed on REST: on the collection and on a task.
+     * <p>Every write of the catalogue is refused, on the collection and at a
+     * complete address; every read passes the scope, and the reads that have
+     * an object to read answer it.
      */
     @Test
     void a_caller_without_the_write_right_is_refused_on_both_rest_forms_and_still_reads() {
+        String selector = instanceIn(SubstrateDatabaseResource.SCOPE_ID, "muted");
         SurfaceFixture.asMutedConsole(identity);
 
-        Response collectionWrite = restCollectionWrite(SurfaceFixture.SCOPE);
-        Response itemWrite = restItemWrite(SurfaceFixture.SCOPE);
+        List<ProbeCatalogue.Seen> writes = onRest(ProbeCatalogue.writes(), SurfaceFixture.SCOPE);
+        assertThat(offences(writes, READ_ONLY, 403, pattern("scopeReadOnly")))
+            .as("403 and not 404: this caller can already SEE the scope, so nothing is "
+                + "revealed (the shared code table, SCOPE_READ_ONLY 403). The message names the "
+                + "call that writes and speaks of this scope without naming it (DEC-0043 R18)")
+            .isEmpty();
+        assertSameAnswerBarTheCall(writes, "the write right is the platform's answer about "
+            + "the membership and does not depend on how the caller spelled the address");
 
-        assertThat(collectionWrite.statusCode())
-            .as("403 and not 404: this caller can already SEE the scope — the directory "
-                + "answered for it — so nothing is revealed, and a 404 would send "
-                + "somebody looking for a typo in a correct address. Ratified by the "
-                + "operator on 2026-09-21 as an ADR-0011 exception")
-            .isEqualTo(403);
-        assertThat(collectionWrite.jsonPath().getString("reason")).isEqualTo("SCOPE_READ_ONLY");
-        assertThat(collectionWrite.jsonPath().getString("message"))
-            .as("the message speaks of this scope and does not name it: the caller named it "
-                + "and holds the name (DEC-0043 R18)")
-            .contains("this scope")
-            .doesNotContain(SurfaceFixture.SCOPE);
-
-        assertSameRestRefusalBarTheCall(collectionWrite, itemWrite,
-            "the write right is the platform's answer about the membership and does not "
-                + "depend on how the caller spelled the address");
-
-        given().get("/api/" + SurfaceFixture.SCOPE + "/" + SurfaceFixture.SELECTOR)
-            .then()
-            .statusCode(200);
+        assertThat(scopeRefusals(onRest(ProbeCatalogue.reads(), SurfaceFixture.SCOPE)))
+            .as("no read is refused for the scope: the refusal is about writing")
+            .isEmpty();
+        assertReadOnRest(SurfaceFixture.SCOPE, selector);
     }
 
     @Test
     void a_caller_without_the_write_right_is_refused_on_both_process_verb_forms_too() {
+        String selector = instanceIn(SubstrateDatabaseResource.SCOPE_ID, "muted");
         SurfaceFixture.asMutedConsole(identity);
 
-        Response collectionWrite = mcpCollectionWrite(SurfaceFixture.SCOPE);
-        Response itemWrite = mcpItemWrite(SurfaceFixture.SCOPE);
+        List<ProbeCatalogue.Seen> writes = onMcp(ProbeCatalogue.writes(), SurfaceFixture.SCOPE);
+        assertThat(offences(writes, READ_ONLY, 200, pattern("scopeReadOnly")))
+            .as("the vocabulary is this surface's: the message names the call the caller "
+                + "actually made, dispatch_<verb>, and a caller here told to stop making a "
+                + "REST verb has been told about something it cannot reach")
+            .isEmpty();
+        assertSameAnswerBarTheCall(writes, "the write right does not depend on the address "
+            + "form here either");
 
-        assertThat(reason(collectionWrite)).isEqualTo("SCOPE_READ_ONLY");
-        assertThat(message(collectionWrite))
-            .as("the vocabulary is this surface's: the pattern names the call the caller "
-                + "actually made, and a caller here told to stop making a REST verb has "
-                + "been told about something it cannot reach")
-            .contains("dispatch_create");
-
-        assertSameMcpRefusalBarTheCall(collectionWrite, itemWrite,
-            "the write right does not depend on the address form here either");
-
-        assertThat(isError(mcpCollectionRead(SurfaceFixture.SCOPE)))
-            .as("reading is unaffected: the refusal is about writing, and a read that "
-                + "failed too would make a read-only scope indistinguishable from one "
-                + "this caller may not see")
-            .isFalse();
+        assertThat(scopeRefusals(onMcp(ProbeCatalogue.reads(), SurfaceFixture.SCOPE)))
+            .as("reading is unaffected: a read that failed too would make a read-only scope "
+                + "indistinguishable from one this caller may not see")
+            .isEmpty();
+        assertReadOnMcp(SurfaceFixture.SCOPE, selector);
     }
 
     // =======================================================================
-    // Duty 4b — a locked scope: refused with its own code, and still readable
+    // A locked scope: refused with its own code, and still readable
     // =======================================================================
 
     /**
      * The lock answers apart from the missing write right, and the order of
      * the two checks is what makes that possible.
      *
-     * <p>The view derives {@code can_write} as {@code NOT locked AND …}, so a
+     * <p>The view derives {@code can_write} as {@code NOT locked AND ...}, so a
      * locked scope always arrives with the write right already false. Checking
      * the write right first would answer every locked scope
-     * {@code SCOPE_READ_ONLY} and leave {@code SCOPE_LOCKED} unreachable — a
-     * declared code that can never be produced. This test is what holds the
-     * order in place.
+     * {@code SCOPE_READ_ONLY} and leave {@code SCOPE_LOCKED} unreachable.
+     * This test is what holds the order in place, for every write.
      */
     @Test
     void a_locked_scope_refuses_a_write_with_its_own_code_on_both_rest_forms() {
-        Response collectionWrite = restCollectionWrite(SurfaceFixture.LOCKED_SCOPE);
-        Response itemWrite = restItemWrite(SurfaceFixture.LOCKED_SCOPE);
+        List<ProbeCatalogue.Seen> writes = onRest(ProbeCatalogue.writes(),
+            SurfaceFixture.LOCKED_SCOPE);
 
-        assertThat(collectionWrite.statusCode())
-            .as("409 and not 403: a lock is the scope's own state, and the same caller "
-                + "with the same token gets through once it is lifted")
-            .isEqualTo(409);
-        assertThat(collectionWrite.jsonPath().getString("reason"))
-            .as("SCOPE_LOCKED and not SCOPE_READ_ONLY. The two have different remedies — "
-                + "one is lifted where the lock was set, the other by whoever "
-                + "administers the membership — and sending somebody to the wrong one is "
-                + "worse than telling them nothing")
-            .isEqualTo("SCOPE_LOCKED");
-
-        assertSameRestRefusal(collectionWrite, itemWrite,
-            "a lock is a property of the scope and not of the address form used to reach "
-                + "it");
+        assertThat(offences(writes, LOCKED, 409, pattern("scopeLocked")))
+            .as("409 and not 403: a lock is the scope's own state, and the same caller with "
+                + "the same token gets through once it is lifted. SCOPE_LOCKED and not "
+                + "SCOPE_READ_ONLY: the two have different remedies, and sending somebody to "
+                + "the wrong one is worse than telling them nothing")
+            .isEmpty();
+        assertSameAnswer(writes, "a lock is a property of the scope and not of the address "
+            + "form used to reach it");
     }
 
     @Test
     void a_locked_scope_refuses_a_write_with_its_own_code_on_both_process_verb_forms() {
-        Response collectionWrite = mcpCollectionWrite(SurfaceFixture.LOCKED_SCOPE);
-        Response itemWrite = mcpItemWrite(SurfaceFixture.LOCKED_SCOPE);
+        List<ProbeCatalogue.Seen> writes = onMcp(ProbeCatalogue.writes(),
+            SurfaceFixture.LOCKED_SCOPE);
 
-        assertThat(reason(collectionWrite))
-            .as("the order of the two checks holds on this surface as well, and it holds "
-                + "for the same reason: they share the one directory call")
-            .isEqualTo("SCOPE_LOCKED");
-        assertThat(message(collectionWrite)).contains("This scope is locked")
-            .doesNotContain(SurfaceFixture.LOCKED_SCOPE);
-
-        assertSameMcpRefusal(collectionWrite, itemWrite,
-            "a lock is a property of the scope here too");
+        assertThat(offences(writes, LOCKED, 200, pattern("scopeLocked")))
+            .as("the order of the two checks holds on this surface as well, for every write")
+            .isEmpty();
+        assertSameAnswer(writes, "a lock is a property of the scope here too");
     }
 
     @Test
     void a_locked_scope_is_still_read_on_both_surfaces() {
-        assertThat(restCollectionRead(SurfaceFixture.LOCKED_SCOPE).statusCode())
-            .as("a lock freezes the content; it does not withdraw the scope. Refusing the "
-                + "read as well would make a locked scope indistinguishable from one this "
-                + "caller may not see")
-            .isEqualTo(200);
+        String selector = instanceIn(SubstrateDatabaseResource.LOCKED_SCOPE_ID, "locked");
 
-        assertThat(isError(mcpCollectionRead(SurfaceFixture.LOCKED_SCOPE))).isFalse();
+        assertThat(scopeRefusals(both(ProbeCatalogue.reads(), SurfaceFixture.LOCKED_SCOPE)))
+            .as("a lock freezes the content; it does not withdraw the scope. No read of the "
+                + "catalogue is refused for it")
+            .isEmpty();
+        assertReadOnRest(SurfaceFixture.LOCKED_SCOPE, selector);
+        assertReadOnMcp(SurfaceFixture.LOCKED_SCOPE, selector);
     }
 
     // =======================================================================
@@ -309,205 +318,208 @@ class ScopeIsolationIT {
     // =======================================================================
 
     /**
-     * Where the pattern carries no call, the two surfaces answer alike.
+     * Where the pattern carries no call, the two surfaces answer alike, call
+     * for call.
      *
-     * <p>Section 4.2 makes the vocabulary part of the message, so two surfaces
-     * wording one refusal differently is correct wherever the message names a
-     * call. {@code SCOPE_KIND_UNSUPPORTED} and {@code SCOPE_LOCKED} name none
-     * — they are about the scope and not about what was attempted — so a
+     * <p>{@code SCOPE_KIND_UNSUPPORTED} and {@code SCOPE_LOCKED} name no call
+     * -- they are about the scope and not about what was attempted -- so a
      * difference between the surfaces there would be drift rather than
-     * vocabulary, and nothing else in the suite would see it.
+     * vocabulary.
      */
     @Test
     void the_two_surfaces_word_the_scope_only_refusals_identically() {
-        assertThat(message(mcpCollectionRead(SurfaceFixture.PRIVATE_SCOPE)))
-            .as("the kind refusal names no call, so the two surfaces have nothing to "
-                + "differ about")
-            .isEqualTo(restCollectionRead(SurfaceFixture.PRIVATE_SCOPE)
-                .jsonPath().getString("message"));
+        assertSameMessages(onRest(ProbeCatalogue.all(), SurfaceFixture.PRIVATE_SCOPE),
+            onMcp(ProbeCatalogue.all(), SurfaceFixture.PRIVATE_SCOPE),
+            "the kind refusal names no call, so the two surfaces have nothing to differ about");
+        assertSameMessages(onRest(ProbeCatalogue.writes(), SurfaceFixture.LOCKED_SCOPE),
+            onMcp(ProbeCatalogue.writes(), SurfaceFixture.LOCKED_SCOPE),
+            "and neither does the lock");
+    }
 
-        assertThat(message(mcpCollectionWrite(SurfaceFixture.LOCKED_SCOPE)))
-            .as("and neither does the lock")
-            .isEqualTo(restCollectionWrite(SurfaceFixture.LOCKED_SCOPE)
-                .jsonPath().getString("message"));
+    /** The red state of the checks above, observed on every build. */
+    @Test
+    void the_checks_report_each_offence_they_exist_for() {
+        String pattern = pattern("scopeLocked");
+        List<ProbeCatalogue.Seen> planted = List.of(
+            new ProbeCatalogue.Seen("claim", true, 403, READ_ONLY, "x", Map.of(ATTEMPTED,
+                "claim"), "{}"),
+            new ProbeCatalogue.Seen("send", true, 409, LOCKED, "other", Map.of(ATTEMPTED,
+                "send"), "{}"),
+            new ProbeCatalogue.Seen("read", false, 200, null, null, null, "{}"),
+            new ProbeCatalogue.Seen("hold", true, 409, LOCKED, pattern,
+                Map.of(ATTEMPTED, "hold", "offenders", List.of()), "{}"));
+        assertThat(offences(planted, LOCKED, 409, pattern))
+            .as("RED STATE, observed: a write refused under another code, one with another "
+                + "message, one answered, and one whose data names more than the call")
+            .containsExactly("claim: 403 SCOPE_READ_ONLY", "send: message other",
+                "read: 200 null", "hold: data {attempted=hold, offenders=[]}");
     }
 
     // =======================================================================
-    // The four calls, per surface
+    // The calls, the planting, the comparison
     // =======================================================================
 
-    private static Response restCollectionRead(String scope) {
-        return given().get("/api/" + scope + "/" + SurfaceFixture.SELECTOR);
+    private static List<ProbeCatalogue.Seen> onRest(List<ProbeCatalogue.Call> calls,
+                                                    String scope) {
+        return calls.stream().map(call -> ProbeCatalogue.seenOnRest(call.name(),
+            ProbeCatalogue.rest(call, scope, SELECTOR))).toList();
     }
 
-    private static Response restCollectionWrite(String scope) {
-        return given().contentType(ContentType.JSON)
-            .body(Map.of("fields", Map.of("title", "a write into " + scope,
-                "apparatus", "code", "text", "the body")))
-            .post("/api/" + scope + "/" + SurfaceFixture.SELECTOR);
+    private static List<ProbeCatalogue.Seen> onMcp(List<ProbeCatalogue.Call> calls,
+                                                   String scope) {
+        return calls.stream().map(call -> ProbeCatalogue.seenOnMcp(call.tool(),
+            ProbeCatalogue.mcp(call, scope, SELECTOR))).toList();
     }
 
-    private static Response restItemRead(String scope) {
-        return given().get("/api/" + scope + "/" + SurfaceFixture.SELECTOR + "/1.0");
+    private static List<ProbeCatalogue.Seen> both(List<ProbeCatalogue.Call> calls, String scope) {
+        List<ProbeCatalogue.Seen> seen = new ArrayList<>(onRest(calls, scope));
+        seen.addAll(onMcp(calls, scope));
+        return seen;
     }
 
-    /**
-     * A write at a complete address.
-     *
-     * <p>{@code claim} rather than an update: it needs no conflict token, so
-     * the call reaches stage 2 without a form fault in front of it. What is
-     * under test is the scope rule, and a probe that was refused for a missing
-     * token would never find out whether the scope rule ran.
-     */
-    private static Response restItemWrite(String scope) {
-        return given().contentType(ContentType.JSON)
-            .body(Map.of("duration", "PT1H"))
-            .post("/api/" + scope + "/" + SurfaceFixture.SELECTOR + "/1.0:claim");
-    }
-
-    private Response mcpCollectionRead(String scope) {
-        return call("dispatch_query",
-            Map.of("scope", scope, "selector", SurfaceFixture.SELECTOR));
-    }
-
-    private Response mcpCollectionWrite(String scope) {
-        return call("dispatch_create", Map.of(
-            "scope", scope,
-            "selector", SurfaceFixture.SELECTOR,
-            "fields", Map.of("title", "a write into " + scope, "apparatus", "code",
-                "text", "the body")));
-    }
-
-    private Response mcpItemRead(String scope) {
-        return call("dispatch_read", Map.of("address", addressIn(scope)));
+    /** The pattern of a message of the contract copy. */
+    private static String pattern(String message) {
+        return Contract.messages().get(message)[1];
     }
 
     /**
-     * A write at a complete address, in the caller's own part.
-     *
-     * <p>{@code dispatch_annotate} rather than {@code dispatch_claim}: the
-     * probing identity is a commissioner, and a call reserved for the executor
-     * would be refused for the part rather than for the scope if the order of
-     * the two checks ever inverted. The scope is resolved before the task is
-     * looked at, so the only thing that can refuse it here is the scope.
+     * Every answer that is not the refusal expected: the code and the status,
+     * the message -- the pattern with the call's name for {@code {call}} --
+     * and {@code data}, which names the call and nothing else.
      */
-    private Response mcpItemWrite(String scope) {
-        return call("dispatch_annotate", Map.of(
-            "address", addressIn(scope),
-            "fields", Map.of("part", "dispatch", "text", "an addendum's text")));
+    static List<String> offences(List<ProbeCatalogue.Seen> seen, String code, int status,
+                                 String pattern) {
+        List<String> found = new ArrayList<>();
+        for (ProbeCatalogue.Seen one : seen) {
+            String expected = pattern.replace("{call}", one.call());
+            if (!one.refused() || !code.equals(one.reason()) || one.status() != status) {
+                found.add(one.call() + ": " + one.status() + " " + one.reason());
+            } else if (!expected.equals(one.message())) {
+                found.add(one.call() + ": message " + one.message());
+            } else if (!Map.of(ATTEMPTED, one.call()).equals(one.data())) {
+                found.add(one.call() + ": data "
+                    + (one.data() == null ? null : new TreeMap<>(one.data())));
+            }
+        }
+        return found;
     }
 
-    private Response call(String tool, Map<String, Object> arguments) {
-        Map<String, Object> envelope = new LinkedHashMap<>();
-        envelope.put("jsonrpc", "2.0");
-        envelope.put("id", 1);
-        envelope.put("method", "tools/call");
-        envelope.put("params", Map.of("name", tool, "arguments", arguments));
-
-        return given().contentType(ContentType.JSON).body(envelope).when().post("/mcp");
-    }
-
-    // =======================================================================
-    // Comparing two refusals
-    // =======================================================================
-
-    /**
-     * Two REST refusals that must agree in the envelope, whatever the
-     * transport around them did.
-     *
-     * <p>Compared in {@code reason} and {@code message} and in the presence of
-     * {@code data}, which is the whole of what DEC-0042 fixes. The status is
-     * compared too: a difference there would separate the two below the
-     * envelope, where a caller branching on the code would not see it.
-     */
-    private static void assertSameRestRefusal(Response one, Response other, String why) {
-        assertThat(other.statusCode()).as(why).isEqualTo(one.statusCode());
-        assertThat(other.jsonPath().getString("reason")).as(why)
-            .isEqualTo(one.jsonPath().getString("reason"));
-        assertThat(other.jsonPath().getString("message")).as(why)
-            .isEqualTo(one.jsonPath().getString("message"));
-        assertThat(other.jsonPath().get("data") == null).as(why)
-            .isEqualTo(one.jsonPath().get("data") == null);
+    /** Every answer refused with one of the three scope codes. */
+    private static List<String> scopeRefusals(List<ProbeCatalogue.Seen> seen) {
+        return seen.stream()
+            .filter(one -> one.reason() != null && SCOPE_CODES.contains(one.reason()))
+            .map(one -> one.call() + ": " + one.reason()).toList();
     }
 
     /**
-     * The same comparison on the process verbs.
-     *
-     * <p>There is no status to compare: a refusal travels here as an error
-     * result inside a 200, so {@code isError} is the member that carries what
-     * the status carries on REST — and it is compared for exactly that
-     * reason.
+     * All answers alike: the status, the code, the message and the members
+     * of {@code data} but {@code attempted}, which names each call.
      */
-    private static void assertSameMcpRefusal(Response one, Response other, String why) {
-        assertThat(isError(other)).as(why).isEqualTo(isError(one));
-        assertThat(isError(one)).as("both answers must actually be refusals").isTrue();
-        assertThat(reason(other)).as(why).isEqualTo(reason(one));
-        assertThat(message(other)).as(why).isEqualTo(message(one));
-        assertThat(dataOf(other) == null).as(why).isEqualTo(dataOf(one) == null);
+    private static void assertSameAnswer(List<ProbeCatalogue.Seen> seen, String why) {
+        ProbeCatalogue.Seen first = seen.get(0);
+        for (ProbeCatalogue.Seen one : seen) {
+            assertThat(one.refused()).as("%s: refused", one.call()).isTrue();
+            assertThat(List.of(one.status(), String.valueOf(one.reason()),
+                    String.valueOf(one.message()), beyondTheCall(one)))
+                .as("%s, as %s: %s", why, first.call(), one.call())
+                .isEqualTo(List.of(first.status(), String.valueOf(first.reason()),
+                    String.valueOf(first.message()), beyondTheCall(first)));
+        }
     }
 
     /**
-     * The same comparison, for a refusal whose pattern names the call.
-     *
-     * <p>{@code SCOPE_READ_ONLY} names what was attempted, which section 4.2
-     * requires: the message tells the caller which of its calls was the write,
-     * and two address forms are two different calls. So the messages differ,
-     * and they may differ in exactly one way — the first word. Everything
-     * after it is compared, which is what keeps this from being a comparison
-     * that passes on anything.
-     *
-     * <p>The alternative, dropping the message from the comparison entirely,
-     * would have let the two forms word the same refusal differently and said
-     * nothing about it.
+     * All answers alike, the message after the name of the call it starts
+     * with: {@code SCOPE_READ_ONLY} names the call that writes, and each call
+     * is its own.
      */
-    private static void assertSameRestRefusalBarTheCall(Response one, Response other,
-                                                        String why) {
-        assertThat(other.statusCode()).as(why).isEqualTo(one.statusCode());
-        assertThat(other.jsonPath().getString("reason")).as(why)
-            .isEqualTo(one.jsonPath().getString("reason"));
-        assertThat(other.jsonPath().get("data") == null).as(why)
-            .isEqualTo(one.jsonPath().get("data") == null);
-        assertThat(afterTheCall(other.jsonPath().getString("message"))).as(why)
-            .isEqualTo(afterTheCall(one.jsonPath().getString("message")));
+    private static void assertSameAnswerBarTheCall(List<ProbeCatalogue.Seen> seen, String why) {
+        ProbeCatalogue.Seen first = seen.get(0);
+        for (ProbeCatalogue.Seen one : seen) {
+            assertThat(String.valueOf(one.message())).as("%s: names the call", one.call())
+                .startsWith(one.call() + " ");
+            assertThat(List.of(one.status(), String.valueOf(one.reason()),
+                    afterTheCall(one), beyondTheCall(one)))
+                .as("%s, as %s: %s", why, first.call(), one.call())
+                .isEqualTo(List.of(first.status(), String.valueOf(first.reason()),
+                    afterTheCall(first), beyondTheCall(first)));
+        }
     }
 
-    /** The same, on the process verbs. */
-    private static void assertSameMcpRefusalBarTheCall(Response one, Response other,
-                                                       String why) {
-        assertThat(isError(one)).as("both answers must actually be refusals").isTrue();
-        assertThat(isError(other)).as(why).isTrue();
-        assertThat(reason(other)).as(why).isEqualTo(reason(one));
-        assertThat(dataOf(other) == null).as(why).isEqualTo(dataOf(one) == null);
-        assertThat(afterTheCall(message(other))).as(why)
-            .isEqualTo(afterTheCall(message(one)));
+    /** The messages of two runs of the same calls, call for call. */
+    private static void assertSameMessages(List<ProbeCatalogue.Seen> rest,
+                                           List<ProbeCatalogue.Seen> mcp, String why) {
+        assertThat(rest).hasSameSizeAs(mcp);
+        for (int i = 0; i < rest.size(); i++) {
+            assertThat(mcp.get(i).message()).as("%s: %s", why, mcp.get(i).call())
+                .isNotNull()
+                .isEqualTo(rest.get(i).message());
+        }
+    }
+
+    private static String afterTheCall(ProbeCatalogue.Seen one) {
+        return String.valueOf(one.message()).substring(one.call().length());
+    }
+
+    private static String beyondTheCall(ProbeCatalogue.Seen one) {
+        Map<String, Object> data = one.data() == null ? Map.of() : one.data();
+        return data.keySet().stream().filter(key -> !ATTEMPTED.equals(key)).sorted().toList()
+            .toString();
     }
 
     /**
-     * A message with its leading call name removed.
-     *
-     * <p>The patterns that name a call put it first and follow it with a
-     * space, so the split is the pattern's own shape rather than a guess. A
-     * message that does not begin with a call is returned whole, which makes
-     * this safe to call on any of them.
+     * A selector in the scope given, with a seeded active version of one
+     * activity and nothing required at its start, planted as the scope's
+     * deployment would hold it; answers its name.
      */
-    private static String afterTheCall(String message) {
-        int firstSpace = message == null ? -1 : message.indexOf(' ');
-        return firstSpace < 0 ? message : message.substring(firstSpace + 1);
+    private static String seededVersionIn(String scopeId, String prefix) {
+        DefinitionFixture plant = new DefinitionFixture(InstanceWire.TENANT,
+            UUID.fromString(scopeId));
+        String name = prefix + "-" + InstanceWire.suffix();
+        long version = plant.version(plant.selector(name), 1, "active", true, false, false);
+        plant.activity(version, "review", false, false, false, "text", false);
+        return name;
     }
 
-    private static boolean isError(Response answer) {
-        return Boolean.TRUE.equals(answer.jsonPath().getBoolean("result.isError"));
+    /**
+     * A selector in the scope given with a seeded version and its instance
+     * number one, planted by SQL, since no write reaches a scope the test
+     * reads under a lock or as a muted member; answers the selector's name.
+     */
+    private static String instanceIn(String scopeId, String prefix) {
+        String name = prefix + "-" + InstanceWire.suffix();
+        InstanceFixture.Planted planted = InstanceFixture.plant(InstanceWire.TENANT,
+            UUID.fromString(scopeId), name);
+        DefinitionFixture.markSeed(planted.version(), true);
+        return name;
     }
 
-    private static String reason(Response answer) {
-        return answer.jsonPath().getString("result.structuredContent.reason");
+    /**
+     * The reads that have an object to read, answered on REST: the instance,
+     * its trace and its free fields, the listing of the selector, and the
+     * definition of its version.
+     */
+    private static void assertReadOnRest(String scope, String selector) {
+        String instance = "/api/" + scope + "/" + selector + "/1";
+        for (String path : List.of(instance, instance + ":read_trace",
+                instance + ":read_free_fields", "/api/" + scope + "/" + selector,
+                "/api/" + scope + "/" + selector + ":read_definition")) {
+            Response read = given().get(path);
+            assertThat(read.statusCode()).as("%s is answered: %s", path, read.asString())
+                .isEqualTo(200);
+        }
     }
 
-    private static String message(Response answer) {
-        return answer.jsonPath().getString("result.structuredContent.message");
-    }
-
-    private static Object dataOf(Response answer) {
-        return answer.jsonPath().get("result.structuredContent.data");
+    /** The same reads, answered on the assistant surface. */
+    private static void assertReadOnMcp(String scope, String selector) {
+        String instance = "dispatch://" + scope + "/" + selector + "/1";
+        Map<String, Object> collection = Map.of("scope", scope, "selector", selector);
+        for (Map.Entry<String, Map<String, Object>> read : Map.of(
+                ReadWire.READ, Map.<String, Object>of(InstanceWire.ADDRESS, instance),
+                ReadWire.READ_TRACE, Map.<String, Object>of(InstanceWire.ADDRESS, instance),
+                ReadWire.READ_FREE_FIELDS, Map.<String, Object>of(InstanceWire.ADDRESS, instance),
+                "dispatch_query", collection,
+                "dispatch_read_definition", collection).entrySet()) {
+            InstanceWire.answer(Mcp.call(read.getKey(), read.getValue()));
+        }
     }
 }

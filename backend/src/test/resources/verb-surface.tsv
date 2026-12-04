@@ -26,16 +26,27 @@
 # ---------------------------------------------------------------------------
 # THE CALLS -- one route each, and no route without one
 # ---------------------------------------------------------------------------
-# Sixteen transitions, nine calls that are not transitions, and the two calls
-# on the tags of a task, which are no transitions either. The draw,
-# claim_next, left the surface: a task is taken up by its address. A call that is
-# not the plain read, write or delete of what its path names is a custom
-# method in colon notation; the colon is forced, because the id part may grow
-# segments and a trailing verb segment could not be told from one.
+# The thirty-seven calls of the catalogue of REA-0010: the read of the
+# definition, the five acts on an instance, the four calls of the draft and
+# the commission, the fifteen transitions of a task beside send, the five
+# reads, the listing, the addendum, the curation, the two calls on the tags
+# of a task, and the two calls of its appendices. A call that is not the plain read, write or delete of what its
+# path names is a custom method in colon notation; the colon is forced,
+# because the id part may grow segments and a trailing verb segment could not
+# be told from one. A start is no safe repeat: it takes neither a key nor a
+# token, and its repeat column is '-'.
 
 class	verb	method	path	depth	repeat
+call	read_definition	GET	/api/{scope}/{selector}:read_definition	collection	none
+call	start	POST	/api/{scope}/{selector}:start	collection	-
+call	conclude	POST	/api/{scope}/{selector}/{id}:conclude	item	conflict-token
+call	instance_withdraw	POST	/api/{scope}/{selector}/{id}:instance_withdraw	item	conflict-token
+call	reference_attach	POST	/api/{scope}/{selector}/{id}:reference_attach	item	none
+call	reference_detach	POST	/api/{scope}/{selector}/{id}:reference_detach	item	none
+call	create	POST	/api/{scope}/{selector}	collection	idempotency-key
+call	update	PATCH	/api/{scope}/{selector}/{id}	item	conflict-token
+call	delete	DELETE	/api/{scope}/{selector}/{id}	item	conflict-token
 call	send	POST	/api/{scope}/{selector}/{id}:send	item	conflict-token
-call	recall	POST	/api/{scope}/{selector}/{id}:recall	item	conflict-token
 call	claim	POST	/api/{scope}/{selector}/{id}:claim	item	idempotency-key
 call	release	POST	/api/{scope}/{selector}/{id}:release	item	receipt
 call	defer	POST	/api/{scope}/{selector}/{id}:defer	item	receipt
@@ -47,22 +58,25 @@ call	resume	POST	/api/{scope}/{selector}/{id}:resume	item	receipt
 call	deliver	POST	/api/{scope}/{selector}/{id}:deliver	item	receipt
 call	rework	POST	/api/{scope}/{selector}/{id}:rework	item	conflict-token
 call	accept	POST	/api/{scope}/{selector}/{id}:accept	item	conflict-token
-call	reject	POST	/api/{scope}/{selector}/{id}:reject	item	none
+call	reject	POST	/api/{scope}/{selector}/{id}:reject	item	conflict-token
 call	fail	POST	/api/{scope}/{selector}/{id}:fail	item	receipt
 call	withdraw	POST	/api/{scope}/{selector}/{id}:withdraw	item	conflict-token
-call	create	POST	/api/{scope}/{selector}	collection	idempotency-key
-call	update	PATCH	/api/{scope}/{selector}/{id}	item	conflict-token
-call	delete	DELETE	/api/{scope}/{selector}/{id}	item	conflict-token
 call	read	GET	/api/{scope}/{selector}/{id}	item	none
 call	read_text	GET	/api/{scope}/{selector}/{id}:read_text	item	none
+call	read_own_text	GET	/api/{scope}/{selector}/{id}:read_own_text	item	none
+call	read_free_fields	GET	/api/{scope}/{selector}/{id}:read_free_fields	item	none
+call	read_trace	GET	/api/{scope}/{selector}/{id}:read_trace	item	none
+call	read_appendices	GET	/api/{scope}/{selector}/{id}:read_appendices	item	none
 call	query	GET	/api/{scope}/{selector}	collection	none
 call	annotate	POST	/api/{scope}/{selector}/{id}:annotate	item	idempotency-key
 call	relate	POST	/api/{scope}/{selector}/{id}:relate	item	conflict-token
 call	unrelate	POST	/api/{scope}/{selector}/{id}:unrelate	item	conflict-token
-# The two calls on the tags of a task (sprint/210). A repeat is safe without a
-# proof: an attached tag is attached once, a detached one is gone.
+# The two calls on the tags of a task. A repeat is safe without a proof: an
+# attached tag is attached once, a detached one is gone.
 call	tag_attach	POST	/api/{scope}/{selector}/{id}:tag_attach	item	none
 call	tag_detach	POST	/api/{scope}/{selector}/{id}:tag_detach	item	none
+# The appendix of a task, appended once under a key (D46).
+call	appendix_attach	POST	/api/{scope}/{selector}/{id}:appendix_attach	item	idempotency-key
 
 # ---------------------------------------------------------------------------
 # THE BINDINGS

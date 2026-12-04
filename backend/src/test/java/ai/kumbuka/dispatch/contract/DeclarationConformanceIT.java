@@ -7,37 +7,52 @@
  */
 package ai.kumbuka.dispatch.contract;
 
+import ai.kumbuka.dispatch.adapter.mcp.McpTools;
+import ai.kumbuka.dispatch.surface.Argument;
+import ai.kumbuka.dispatch.surface.Form;
+import ai.kumbuka.dispatch.surface.ProcessVerb;
+import ai.kumbuka.dispatch.surface.RefusalCode;
+import ai.kumbuka.dispatch.surface.Surface;
+import ai.kumbuka.dispatch.surface.SurfaceDeclaration;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
-import ai.kumbuka.dispatch.adapter.mcp.McpTools;
-import ai.kumbuka.dispatch.adapter.payload.ToolPayload;
-import ai.kumbuka.dispatch.surface.Argument;
-import ai.kumbuka.dispatch.surface.ProcessVerb;
-import ai.kumbuka.dispatch.surface.RefusalCode;
-import ai.kumbuka.dispatch.surface.Form;
-import ai.kumbuka.dispatch.surface.Surface;
-import ai.kumbuka.dispatch.surface.SurfaceDeclaration;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The declaration against the target and the concept document.
+ * The declaration against the catalogue of REA-0010 and the contract copy.
  *
  * <p>Every expected value here is a fixed value written from the
  * specification ({@link TargetSurface}) or read from the contract copy
- * ({@link Contract}), never from the declaration it checks.
+ * ({@link Contract}), never from the declaration it checks; the declaration
+ * is read as the service holds it, and its wire form is {@code
+ * DeclarationEndpointIT}'s.
  *
- * <p>Red probes, observed: a call declared beyond the target, and a declared
- * call removed, each turn {@link #the_declaration_carries_the_twenty_six_calls_of_the_target}
- * red; a description over 500 characters stops the service at start and with
- * it the build, and turns {@link #every_description_is_within_its_budget} red.
+ * <p>Dropped with the old kernel: {@code
+ * the_sixteen_transitions_are_the_transitions_and_the_nine_are_not}, which
+ * held a mark of a transition on each call and its binding to a row of the
+ * old transition table: the declaration of the catalogue carries no such
+ * mark, the catalogue counts fifteen transitions, and what is left of the
+ * statement, that each transition of a task is a custom method on the task,
+ * is {@link #the_fifteen_transitions_of_a_task_are_custom_methods_on_a_task}.
+ * The transitions a state admits are held by {@code TransitionCallsIT} and
+ * {@code HoldingCallsIT}.
+ *
+ * <p>RED STATE, observed: {@code metadata} written back under the fields of
+ * {@code deliver} in {@link TargetSurface#ARGUMENTS} turns {@link
+ * #every_call_takes_exactly_the_arguments_of_the_catalogue} red on {@code
+ * dispatch_deliver}; a description over 500 characters stops the service at
+ * start, and with it the build, which {@link
+ * #a_description_over_the_budget_is_refused_by_the_start_up_guard} observes on
+ * every build.
  */
 // The texts a call answers with come from the message bundles, which the
 // running application builds: this test runs with it.
@@ -45,52 +60,46 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class DeclarationConformanceIT {
 
+    private static final String REMARK = "remark";
+
     // =======================================================================
-    // Criterion 1: the calls of the target, nothing missing, nothing extra
+    // The calls of the catalogue, nothing missing, nothing extra
     // =======================================================================
 
     @Test
-    void the_declaration_carries_the_calls_of_the_target() {
+    void the_declaration_carries_the_calls_of_the_catalogue() {
         assertThat(ProcessVerb.names(Surface.REST))
-            .as("TAR-0004 section 3 but the draw: sixteen transitions and nine further calls, "
-                + "the two calls on the tags of sprint/210, and no other")
+            .as("the thirty-seven calls of the catalogue of REA-0010, and no other")
             .containsExactlyInAnyOrderElementsOf(TargetSurface.REST);
         assertThat(ProcessVerb.names(Surface.MCP))
             .as("on the assistant surface each is named dispatch_<verb>")
             .containsExactlyInAnyOrderElementsOf(TargetSurface.MCP);
-        assertThat(McpTools.declared().stream().map(ToolPayload::name).toList())
+        assertThat(McpTools.names())
             .as("and the tool list is exactly the declaration")
             .containsExactlyInAnyOrderElementsOf(TargetSurface.MCP);
     }
 
     @Test
-    void the_sixteen_transitions_are_the_transitions_and_the_nine_are_not() {
-        assertThat(Arrays.stream(ProcessVerb.values()).filter(ProcessVerb::isTransition)
-                .map(ProcessVerb::verb).toList())
-            .containsExactlyInAnyOrderElementsOf(TargetSurface.TRANSITIONS);
-        assertThat(Arrays.stream(ProcessVerb.values()).filter(v -> !v.isTransition())
-                .map(ProcessVerb::verb).toList())
-            .as("the nine, and the two calls on the tags, which are no transitions")
-            .containsExactlyInAnyOrderElementsOf(java.util.stream.Stream.concat(
-                TargetSurface.OTHERS.stream(), TargetSurface.TAGS.stream()).toList());
-        for (ProcessVerb call : ProcessVerb.values()) {
-            if (call.isTransition()) {
-                assertThat(call.transition().orElseThrow().wireName())
-                    .as("a transition is bound to the row of the table of its own name")
-                    .isEqualTo(call.verb());
-            }
+    void the_fifteen_transitions_of_a_task_are_custom_methods_on_a_task() {
+        assertThat(TargetSurface.TRANSITIONS).hasSize(15);
+        for (String verb : TargetSurface.TRANSITIONS) {
+            assertThat(call(verb).effectClass().name())
+                .as("%s: a transition of a task is a POST on the task in colon notation", verb)
+                .isEqualTo("ITEM_TRANSITION");
         }
     }
 
     // =======================================================================
-    // Criterion 2: the arguments of the table in concept section 3.2
+    // The arguments of the catalogue and its decisions
     // =======================================================================
 
     @Test
-    void every_call_takes_exactly_the_arguments_of_the_concept_table() {
+    void every_call_takes_exactly_the_arguments_of_the_catalogue() {
+        assertThat(TargetSurface.ARGUMENTS.keySet())
+            .as("the table has a row for every call of the catalogue")
+            .containsExactlyInAnyOrderElementsOf(TargetSurface.REST);
         for (ProcessVerb call : ProcessVerb.values()) {
             TargetSurface.Arguments expected = TargetSurface.ARGUMENTS.get(call.verb());
-            assertThat(expected).as("the table has a row for %s", call.verb()).isNotNull();
             assertThat(call.topArguments().stream().map(Argument::name).toList())
                 .as("%s: what names the target and what is transport stands at the top",
                     call.call())
@@ -102,19 +111,34 @@ class DeclarationConformanceIT {
     }
 
     @Test
-    void the_mandatory_arguments_are_the_ones_the_concept_names() {
+    void no_call_takes_metadata_and_the_three_of_d15_take_free_fields() {
         for (ProcessVerb call : ProcessVerb.values()) {
-            call.argument("remark", Argument.Placement.FIELDS).ifPresent(remark ->
+            assertThat(call.field("metadata")).as("%s takes no metadata (D15)", call.call())
+                .isEmpty();
+            assertThat(call.argument("metadata")).as(call.call()).isEmpty();
+        }
+        for (String verb : List.of("create", "update", "deliver")) {
+            assertThat(call(verb).field("free_fields"))
+                .as("%s takes free fields under fields (D15, D38)", verb).isPresent();
+        }
+    }
+
+    @Test
+    void the_mandatory_arguments_are_the_ones_the_catalogue_names() {
+        for (ProcessVerb call : ProcessVerb.values()) {
+            call.field(REMARK).ifPresent(remark ->
                 assertThat(remark.required())
                     .as("remark is mandatory on fail, reject and rework and optional "
                         + "elsewhere: %s", call.call())
                     .isEqualTo(TargetSurface.REMARK_REQUIRED.contains(call.verb())));
-            call.argument("duration", Argument.Placement.TOP).ifPresent(duration ->
+            call.argument("duration").ifPresent(duration ->
                 assertThat(duration.required())
                     .as("a duration is optional everywhere: %s", call.call()).isFalse());
-            assertThat(call.argument("date", Argument.Placement.FIELDS))
+            assertThat(call.field("date"))
                 .as("create takes no date, and nothing else does: %s", call.call()).isEmpty();
         }
+        assertThat(TargetSurface.REMARK_REQUIRED)
+            .allSatisfy(verb -> assertThat(call(verb).field(REMARK)).isPresent());
     }
 
     // =======================================================================
@@ -145,9 +169,11 @@ class DeclarationConformanceIT {
 
     @Test
     void the_texts_of_concept_section_3_5_stand_word_for_word() {
-        assertThat(ProcessVerb.CLAIM.description()).isEqualTo(TargetSurface.CLAIM_DESCRIPTION);
-        assertThat(ProcessVerb.CLAIM.description())
-            .as("the sentence about the text")
+        assertThat(Contract.collapsed(call("claim").description()))
+            .as("word for word; the paragraphs of the concept's code block are its layout")
+            .isEqualTo(Contract.collapsed(TargetSurface.CLAIM_DESCRIPTION));
+        assertThat(call("claim").description())
+            .as("the sentence about the text (D39)")
             .contains(TargetSurface.THE_TEXT_SENTENCE);
     }
 
@@ -155,11 +181,11 @@ class DeclarationConformanceIT {
     void every_description_is_the_contract_copy_s() {
         Map<String, String> described = Contract.describedCalls();
         assertThat(described.keySet())
-            .as("the contract copy describes exactly the calls of the target")
+            .as("the contract copy describes exactly the calls of the catalogue")
             .containsExactlyInAnyOrderElementsOf(TargetSurface.MCP);
         for (ProcessVerb call : ProcessVerb.values()) {
             assertThat(Contract.collapsed(call.description()))
-                .as("%s carries the description the contract copy writes", call.call())
+                .as("%s carries the description the contract copy quotes", call.call())
                 .isEqualTo(described.get(call.call()));
         }
     }
@@ -169,9 +195,8 @@ class DeclarationConformanceIT {
     // =======================================================================
 
     @Test
-    void the_catalogue_is_the_contract_copy_s_table() {
-        List<String> declared = Arrays.stream(RefusalCode.values()).map(Enum::name).toList();
-        assertThat(declared)
+    void the_catalogue_of_reasons_is_the_contract_copy_s_table() {
+        assertThat(Arrays.stream(RefusalCode.values()).map(Enum::name).toList())
             .as("every reason of the table is declared, and no other")
             .containsExactlyInAnyOrderElementsOf(Contract.declaredReasons());
         for (RefusalCode code : RefusalCode.values()) {
@@ -211,50 +236,36 @@ class DeclarationConformanceIT {
     @Test
     void the_declaration_is_servable() {
         SurfaceDeclaration.requireServable();
-        assertThat(SurfaceDeclaration.calls()).hasSize(27);
+        assertThat(SurfaceDeclaration.calls()).hasSize(TargetSurface.REST.size());
     }
 
     /**
-     * Sprint/210: the declaration carries both calls on the tags, the field
-     * {@code tags} on every answer that carries it, and the filter {@code tag}.
-     * The calls write an addressed task without a conflict token, which this
-     * declaration carries as a custom method on the item.
+     * The calls on the tags of a task (catalogue, contract copy section 3.2a):
+     * custom methods on the task that take no conflict token and leave it as
+     * it is, so no token refuses them; they answer lean, without the tags, and
+     * {@code read} answers the tags; the filter {@code tag} of {@code query} is
+     * one optional token.
      */
     @Test
-    @SuppressWarnings("unchecked")
     void the_declaration_carries_the_calls_the_field_and_the_filter_of_the_tags() {
-        Map<String, Map<String, Object>> calls = new java.util.LinkedHashMap<>();
-        for (Object call : (List<Object>) SurfaceDeclaration.asMap().get("calls")) {
-            Map<String, Object> declared = (Map<String, Object>) call;
-            calls.put(String.valueOf(declared.get("identity")), declared);
-        }
         for (String verb : TargetSurface.TAGS) {
-            Map<String, Object> call = calls.get("dispatch_" + verb);
-            assertThat(call).as("dispatch_%s is declared", verb).isNotNull();
-            assertThat(call.get("rest_name")).isEqualTo(verb);
-            assertThat(call.get("effect_class")).as("%s: a write on an addressed task without "
-                + "a conflict token", verb).isEqualTo("ITEM_TRANSITION");
-            assertThat(call.get("transition")).isEqualTo(false);
-            assertThat((List<String>) call.get("refusals")).as("%s: no state refuses it", verb)
-                .doesNotContain("TRANSITION_REFUSED", "CONFLICT_TOKEN_MISSING",
-                    "CONFLICT_TOKEN_STALE")
+            ProcessVerb call = call(verb);
+            assertThat(call.effectClass().name()).as("%s: a write on an addressed task", verb)
+                .isEqualTo("ITEM_TRANSITION");
+            assertThat(call.argument("conflict_token")).as("%s takes no conflict token", verb)
+                .isEmpty();
+            assertThat(call.refusals().stream().map(Enum::name).toList())
+                .as("%s: no token refuses it", verb)
+                .doesNotContain("CONFLICT_TOKEN_MISSING", "CONFLICT_TOKEN_STALE")
                 .contains("ARGUMENT_INVALID", "SCOPE_READ_ONLY", "NOT_FOUND");
-        }
-        for (String verb : List.of("read", "query", "tag_attach", "tag_detach")) {
-            Map<String, Object> answer = (Map<String, Object>) calls.get("dispatch_" + verb)
-                .get("answer");
-            assertThat((List<String>) answer.get("fields")).as("%s answers tags", verb)
-                .contains("tags");
-        }
-        for (String verb : List.of("send", "update", "claim")) {
-            Map<String, Object> answer = (Map<String, Object>) calls.get("dispatch_" + verb)
-                .get("answer");
-            assertThat((List<String>) answer.get("fields")).as("%s answers lean", verb)
+            assertThat(call.answerShape().fields()).as("%s answers lean", verb)
                 .contains("state").doesNotContain("tags");
         }
-        Argument tag = ProcessVerb.QUERY.declared("tag", Argument.Placement.TOP);
+        assertThat(call("read").answerShape().fields()).as("read answers the tags")
+            .contains("tags");
+        Argument tag = call("query").declared("tag");
         assertThat(tag.required()).as("the filter tag is optional").isFalse();
-        assertThat(tag.type()).as("one token, a string").isEqualTo(Argument.STRING);
+        assertThat(tag.type()).as("one token, a string").isEqualTo("string");
     }
 
     /**
@@ -274,5 +285,12 @@ class DeclarationConformanceIT {
                     .isNotBlank();
             }
         }
+    }
+
+    /** The declared call of a REST name the catalogue gives. */
+    private static ProcessVerb call(String verb) {
+        Optional<ProcessVerb> declared = ProcessVerb.byName(Surface.REST, verb);
+        assertThat(declared).as("%s is declared", verb).isPresent();
+        return declared.orElseThrow();
     }
 }

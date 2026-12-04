@@ -8,477 +8,597 @@
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.surface.TaskWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
-import ai.kumbuka.dispatch.tenancy.TenantContext;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestIdentityAssociation;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.ArrayList;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
-import static ai.kumbuka.dispatch.domain.TaskHoldingIT.assertRefused;
-import static ai.kumbuka.dispatch.domain.TaskStage.C;
-import static ai.kumbuka.dispatch.domain.TaskStage.H;
-import static ai.kumbuka.dispatch.domain.TaskStage.K;
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
- * The nine calls that are not transitions (TAR-0004 section 3), and the
- * separation of process and text (section 6, acceptance criterion 6),
- * against a running database under the service role.
+ * {@code create}, {@code update}, {@code delete} and {@code send} against a
+ * version planted by SQL: the rows each writes, read back by SQL, and each
+ * refusal beside its red state -- the same call corrected, which is taken.
+ *
+ * <p>The expectation is the call: every value checked in the store is one this
+ * test handed in, the identifiers of the criteria are the ones the order has
+ * the service give, and every refusal is held to the rule it names and to the
+ * value it must not give back (REA-0010, catalogues "Calls that are not
+ * transitions" and "Transitions of a task"; data model A.7).
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class TaskCallsIT {
 
-    static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-000000000010");
-    static final String SELECTOR = "sprint";
+    /** A value a caller sends that no refusal may give back. */
+    private static final String MARKED = "zz-marked-draft-4410";
 
-    /** Part of every text this test writes, so an answer carrying one is found. */
-    static final String MARK = "TEXT-MARK-";
+    private static final String TITLE = "title";
+    private static final String TEXT = "text";
+    private static final String ACTIVITY = "activity";
+    private static final String CRITERIA = "criteria";
+    private static final String FREE_FIELDS = "free_fields";
+    private static final String APPARATUS = "apparatus";
+    private static final String CLEAR = "clear";
+    private static final String REASON = "reason";
+    private static final String OFFENDERS = "offenders";
+    private static final String DRAFT = "draft";
+    private static final String REVIEW = "review";
 
-    @Inject TaskService tasks;
-    @Inject TenantContext tenantContext;
-
-    private AutoCloseable binding;
-    private TaskStage stage;
-
-    /** A second scope of the tenant, which has no row in the directory view. */
-    static final UUID OTHER_SCOPE = UUID.fromString("00000000-0000-0000-0000-000000000011");
+    @Inject TestIdentityAssociation identity;
 
     @BeforeEach
-    void freshTenant() {
-        // The head renders a curation target from its scope's slug, read from
-        // the directory view; without the grant that read is a permission error.
+    void stage() {
         PlatformFixture.grantDirectoryAccess();
-        UUID tenant = UUID.randomUUID();
-        DomainFixture.declareSelector(tenant, SCOPE, SELECTOR);
-        DomainFixture.declareSelector(tenant, OTHER_SCOPE, SELECTOR);
-        binding = tenantContext.bind(tenant);
-        stage = new TaskStage(tasks, SCOPE);
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
     }
 
-    @AfterEach
-    void unbind() throws Exception {
-        binding.close();
-    }
-
-    // =======================================================================
-    // create, update, delete
-    // =======================================================================
+    // -----------------------------------------------------------------------
+    // create
+    // -----------------------------------------------------------------------
 
     @Test
-    void create_begins_in_draft_numbers_the_bracket_and_numbers_children_within_it() {
-        TaskView root = create(null, "the root");
-        TaskView second = create(null, "another root");
-        // A bracket opens when its root is sent (TAR-0004 section 2).
-        tasks.act(SCOPE, root.address(), TaskVerb.SEND,
-            TaskCall.by(C).withConflictToken(root.conflictToken()));
-        TaskView child = create(root.address().number(), "a child");
+    void a_create_with_parent_writes_exactly_the_rows_of_the_draft_and_no_act() {
+        TaskWire.Planted planted = TaskWire.plant("create", REVIEW);
+        String instance = TaskWire.started(planted.selector());
+        String concerned = String.valueOf(TaskWire.drafted(planted.selector(), instance,
+            "the first").get(InstanceWire.ADDRESS));
+        long actsBefore = InstanceWire.single(
+            "SELECT count(*) FROM dispatch.act WHERE instance_id = ?",
+            InstanceWire.instanceId(instance));
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put(TITLE, "the title");
+        fields.put(APPARATUS, "code");
+        fields.put(ACTIVITY, REVIEW);
+        fields.put("concerns", concerned);
+        fields.put(CRITERIA, List.of("the first criterion", "the second criterion"));
+        fields.put(FREE_FIELDS, Map.of("pr", List.of("a", "b"), "note", "kept"));
+        fields.put(TEXT, "the text");
+        Map<String, Object> arguments = TaskWire.create(planted.selector(), instance, fields);
+        arguments.put("idempotency_key", "full-" + InstanceWire.suffix());
 
-        assertThat(root.state()).isEqualTo(TaskState.DRAFT);
-        assertThat(root.address()).isEqualTo(ExchangeAddress.bracket(SELECTOR, 1));
-        assertThat(second.address()).isEqualTo(ExchangeAddress.bracket(SELECTOR, 2));
-        assertThat(child.address()).isEqualTo(ExchangeAddress.child(SELECTOR, 1, 1));
-        assertRefused(() -> tasks.create(SCOPE, SELECTOR, null,
-                new TaskService.Draft("t", "code", null, null), K, IdempotencyKey.NONE),
-            DispatchException.Reason.ACTOR_UNKNOWN);
-    }
+        Map<String, Object> answer = InstanceWire.answer(InstanceWire.mcp(TaskWire.CREATE,
+            arguments));
 
-    /**
-     * The number is taken in the creating transaction, so a create refused after
-     * it was taken gives it back. The kernel refuses nothing of its own after
-     * the number is taken; the database does, and a text with a NUL character
-     * is what it refuses there.
-     */
-    @Test
-    void a_refused_create_leaves_no_gap_in_the_numbers() {
-        TaskView first = create(null, "first");
-        assertThatThrownBy(() -> tasks.create(SCOPE, SELECTOR, null,
-                new TaskService.Draft("refused", "code", "a text the database refuses \u0000",
-                    null), C, IdempotencyKey.NONE))
-            .as("refused after its number was taken").isNotNull();
-        TaskView next = create(null, "next");
-
-        assertThat(next.address().number()).as("the next number follows the last one given out")
-            .isEqualTo(first.address().number() + 1);
-    }
-
-    @Test
-    void a_repeat_under_one_key_creates_nothing_and_the_key_on_another_call_is_refused() {
-        IdempotencyKey key = IdempotencyKey.of("once");
-        TaskService.Draft draft = new TaskService.Draft("t", "code", MARK + "x", null);
-        TaskView first = tasks.create(SCOPE, SELECTOR, null, draft, C, key).answer();
-        TaskView repeat = tasks.create(SCOPE, SELECTOR, null, draft, C, key).answer();
-        assertThat(repeat.address()).isEqualTo(first.address());
-        assertThat(tasks.query(SCOPE, SELECTOR, TaskFilter.none(), TaskStage.page(10), C).tasks())
-            .hasSize(1);
-
-        assertRefused(() -> tasks.create(SCOPE, SELECTOR, null,
-                new TaskService.Draft("other", "code", null, null), C, key),
-            DispatchException.Reason.IDEMPOTENCY_KEY_REUSED);
-    }
-
-    @Test
-    void update_changes_a_draft_and_is_refused_empty_and_once_sent() {
-        TaskView d = create(null, "first title");
-        TaskView changed = tasks.update(SCOPE, d.address(),
-            new TaskService.Draft("second title", null, MARK + "rewritten", null),
-            d.conflictToken(), C).answer();
-        assertThat(changed.title()).isEqualTo("second title");
-        assertThat(TaskStage.texts(d.identity())).containsExactly("dispatch=" + MARK + "rewritten");
-
-        TaskView withMetadata = tasks.update(SCOPE, d.address(),
-            new TaskService.Draft(null, null, null, Map.of("pr", "https://example.org/pr/1")),
-            changed.conflictToken(), C).answer();
-        assertThat(withMetadata.dispatchMetadata())
-            .as("metadata is written on the draft").containsEntry("pr", "https://example.org/pr/1");
-        assertThat(withMetadata.title()).as("what the update does not name stays")
-            .isEqualTo("second title");
-        assertThat(withMetadata.apparatus()).isEqualTo("code");
-        assertThat(TaskStage.texts(d.identity())).containsExactly("dispatch=" + MARK + "rewritten");
-
-        assertRefused(() -> tasks.update(SCOPE, d.address(),
-                new TaskService.Draft(null, null, null, null), withMetadata.conflictToken(), C),
-            DispatchException.Reason.UPDATE_EMPTY);
-        assertRefused(() -> tasks.update(SCOPE, d.address(),
-                new TaskService.Draft("x", null, null, null), d.conflictToken(), C),
-            DispatchException.Reason.CONFLICT_TOKEN_STALE);
-
-        tasks.act(SCOPE, d.address(), TaskVerb.SEND,
-            TaskCall.by(C).withConflictToken(withMetadata.conflictToken()));
-        String token = tasks.read(SCOPE, d.address(), C).conflictToken();
-        assertRefused(() -> tasks.update(SCOPE, d.address(),
-                new TaskService.Draft("third", null, null, null), token, C),
-            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
+        String address = String.valueOf(answer.get(InstanceWire.ADDRESS));
+        assertThat(address).as("the second task of the instance, at the next sub (D24)")
+            .isEqualTo(instance + ".2");
+        long task = TaskWire.taskId(address);
+        assertThat(InstanceWire.rows("SELECT state, title, activity_id, concerns_task_id, "
+                + "addressed_role FROM dispatch.task WHERE id = ?", task))
+            .as("a task in draft, whose projection waits for its send")
+            .containsExactly(row("state", DRAFT, TITLE, null, "activity_id", null,
+                "concerns_task_id", null, "addressed_role", null));
+        assertThat(InstanceWire.rows("SELECT title, activity_id, concerns_task_id, "
+                + "addressed_role FROM dispatch.draft WHERE task_id = ?", task))
+            .extracting(r -> List.of(String.valueOf(r.get(TITLE)),
+                String.valueOf(r.get("activity_id")), String.valueOf(r.get("concerns_task_id")),
+                String.valueOf(r.get("addressed_role"))))
+            .as("one draft with the title, the activity, the task concerned and the role")
+            .containsExactly(List.of("the title", String.valueOf(planted.activities().get(REVIEW)),
+                String.valueOf(TaskWire.taskId(concerned)), "code"));
+        assertThat(InstanceWire.rows("SELECT c.identifier, c.ordinal, t.body "
+                + "FROM dispatch.draft_criterion c JOIN dispatch.draft d ON d.id = c.draft_id "
+                + "JOIN dispatch.draft_text t ON t.draft_criterion_id = c.id "
+                + "WHERE d.task_id = ? ORDER BY c.ordinal", task))
+            .as("the criteria by the identifiers the service gives, each with its text")
+            .containsExactly(row("identifier", "c1", "ordinal", 1, "body", "the first criterion"),
+                row("identifier", "c2", "ordinal", 2, "body", "the second criterion"));
+        assertThat(InstanceWire.rows("SELECT t.kind, t.media_type, t.body "
+                + "FROM dispatch.draft_text t JOIN dispatch.draft d ON d.id = t.draft_id "
+                + "WHERE d.task_id = ? AND t.draft_criterion_id IS NULL", task))
+            .as("the text of the commission")
+            .containsExactly(row("kind", "commission", "media_type", "text/plain",
+                "body", "the text"));
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.draft_free_fields f "
+                + "JOIN dispatch.draft d ON d.id = f.draft_id WHERE d.task_id = ? "
+                + "AND f.document = '{\"pr\": [\"a\", \"b\"], \"note\": \"kept\"}'::jsonb", task))
+            .as("the free fields as given").isEqualTo(1);
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                + "WHERE task_id = ? AND argument_digest IS NOT NULL", task))
+            .as("the key hangs on the task, with the digest of the arguments").isEqualTo(1);
+        assertThat(TaskWire.rowsOf("act", task)).as("a draft writes no act (A.7)").isZero();
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.act WHERE instance_id = ?",
+                InstanceWire.instanceId(instance)))
+            .as("and none on its instance either").isEqualTo(actsBefore);
+        Timestamp changedAt = (Timestamp) InstanceWire.rows("SELECT changed_at FROM "
+            + "dispatch.draft WHERE task_id = ?", task).get(0).get("changed_at");
+        assertThat(Instant.parse(String.valueOf(answer.get(InstanceWire.TOKEN))))
+            .as("the token of a draft is its changed_at (D29)")
+            .isEqualTo(changedAt.toInstant());
     }
 
     @Test
-    void delete_removes_a_draft_outright_and_is_refused_once_sent() {
-        TaskView d = tasks.create(SCOPE, SELECTOR, null,
-            new TaskService.Draft("gone", "code", MARK + "x", null), C, IdempotencyKey.of("k")).answer();
-        ExchangeAddress answer = tasks.delete(SCOPE, d.address(), d.conflictToken(), C).answer();
-        assertThat(answer).isEqualTo(d.address());
-        assertThat(TaskStage.row(d.identity())).as("no marker is left").isNull();
-        assertThat(TaskStage.texts(d.identity())).isEmpty();
+    void the_short_form_starts_an_instance_titled_as_the_task_and_adds_the_task_as_its_first() {
+        TaskWire.Planted planted = TaskWire.plant("short", REVIEW);
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put(TITLE, "the short form");
+        fields.put("trigger", "trigger-ref-1");
+        fields.put("references", List.of("https://example.org/doc/1"));
 
-        TaskStage.Staged sent = stage.open(SELECTOR);
-        assertRefused(() -> tasks.delete(SCOPE, sent.address(), stage.token(sent), C),
-            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
-    }
+        Map<String, Object> answer = InstanceWire.answer(InstanceWire.mcp(TaskWire.CREATE,
+            TaskWire.create(planted.selector(), null, fields)));
 
-    // =======================================================================
-    // Criterion 6 -- no text outside read_text, and none for a non-holder
-    // =======================================================================
-
-    @Test
-    void no_transition_and_no_writing_call_answers_with_a_text() {
-        List<Object> answers = new ArrayList<>();
-        TaskView d = tasks.create(SCOPE, SELECTOR, null,
-            new TaskService.Draft("t", "code", MARK + "commission", null), C, IdempotencyKey.NONE).answer();
-        answers.add(d);
-        answers.add(tasks.update(SCOPE, d.address(),
-            new TaskService.Draft(null, null, MARK + "commission 2", null), d.conflictToken(), C)
-            .answer());
-        TaskStage.Staged s = new TaskStage.Staged(d.address(), d.identity(), SELECTOR, null);
-        answers.add(tasks.act(SCOPE, d.address(), TaskVerb.SEND,
-            TaskCall.by(C).withConflictToken(stage.token(s))).answer());
-        TaskClaim claim = tasks.claim(SCOPE, d.address(), TaskCall.by(H)).answer();
-        answers.add(claim);
-        answers.add(tasks.act(SCOPE, d.address(), TaskVerb.ASK, TaskCall.by(H)
-            .withReceipt(claim.receipt())
-            .with(new TaskInput.Question(MARK + "question", List.of(), true))).answer());
-        answers.add(tasks.act(SCOPE, d.address(), TaskVerb.ANSWER, TaskCall.by(C)
-            .withConflictToken(stage.token(s)).with(new TaskInput.Reply(null, MARK + "reply")))
-            .answer());
-        answers.add(tasks.act(SCOPE, d.address(), TaskVerb.DELIVER, TaskCall.by(H)
-            .withReceipt(claim.receipt()).with(new TaskInput.Delivery(MARK + "answer", null)))
-            .answer());
-        answers.add(tasks.act(SCOPE, d.address(), TaskVerb.REWORK, TaskCall.by(C)
-            .withConflictToken(stage.token(s)).with(new TaskInput.RequiredRemark(MARK + "remark")))
-            .answer());
-        // Reworked, the task is active again, and the holder supplements its answer.
-        answers.add(note(d.address(), TextType.RETURN, MARK + "addendum", H));
-        answers.add(tasks.read(SCOPE, d.address(), C));
-        answers.add(tasks.query(SCOPE, SELECTOR, TaskFilter.none(), TaskStage.page(10), C));
-
-        assertThat(answers).allSatisfy(answer -> assertThat(answer.toString())
-            .as("an answer that is not read_text carries no text of the task")
-            .doesNotContain(MARK));
-        assertThat(TaskStage.texts(d.identity()))
-            .as("while every one of those texts was written")
-            .hasSize(6);
+        String address = String.valueOf(answer.get(InstanceWire.ADDRESS));
+        String instance = "dispatch://" + InstanceWire.SLUG + "/" + planted.selector() + "/1";
+        assertThat(address).as("the first task of the first instance of the selector")
+            .isEqualTo(instance + ".1");
+        long started = InstanceWire.instanceId(instance);
+        assertThat(InstanceWire.rows("SELECT title, state, definition_version_id, next_sub "
+                + "FROM dispatch.instance WHERE id = ?", started))
+            .as("a running instance with the task's title, bound to the version in force")
+            .containsExactly(row(TITLE, "the short form", "state", "running",
+                "definition_version_id", planted.version(), "next_sub", 2));
+        List<Map<String, Object>> acts = InstanceWire.rows("SELECT id, kind, task_id, "
+            + "permission FROM dispatch.act WHERE instance_id = ?", started);
+        assertThat(acts).as("one start act, an act of the instance and not of the task")
+            .extracting(a -> List.of(String.valueOf(a.get("kind")), String.valueOf(a.get("task_id")),
+                String.valueOf(a.get("permission"))))
+            .containsExactly(List.of("start", "null", "dispatch.task.commission"));
+        long act = ((Number) acts.get(0).get("id")).longValue();
+        assertThat(InstanceWire.rows("SELECT kind, value, set_by_act_id FROM "
+                + "dispatch.external_reference WHERE instance_id = ? ORDER BY id", started))
+            .as("the trigger and the reference, set by the start act, as start sets them")
+            .containsExactly(row("kind", "trigger", "value", "trigger-ref-1", "set_by_act_id", act),
+                row("kind", "reference", "value", "https://example.org/doc/1",
+                    "set_by_act_id", act));
+        long task = TaskWire.taskId(address);
+        assertThat(TaskWire.rowsOf(DRAFT, task)).as("and the task's draft").isEqualTo(1);
+        assertThat(TaskWire.rowsOf("act", task)).as("and no act of the task").isZero();
     }
 
     @Test
-    void read_text_gives_the_commissioner_every_part_and_an_executor_only_what_it_holds() {
-        TaskStage.Staged s = stage.active(SELECTOR);
+    void the_short_form_meets_the_refusal_of_the_start_contract() {
+        InstanceWire.Planted planted = InstanceWire.plant("short-contract");
 
-        assertThat(tasks.readText(SCOPE, s.address(), TextPart.DISPATCH, H).entries())
-            .extracting(TaskTextView.Entry::text).containsExactly("the commission");
-        assertThat(tasks.readText(SCOPE, s.address(), TextPart.DISPATCH, C).entries())
-            .hasSize(1);
-        assertRefused(() -> tasks.readText(SCOPE, s.address(), TextPart.DISPATCH, K),
-            DispatchException.Reason.CLAIM_REQUIRED);
+        Response refused = InstanceWire.mcp(TaskWire.CREATE, TaskWire.create(planted.selector(),
+            null, Map.of(TITLE, MARKED)));
 
-        stage.lapse(s);
-        assertRefused(() -> tasks.readText(SCOPE, s.address(), TextPart.DISPATCH, H),
-            DispatchException.Reason.LEASE_LAPSED);
-        assertThat(tasks.readText(SCOPE, s.address(), TextPart.DISPATCH, C).entries())
-            .as("the commissioner reads its own work in every state").hasSize(1);
+        Map<String, Object> envelope = InstanceWire.refusal(refused);
+        assertThat(envelope.get(REASON)).as(refused.asString()).isEqualTo("ARGUMENT_MISSING");
+        assertThat(InstanceWire.data(envelope).get(OFFENDERS))
+            .as("the field the start contract requires, which the short form does not take")
+            .isEqualTo(List.of("fields.values.amount"));
+        assertThat(refused.asString()).doesNotContain(MARKED);
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.instance i JOIN "
+                + "dispatch.selector s ON s.id = i.selector_id WHERE s.name = ?",
+                planted.selector()))
+            .as("nothing was started").isZero();
+
+        String instance = InstanceWire.started(planted.selector());
+        assertThat(InstanceWire.mcp(TaskWire.CREATE, TaskWire.create(planted.selector(), instance,
+                Map.of(TITLE, "with a parent"))).jsonPath().getBoolean("result.isError"))
+            .as("RED STATE, observed: with a parent the create joins the instance start made")
+            .isFalse();
     }
 
     @Test
-    void read_text_answers_one_part_and_counts_the_addenda_of_it() {
-        TaskStage.Staged s = stage.active(SELECTOR);
-        note(s.address(), TextType.DISPATCH, "a correction", C);
-        note(s.address(), TextType.DISPATCH, "another", C);
-
-        TaskTextView dispatch = tasks.readText(SCOPE, s.address(), TextPart.DISPATCH, C);
-        assertThat(dispatch.entries()).extracting(TaskTextView.Entry::text)
-            .containsExactly("the commission");
-        assertThat(dispatch.addenda()).isEqualTo(2);
-        TaskTextView addenda = tasks.readText(SCOPE, s.address(), TextPart.ADDENDA, C);
-        assertThat(addenda.entries()).extracting(TaskTextView.Entry::addendumSuffix)
-            .containsExactly("a", "b");
-        assertThat(tasks.read(SCOPE, s.address(), C).texts()).hasSize(3);
-    }
-
-    // =======================================================================
-    // annotate
-    // =======================================================================
-
-    @Test
-    void annotate_is_the_writer_of_the_text_and_never_on_a_draft() {
-        TaskView d = create(null, "draft");
-        assertRefused(() -> note(d.address(), TextType.DISPATCH, "x", C),
-            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
-
-        TaskStage.Staged s = stage.stage("active", SELECTOR);
-        assertRefused(() -> note(s.address(), TextType.DISPATCH, "x", K),
-            DispatchException.Reason.ACTOR_UNKNOWN);
-        assertRefused(() -> note(s.address(), TextType.RETURN, "x", C),
-            DispatchException.Reason.NOT_FOUND);
-        List<String> before = TaskStage.texts(s.identity());
-        assertRefused(() -> note(s.address(), TextType.DISPATCH, " ", C),
-            DispatchException.Reason.ADDENDUM_TEXT_MISSING);
-        assertRefused(() -> note(s.address(), TextType.DISPATCH, null, C),
-            DispatchException.Reason.ADDENDUM_TEXT_MISSING);
-        assertThat(TaskStage.texts(s.identity())).as("an addendum without text inserts nothing")
-            .isEqualTo(before);
-        assertThat(note(s.address(), TextType.DISPATCH, "after the end", C)
-                .texts())
-            .as("while the work runs")
-            .contains(new TaskView.TextHead(TextType.DISPATCH, "a"));
-    }
-
-    // =======================================================================
-    // query
-    // =======================================================================
-
-    @Test
-    void query_filters_on_the_effective_state_apparatus_bracket_and_address() {
-        TaskStage.Staged open = stage.open(SELECTOR);
-        TaskStage.Staged lapsed = stage.lapse(stage.active(SELECTOR));
-        TaskStage.Staged active = stage.active(SELECTOR);
-        create(null, "a draft");
-
-        assertThat(addresses(Map.of("state", "open")))
-            .as("a lapsed lease is listed as open")
-            .containsExactly(open.address(), lapsed.address());
-        assertThat(addresses(Map.of("state", "active"))).containsExactly(active.address());
-        assertThat(addresses(Map.of("apparatus", "co*", "bracket", "2")))
-            .containsExactly(lapsed.address());
-        assertThat(addresses(Map.of("address", "sprint/1.0,sprint/3.0")))
-            .containsExactly(open.address(), active.address());
-
-        assertRefused(() -> TaskFilter.of(Map.of("status", "open")),
-            DispatchException.Reason.FILTER_FIELD_UNKNOWN);
-        assertRefused(() -> TaskFilter.of(Map.of("state", "needs_input")),
-            DispatchException.Reason.FILTER_VALUE_REFUSED);
-
-        DispatchException undeclared = catchThrowableOfType(DispatchException.class, () ->
-            TaskFilter.of(new java.util.TreeMap<>(Map.of("status", "open", "holder", "self"))));
-        assertThat(undeclared.offenders())
-            .as("every undeclared field in one refusal, naming none of them: the names are "
-                + "the caller's (DEC-0043 R19)")
-            .isEmpty();
-        assertThat(undeclared.getMessage()).as("and the fields it has instead")
-            .contains("state, apparatus, bracket, address")
-            .doesNotContain("status").doesNotContain("holder");
-        assertRefused(() -> TaskFilter.of(Map.of("state", "")),
-            DispatchException.Reason.FILTER_VALUE_REFUSED);
-        assertRefused(() -> TaskFilter.of(Map.of("apparatus", "code,")),
-            DispatchException.Reason.FILTER_VALUE_REFUSED);
-    }
-
-    @Test
-    void query_cuts_at_the_page_size_and_hands_out_a_cursor_only_while_more_follow() {
-        create(null, "one");
-        create(null, "two");
-        create(null, "three");
-        Page page = tasks.query(SCOPE, SELECTOR, TaskFilter.none(),
-            TaskStage.page(2), C);
-        assertThat(page.tasks()).hasSize(2);
-        assertThat(page.nextCursor()).as("two of three: more follow").isPresent();
-        assertThat(tasks.query(SCOPE, SELECTOR, TaskFilter.none(),
-                TaskStage.page(3), C).nextCursor())
-            .as("three of three: the last page carries no cursor").isEmpty();
-    }
-
-    // =======================================================================
-    // relate, unrelate
-    // =======================================================================
-
-    @Test
-    void relate_records_a_curation_on_a_closed_task_and_unrelate_removes_it() {
-        TaskStage.Staged target = stage.open(SELECTOR);
-        TaskStage.Staged open = stage.open(SELECTOR);
-        assertRefused(() -> tasks.relate(SCOPE, open.address(), SCOPE, target.address(),
-                stage.token(open), C),
-            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
-
-        TaskStage.Staged closed = stage.closed(SELECTOR);
-        String untouched = stage.token(closed);
-        assertRefused(() -> tasks.relate(SCOPE, closed.address(), SCOPE, closed.address(),
-                untouched, C),
-            DispatchException.Reason.CURATION_TARGET_SELF);
-        assertRefused(() -> tasks.relate(SCOPE, closed.address(), SCOPE,
-                ExchangeAddress.bracket(SELECTOR, 99), untouched, C),
-            DispatchException.Reason.NOT_FOUND);
-        assertThat(TaskStage.row(closed.identity()).curatedIn())
-            .as("a refused curation writes no relation").isNull();
-        assertThat(stage.token(closed)).as("and nothing else").isEqualTo(untouched);
-
-        tasks.relate(SCOPE, closed.address(), SCOPE, target.address(), stage.token(closed), C);
-        assertThat(TaskStage.row(closed.identity()).curatedIn())
-            .as("stored by the target's identity").isEqualTo(TaskStage.row(target.identity()).id());
-
-        TaskView elsewhere = tasks.create(OTHER_SCOPE, SELECTOR, null,
-            new TaskService.Draft("in another scope", "code", null, null), C,
-            IdempotencyKey.NONE).answer();
-        TaskView across = tasks.relate(SCOPE, closed.address(), OTHER_SCOPE, elsewhere.address(),
-            stage.token(closed), C).answer();
-        assertThat(across.curatedIn())
-            .as("a target in any scope of the tenant is stored; a scope the caller cannot see "
-                + "in the directory is not named")
-            .isNull();
-        assertThat(TaskStage.row(closed.identity()).curatedIn())
-            .isEqualTo(TaskStage.row(elsewhere.identity()).id());
-        assertThat(TaskStage.row(closed.identity()).state()).isEqualTo("closed");
-
-        TaskView unrelated = tasks.unrelate(SCOPE, closed.address(), stage.token(closed), C).answer();
-        assertThat(unrelated.curatedIn()).isNull();
-        assertThat(TaskStage.row(closed.identity()).curatedIn()).isNull();
-        assertThat(unrelated.state()).isEqualTo(TaskState.CLOSED);
-    }
-
-
-    // =======================================================================
-    // Rules of the running service the target is silent on, carried
-    // =======================================================================
-
-    @Test
-    void send_freezes_the_draft_s_metadata_and_metadata_is_validated_everywhere() {
-        TaskView d = tasks.create(SCOPE, SELECTOR, null, new TaskService.Draft("with metadata",
-            "code", null, Map.of("pr", "https://example.org/pr/1")), C, IdempotencyKey.NONE).answer();
-        TaskView sent = tasks.act(SCOPE, d.address(), TaskVerb.SEND, TaskCall.by(C)
-            .withConflictToken(d.conflictToken())).answer();
-        assertThat(sent.dispatchMetadata()).containsEntry("pr", "https://example.org/pr/1");
-
-        TaskView other = create(null, "with a credential");
-        assertRefused(() -> tasks.update(SCOPE, other.address(), new TaskService.Draft(null,
-                null, null, Map.of("u", "https://a:b@example.org")), other.conflictToken(), C),
-            DispatchException.Reason.METADATA_REFUSED);
-        assertRefused(() -> tasks.create(SCOPE, SELECTOR, null, new TaskService.Draft("t",
-                "code", null, Map.of("n", List.of("ok", "x".repeat(600)))), C,
-                IdempotencyKey.NONE),
-            DispatchException.Reason.METADATA_REFUSED);
-    }
-
-    @Test
-    void create_needs_a_declared_selector_and_an_existing_root() {
-        assertRefused(() -> tasks.create(SCOPE, "undeclared", null,
-                new TaskService.Draft("t", "code", null, null), C, IdempotencyKey.NONE),
-            DispatchException.Reason.SELECTOR_NOT_DECLARED);
-        assertRefused(() -> tasks.create(SCOPE, SELECTOR, 99,
-                new TaskService.Draft("t", "code", null, null), C, IdempotencyKey.NONE),
-            DispatchException.Reason.NOT_FOUND);
-    }
-
-    @Test
-    void the_stamps_name_the_caller_and_reading_writes_nothing() {
-        TaskStage.Staged s = stage.active(SELECTOR);
-        TaskStage.Row row = TaskStage.row(s.identity());
-        assertThat(row.createdBy()).isEqualTo(C.subject());
-        assertThat(row.updatedBy()).as("the last writer: the claim").isEqualTo(H.subject());
-
-        String token = stage.token(s);
-        tasks.read(SCOPE, s.address(), K);
-        tasks.readText(SCOPE, s.address(), TextPart.DISPATCH, H);
-        tasks.query(SCOPE, SELECTOR, TaskFilter.none(), TaskStage.page(10), K);
-        assertThat(stage.token(s)).as("read, read_text and query write nothing").isEqualTo(token);
-        assertThat(TaskStage.row(s.identity()).updatedBy()).isEqualTo(H.subject());
-    }
-
-    @Test
-    void a_suffix_past_z_is_refused_and_never_wrapped() {
-        TaskStage.Staged s = stage.active(SELECTOR);
-        for (char letter = 'a'; letter <= 'z'; letter++) {
-            note(s.address(), TextType.DISPATCH, "correction " + letter, C);
+    void a_parent_takes_no_trigger_and_no_references() {
+        TaskWire.Planted planted = TaskWire.plant("parent-only", REVIEW);
+        String instance = TaskWire.started(planted.selector());
+        for (Map.Entry<String, Object> instanceOnly : Map.<String, Object>of("trigger", MARKED,
+                "references", List.of(MARKED)).entrySet()) {
+            Response refused = InstanceWire.mcp(TaskWire.CREATE, TaskWire.create(
+                planted.selector(), instance, Map.of(TITLE, "a title", instanceOnly.getKey(),
+                    instanceOnly.getValue())));
+            Map<String, Object> envelope = InstanceWire.refusal(refused);
+            assertThat(envelope.get(REASON)).isEqualTo("ARGUMENT_INVALID");
+            assertThat(InstanceWire.data(envelope).get(OFFENDERS))
+                .isEqualTo(List.of("fields." + instanceOnly.getKey()));
+            assertThat(refused.asString()).doesNotContain(MARKED);
         }
-        assertRefused(() -> note(s.address(), TextType.DISPATCH, "one too many", C),
-            DispatchException.Reason.ADDENDUM_SUFFIX_EXHAUSTED);
+    }
+
+    // -----------------------------------------------------------------------
+    // The activity of a task
+    // -----------------------------------------------------------------------
+
+    @Test
+    void a_version_of_one_activity_gives_it_to_a_task_that_names_none() {
+        TaskWire.Planted planted = TaskWire.plant("one-activity", REVIEW);
+        String instance = TaskWire.started(planted.selector());
+
+        Map<String, Object> answer = TaskWire.drafted(planted.selector(), instance, "unnamed");
+
+        assertThat(InstanceWire.single("SELECT activity_id FROM dispatch.draft WHERE task_id = ?",
+                TaskWire.taskId(String.valueOf(answer.get(InstanceWire.ADDRESS)))))
+            .as("the version's only activity").isEqualTo(planted.activities().get(REVIEW));
+
+        TaskWire.Planted two = TaskWire.plant("two-of-them", REVIEW, "build");
+        assertThat(InstanceWire.refusal(InstanceWire.mcp(TaskWire.CREATE, TaskWire.create(
+                two.selector(), TaskWire.started(two.selector()), Map.of(TITLE, "unnamed"))))
+                .get(REASON))
+            .as("RED STATE, observed: a version of two takes no task that names none")
+            .isEqualTo("ARGUMENT_MISSING");
     }
 
     @Test
-    void a_repeated_annotation_under_one_key_attaches_once() {
-        TaskStage.Staged s = stage.active(SELECTOR);
-        IdempotencyKey key = IdempotencyKey.of("correct-once");
-        tasks.annotate(SCOPE, s.address(), TextType.DISPATCH, "the correction", C, key);
-        tasks.annotate(SCOPE, s.address(), TextType.DISPATCH, "the correction", C, key);
-        assertThat(TaskStage.texts(s.identity())).containsExactly(
-            "dispatch=the commission", "dispatch[a]=the correction");
-        assertRefused(() -> tasks.annotate(SCOPE, s.address(), TextType.DISPATCH, "another",
-                C, key),
-            DispatchException.Reason.IDEMPOTENCY_KEY_REUSED);
+    void a_version_of_two_refuses_a_task_that_names_none() {
+        TaskWire.Planted planted = TaskWire.plant("two-activities", REVIEW, "build");
+        String instance = TaskWire.started(planted.selector());
+
+        Response refused = InstanceWire.mcp(TaskWire.CREATE, TaskWire.create(planted.selector(),
+            instance, Map.of(TITLE, MARKED)));
+
+        Map<String, Object> envelope = InstanceWire.refusal(refused);
+        assertThat(envelope.get(REASON)).isEqualTo("ARGUMENT_MISSING");
+        assertThat(InstanceWire.data(envelope).get(OFFENDERS))
+            .isEqualTo(List.of("fields.activity"));
+        assertThat(refused.asString()).doesNotContain(MARKED);
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.task WHERE instance_id = ?",
+                InstanceWire.instanceId(instance)))
+            .as("nothing was written").isZero();
+
+        assertThat(InstanceWire.mcp(TaskWire.CREATE, TaskWire.create(planted.selector(), instance,
+                Map.of(TITLE, "named", ACTIVITY, "build"))).jsonPath()
+                .getBoolean("result.isError"))
+            .as("RED STATE, observed: the same create naming one of them is taken").isFalse();
     }
 
     @Test
-    void a_spent_key_is_remembered_for_twenty_four_hours_and_no_longer() {
-        IdempotencyKey key = IdempotencyKey.of("daily");
-        TaskService.Draft draft = new TaskService.Draft("t", "code", null, null);
-        TaskView first = tasks.create(SCOPE, SELECTOR, null, draft, C, key).answer();
-        ai.kumbuka.dispatch.platform.PlatformFixture.run("UPDATE dispatch.task_idempotency_key "
-            + "SET first_seen_at = now() - interval '25 hours' WHERE idempotency_key = 'daily' "
-            + "AND task_id = " + TaskStage.row(first.identity()).id());
-        TaskView second = tasks.create(SCOPE, SELECTOR, null, draft, C, key).answer();
-        assertThat(second.address()).as("past the window the key is the caller's again")
-            .isNotEqualTo(first.address());
+    void an_activity_the_version_does_not_declare_is_refused() {
+        TaskWire.Planted planted = TaskWire.plant("undeclared", REVIEW);
+        String instance = TaskWire.started(planted.selector());
+
+        Response refused = InstanceWire.mcp(TaskWire.CREATE, TaskWire.create(planted.selector(),
+            instance, Map.of(TITLE, "a title", ACTIVITY, MARKED)));
+
+        Map<String, Object> envelope = InstanceWire.refusal(refused);
+        assertThat(envelope.get(REASON)).isEqualTo("ARGUMENT_INVALID");
+        assertThat(InstanceWire.data(envelope).get(OFFENDERS))
+            .isEqualTo(List.of("fields.activity"));
+        assertThat(refused.asString()).as("the name is the caller's and is not repeated")
+            .doesNotContain(MARKED);
+
+        assertThat(InstanceWire.mcp(TaskWire.CREATE, TaskWire.create(planted.selector(), instance,
+                Map.of(TITLE, "a title", ACTIVITY, REVIEW))).jsonPath()
+                .getBoolean("result.isError"))
+            .as("RED STATE, observed: the declared activity is taken").isFalse();
+    }
+
+    // -----------------------------------------------------------------------
+    // update
+    // -----------------------------------------------------------------------
+
+    @Test
+    void clear_empties_exactly_the_fields_it_names() {
+        TaskWire.Planted planted = TaskWire.plant("clear", REVIEW);
+        String instance = TaskWire.started(planted.selector());
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put(TITLE, "a title");
+        fields.put(APPARATUS, "code");
+        fields.put(CRITERIA, List.of("a criterion"));
+        fields.put(FREE_FIELDS, Map.of("k", "v"));
+        fields.put(TEXT, "a text");
+        Map<String, Object> created = InstanceWire.answer(InstanceWire.mcp(TaskWire.CREATE,
+            TaskWire.create(planted.selector(), instance, fields)));
+        long task = TaskWire.taskId(String.valueOf(created.get(InstanceWire.ADDRESS)));
+
+        Map<String, Object> updated = InstanceWire.answer(InstanceWire.mcp(TaskWire.UPDATE,
+            TaskWire.on(created, Map.of(CLEAR, List.of("fields.text", "fields.criteria",
+                "fields.activity")))));
+
+        assertThat(TaskWire.rowsOf("draft_text", task)).as("the text and the criteria's texts "
+            + "are gone").isZero();
+        assertThat(TaskWire.rowsOf("draft_criterion", task)).as("and the criteria").isZero();
+        assertThat(InstanceWire.rows("SELECT addressed_role, activity_id, title FROM "
+                + "dispatch.draft WHERE task_id = ?", task))
+            .as("the activity is cleared; the role and the title stay")
+            .containsExactly(row("addressed_role", "code", "activity_id", null, TITLE, "a title"));
+        assertThat(TaskWire.rowsOf("draft_free_fields", task)).as("and the free fields stay")
+            .isEqualTo(1);
+        assertThat(updated.get(InstanceWire.TOKEN)).as("the token moved on")
+            .isNotEqualTo(created.get(InstanceWire.TOKEN));
+    }
+
+    @Test
+    void a_field_cleared_and_given_at_once_is_refused() {
+        TaskWire.Planted planted = TaskWire.plant("clear-and-value", REVIEW);
+        Map<String, Object> created = TaskWire.drafted(planted.selector(),
+            TaskWire.started(planted.selector()), "a title");
+
+        Response refused = InstanceWire.mcp(TaskWire.UPDATE, TaskWire.on(created, Map.of(
+            CLEAR, List.of("fields.text"), InstanceWire.FIELDS, Map.of(TEXT, MARKED))));
+
+        Map<String, Object> envelope = InstanceWire.refusal(refused);
+        assertThat(envelope.get(REASON)).isEqualTo("ARGUMENT_INVALID");
+        assertThat(InstanceWire.data(envelope).get(OFFENDERS)).isEqualTo(List.of("fields.text"));
+        assertThat(refused.asString()).doesNotContain(MARKED);
+
+        Response title = InstanceWire.mcp(TaskWire.UPDATE, TaskWire.on(created,
+            Map.of(CLEAR, List.of("fields.title"))));
+        assertThat(InstanceWire.refusal(title).get(REASON))
+            .as("and the title is none of the fields a draft may lose (C7.7)")
+            .isEqualTo("ARGUMENT_INVALID");
+
+        assertThat(InstanceWire.mcp(TaskWire.UPDATE, TaskWire.on(created,
+                Map.of(CLEAR, List.of("fields.text")))).jsonPath().getBoolean("result.isError"))
+            .as("RED STATE, observed: the clear alone is taken").isFalse();
+    }
+
+    @Test
+    void a_stale_token_is_refused_with_the_task_as_it_stands() {
+        TaskWire.Planted planted = TaskWire.plant("stale", REVIEW);
+        Map<String, Object> created = TaskWire.drafted(planted.selector(),
+            TaskWire.started(planted.selector()), "a title");
+        Map<String, Object> changed = InstanceWire.answer(InstanceWire.mcp(TaskWire.UPDATE,
+            TaskWire.on(created, Map.of(InstanceWire.FIELDS, Map.of(TITLE, "changed")))));
+
+        Response stale = InstanceWire.mcp(TaskWire.UPDATE, TaskWire.on(created,
+            Map.of(InstanceWire.FIELDS, Map.of(TITLE, MARKED))));
+
+        Map<String, Object> envelope = InstanceWire.refusal(stale);
+        assertThat(envelope.get(REASON)).isEqualTo("CONFLICT_TOKEN_STALE");
+        Map<String, Object> data = InstanceWire.data(envelope);
+        assertThat(List.of(data.get("address"), data.get("conflict_token"), data.get("service"),
+                data.get("state")))
+            .as("the task as it stands (DEC-0041)")
+            .containsExactly(created.get(InstanceWire.ADDRESS), changed.get(InstanceWire.TOKEN),
+                "dispatch", DRAFT);
+        assertThat(stale.asString()).doesNotContain(MARKED);
+        assertThat(InstanceWire.rows("SELECT title FROM dispatch.draft WHERE task_id = ?",
+                TaskWire.taskId(String.valueOf(created.get(InstanceWire.ADDRESS)))))
+            .as("and nothing changed").containsExactly(Map.of(TITLE, "changed"));
+
+        Response overRest = TaskWire.rest("PATCH", String.valueOf(created.get(
+            InstanceWire.ADDRESS)), null, Map.of(InstanceWire.FIELDS, Map.of(TITLE, "x")),
+            String.valueOf(created.get(InstanceWire.TOKEN)));
+        assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(412);
+
+        assertThat(InstanceWire.mcp(TaskWire.UPDATE, TaskWire.on(changed,
+                Map.of(InstanceWire.FIELDS, Map.of(TITLE, "again")))).jsonPath()
+                .getBoolean("result.isError"))
+            .as("RED STATE, observed: under the current token the update is taken").isFalse();
+    }
+
+    // -----------------------------------------------------------------------
+    // Outside draft
+    // -----------------------------------------------------------------------
+
+    @Test
+    void update_delete_and_send_are_refused_outside_draft() {
+        TaskWire.Planted planted = TaskWire.plant("outside", REVIEW);
+        String instance = TaskWire.started(planted.selector());
+        Map<String, Object> created = TaskWire.drafted(planted.selector(), instance, "a title");
+        Map<String, Object> sent = InstanceWire.answer(InstanceWire.mcp(TaskWire.SEND,
+            TaskWire.on(created, Map.of())));
+
+        for (String tool : List.of(TaskWire.UPDATE, TaskWire.DELETE, TaskWire.SEND)) {
+            Map<String, Object> rest = TaskWire.UPDATE.equals(tool)
+                ? Map.of(InstanceWire.FIELDS, Map.of(TITLE, MARKED)) : Map.of();
+            Response refused = InstanceWire.mcp(tool, TaskWire.on(sent, rest));
+            Map<String, Object> envelope = InstanceWire.refusal(refused);
+            assertThat(envelope.get(REASON)).as("%s: %s", tool, refused.asString())
+                .isEqualTo(InstanceWire.TRANSITION_REFUSED);
+            Map<String, Object> data = InstanceWire.data(envelope);
+            assertThat(data.get("state")).as("the state of the task, open").isEqualTo("open");
+            assertThat(data.get("next")).as("and the calls open to the commissioner on it, "
+                    + "its withdraw (T6), and the appendix (T14) and the tag (T11) beside the "
+                    + "work")
+                .isEqualTo(List.of(Map.of("call", "dispatch_withdraw",
+                    "does", "Withdraws the commission and closes the task."),
+                    Map.of("call", "dispatch_appendix_attach", "does", "Appends a titled text "
+                        + "to the task, such as a record or an interim result; its state and "
+                        + "its conflict token stay."),
+                    Map.of("call", "dispatch_tag_attach", "does", "Attaches a tag of the scope "
+                        + "to the task; its state and its conflict token stay.")));
+            assertThat(refused.asString()).doesNotContain(MARKED);
+        }
+        assertThat(TaskWire.rowsOf("act", TaskWire.taskId(String.valueOf(
+                sent.get(InstanceWire.ADDRESS)))))
+            .as("nothing was written: the one act is the send").isEqualTo(1);
+
+        Map<String, Object> other = TaskWire.drafted(planted.selector(), instance, "a draft");
+        assertThat(InstanceWire.mcp(TaskWire.DELETE, TaskWire.on(other, Map.of())).jsonPath()
+                .getBoolean("result.isError"))
+            .as("RED STATE, observed: on a draft the same delete is taken").isFalse();
+    }
+
+    // -----------------------------------------------------------------------
+    // delete
+    // -----------------------------------------------------------------------
+
+    @Test
+    void delete_removes_the_task_and_its_draft_and_the_key_stays_without_its_task() {
+        TaskWire.Planted planted = TaskWire.plant("delete", REVIEW);
+        String instance = TaskWire.started(planted.selector());
+        String key = "deleted-" + InstanceWire.suffix();
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put(TITLE, "to be deleted");
+        fields.put(CRITERIA, List.of("a criterion"));
+        fields.put(FREE_FIELDS, Map.of("k", "v"));
+        fields.put(TEXT, "a text");
+        Map<String, Object> arguments = TaskWire.create(planted.selector(), instance, fields);
+        arguments.put("idempotency_key", key);
+        Map<String, Object> created = InstanceWire.answer(InstanceWire.mcp(TaskWire.CREATE,
+            arguments));
+        String address = String.valueOf(created.get(InstanceWire.ADDRESS));
+        long task = TaskWire.taskId(address);
+
+        Response deleted = TaskWire.rest("DELETE", address, null, Map.of(),
+            String.valueOf(created.get(InstanceWire.TOKEN)));
+
+        assertThat(deleted.statusCode()).as(deleted.asString()).isEqualTo(200);
+        assertThat(InstanceWire.object(deleted, "$"))
+            .as("the address the draft had, and that alone").isEqualTo(Map.of("address", address));
+        for (String table : List.of("task", DRAFT, "draft_criterion", "draft_free_fields",
+                "draft_text")) {
+            assertThat(TaskWire.rowsOf(table, task)).as("no row of %s is left", table).isZero();
+        }
+        assertThat(InstanceWire.rows("SELECT task_id FROM dispatch.idempotency_key "
+                + "WHERE idempotency_key = ?", key))
+            .as("the key stays, with an empty task (DEC-0015, D30)")
+            .containsExactly(row("task_id", null));
+    }
+
+    // -----------------------------------------------------------------------
+    // send
+    // -----------------------------------------------------------------------
+
+    @Test
+    void send_writes_one_act_and_the_commission_with_every_row_of_the_draft() {
+        TaskWire.Planted planted = TaskWire.plant("send", REVIEW);
+        String instance = TaskWire.started(planted.selector());
+        String concerned = String.valueOf(TaskWire.drafted(planted.selector(), instance,
+            "concerned").get(InstanceWire.ADDRESS));
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put(TITLE, "to be sent");
+        fields.put(APPARATUS, "code");
+        fields.put("concerns", concerned);
+        fields.put(CRITERIA, List.of("criterion one", "criterion two"));
+        fields.put(FREE_FIELDS, Map.of("pr", List.of("x")));
+        fields.put(TEXT, "the commission");
+        Map<String, Object> created = InstanceWire.answer(InstanceWire.mcp(TaskWire.CREATE,
+            TaskWire.create(planted.selector(), instance, fields)));
+        String address = String.valueOf(created.get(InstanceWire.ADDRESS));
+        long task = TaskWire.taskId(address);
+
+        Response sent = TaskWire.rest("POST", address, "send", Map.of(),
+            String.valueOf(created.get(InstanceWire.TOKEN)));
+
+        assertThat(sent.statusCode()).as(sent.asString()).isEqualTo(200);
+        List<Map<String, Object>> acts = InstanceWire.rows("SELECT id, kind, to_state, "
+            + "permission, at::text AS at FROM dispatch.act WHERE task_id = ?", task);
+        assertThat(acts).as("exactly one act, the send").hasSize(1);
+        assertThat(acts.get(0)).containsAllEntriesOf(row("kind", "send", "to_state", "open",
+            "permission", "dispatch.task.commission"));
+        long act = ((Number) acts.get(0).get("id")).longValue();
+        assertThat(InstanceWire.rows("SELECT title, activity_id, concerns_task_id, "
+                + "addressed_role FROM dispatch.commission WHERE act_id = ?", act))
+            .as("the commission, anchored at the act, from the draft")
+            .containsExactly(row(TITLE, "to be sent", "activity_id",
+                planted.activities().get(REVIEW), "concerns_task_id", TaskWire.taskId(concerned),
+                "addressed_role", "code"));
+        assertThat(InstanceWire.rows("SELECT cc.identifier, cc.ordinal, x.body FROM "
+                + "dispatch.commission_criterion cc JOIN dispatch.commission c "
+                + "ON c.id = cc.commission_id JOIN dispatch.content x "
+                + "ON x.commission_criterion_id = cc.id WHERE c.act_id = ? ORDER BY cc.ordinal",
+                act))
+            .as("its criteria with the identifiers of the draft, each text as content")
+            .containsExactly(row("identifier", "c1", "ordinal", 1, "body", "criterion one"),
+                row("identifier", "c2", "ordinal", 2, "body", "criterion two"));
+        assertThat(InstanceWire.rows("SELECT kind, body FROM dispatch.content WHERE act_id = ? "
+                + "AND commission_criterion_id IS NULL", act))
+            .as("the text of the commission as content")
+            .containsExactly(row("kind", "commission", "body", "the commission"));
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.free_fields WHERE act_id = ? "
+                + "AND document = '{\"pr\": [\"x\"]}'::jsonb", act))
+            .as("the free fields at the act").isEqualTo(1);
+        for (String table : TaskWire.WORKSPACE) {
+            assertThat(TaskWire.rowsOf(table, task)).as("the workspace is empty: %s", table)
+                .isZero();
+        }
+        assertThat(InstanceWire.rows("SELECT state, title, activity_id, concerns_task_id, "
+                + "addressed_role FROM dispatch.task WHERE id = ?", task))
+            .as("the projection is set and the task is open")
+            .containsExactly(row("state", "open", TITLE, "to be sent", "activity_id",
+                planted.activities().get(REVIEW), "concerns_task_id", TaskWire.taskId(concerned),
+                "addressed_role", "code"));
+        assertThat(sent.jsonPath().getString("conflict_token"))
+            .as("from the send on the token is the time of the task's last act (D29)")
+            .isNotEqualTo(created.get(InstanceWire.TOKEN));
+        assertThat(sent.header("ETag")).isEqualTo("\"" + sent.jsonPath().getString(
+            "conflict_token") + "\"");
+    }
+
+    @Test
+    void a_draft_without_an_activity_is_refused_and_one_with_it_is_sent() {
+        TaskWire.Planted planted = TaskWire.plant("no-activity", REVIEW, "build");
+        String instance = TaskWire.started(planted.selector());
+        Map<String, Object> created = InstanceWire.answer(InstanceWire.mcp(TaskWire.CREATE,
+            TaskWire.create(planted.selector(), instance, Map.of(TITLE, "a title",
+                ACTIVITY, REVIEW))));
+        Map<String, Object> cleared = InstanceWire.answer(InstanceWire.mcp(TaskWire.UPDATE,
+            TaskWire.on(created, Map.of(CLEAR, List.of("fields.activity")))));
+
+        Response refused = InstanceWire.mcp(TaskWire.SEND, TaskWire.on(cleared, Map.of()));
+
+        Map<String, Object> envelope = InstanceWire.refusal(refused);
+        assertThat(envelope.get(REASON)).isEqualTo(InstanceWire.TRANSITION_REFUSED);
+        assertThat(InstanceWire.data(envelope).get("state")).isEqualTo(DRAFT);
+        assertThat(TaskWire.rowsOf("act", TaskWire.taskId(String.valueOf(
+            cleared.get(InstanceWire.ADDRESS))))).as("nothing was sent").isZero();
+
+        Map<String, Object> named = InstanceWire.answer(InstanceWire.mcp(TaskWire.UPDATE,
+            TaskWire.on(cleared, Map.of(InstanceWire.FIELDS, Map.of(ACTIVITY, "build")))));
+        assertThat(InstanceWire.mcp(TaskWire.SEND, TaskWire.on(named, Map.of())).jsonPath()
+                .getBoolean("result.isError"))
+            .as("RED STATE, observed: with its activity the draft is sent").isFalse();
+    }
+
+    // -----------------------------------------------------------------------
+    // The REST forms
+    // -----------------------------------------------------------------------
+
+    @Test
+    void rest_creates_with_the_plain_post_and_changes_with_patch() {
+        TaskWire.Planted planted = TaskWire.plant("rest", REVIEW);
+        String instance = TaskWire.started(planted.selector());
+
+        Response created = given().contentType(ContentType.JSON)
+            .body(Map.of("parent", instance, InstanceWire.FIELDS, Map.of(TITLE, "over rest")))
+            .post("/api/" + InstanceWire.SLUG + "/" + planted.selector());
+
+        assertThat(created.statusCode()).as(created.asString()).isEqualTo(201);
+        String address = created.jsonPath().getString("address");
+        assertThat(address).isEqualTo(instance + ".1");
+        assertThat(created.header("Location")).endsWith(InstanceWire.path(address));
+        assertThat(created.header("ETag"))
+            .isEqualTo("\"" + created.jsonPath().getString("conflict_token") + "\"");
+        assertThat(created.jsonPath().getList("next.call", String.class))
+            .as("the calls of a draft, in the REST names").containsExactly("update", "delete",
+                "send");
+
+        Response patched = TaskWire.rest("PATCH", address, null,
+            Map.of(InstanceWire.FIELDS, Map.of(TITLE, "patched")),
+            created.jsonPath().getString("conflict_token"));
+        assertThat(patched.statusCode()).as(patched.asString()).isEqualTo(200);
+        assertThat(patched.jsonPath().getMap(InstanceWire.FIELDS)).containsEntry("state", DRAFT)
+            .containsEntry("sub", 1);
     }
 
     // -----------------------------------------------------------------------
 
-    private TaskView note(ExchangeAddress address, TextType part, String text, Actor caller) {
-        return tasks.annotate(SCOPE, address, part, text, caller, IdempotencyKey.NONE).answer();
-    }
-
-    private TaskView create(Integer parent, String title) {
-        return tasks.create(SCOPE, SELECTOR, parent,
-            new TaskService.Draft(title, "code", MARK + title, null), C, IdempotencyKey.NONE).answer();
-    }
-
-    private List<ExchangeAddress> addresses(Map<String, String> filter) {
-        return tasks.query(SCOPE, SELECTOR, TaskFilter.of(filter), TaskStage.page(50), C).tasks()
-            .stream()
-            .map(TaskView::address).toList();
+    /** Columns and their values, in pairs; a value may be null, an empty column. */
+    private static Map<String, Object> row(Object... pairs) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            row.put((String) pairs[i], pairs[i + 1]);
+        }
+        return row;
     }
 }

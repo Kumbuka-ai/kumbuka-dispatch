@@ -16,10 +16,15 @@ package ai.kumbuka.dispatch.domain;
  * grants which is decided outside the service. The service reads the
  * permissions off the identity it is handed and stores none.
  *
- * <p>{@code instance.start}, {@code instance.conclude} and {@code
- * instance.withdraw} are in the catalogue and checked by no call yet: they
- * belong to the instances of a declared process, which this service does not
- * carry yet.
+ * <p>{@code instance.start}, {@code instance.conclude}, {@code
+ * instance.withdraw} and {@code instance.refer} are checked by the acts on an
+ * instance: its start, its two closings, and the setting and ending of its
+ * references (REA-0010, catalogue "Acts on an instance"). {@code
+ * instance.read}, {@code instance.read-free-fields}, {@code
+ * instance.read-text} and {@code instance.read-text-own} are checked by the
+ * reads (catalogue "Calls that are not transitions", D15, D39). {@code
+ * task.appendix-attach} is checked by {@code appendix_attach}, the appendix
+ * the commissioner or the holder of a task appends to it (D46).
  */
 public enum DispatchPermission {
 
@@ -29,14 +34,15 @@ public enum DispatchPermission {
     TASK_CONFIRM(Name.TASK_CONFIRM),
     TASK_WITHDRAW(Name.TASK_WITHDRAW),
     TASK_TAG(Name.TASK_TAG),
+    TASK_APPENDIX_ATTACH(Name.TASK_APPENDIX_ATTACH),
     INSTANCE_START(Name.INSTANCE_START),
     INSTANCE_CONCLUDE(Name.INSTANCE_CONCLUDE),
     INSTANCE_WITHDRAW(Name.INSTANCE_WITHDRAW),
+    INSTANCE_REFER(Name.INSTANCE_REFER),
     INSTANCE_READ(Name.INSTANCE_READ),
-    INSTANCE_READ_METADATA(Name.INSTANCE_READ_METADATA),
+    INSTANCE_READ_FREE_FIELDS(Name.INSTANCE_READ_FREE_FIELDS),
     INSTANCE_READ_TEXT(Name.INSTANCE_READ_TEXT),
-    INSTANCE_READ_TEXT_AS_HOLDER(Name.INSTANCE_READ_TEXT_AS_HOLDER),
-    INSTANCE_READ_TEXT_AS_COMMISSIONER(Name.INSTANCE_READ_TEXT_AS_COMMISSIONER);
+    INSTANCE_READ_TEXT_OWN(Name.INSTANCE_READ_TEXT_OWN);
 
     /**
      * The names as constants, for the annotations that check them: an
@@ -50,16 +56,16 @@ public enum DispatchPermission {
         public static final String TASK_CONFIRM = "dispatch.task.confirm";
         public static final String TASK_WITHDRAW = "dispatch.task.withdraw";
         public static final String TASK_TAG = "dispatch.task.tag";
+        public static final String TASK_APPENDIX_ATTACH = "dispatch.task.appendix-attach";
         public static final String INSTANCE_START = "dispatch.instance.start";
         public static final String INSTANCE_CONCLUDE = "dispatch.instance.conclude";
         public static final String INSTANCE_WITHDRAW = "dispatch.instance.withdraw";
+        public static final String INSTANCE_REFER = "dispatch.instance.refer";
         public static final String INSTANCE_READ = "dispatch.instance.read";
-        public static final String INSTANCE_READ_METADATA = "dispatch.instance.read-metadata";
+        public static final String INSTANCE_READ_FREE_FIELDS =
+            "dispatch.instance.read-free-fields";
         public static final String INSTANCE_READ_TEXT = "dispatch.instance.read-text";
-        public static final String INSTANCE_READ_TEXT_AS_HOLDER =
-            "dispatch.instance.read-text-as-holder";
-        public static final String INSTANCE_READ_TEXT_AS_COMMISSIONER =
-            "dispatch.instance.read-text-as-commissioner";
+        public static final String INSTANCE_READ_TEXT_OWN = "dispatch.instance.read-text-own";
 
         private Name() {
         }

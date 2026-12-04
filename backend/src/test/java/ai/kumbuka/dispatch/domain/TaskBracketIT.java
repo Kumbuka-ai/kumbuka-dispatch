@@ -7,150 +7,194 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.surface.InstanceWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
-import ai.kumbuka.dispatch.tenancy.TenantContext;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestIdentityAssociation;
+import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import org.junit.jupiter.api.AfterEach;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.UUID;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
-import static ai.kumbuka.dispatch.domain.TaskStage.C;
-import static ai.kumbuka.dispatch.domain.TaskStage.H;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
- * Closing a bracket root with unfinished children (TAR-0004 section 3):
- * refused first with every unfinished child named and a confirmation handed
- * out; the same call with it withdraws the children and closes the root in one
- * transaction; a confirmation is void once the set of unfinished children
- * changed.
+ * Closing an instance with unfinished tasks (TAR-0004 2.3, REA-0010 S5, and
+ * the operator's answer of 2026-11-24), rebuilt from the bracket of the old
+ * kernel onto the instance: the first {@code conclude} or {@code instance_withdraw} is
+ * refused with every unfinished task named and a confirmation computed from
+ * their set; the same call with it writes the closing act, then a {@code
+ * withdraw} for each unfinished task that refers to the closing act, closes
+ * those tasks as withdrawn, and closes the instance, in one transaction; a
+ * confirmation is void once the set changed or for the other closing.
+ *
+ * <p>The tasks are planted by SQL, since no call of this change creates one.
+ * Every expectation is written here and read back from the store by SQL.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class TaskBracketIT {
 
-    static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-000000000010");
-    static final String SELECTOR = "sprint";
+    private static final String ADDRESS = "address";
+    private static final String TOKEN = "conflict_token";
+    private static final String FIELDS = "fields";
+    private static final String CONFIRMATION = "confirmation";
+    private static final String UNFINISHED = "CHILDREN_UNFINISHED";
+    private static final String CLOSED = "closed";
+    private static final String WITHDRAW = "withdraw";
+    private static final String INSTANCE_WITHDRAW = "instance_withdraw";
+    private static final String REASON = "reason";
 
-    @Inject TaskService tasks;
-    @Inject TenantContext tenantContext;
-
-    private AutoCloseable binding;
-    private TaskStage stage;
+    @Inject TestIdentityAssociation identity;
 
     @BeforeEach
-    void freshTenant() {
-        UUID tenant = UUID.randomUUID();
-        DomainFixture.declareSelector(tenant, SCOPE, SELECTOR);
-        binding = tenantContext.bind(tenant);
-        stage = new TaskStage(tasks, SCOPE);
-    }
-
-    @AfterEach
-    void unbind() throws Exception {
-        binding.close();
+    void stage() {
+        PlatformFixture.grantDirectoryAccess();
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
     }
 
     @Test
-    void closing_a_root_with_unfinished_children_needs_a_confirmation_and_then_withdraws_them() {
-        TaskStage.Staged root = stage.open(SELECTOR);
-        TaskStage.Staged running = stage.claimedBy(child(root), H);
-        TaskStage.Staged finished = child(root);
-        tasks.act(SCOPE, finished.address(), TaskVerb.WITHDRAW,
-            TaskCall.by(C).withConflictToken(stage.token(finished)));
+    void closing_an_instance_with_unfinished_tasks_needs_a_confirmation_and_then_withdraws_them() {
+        Map<String, Object> started = started("unfinished");
+        String address = String.valueOf(started.get(ADDRESS));
+        long instance = InstanceWire.instanceId(address);
+        long open = InstanceWire.plantTask(instance, 1, "open");
+        long held = InstanceWire.plantTask(instance, 2, "on_hold");
+        long done = InstanceWire.plantTask(instance, 3, CLOSED);
 
-        DispatchException first = catchThrowableOfType(DispatchException.class, () ->
-            tasks.act(SCOPE, root.address(), TaskVerb.WITHDRAW,
-                TaskCall.by(C).withConflictToken(stage.token(root))));
-        assertThat(first.reason()).isEqualTo(DispatchException.Reason.CONFIRMATION_REQUIRED);
-        assertThat(first.offenders()).as("each unfinished child, and only those")
-            .containsExactly(running.address() + " (active)");
-        assertThat(first.confirmation()).as("and a confirmation to repeat the call with")
-            .isPresent();
-        assertThat(TaskStage.row(root.identity()).state()).as("nothing was written").isEqualTo("open");
-        assertThat(TaskStage.row(running.identity()).state()).isEqualTo("active");
+        Map<String, Object> refused = InstanceWire.refusal(conclude(started, null));
+        assertThat(refused.get(REASON)).isEqualTo(UNFINISHED);
+        Map<String, Object> data = InstanceWire.data(refused);
+        assertThat(data.get("children")).as("each unfinished task, by its complete address")
+            .isEqualTo(List.of(address + ".1", address + ".2"));
+        assertThat(data.get(CONFIRMATION)).as("and a confirmation handed out now").isNotNull();
+        assertThat(states(instance)).as("RED STATE, observed: refused, nothing was closed")
+            .isEqualTo(Map.of(open, "open", held, "on_hold", done, CLOSED));
 
-        TaskView closed = tasks.act(SCOPE, root.address(), TaskVerb.WITHDRAW,
-            TaskCall.by(C).withConflictToken(stage.token(root))
-                .withConfirmation(first.confirmation().orElseThrow())).answer();
-        assertThat(closed.state()).isEqualTo(TaskState.CLOSED);
-        TaskStage.Row child = TaskStage.row(running.identity());
-        assertThat(child.state()).isEqualTo("closed");
-        assertThat(child.outcome()).as("the children close as withdrawn").isEqualTo("withdrawn");
-        assertThat(child.holder()).isNull();
-        assertThat(TaskStage.row(finished.identity()).outcome())
-            .as("a finished child keeps its outcome").isEqualTo("withdrawn");
+        Map<String, Object> closed = InstanceWire.answer(conclude(started,
+            String.valueOf(data.get(CONFIRMATION))));
+        assertThat(closed.get(FIELDS)).asInstanceOf(
+                org.assertj.core.api.InstanceOfAssertFactories.MAP)
+            .containsEntry("state", CLOSED).containsEntry("resolution", "concluded");
+
+        assertThat(states(instance)).as("no closed instance holds an unfinished task")
+            .isEqualTo(Map.of(open, CLOSED, held, CLOSED, done, CLOSED));
+        assertThat(InstanceWire.rows("SELECT resolution, hold_reason FROM dispatch.task "
+                + "WHERE id = ?", held))
+            .as("the task on hold is withdrawn and holds no reason any more")
+            .containsExactly(row("resolution", "withdrawn", "hold_reason", null));
+        long closing = InstanceWire.single("SELECT id FROM dispatch.act WHERE instance_id = ? "
+            + "AND kind = 'conclude'", instance);
+        assertThat(InstanceWire.rows("SELECT task_id, kind, to_state, refers_to_act_id, "
+                + "permission FROM dispatch.act WHERE instance_id = ? AND task_id IS NOT NULL "
+                + "ORDER BY sequence", instance))
+            .as("a withdraw for each unfinished task, referring to the closing act, under the "
+                + "permission of the closing call")
+            .containsExactly(
+                row("task_id", open, "kind", WITHDRAW, "to_state", CLOSED,
+                    "refers_to_act_id", closing, "permission", "dispatch.instance.conclude"),
+                row("task_id", held, "kind", WITHDRAW, "to_state", CLOSED,
+                    "refers_to_act_id", closing, "permission", "dispatch.instance.conclude"));
     }
 
     @Test
-    void a_confirmation_is_void_once_the_set_of_unfinished_children_changed() {
-        TaskStage.Staged root = stage.open(SELECTOR);
-        TaskStage.Staged one = child(root);
-        String confirmation = catchThrowableOfType(DispatchException.class, () ->
-                tasks.act(SCOPE, root.address(), TaskVerb.WITHDRAW,
-                    TaskCall.by(C).withConflictToken(stage.token(root))))
-            .confirmation().orElseThrow();
+    void a_confirmation_is_void_once_the_set_of_unfinished_tasks_changed() {
+        Map<String, Object> started = started("changed");
+        long instance = InstanceWire.instanceId(String.valueOf(started.get(ADDRESS)));
+        InstanceWire.plantTask(instance, 1, "open");
+        String handedOut = String.valueOf(InstanceWire.data(InstanceWire.refusal(
+            conclude(started, null))).get(CONFIRMATION));
+        long added = InstanceWire.plantTask(instance, 2, "active");
 
-        TaskStage.Staged added = child(root);
+        Map<String, Object> stale = InstanceWire.refusal(conclude(started, handedOut));
+        assertThat(stale.get(REASON)).isEqualTo(UNFINISHED);
+        assertThat(InstanceWire.data(stale).get(CONFIRMATION))
+            .as("a new confirmation, for the new set").isNotEqualTo(handedOut);
+        assertThat(states(instance).get(added)).as("and nothing was closed").isEqualTo("active");
 
-        DispatchException stale = catchThrowableOfType(DispatchException.class, () ->
-            tasks.act(SCOPE, root.address(), TaskVerb.WITHDRAW, TaskCall.by(C)
-                .withConflictToken(stage.token(root)).withConfirmation(confirmation)));
-        assertThat(stale.reason()).isEqualTo(DispatchException.Reason.CONFIRMATION_STALE);
-        assertThat(stale.offenders()).hasSize(2);
-        assertThat(TaskStage.row(root.identity()).state()).isEqualTo("open");
-        assertThat(TaskStage.row(one.identity()).state()).isEqualTo("open");
-        assertThat(TaskStage.row(added.identity()).state()).isEqualTo("open");
+        assertThat(conclude(started, String.valueOf(InstanceWire.data(stale).get(CONFIRMATION)))
+                .jsonPath().getBoolean("result.isError"))
+            .as("RED STATE, observed: the confirmation of the set as it stands closes")
+            .isFalse();
     }
 
     @Test
-    void a_confirmation_is_bound_to_the_verb_it_was_handed_out_for() {
-        TaskStage.Staged root = stage.open(SELECTOR);
-        child(root);
-        String forWithdraw = catchThrowableOfType(DispatchException.class, () ->
-                tasks.act(SCOPE, root.address(), TaskVerb.WITHDRAW,
-                    TaskCall.by(C).withConflictToken(stage.token(root))))
-            .confirmation().orElseThrow();
+    void a_confirmation_is_bound_to_the_closing_it_was_handed_out_for() {
+        Map<String, Object> started = started("bound");
+        String address = String.valueOf(started.get(ADDRESS));
+        long instance = InstanceWire.instanceId(address);
+        InstanceWire.plantTask(instance, 1, "open");
+        String ofConclude = String.valueOf(InstanceWire.data(InstanceWire.refusal(
+            conclude(started, null))).get(CONFIRMATION));
 
-        DispatchException other = catchThrowableOfType(DispatchException.class, () ->
-            tasks.act(SCOPE, root.address(), TaskVerb.REJECT, TaskCall.by(H)
-                .withConfirmation(forWithdraw).with(new TaskInput.RequiredRemark("no"))));
-        assertThat(other.reason()).isEqualTo(DispatchException.Reason.CONFIRMATION_STALE);
+        Response overRest = InstanceWire.rest(address, INSTANCE_WITHDRAW, Map.of(CONFIRMATION,
+            ofConclude, FIELDS, Map.of("text", "given up")), InstanceWire.token(started));
+        assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(409);
+        assertThat(overRest.jsonPath().getString(REASON)).isEqualTo(UNFINISHED);
+        String ofWithdraw = overRest.jsonPath().getString("data.confirmation");
+        assertThat(ofWithdraw).as("the withdraw hands out its own").isNotEqualTo(ofConclude);
+
+        Response withdrawn = InstanceWire.rest(address, INSTANCE_WITHDRAW, Map.of(CONFIRMATION,
+            ofWithdraw, FIELDS, Map.of("text", "given up")), InstanceWire.token(started));
+        assertThat(withdrawn.statusCode())
+            .as("RED STATE, observed: the withdraw with its own confirmation closes")
+            .isEqualTo(200);
+        assertThat(withdrawn.jsonPath().getString("fields.resolution")).isEqualTo("withdrawn");
     }
 
     @Test
-    void a_root_whose_children_are_all_closed_closes_without_a_confirmation() {
-        TaskStage.Staged root = stage.open(SELECTOR);
-        TaskStage.Staged c = child(root);
-        tasks.act(SCOPE, c.address(), TaskVerb.WITHDRAW,
-            TaskCall.by(C).withConflictToken(stage.token(c)));
+    void an_instance_whose_tasks_are_all_closed_closes_without_a_confirmation() {
+        Map<String, Object> started = started("finished");
+        long instance = InstanceWire.instanceId(String.valueOf(started.get(ADDRESS)));
+        InstanceWire.plantTask(instance, 1, CLOSED);
 
-        TaskView closed = tasks.act(SCOPE, root.address(), TaskVerb.WITHDRAW,
-            TaskCall.by(C).withConflictToken(stage.token(root))).answer();
-        assertThat(closed.state()).isEqualTo(TaskState.CLOSED);
+        assertThat(conclude(started, null).jsonPath().getBoolean("result.isError"))
+            .as("no unfinished task, no confirmation").isFalse();
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.act WHERE instance_id = ? "
+                + "AND kind = 'withdraw'", instance))
+            .as("and no task is withdrawn").isZero();
     }
 
-    @Test
-    void a_closed_root_takes_no_new_child() {
-        TaskStage.Staged root = stage.closed(SELECTOR);
-        DispatchException refused = catchThrowableOfType(DispatchException.class, () ->
-            tasks.create(SCOPE, SELECTOR, root.address().number(),
-                new TaskService.Draft("late", "code", null, null), C, IdempotencyKey.NONE));
-        assertThat(refused.reason()).isEqualTo(DispatchException.Reason.ROOT_CLOSED);
+    // -----------------------------------------------------------------------
+
+    private static Map<String, Object> started(String prefix) {
+        return InstanceWire.answer(InstanceWire.mcp("dispatch_start", InstanceWire.startArguments(
+            InstanceWire.plant(prefix).selector(), InstanceWire.minimalFields("a title"))));
     }
 
-    private TaskStage.Staged child(TaskStage.Staged root) {
-        TaskView v = tasks.create(SCOPE, SELECTOR, root.address().number(),
-            new TaskService.Draft("a child", "code", "its commission", null), C,
-            IdempotencyKey.NONE).answer();
-        TaskStage.Staged child = new TaskStage.Staged(v.address(), v.identity(), SELECTOR, null);
-        tasks.act(SCOPE, child.address(), TaskVerb.SEND,
-            TaskCall.by(C).withConflictToken(stage.token(child)));
-        return child;
+    private static Response conclude(Map<String, Object> started, @Nullable String confirmation) {
+        Map<String, Object> arguments = new LinkedHashMap<>();
+        arguments.put(ADDRESS, started.get(ADDRESS));
+        arguments.put(TOKEN, InstanceWire.token(started));
+        arguments.put(FIELDS, Map.of("text", "done"));
+        if (confirmation != null) {
+            arguments.put(CONFIRMATION, confirmation);
+        }
+        return InstanceWire.mcp("dispatch_conclude", arguments);
+    }
+
+    /** The state of each task of an instance, by its surrogate. */
+    private static Map<Long, String> states(long instance) {
+        Map<Long, String> states = new LinkedHashMap<>();
+        InstanceWire.rows("SELECT id, state FROM dispatch.task WHERE instance_id = ? ORDER BY sub",
+                instance)
+            .forEach(row -> states.put(((Number) row.get("id")).longValue(),
+                String.valueOf(row.get("state"))));
+        return states;
+    }
+
+    private static Map<String, Object> row(Object... pairs) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            row.put((String) pairs[i], pairs[i + 1]);
+        }
+        return row;
     }
 }

@@ -29,13 +29,14 @@ import java.util.Objects;
  *
  * <p><strong>Where it lives.</strong> On the REST surface at {@code GET
  * /api/declaration} and nowhere else (C5.1), which the router reads to build
- * its surface (ADR-0039); it serves {@link #asMap()}. Per call it carries the identity {@code
- * dispatch_<verb>}, the effect class by the router's name, the arguments with
- * their names, types, requiredness, defaults and closed sets of values with a
- * description each, the shape of the answer with the fields of the task it
- * carries, the reasons a refusal may name,
- * and the texts the call addresses to a caller. Per reason it carries the
- * templates of its messages and its remedy. The whole carries a version.
+ * its surface (ADR-0039); it serves {@link #asMap()}. Per call it carries what
+ * {@link ProcessVerb} declares of it: the identity {@code dispatch_<verb>},
+ * the name on REST, the effect class by the router's name, the description,
+ * the arguments with their names, types, requiredness, defaults and closed
+ * sets of values with a description each, the shape of the answer with its
+ * members and what its {@code fields} carry, and the reasons a refusal may
+ * name. Per reason it carries the templates of its messages and its remedy.
+ * The whole carries a version.
  */
 public final class SurfaceDeclaration {
 
@@ -62,10 +63,7 @@ public final class SurfaceDeclaration {
     private SurfaceDeclaration() {
     }
 
-    /**
-     * The twenty-seven calls: the twenty-five in the order of TAR-0004 section
-     * 3, then the two on the tags of a task.
-     */
+    /** The declared calls, in the order of {@link ProcessVerb}. */
     public static List<ProcessVerb> calls() {
         return List.of(ProcessVerb.values());
     }
@@ -98,11 +96,6 @@ public final class SurfaceDeclaration {
         return java.util.Collections.unmodifiableMap(declaration);
     }
 
-    /** The version of the declaration this service serves. */
-    public static String version() {
-        return CanonicalJson.version(content());
-    }
-
     private static Map<String, Object> content() {
         Map<String, Object> declaration = new LinkedHashMap<>();
         declaration.put("shape_version", SHAPE_VERSION);
@@ -125,24 +118,12 @@ public final class SurfaceDeclaration {
             call.put("call", verb.call());
             call.put("rest_name", verb.verb());
             call.put("effect_class", verb.effectClass().name());
-            call.put("transition", verb.isTransition());
-            if (verb.role().isPresent()) {
-                // Only a restricted call carries a role (C5.4).
-                call.put("role", verb.roleName());
-            }
             call.put(DESCRIPTION, verb.description());
-            if (verb.isTransition()) {
-                call.put("next_step", NextList.does(verb.transition().orElseThrow()));
-            }
             call.put("arguments", argumentsAsMaps(verb));
             Map<String, Object> answer = new LinkedHashMap<>();
             answer.put("shape", verb.answerShape().name());
             answer.put("members", verb.answerShape().members());
-            if (!verb.answerFields().isEmpty()) {
-                // What the member fields of the task carries: tags among them
-                // on a read, a listing and the two calls on the tags.
-                answer.put("fields", verb.answerFields());
-            }
+            answer.put("fields", verb.answerShape().fields());
             call.put("answer", answer);
             call.put("refusals", verb.refusals().stream().map(Enum::name).toList());
             calls.add(call);
@@ -153,35 +134,60 @@ public final class SurfaceDeclaration {
     private static List<Map<String, Object>> argumentsAsMaps(ProcessVerb verb) {
         List<Map<String, Object>> arguments = new ArrayList<>();
         for (Argument argument : verb.arguments()) {
-            Map<String, Object> declared = new LinkedHashMap<>();
-            declared.put("name", argument.name());
-            declared.put("type", argument.type());
-            declared.put("required", argument.required());
-            declared.put("placement", argument.placement().name());
-            if (!argument.required() && !Argument.UNSET.equals(argument.fallback())) {
-                // In its own JSON type (C5.4); an argument whose fallback is
-                // to stay unset declares none.
-                declared.put("default", typed(argument));
-            }
-            declared.put(DESCRIPTION, argument.description());
-            String itemPattern = argument.itemPattern();
-            if (itemPattern != null) {
-                declared.put("item_pattern", itemPattern);
-            }
-            if (!argument.values().isEmpty()) {
-                declared.put("values", argument.valueNames());
-                declared.put("value_descriptions", argument.values().stream()
-                    .map(value -> {
-                        Map<String, Object> described = new LinkedHashMap<>();
-                        described.put("value", value.name());
-                        described.put(DESCRIPTION, value.description());
-                        return described;
-                    })
-                    .toList());
-            }
-            arguments.add(declared);
+            arguments.add(argumentAsMap(argument, true));
         }
         return List.copyOf(arguments);
+    }
+
+    /**
+     * One argument as the declaration carries it (C5.4); a member of the
+     * elements of a list of objects without a placement, and a list of
+     * objects with the members of its elements under {@code items} and,
+     * where its declaration names it, the fewest elements as {@code
+     * min_items} (D35). An argument without elements is declared as before.
+     *
+     * @param placed whether the argument is one of a call, which names its placement
+     */
+    static Map<String, Object> argumentAsMap(Argument argument, boolean placed) {
+        Map<String, Object> declared = new LinkedHashMap<>();
+        declared.put("name", argument.name());
+        declared.put("type", argument.type());
+        declared.put("required", argument.required());
+        if (placed) {
+            declared.put("placement", argument.placement().name());
+        }
+        if (!argument.required() && !Argument.UNSET.equals(argument.fallback())) {
+            // In its own JSON type (C5.4); an argument whose fallback is
+            // to stay unset declares none.
+            declared.put("default", typed(argument));
+        }
+        declared.put(DESCRIPTION, argument.description());
+        String itemPattern = argument.itemPattern();
+        if (itemPattern != null) {
+            declared.put("item_pattern", itemPattern);
+        }
+        if (!argument.values().isEmpty()) {
+            declared.put("values", argument.valueNames());
+            declared.put("value_descriptions", argument.values().stream()
+                .map(value -> {
+                    Map<String, Object> described = new LinkedHashMap<>();
+                    described.put("value", value.name());
+                    described.put(DESCRIPTION, value.description());
+                    return described;
+                })
+                .toList());
+        }
+        Argument.Elements elements = argument.elements();
+        if (elements != null) {
+            Integer minItems = elements.minItems();
+            if (minItems != null) {
+                declared.put("min_items", minItems);
+            }
+            declared.put("items", elements.members().stream()
+                .map(member -> argumentAsMap(member, false))
+                .toList());
+        }
+        return declared;
     }
 
     /**
@@ -323,6 +329,10 @@ public final class SurfaceDeclaration {
                         + "The description is what an ARGUMENT_MISSING refusal says the "
                         + "value IS, and without it the refusal stops where the caller "
                         + "needed it to start.");
+            }
+            Argument.Elements elements = argument.elements();
+            if (elements != null) {
+                requireDescribedArguments(call, elements.members());
             }
         }
     }

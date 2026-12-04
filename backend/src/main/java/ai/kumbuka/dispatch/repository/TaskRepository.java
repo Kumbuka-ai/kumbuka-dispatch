@@ -7,446 +7,202 @@
  */
 package ai.kumbuka.dispatch.repository;
 
-import ai.kumbuka.dispatch.domain.ExchangeAddress;
+import ai.kumbuka.dispatch.domain.Act;
+import ai.kumbuka.dispatch.domain.CommissionCriterion;
+import ai.kumbuka.dispatch.domain.Draft;
+import ai.kumbuka.dispatch.domain.DraftCriterion;
+import ai.kumbuka.dispatch.domain.DraftFreeFields;
+import ai.kumbuka.dispatch.domain.DraftText;
+import ai.kumbuka.dispatch.domain.ExternalReference;
+import ai.kumbuka.dispatch.domain.FieldValue;
+import ai.kumbuka.dispatch.domain.IdempotencyRecord;
+import ai.kumbuka.dispatch.domain.Instance;
 import ai.kumbuka.dispatch.domain.PageCursor;
 import ai.kumbuka.dispatch.domain.PageRequest;
-import ai.kumbuka.dispatch.domain.Selector;
-import ai.kumbuka.dispatch.domain.SpentTaskKey;
 import ai.kumbuka.dispatch.domain.Task;
-import ai.kumbuka.dispatch.domain.TaskFilter;
-import ai.kumbuka.dispatch.domain.TaskSituation;
-import ai.kumbuka.dispatch.domain.TaskState;
-import ai.kumbuka.dispatch.domain.TaskText;
-import ai.kumbuka.dispatch.domain.TaskView;
-import ai.kumbuka.dispatch.domain.TextType;
 import ai.kumbuka.dispatch.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceException;
+import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
+import org.hibernate.exception.ConstraintViolationException;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 /**
- * Every statement the task kernel issues against {@code task}, {@code
- * task_text} and {@code task_idempotency_key}.
+ * Every statement the calls on a task in draft issue against {@code task},
+ * the draft workspace -- {@code draft}, {@code draft_criterion}, {@code
+ * draft_free_fields} and {@code draft_text} -- and the ledger of idempotency
+ * keys, {@code idempotency_key} -- and the reads a delivery and its judgement
+ * make: the criteria of the commission in force, the delivery that waits for
+ * its judgement, and the field values it wrote; and those the reads of a task
+ * make: the texts its acts wrote in {@code content}, the free fields an act
+ * attached, and the verdict, label and reports of a delivery. No read locks.
  *
  * <p>JPA lives in this package, refusals stay above it, and an absent row is
- * an empty {@link Optional}.
+ * an empty {@link Optional}. Every statement goes through the ORM, so the
+ * tenant discriminator applies to each, and through a transaction the tenancy
+ * binding has bound, so the row-level security of the store applies as well.
+ * Every statement names the scope beside the tenant the discriminator adds.
+ *
+ * <p>A locking read answers the row as it stands under the lock ({@link
+ * #underLock}). No key of the store deletes along, so the workspace is deleted
+ * children first: the texts, then the criteria and the free fields, then the
+ * draft; the task after its draft.
  */
 @ApplicationScoped
 @TenantBound
 public class TaskRepository {
 
     private static final String P_SCOPE = "scope";
-    private static final String P_SELECTOR = "sel";
-    private static final String P_NUMBER = "num";
-    private static final String P_SUB = "sub";
+    private static final String P_DRAFT = "draft";
     private static final String P_TASK = "task";
+    private static final String P_CALLER = "caller";
+    private static final String P_INSTANCE = "instance";
+    private static final String P_SELECTOR = "selector";
 
-    /** The prefix of the draw's apparatus parameters, numbered from zero. */
-    private static final String P_APPARATUS = "ap";
+    /** The constraint of the store that holds one key per caller and scope. */
+    private static final String KEY_OF_THE_CALLER = "uq_idempotency_key_caller_key";
 
-    /** The opening of a conjunct of alternatives. */
-    private static final String AND_OPEN = "  AND (";
-
-    /** The prefixes of a listing's address parameters, numbered from zero. */
-    private static final String P_ADDRESS_NUMBER = "an";
-    private static final String P_ADDRESS_SUB = "as";
+    private static final String P_ACTS = "acts";
+    private static final String P_ACT = "act";
+    private static final String P_KIND = "kind";
 
     @Inject EntityManager em;
 
-    // ----------------------------------------------------------------------
-    // task
-    // ----------------------------------------------------------------------
-
-    /** The task at an address, if there is one. */
-    @Transactional
-    public Optional<Task> find(UUID scopeId, ExchangeAddress address) {
-        return at(scopeId, address, LockModeType.NONE);
+    /**
+     * One text an act wrote, as the reads of a task and an instance read it.
+     *
+     * @param id                  the text's surrogate
+     * @param actId               the act that wrote it
+     * @param kind                its kind, as the store names it
+     * @param body                the text
+     * @param supplementsContent  the text an addendum supplements; absent but on one
+     * @param supplementsAct      the act an addendum supplements, an answer given by
+     *                            its options alone; absent but on one
+     * @param criterion           the identifier of the criterion of the commission a
+     *                            criterion's text or an evidence belongs to; absent
+     *                            on every other text
+     */
+    public record ContentRow(long id, long actId, String kind, String body,
+                             @Nullable Long supplementsContent, @Nullable Long supplementsAct,
+                             @Nullable String criterion) {
     }
 
     /**
-     * The task at an address, locked for the caller's transaction.
+     * The delivery an act made: its verdict and its outcome label.
      *
-     * <p>A transition locks the row before it computes the effective state, so
-     * two calls on one task decide one after the other and the second decides
-     * on what the first wrote. The task answered is the row as it stands under
-     * the lock, also where this transaction read it earlier: see {@link
-     * #underLock}.
+     * @param actId          the act {@code deliver}
+     * @param verdict        the verdict; absent where none was given
+     * @param outcomeLabelId the outcome label; absent where none was given
      */
-    @Transactional
-    public Optional<Task> lock(UUID scopeId, ExchangeAddress address) {
-        return at(scopeId, address, LockModeType.PESSIMISTIC_WRITE);
+    public record DeliveryRow(long actId, @Nullable String verdict, @Nullable Long outcomeLabelId) {
     }
 
-    private Optional<Task> at(UUID scopeId, ExchangeAddress address, LockModeType mode) {
-        Optional<Task> found = em.createQuery("""
-                SELECT t FROM Task t
-                WHERE t.scopeId = :scope AND t.selector.name = :sel
-                  AND t.number = :num AND t.sub = :sub
-                """, Task.class)
-            .setParameter(P_SCOPE, scopeId)
-            .setParameter(P_SELECTOR, address.selector())
-            .setParameter(P_NUMBER, address.number())
-            .setParameter(P_SUB, address.sub())
-            .setLockMode(mode)
-            .getResultList()
-            .stream()
-            .findFirst();
-        return mode == LockModeType.NONE ? found : found.map(this::underLock);
+    /**
+     * The status a delivery reports on one criterion of the commission.
+     *
+     * @param criterion the identifier of the criterion, c1, c2 and so on
+     * @param status    the status reported
+     */
+    public record CriterionStatus(String criterion, String status) {
     }
 
-    /** The task with this surrogate in one scope. */
+    /** The instance of a selector by its number, without a lock; empty where the scope holds none. */
     @Transactional
-    public Optional<Task> findById(UUID scopeId, Long id) {
+    public Optional<Instance> instance(UUID scopeId, String selector, long number) {
         return em.createQuery("""
-                SELECT t FROM Task t WHERE t.id = :id AND t.scopeId = :scope
-                """, Task.class)
-            .setParameter("id", id)
-            .setParameter(P_SCOPE, scopeId)
-            .getResultList()
-            .stream()
-            .findFirst();
-    }
-
-    /**
-     * The task with this surrogate in one scope, locked for the caller's
-     * transaction, as the row stands under the lock: see {@link #underLock}.
-     */
-    @Transactional
-    public Optional<Task> lockById(UUID scopeId, Long id) {
-        return em.createQuery("""
-                SELECT t FROM Task t WHERE t.id = :id AND t.scopeId = :scope
-                """, Task.class)
-            .setParameter("id", id)
-            .setParameter(P_SCOPE, scopeId)
-            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-            .getResultList()
-            .stream()
-            .findFirst()
-            .map(this::underLock);
-    }
-
-    /**
-     * The children of a bracket, each locked for the caller's transaction, in
-     * sub order.
-     *
-     * <p>Locked in the order of the address, so two transactions that lock the
-     * children of one root take them in the same order. The caller holds the
-     * root's lock first: the order is root before child wherever a call touches
-     * both. A child that another transaction finished while this one waited,
-     * or after this one read it without a lock, is read as that transaction
-     * left it: see {@link #underLock}.
-     */
-    @Transactional
-    public List<Task> lockChildren(UUID scopeId, Long selectorId, int number) {
-        return em.createQuery("""
-                SELECT t FROM Task t
-                WHERE t.scopeId = :scope AND t.selector.id = :sel AND t.number = :num
-                  AND t.sub > 0
-                ORDER BY t.sub
-                """, Task.class)
-            .setParameter(P_SCOPE, scopeId)
-            .setParameter(P_SELECTOR, selectorId)
-            .setParameter(P_NUMBER, number)
-            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-            .getResultList()
-            .stream()
-            .map(this::underLock)
-            .toList();
-    }
-
-    /**
-     * The entity as its row stands now that this transaction holds the lock.
-     * Every locking read of this repository answers through here, which
-     * {@code LockedReadRefreshTest} holds.
-     *
-     * <p>A locking query takes the lock on the current row, but where the
-     * transaction already holds the entity -- an earlier read without a lock
-     * put it there -- the persistence context answers that earlier object and
-     * not what the query found. Measured 2026-10-06 ({@code TaskLockedRowIT},
-     * {@code TaskBracketLockIT}): without this a claim after such a read took
-     * over a task another executor had claimed meanwhile, the closing of a
-     * root overwrote a child accepted meanwhile as withdrawn, a draw counted a
-     * lapse on the count read before and lost the one counted meanwhile, and a
-     * second bracket root created at once took the number of the first. The
-     * refresh reads the locked row again, at the cost of one more read per
-     * locked row; it would drop a change not yet flushed, and every write of
-     * the kernel flushes in the call that makes it.
-     */
-    private <T> T underLock(T entity) {
-        em.refresh(entity);
-        return entity;
-    }
-
-    /**
-     * One page of a selector's tasks: narrowed by the filter, ordered by the
-     * sort, after the cursor's position, at most {@code pageSize + 1} rows.
-     *
-     * <p>Everything a listing narrows by stands in this statement, so the
-     * database cuts the page and no path loads the tasks of a selector to cut
-     * them afterwards. The row past the page is read so the caller can tell
-     * whether a next page exists without counting.
-     *
-     * <p><strong>The effective state stands here as a predicate</strong>,
-     * because a keyset bound is only correct when every row that falls out of
-     * the page falls out in the statement. It is the table of {@link
-     * TaskSituation#of} over the same three columns, the stored state, the end
-     * of the lease and the lapse count, as {@link #lockNextDrawable} states
-     * the drawable set: a lapsed lease is {@code open} short of the lapse
-     * that parks it and {@code on_hold} from there on. {@code
-     * EffectiveStateFilterIT} holds the two to the same answer for every row
-     * shape, so the copy cannot drift from the kernel unseen.
-     *
-     * <p>The keyset, the order and the row past the page are {@link
-     * KeysetClause}'s.
-     *
-     * <p><strong>The selector stands here by its id, not by its name.</strong>
-     * Each order has an index whose key is the tenant, the scope, the selector
-     * and then the sort's columns, and the planner walks it in order only when
-     * every column before the sort is a constant of the statement. Named
-     * through a join on the selector's name, the selector's id is a value of
-     * the join and not a constant, and the planner sorted every task of the
-     * selector for each page, with either index in place ({@code
-     * TaskListingPlanIT}).
-     *
-     * <p><strong>The tag stands here by its id</strong>, which the caller
-     * resolved in the task's scope through the platform's vocabulary: the
-     * listing keeps the tasks that carry it, through the relation of V24.
-     *
-     * @param tagged the id of the tag the listed tasks carry; absent where the
-     *               listing is not narrowed by a tag
-     */
-    @Transactional
-    public List<Task> page(UUID scopeId, Selector selector, TaskFilter filter,
-                           @Nullable UUID tagged, PageRequest page,
-                           Optional<PageCursor.Position> after, Instant now) {
-        KeysetClause keyset = KeysetClause.of(page);
-        StringBuilder jpql = new StringBuilder("""
-            SELECT t FROM Task t
-            WHERE t.scopeId = :scope AND t.selector.id = :sel
-            """);
-        if (tagged != null) {
-            jpql.append("  AND t.id IN (SELECT x.taskId FROM TaskTag x WHERE x.tagId = :tag)\n");
-        }
-        appendApparatus(jpql, filter.apparatusPatterns().size(), "t.apparatus");
-        if (!filter.brackets().isEmpty()) {
-            jpql.append("  AND t.number IN :numbers\n");
-        }
-        List<ExchangeAddress> addresses = filter.addresses().stream()
-            .filter(a -> a.selector().equals(selector.name))
-            .toList();
-        if (!filter.addresses().isEmpty()) {
-            appendAddresses(jpql, addresses.size());
-        }
-        StatePredicate states = StatePredicate.of(filter.states());
-        jpql.append(states.jpql());
-        if (after.isPresent()) {
-            jpql.append(keyset.after());
-        }
-        jpql.append(keyset.orderBy());
-
-        var query = em.createQuery(jpql.toString(), Task.class)
-            .setParameter(P_SCOPE, scopeId)
-            .setParameter(P_SELECTOR, selector.id)
-            .setMaxResults(KeysetClause.rowsRead(page));
-        if (tagged != null) {
-            query.setParameter("tag", tagged);
-        }
-        bindApparatus(query, filter.apparatusPatterns());
-        if (!filter.brackets().isEmpty()) {
-            query.setParameter("numbers", filter.brackets());
-        }
-        for (int i = 0; i < addresses.size(); i++) {
-            query.setParameter(P_ADDRESS_NUMBER + i, addresses.get(i).number());
-            query.setParameter(P_ADDRESS_SUB + i, addresses.get(i).sub());
-        }
-        states.bind(query, now);
-        after.ifPresent(position -> keyset.bind(query, position));
-        return query.getResultList();
-    }
-
-    /**
-     * The address conjunct: one alternative per address of the listing's own
-     * selector. A filter that names addresses and none of this selector
-     * matches nothing, and says so with an empty alternative.
-     */
-    private static void appendAddresses(StringBuilder query, int addresses) {
-        if (addresses == 0) {
-            query.append("  AND 1 = 0\n");
-            return;
-        }
-        query.append(AND_OPEN);
-        for (int i = 0; i < addresses; i++) {
-            query.append(i == 0 ? "" : " OR ")
-                .append("(t.number = :").append(P_ADDRESS_NUMBER).append(i)
-                .append(" AND t.sub = :").append(P_ADDRESS_SUB).append(i).append(')');
-        }
-        query.append(")\n");
-    }
-
-    /**
-     * The effective states a listing admits, as one JPQL conjunct.
-     *
-     * <p>Stored {@code active} with a running lease is {@code active}; with a
-     * lapsed lease, or none, it is {@code open} while fewer lapses than {@link
-     * TaskSituation#LAPSES_TO_PARK} minus one are recorded and {@code on_hold}
-     * from there on. Every other stored state is the effective one.
-     */
-    private record StatePredicate(String jpql, boolean usesNow, boolean usesPark) {
-
-        private static final String LAPSED =
-            "(t.state = 'active' AND (t.leaseExpiresAt IS NULL OR t.leaseExpiresAt <= :now))";
-
-        static StatePredicate of(Set<TaskState> states) {
-            if (states.isEmpty()) {
-                return new StatePredicate("", false, false);
-            }
-            boolean now = false;
-            boolean park = false;
-            List<String> alternatives = new ArrayList<>();
-            for (TaskState state : states.stream().sorted().toList()) {
-                switch (state) {
-                    case ACTIVE -> {
-                        alternatives.add("(t.state = 'active' AND t.leaseExpiresAt > :now)");
-                        now = true;
-                    }
-                    case OPEN -> {
-                        alternatives.add("t.state = 'open' OR (" + LAPSED
-                            + " AND t.lapseCount < :park)");
-                        now = true;
-                        park = true;
-                    }
-                    case ON_HOLD -> {
-                        alternatives.add("t.state = 'on_hold' OR (" + LAPSED
-                            + " AND t.lapseCount >= :park)");
-                        now = true;
-                        park = true;
-                    }
-                    case DRAFT, DELIVERED, CLOSED ->
-                        alternatives.add("t.state = '" + state.wireName() + "'");
-                }
-            }
-            return new StatePredicate(AND_OPEN + String.join(" OR ", alternatives) + ")\n",
-                now, park);
-        }
-
-        void bind(jakarta.persistence.Query query, Instant now) {
-            if (usesNow) {
-                query.setParameter("now", now);
-            }
-            if (usesPark) {
-                query.setParameter("park", (short) (TaskSituation.LAPSES_TO_PARK - 1));
-            }
-        }
-    }
-
-    /**
-     * The next drawable task of a selector, locked against every other draw.
-     *
-     * <p>Drawable is effectively {@code open} with {@code not_before} absent
-     * or reached (concept section 2.1): stored {@code open}, or stored
-     * {@code active} with a lapsed lease short of the lapse that parks it. The
-     * SQL states that set because the lock has to be taken in the statement
-     * that selects; the kernel decides on the locked row again with {@code
-     * TaskSituation} and {@code Decision}, so a row this predicate let through
-     * wrongly is refused rather than taken. The task answered is the row as it
-     * stands under the lock, also where this transaction read it earlier: see
-     * {@link #underLock}.
-     *
-     * <p>Native because the lock is {@code SKIP LOCKED}, which JPA cannot
-     * express: {@code PESSIMISTIC_WRITE} waits for the transaction holding the
-     * row. Measured 2026-10-06: without {@code SKIP LOCKED} two concurrent
-     * draws still take different tasks -- the waiting draw re-checks the row
-     * once the lock is released, finds it no longer drawable and reads on --
-     * but every draw queues behind every other. What {@code SKIP LOCKED} buys
-     * is that a draw steps over a row another transaction holds instead of
-     * waiting for it, which {@code TaskDrawIT} measures with a held lock.
-     *
-     * @param lapsesRecordedToPark the lapse count at which one more lapse parks
-     */
-    @Transactional
-    public Optional<Task> lockNextDrawable(UUID scopeId, String selector,
-                                           List<String> apparatusPatterns, Instant now,
-                                           int lapsesRecordedToPark) {
-        if (apparatusPatterns.isEmpty()) {
-            throw new IllegalArgumentException("a draw filters on at least one apparatus pattern");
-        }
-        StringBuilder sql = new StringBuilder("""
-            SELECT t.id FROM dispatch.task t
-            JOIN dispatch.selector s ON s.id = t.selector_id
-            WHERE t.scope_id = :scope
-              AND s.name = :sel
-              AND ((t.state = 'open' AND (t.not_before IS NULL OR t.not_before <= :now))
-                   OR (t.state = 'active'
-                       AND (t.lease_expires_at IS NULL OR t.lease_expires_at <= :now)
-                       AND t.lapse_count < :park))
-            """);
-        appendApparatus(sql, apparatusPatterns.size(), "t.apparatus");
-        sql.append("""
-            ORDER BY t.number, t.sub
-            LIMIT 1
-            FOR UPDATE OF t SKIP LOCKED
-            """);
-
-        var query = em.createNativeQuery(sql.toString())
+                SELECT i FROM Instance i, Selector s
+                WHERE s.id = i.selectorId AND s.scopeId = :scope AND i.scopeId = :scope
+                  AND s.name = :selector AND i.number = :number
+                """, Instance.class)
             .setParameter(P_SCOPE, scopeId)
             .setParameter(P_SELECTOR, selector)
-            .setParameter("now", java.sql.Timestamp.from(now))
-            .setParameter("park", lapsesRecordedToPark);
-        bindApparatus(query, apparatusPatterns);
+            .setParameter("number", number)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
 
-        List<?> ids = query.getResultList();
-        if (ids.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(em.find(Task.class, ((Number) ids.get(0)).longValue()))
-            .map(this::underLock);
+    /** An instance by its surrogate, without a lock; empty where the scope holds none. */
+    @Transactional
+    public Optional<Instance> instance(UUID scopeId, long instanceId) {
+        return em.createQuery("""
+                SELECT i FROM Instance i WHERE i.scopeId = :scope AND i.id = :instance
+                """, Instance.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_INSTANCE,instanceId)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** The draft of a task, without a lock; empty where the task has none. */
+    @Transactional
+    public Optional<Draft> draft(UUID scopeId, long taskId) {
+        return em.createQuery("""
+                SELECT d FROM Draft d WHERE d.scopeId = :scope AND d.taskId = :task
+                """, Draft.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** The task of an instance by its sub, without a lock; empty where the instance holds none. */
+    @Transactional
+    public Optional<Task> task(UUID scopeId, long instanceId, int sub) {
+        return em.createQuery("""
+                SELECT t FROM Task t
+                WHERE t.scopeId = :scope AND t.instanceId = :instance AND t.sub = :sub
+                """, Task.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_INSTANCE,instanceId)
+            .setParameter("sub", sub)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** A task by its surrogate, without a lock; empty where the scope holds none. */
+    @Transactional
+    public Optional<Task> task(UUID scopeId, long taskId) {
+        return em.createQuery("""
+                SELECT t FROM Task t WHERE t.scopeId = :scope AND t.id = :task
+                """, Task.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .getResultList()
+            .stream()
+            .findFirst();
     }
 
     /**
-     * The apparatus conjunct: the patterns as alternatives, {@code *} read as
-     * any run of characters. The surface's character rule keeps {@code %} and
-     * {@code _} out of a pattern, so nothing needs escaping.
-     */
-    private static void appendApparatus(StringBuilder query, int patterns, String column) {
-        if (patterns == 0) {
-            return;
-        }
-        query.append(AND_OPEN);
-        for (int i = 0; i < patterns; i++) {
-            query.append(i == 0 ? "" : " OR ").append(column).append(" LIKE :")
-                .append(P_APPARATUS).append(i);
-        }
-        query.append(")\n");
-    }
-
-    private static void bindApparatus(jakarta.persistence.Query query, List<String> patterns) {
-        for (int i = 0; i < patterns.size(); i++) {
-            query.setParameter(P_APPARATUS + i, patterns.get(i).replace('*', '%'));
-        }
-    }
-
-    /**
-     * The selector row, locked so its counter can be read and bumped in this
-     * transaction, as the row stands under the lock: the creation read the
-     * selector before it took the lock, see {@link #underLock}.
+     * The task of an instance by its sub, locked for the caller's
+     * transaction: every call on a task decides on the row as it stands under
+     * this lock. A task another transaction deleted before the lock is gone.
      */
     @Transactional
-    public Optional<Selector> lockSelector(Long selectorId) {
-        return em.createQuery("SELECT s FROM Selector s WHERE s.id = :id", Selector.class)
-            .setParameter("id", selectorId)
+    public Optional<Task> lockTask(UUID scopeId, long instanceId, int sub) {
+        return em.createQuery("""
+                SELECT t FROM Task t
+                WHERE t.scopeId = :scope AND t.instanceId = :instance AND t.sub = :sub
+                """, Task.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_INSTANCE,instanceId)
+            .setParameter("sub", sub)
             .setLockMode(LockModeType.PESSIMISTIC_WRITE)
             .getResultList()
             .stream()
@@ -454,264 +210,655 @@ public class TaskRepository {
             .map(this::underLock);
     }
 
-    /** The highest sub of a bracket, or null when it has no task. */
+    /**
+     * The draft of a task, locked for the caller's transaction: the lock
+     * under which its conflict token is compared and moved on, and under
+     * which it is sent. Empty where the task has none: it was sent or deleted.
+     */
     @Transactional
-    public Integer highestSub(UUID scopeId, Long selectorId, int number) {
+    public Optional<Draft> lockDraft(UUID scopeId, long taskId) {
         return em.createQuery("""
-                SELECT MAX(t.sub) FROM Task t
-                WHERE t.scopeId = :scope AND t.selector.id = :sel AND t.number = :num
-                """, Integer.class)
+                SELECT d FROM Draft d WHERE d.scopeId = :scope AND d.taskId = :task
+                """, Draft.class)
             .setParameter(P_SCOPE, scopeId)
-            .setParameter(P_SELECTOR, selectorId)
-            .setParameter(P_NUMBER, number)
+            .setParameter(P_TASK, taskId)
+            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+            .getResultList()
+            .stream()
+            .findFirst()
+            .map(this::underLock);
+    }
+
+    /** The criteria of a draft, in their order. */
+    @Transactional
+    public List<DraftCriterion> criteria(UUID scopeId, long draftId) {
+        return em.createQuery("""
+                SELECT c FROM DraftCriterion c
+                WHERE c.scopeId = :scope AND c.draftId = :draft
+                ORDER BY c.ordinal
+                """, DraftCriterion.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_DRAFT, draftId)
+            .getResultList();
+    }
+
+    /** The texts of a draft: of its commission and of its criteria. */
+    @Transactional
+    public List<DraftText> texts(UUID scopeId, long draftId) {
+        return em.createQuery("""
+                SELECT t FROM DraftText t
+                WHERE t.scopeId = :scope AND t.draftId = :draft
+                ORDER BY t.id
+                """, DraftText.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_DRAFT, draftId)
+            .getResultList();
+    }
+
+    /** The free fields of a draft; empty where it carries none. */
+    @Transactional
+    public Optional<DraftFreeFields> freeFields(UUID scopeId, long draftId) {
+        return em.createQuery("""
+                SELECT f FROM DraftFreeFields f WHERE f.scopeId = :scope AND f.draftId = :draft
+                """, DraftFreeFields.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_DRAFT, draftId)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** Deletes the criteria of a draft with their texts, texts first. */
+    @Transactional
+    public void deleteCriteria(UUID scopeId, long draftId) {
+        em.createQuery("""
+                DELETE FROM DraftText t
+                WHERE t.scopeId = :scope AND t.draftId = :draft AND t.draftCriterionId IS NOT NULL
+                """)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_DRAFT, draftId)
+            .executeUpdate();
+        em.createQuery("""
+                DELETE FROM DraftCriterion c WHERE c.scopeId = :scope AND c.draftId = :draft
+                """)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_DRAFT, draftId)
+            .executeUpdate();
+    }
+
+    /** Deletes the text of the commission of a draft. */
+    @Transactional
+    public void deleteCommissionText(UUID scopeId, long draftId) {
+        em.createQuery("""
+                DELETE FROM DraftText t
+                WHERE t.scopeId = :scope AND t.draftId = :draft AND t.draftCriterionId IS NULL
+                """)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_DRAFT, draftId)
+            .executeUpdate();
+    }
+
+    /** Deletes the free fields of a draft. */
+    @Transactional
+    public void deleteFreeFields(UUID scopeId, long draftId) {
+        em.createQuery("""
+                DELETE FROM DraftFreeFields f WHERE f.scopeId = :scope AND f.draftId = :draft
+                """)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_DRAFT, draftId)
+            .executeUpdate();
+    }
+
+    /**
+     * Empties the draft workspace of a task: its texts, its criteria, its free
+     * fields and the draft, children first, since no key deletes along.
+     */
+    @Transactional
+    public void deleteWorkspace(UUID scopeId, Draft draft) {
+        deleteCommissionText(scopeId, draft.id());
+        deleteCriteria(scopeId, draft.id());
+        deleteFreeFields(scopeId, draft.id());
+        em.createQuery("DELETE FROM Draft d WHERE d.scopeId = :scope AND d.id = :draft")
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_DRAFT, draft.id())
+            .executeUpdate();
+        em.detach(draft);
+    }
+
+    /**
+     * Deletes a task outright, its draft workspace emptied before. The key of
+     * an idempotency key that names it lets go of it by itself: the store
+     * sets its {@code task_id} to NULL.
+     */
+    @Transactional
+    public void deleteTask(UUID scopeId, Task task) {
+        em.createQuery("DELETE FROM Task t WHERE t.scopeId = :scope AND t.id = :task")
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, task.id())
+            .executeUpdate();
+        em.detach(task);
+    }
+
+    /**
+     * The key a caller spent in a scope since the instant given; empty where
+     * the caller spent none, or spent it before that instant, which counts as
+     * absent (C10.4).
+     */
+    @Transactional
+    public Optional<IdempotencyRecord> spentKey(UUID scopeId, String caller, String key,
+                                                Instant since) {
+        return em.createQuery("""
+                SELECT k FROM IdempotencyRecord k
+                WHERE k.scopeId = :scope AND k.callerSubject = :caller
+                  AND k.idempotencyKey = :spent AND k.createdAt > :since
+                """, IdempotencyRecord.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_CALLER, caller)
+            .setParameter("spent", key)
+            .setParameter("since", since)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /**
+     * Deletes the keys a caller spent in a scope at or before the instant
+     * given: the expired ones, deleted when the caller next writes a key, in
+     * its transaction and before the insert (C10.4, REA-0010 D30). Another
+     * caller's keys stay.
+     */
+    @Transactional
+    public void deleteExpiredKeys(UUID scopeId, String caller, Instant until) {
+        em.createQuery("""
+                DELETE FROM IdempotencyRecord k
+                WHERE k.scopeId = :scope AND k.callerSubject = :caller AND k.createdAt <= :until
+                """)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_CALLER, caller)
+            .setParameter("until", until)
+            .executeUpdate();
+    }
+
+    /**
+     * Writes the key a caller spends, and flushes at once. False where the
+     * caller holds the key in the scope already: another transaction wrote it
+     * after this one read the ledger, and the store's {@code
+     * uq_idempotency_key_caller_key} refused the second row. The insert waits
+     * for that transaction to end, so the key it meets is committed. The
+     * caller's transaction cannot go on after the refusal and is to be rolled
+     * back; every other refusal of the store is thrown as it came.
+     */
+    @Transactional
+    public boolean spendKey(IdempotencyRecord key) {
+        try {
+            em.persist(key);
+            em.flush();
+            return true;
+        } catch (PersistenceException refused) {
+            if (refusedBy(refused, KEY_OF_THE_CALLER)) {
+                return false;
+            }
+            throw refused;
+        }
+    }
+
+    /**
+     * The criteria of the commission in force on a task, the one its youngest
+     * act {@code send} wrote, in their order; empty where the task carries no
+     * commission or its commission no criterion.
+     */
+    @Transactional
+    public List<CommissionCriterion> commissionCriteria(UUID scopeId, long taskId) {
+        List<Long> commissions = em.createQuery("""
+                SELECT c.id FROM Commission c, Act a
+                WHERE c.scopeId = :scope AND a.scopeId = :scope AND a.id = c.actId
+                  AND a.taskId = :task
+                ORDER BY a.sequence DESC
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .setMaxResults(1)
+            .getResultList();
+        if (commissions.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT cc FROM CommissionCriterion cc
+                WHERE cc.scopeId = :scope AND cc.commissionId = :commission
+                ORDER BY cc.ordinal
+                """, CommissionCriterion.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("commission", commissions.get(0))
+            .getResultList();
+    }
+
+    /**
+     * The delivery of a task that waits for its judgement: the youngest act
+     * {@code deliver} of the task to which no act {@code rework} refers (data
+     * model A.5, I7); empty where the task has none.
+     */
+    @Transactional
+    public Optional<Act> pendingDelivery(UUID scopeId, long taskId) {
+        return em.createQuery("""
+                SELECT a FROM Act a
+                WHERE a.scopeId = :scope AND a.taskId = :task AND a.kind = 'deliver'
+                  AND NOT EXISTS (SELECT r FROM Act r WHERE r.scopeId = :scope
+                                  AND r.refersToActId = a.id AND r.kind = 'rework')
+                ORDER BY a.sequence DESC
+                """, Act.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .setMaxResults(1)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /**
+     * The youngest act of a kind on a task: the send of its commission in
+     * force, or the accept of its delivery. Empty where the task has none.
+     *
+     * @param kind the kind as the store writes it
+     */
+    @Transactional
+    public Optional<Act> youngestOfKind(UUID scopeId, long taskId, String kind) {
+        return em.createQuery("""
+                SELECT a FROM Act a
+                WHERE a.scopeId = :scope AND a.taskId = :task AND a.kind = :kind
+                ORDER BY a.sequence DESC
+                """, Act.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .setParameter("kind", kind)
+            .setMaxResults(1)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /**
+     * The texts these acts wrote in {@code content}, in the order of their
+     * acts and of their writing, each with the identifier of the criterion it
+     * belongs to where it is a criterion's text or an evidence.
+     */
+    @Transactional
+    public List<ContentRow> contentOf(UUID scopeId, Collection<Long> actIds) {
+        if (actIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT c.id, c.actId, c.kind, c.body, c.supplementsContentId,
+                       c.supplementsActId, cc.identifier, ec.identifier
+                FROM Content c JOIN Act a ON a.id = c.actId
+                LEFT JOIN CommissionCriterion cc ON cc.id = c.commissionCriterionId
+                LEFT JOIN DeliveryCriterion dc ON dc.id = c.deliveryCriterionId
+                LEFT JOIN CommissionCriterion ec ON ec.id = dc.commissionCriterionId
+                WHERE c.scopeId = :scope AND c.actId IN :acts
+                ORDER BY a.sequence, c.id
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_ACTS, actIds)
+            .getResultList()
+            .stream()
+            .map(row -> new ContentRow(((Number) row[0]).longValue(),
+                ((Number) row[1]).longValue(), (String) row[2], (String) row[3],
+                (Long) row[4], (Long) row[5], row[6] != null ? (String) row[6] : (String) row[7]))
+            .toList();
+    }
+
+    /**
+     * The document of free fields an act attached, as it was attached;
+     * empty where it attached none.
+     */
+    @Transactional
+    @SuppressWarnings("unchecked")
+    public Optional<Map<String, Object>> freeFieldsOf(UUID scopeId, long actId) {
+        return em.createQuery("""
+                SELECT f.document FROM FreeFields f WHERE f.scopeId = :scope AND f.actId = :act
+                """, Object.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_ACT, actId)
+            .getResultList()
+            .stream()
+            .findFirst()
+            .map(document -> (Map<String, Object>) document);
+    }
+
+    /** The deliveries these acts made, each with its verdict and its label. */
+    @Transactional
+    public List<DeliveryRow> deliveriesOf(UUID scopeId, Collection<Long> actIds) {
+        if (actIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT d.actId, d.verdict, d.outcomeLabelId FROM Delivery d
+                WHERE d.scopeId = :scope AND d.actId IN :acts
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_ACTS, actIds)
+            .getResultList()
+            .stream()
+            .map(row -> new DeliveryRow(((Number) row[0]).longValue(), (String) row[1],
+                (Long) row[2]))
+            .toList();
+    }
+
+    /**
+     * The statuses the delivery of an act reports on the criteria of the
+     * commission, in the order of the criteria.
+     */
+    @Transactional
+    public List<CriterionStatus> reported(UUID scopeId, long actId) {
+        return em.createQuery("""
+                SELECT cc.identifier, dc.status
+                FROM DeliveryCriterion dc
+                JOIN Delivery d ON d.id = dc.deliveryId
+                JOIN CommissionCriterion cc ON cc.id = dc.commissionCriterionId
+                WHERE dc.scopeId = :scope AND d.actId = :act
+                ORDER BY cc.ordinal
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_ACT, actId)
+            .getResultList()
+            .stream()
+            .map(row -> new CriterionStatus((String) row[0], (String) row[1]))
+            .toList();
+    }
+
+    /** The field values an act wrote, in the order they were written. */
+    @Transactional
+    public List<FieldValue> writtenBy(UUID scopeId, long actId) {
+        return em.createQuery("""
+                SELECT v FROM FieldValue v WHERE v.scopeId = :scope AND v.actId = :act
+                ORDER BY v.id
+                """, FieldValue.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("act", actId)
+            .getResultList();
+    }
+
+    // ======================================================================
+    // The references of a task: its tags and its curation
+    // ======================================================================
+
+    /**
+     * The reference of a task of a kind and value that holds, ended by no
+     * act; empty where the task carries none. At most one holds, by a unique
+     * index of the store.
+     */
+    @Transactional
+    public Optional<ExternalReference> currentReference(UUID scopeId, long taskId,
+                                                        ExternalReference.Kind kind,
+                                                        String value) {
+        return em.createQuery("""
+                SELECT r FROM ExternalReference r
+                WHERE r.scopeId = :scope AND r.taskId = :task AND r.kind = :kind
+                  AND r.value = :value AND r.endedByActId IS NULL
+                """, ExternalReference.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .setParameter(P_KIND, kind.wireName())
+            .setParameter("value", value)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /**
+     * The references of a task of one kind that hold, ended by no act, in the
+     * order they were set: of a curation at most one, which {@code relate}
+     * keeps so.
+     */
+    @Transactional
+    public List<ExternalReference> currentReferences(UUID scopeId, long taskId,
+                                                     ExternalReference.Kind kind) {
+        return em.createQuery("""
+                SELECT r FROM ExternalReference r
+                WHERE r.scopeId = :scope AND r.taskId = :task AND r.kind = :kind
+                  AND r.endedByActId IS NULL
+                ORDER BY r.id
+                """, ExternalReference.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_TASK, taskId)
+            .setParameter(P_KIND, kind.wireName())
+            .getResultList();
+    }
+
+    // ======================================================================
+    // The texts an addendum supplements
+    // ======================================================================
+
+    /** The text of the commission an act {@code send} wrote; empty where it wrote none. */
+    @Transactional
+    public Optional<Long> commissionText(UUID scopeId, long sendActId) {
+        return em.createQuery("""
+                SELECT c.id FROM Content c
+                WHERE c.scopeId = :scope AND c.actId = :act AND c.kind = 'commission'
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_ACT, sendActId)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** The text of a criterion of a commission; empty where it has none. */
+    @Transactional
+    public Optional<Long> criterionText(UUID scopeId, long commissionCriterionId) {
+        return em.createQuery("""
+                SELECT c.id FROM Content c
+                WHERE c.scopeId = :scope AND c.commissionCriterionId = :criterion
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("criterion", commissionCriterionId)
+            .getResultList()
+            .stream()
+            .findFirst();
+    }
+
+    /** How many addenda supplement a text of {@code content}. */
+    @Transactional
+    public long addendaTo(UUID scopeId, long contentId) {
+        return em.createQuery("""
+                SELECT COUNT(c) FROM Content c
+                WHERE c.scopeId = :scope AND c.supplementsContentId = :content
+                """, Long.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("content", contentId)
             .getSingleResult();
     }
 
+    // ======================================================================
+    // The listing of the tasks of a selector
+    // ======================================================================
+
     /**
-     * The numbers among {@code numbers} whose bracket has a task under its
-     * root, in any state: one statement for a page of a listing, which reads
-     * no task it does not show.
+     * What the store narrows a listing of tasks by: every condition a
+     * column of the task, its draft or its references answers. What only the
+     * kernel's derivation answers -- where a task stands, the delivery in
+     * force -- is decided above, over the rows this narrowing reads.
+     *
+     * @param selectorId   the selector the tasks belong to, by its surrogate
+     * @param storedStates the states the store may hold a listed task in;
+     *                     empty for every state
+     * @param apparatus    the patterns of the role a task is addressed to, in
+     *                     the form of {@code LIKE} with {@code !} as its escape,
+     *                     any one of which matches; empty for every role
+     * @param brackets     the numbers of the instances; empty for every one
+     * @param addresses    the addresses of the tasks; empty for every task
+     * @param tag          the value of a tag reference a listed task carries;
+     *                     absent for every task
+     * @param activities   the activities a listed task names; empty for every one
+     * @param delivered    whether a listed task is delivered or accepted, the
+     *                     two that have a delivery in force
+     * @param dueUntil     the last day a listed task is due on, the day
+     *                     included; absent for every task (D47)
+     * @param dueBefore    the day a listed task that is not closed is due
+     *                     before, the current day in UTC of an overdue listing;
+     *                     absent for every task (D47)
+     */
+    public record Narrowing(long selectorId, List<String> storedStates, List<String> apparatus,
+                            List<Long> brackets, List<Address> addresses, @Nullable String tag,
+                            List<Long> activities, boolean delivered,
+                            @Nullable LocalDate dueUntil, @Nullable LocalDate dueBefore) {
+
+        public Narrowing {
+            storedStates = List.copyOf(storedStates);
+            apparatus = List.copyOf(apparatus);
+            brackets = List.copyOf(brackets);
+            addresses = List.copyOf(addresses);
+            activities = List.copyOf(activities);
+        }
+    }
+
+    /** The address of a task, by the number of its instance and its sub. */
+    public record Address(long number, int sub) {
+    }
+
+    /**
+     * One page's rows of a listing of tasks, in the order and after the
+     * position the page names (ADR-0049, C9.3): one row more than the page
+     * holds. Walks the index of its order, which begins with the tenant, the
+     * scope and the selector and ends on the address (V7).
+     *
+     * @param after the position the page continues after; absent for the first rows
      */
     @Transactional
-    public Set<Integer> bracketsWithChildren(UUID scopeId, Long selectorId,
-                                             Collection<Integer> numbers) {
-        if (numbers.isEmpty()) {
-            return Set.of();
+    public List<Task> listed(UUID scopeId, Narrowing narrowing, PageRequest page,
+                             PageCursor.@Nullable Position after) {
+        KeysetClause keyset = KeysetClause.ofTasks(page);
+        Statement statement = new Statement("""
+            SELECT t FROM Task t WHERE t.scopeId = :scope AND t.selectorId = :selector
+            """);
+        statement.put(P_SCOPE, scopeId);
+        statement.put(P_SELECTOR, narrowing.selectorId());
+        narrowTasks(statement, narrowing);
+        if (after != null) {
+            statement.line(keyset.after());
         }
-        return Set.copyOf(em.createQuery("""
-                SELECT DISTINCT t.number FROM Task t
-                WHERE t.scopeId = :scope AND t.selector.id = :sel AND t.number IN :nums
-                  AND t.sub > 0
-                """, Integer.class)
+        statement.line(keyset.orderBy());
+        TypedQuery<Task> query = statement.query(em, Task.class)
+            .setMaxResults(KeysetClause.rowsRead(page));
+        if (after != null) {
+            keyset.bind(query, after);
+        }
+        return query.getResultList();
+    }
+
+    private static void narrowTasks(Statement statement, Narrowing narrowing) {
+        if (!narrowing.storedStates().isEmpty()) {
+            statement.line("  AND t.state IN :states\n");
+            statement.put("states", narrowing.storedStates());
+        }
+        if (!narrowing.apparatus().isEmpty()) {
+            statement.line("  AND (" + likeAny("t.addressedRole", narrowing.apparatus(), statement)
+                + " OR EXISTS (SELECT d FROM Draft d WHERE d.scopeId = :scope "
+                + "AND d.taskId = t.id AND ("
+                + likeAny("d.addressedRole", narrowing.apparatus(), statement) + ")))\n");
+        }
+        if (!narrowing.brackets().isEmpty()) {
+            statement.line("  AND t.instanceNumber IN :brackets\n");
+            statement.put("brackets", narrowing.brackets());
+        }
+        if (!narrowing.addresses().isEmpty()) {
+            List<String> alternatives = new ArrayList<>();
+            for (int i = 0; i < narrowing.addresses().size(); i++) {
+                Address address = narrowing.addresses().get(i);
+                alternatives.add("(t.instanceNumber = :an" + i + " AND t.sub = :as" + i + ")");
+                statement.put("an" + i, address.number());
+                statement.put("as" + i, address.sub());
+            }
+            statement.line("  AND (" + String.join(" OR ", alternatives) + ")\n");
+        }
+        if (narrowing.tag() != null) {
+            statement.line("""
+                  AND EXISTS (SELECT r FROM ExternalReference r WHERE r.scopeId = :scope
+                              AND r.taskId = t.id AND r.kind = 'tag' AND r.value = :tag
+                              AND r.endedByActId IS NULL)
+                """);
+            statement.put("tag", narrowing.tag());
+        }
+        if (!narrowing.activities().isEmpty()) {
+            statement.line("""
+                  AND (t.activityId IN :activities
+                       OR EXISTS (SELECT d FROM Draft d WHERE d.scopeId = :scope
+                                  AND d.taskId = t.id AND d.activityId IN :activities))
+                """);
+            statement.put("activities", narrowing.activities());
+        }
+        if (narrowing.delivered()) {
+            statement.line("  AND (t.state = 'delivered' OR t.resolution = 'accepted')\n");
+        }
+        if (narrowing.dueUntil() != null) {
+            statement.line("  AND t.dueDate <= :dueUntil\n");
+            statement.put("dueUntil", narrowing.dueUntil());
+        }
+        if (narrowing.dueBefore() != null) {
+            statement.line("  AND t.dueDate < :dueBefore AND t.state <> 'closed'\n");
+            statement.put("dueBefore", narrowing.dueBefore());
+        }
+    }
+
+    /** Any of several patterns of {@code LIKE} on one column, each bound once. */
+    private static String likeAny(String column, List<String> patterns, Statement statement) {
+        List<String> alternatives = new ArrayList<>();
+        for (int i = 0; i < patterns.size(); i++) {
+            alternatives.add(column + " LIKE :ap" + i + " ESCAPE '!'");
+            statement.put("ap" + i, patterns.get(i));
+        }
+        return String.join(" OR ", alternatives);
+    }
+
+    /**
+     * The surrogates of the activities of one name that the versions of a
+     * selector declare; empty where none declares it.
+     */
+    @Transactional
+    public List<Long> activitiesNamed(UUID scopeId, long selectorId, String name) {
+        return em.createQuery("""
+                SELECT a.id FROM Activity a, DefinitionVersion v
+                WHERE a.scopeId = :scope AND v.scopeId = :scope
+                  AND a.definitionVersionId = v.id AND v.selectorId = :selector
+                  AND a.name = :name
+                ORDER BY a.id
+                """, Long.class)
             .setParameter(P_SCOPE, scopeId)
             .setParameter(P_SELECTOR, selectorId)
-            .setParameter("nums", numbers)
-            .getResultList());
-    }
-
-    /** Inserts and flushes, so a constraint answers at the call site. */
-    @Transactional
-    public Task insert(Task task) {
-        em.persist(task);
-        em.flush();
-        return task;
+            .setParameter("name", name)
+            .getResultList();
     }
 
     /**
-     * Deletes a draft: its texts first, then the task. Its idempotency
-     * records stay and let go of it (V25): a key outlives the draft it
-     * created, so that a repeat under it is refused rather than creating the
-     * draft again (C10.4).
-     *
-     * <p>In that order because no key deletes along (V17 section 4): a
-     * cascade would reach the text guard while the task row is already being
-     * deleted. The guard refuses either delete once the task is sent.
+     * Writes a row and flushes at once, so a refusal of the store falls in
+     * this call and the row has its surrogate.
      */
     @Transactional
-    public void delete(Task task) {
-        em.createQuery("DELETE FROM TaskText x WHERE x.taskId = :task")
-            .setParameter(P_TASK, task.id).executeUpdate();
-        em.createQuery("UPDATE SpentTaskKey k SET k.taskId = NULL WHERE k.taskId = :task")
-            .setParameter(P_TASK, task.id).executeUpdate();
-        em.remove(task);
+    public <T> T insert(T row) {
+        em.persist(row);
         em.flush();
+        return row;
     }
 
-    /** Flushes pending changes, so the table's checks answer at the call site. */
+    /** Writes the changes made to the managed rows of this transaction at once. */
     @Transactional
     public void flush() {
         em.flush();
     }
 
-    // ----------------------------------------------------------------------
-    // task_text
-    // ----------------------------------------------------------------------
-
-    /** Every text of a task, in the order written. */
-    @Transactional
-    public List<TaskText> texts(Long taskId) {
-        return em.createQuery("""
-                SELECT x FROM TaskText x WHERE x.taskId = :task ORDER BY x.id
-                """, TaskText.class)
-            .setParameter(P_TASK, taskId)
-            .getResultList();
-    }
-
-    /**
-     * The texts of several tasks as a listing names them: type and suffix, in
-     * the order written, by task. The bodies are not read.
-     */
-    @Transactional
-    public Map<Long, List<TaskView.TextHead>> textHeads(Collection<Long> taskIds) {
-        if (taskIds.isEmpty()) {
-            return Map.of();
+    /** Whether the store refused a statement by the constraint named, anywhere in its causes. */
+    private static boolean refusedBy(Throwable refused, String constraint) {
+        for (Throwable cause = refused; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException violated
+                    && constraint.equals(violated.getConstraintName())) {
+                return true;
+            }
         }
-        List<Object[]> rows = em.createQuery("""
-                SELECT x.taskId, x.textType, x.addendumSuffix FROM TaskText x
-                WHERE x.taskId IN :tasks ORDER BY x.taskId, x.id
-                """, Object[].class)
-            .setParameter("tasks", taskIds)
-            .getResultList();
-        Map<Long, List<TaskView.TextHead>> heads = new LinkedHashMap<>();
-        for (Object[] row : rows) {
-            heads.computeIfAbsent((Long) row[0], id -> new ArrayList<>())
-                .add(new TaskView.TextHead(TextType.fromWireName((String) row[1]),
-                    (String) row[2]));
-        }
-        return heads;
+        return false;
     }
 
-    /**
-     * The complete addresses of several tasks of the tenant, in whatever scope
-     * holds them, by surrogate: the targets of {@code curated_in} for a page,
-     * in one statement.
-     *
-     * <p>A task whose scope the bound subject may not see is absent from the
-     * answer, exactly as one that does not exist: the scope's name comes from
-     * the subject-filtered view of the platform's read contract, which
-     * answers no row for such a scope.
-     *
-     * <p>Native because the scope's name lives in that view, which the ORM
-     * does not map; the tenant policy binds the task rows, the view filters
-     * by subject.
-     */
-    @Transactional
-    public Map<Long, String> completeAddresses(Collection<Long> taskIds) {
-        if (taskIds.isEmpty()) {
-            return Map.of();
-        }
-        List<?> rows = em.createNativeQuery("""
-                SELECT t.id, s.slug, sel.name, t.number, t.sub
-                FROM dispatch.task t
-                JOIN dispatch.selector sel ON sel.id = t.selector_id
-                JOIN platform.scope_access s ON s.scope_id = t.scope_id
-                WHERE t.id IN (:tasks)
-                """)
-            .setParameter("tasks", taskIds)
-            .getResultList();
-        Map<Long, String> complete = new LinkedHashMap<>();
-        for (Object entry : rows) {
-            Object[] row = (Object[]) entry;
-            ExchangeAddress address = new ExchangeAddress((String) row[2],
-                ((Number) row[3]).intValue(), ((Number) row[4]).intValue());
-            complete.put(((Number) row[0]).longValue(), address.complete((String) row[1]));
-        }
-        return complete;
-    }
-
-    /** The highest addendum letter on one type of a task's texts, or null. */
-    @Transactional
-    public String highestSuffix(Long taskId, TextType type) {
-        return em.createQuery("""
-                SELECT MAX(x.addendumSuffix) FROM TaskText x
-                WHERE x.taskId = :task AND x.textType = :type AND x.addendumSuffix IS NOT NULL
-                """, String.class)
-            .setParameter(P_TASK, taskId)
-            .setParameter("type", type.wireName())
-            .getSingleResult();
-    }
-
-    /** Inserts a text row and flushes. */
-    @Transactional
-    public TaskText insert(TaskText text) {
-        em.persist(text);
-        em.flush();
-        return text;
-    }
-
-    // ----------------------------------------------------------------------
-    // task_idempotency_key
-    // ----------------------------------------------------------------------
-
-    /**
-     * Takes the lock of one caller's key in a scope, held until the caller's
-     * transaction ends, and waits while another transaction holds it.
-     *
-     * <p>A transaction-bound advisory lock of Postgres over the three values
-     * the unique key of {@code task_idempotency_key} carries. The row lock of
-     * {@link #lockKey} cannot serialise the first two calls under a new key:
-     * neither finds a row to lock, and each would do its work. Under this lock
-     * the second reads the key only once the first has committed, and so reads
-     * the first's entry as a repeat does.
-     *
-     * <p>The lock is taken over the three parts, each written with its length
-     * in front ({@link #keyLockOf}), so two triples that differ in any part
-     * never name one lock: joined by a separator instead, a caller {@code x}
-     * under the key {@code y␟z} and a caller {@code x␟y} under the key
-     * {@code z} named the same text, because a key and a subject may carry
-     * the separator themselves.
-     *
-     * <p>Not a locking read: it answers no row, so {@link #underLock} has
-     * nothing to refresh. Two different keys whose texts hash alike wait on
-     * each other and decide nothing for each other.
-     */
-    @Transactional
-    public void lockKeyUse(UUID scopeId, String callerSubject, String key) {
-        em.createNativeQuery("""
-                SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(
-                    CAST(:lock AS text), 0))) AS held
-                """)
-            .setParameter("lock", keyLockOf(scopeId, callerSubject, key))
-            .getSingleResult();
-    }
-
-    /**
-     * The text the lock of one caller's key in a scope is taken over: each
-     * part as its length, a colon and the part. Two different triples never
-     * write the same text, whatever characters a part carries.
-     */
-    static String keyLockOf(UUID scopeId, String callerSubject, String key) {
-        StringBuilder text = new StringBuilder();
-        for (String part : new String[] {scopeId.toString(), callerSubject, key}) {
-            text.append(part.length()).append(':').append(part);
-        }
-        return text.toString();
-    }
-
-    /**
-     * The row a caller's key holds in a scope, locked for update, as the row
-     * stands under the lock: see {@link #underLock}.
-     */
-    @Transactional
-    public Optional<SpentTaskKey> lockKey(UUID scopeId, String callerSubject, String key) {
-        return em.createQuery("""
-                SELECT k FROM SpentTaskKey k
-                WHERE k.scopeId = :scope AND k.callerSubject = :caller AND k.key = :key
-                """, SpentTaskKey.class)
-            .setParameter(P_SCOPE, scopeId)
-            .setParameter("caller", callerSubject)
-            .setParameter("key", key)
-            .setLockMode(LockModeType.PESSIMISTIC_WRITE)
-            .getResultList()
-            .stream()
-            .findFirst()
-            .map(this::underLock);
-    }
-
-    /**
-     * Removes a caller's keys first spent before {@code expiredBefore}, in
-     * every scope of the tenant, but the one the caller is spending now, which
-     * its own row lock holds and the call overwrites (C10.4: expiry is lazy,
-     * on the caller's next key).
-     */
-    @Transactional
-    public void forgetExpiredKeys(String callerSubject, String spending, Instant expiredBefore) {
-        em.createQuery("""
-                DELETE FROM SpentTaskKey k
-                WHERE k.callerSubject = :caller AND k.key <> :spending
-                  AND k.firstSeenAt <= :before
-                """)
-            .setParameter("caller", callerSubject)
-            .setParameter("spending", spending)
-            .setParameter("before", expiredBefore)
-            .executeUpdate();
-    }
-
-    /** Remembers a spent key. */
-    @Transactional
-    public SpentTaskKey insert(SpentTaskKey key) {
-        em.persist(key);
-        em.flush();
-        return key;
+    /** The row as it stands under the lock just taken, also where this transaction read it before. */
+    private <T> T underLock(T entity) {
+        em.refresh(entity);
+        return entity;
     }
 }

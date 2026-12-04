@@ -7,17 +7,18 @@
  */
 package ai.kumbuka.dispatch.adapter.payload;
 
-import ai.kumbuka.dispatch.domain.ExchangeAddress;
-import ai.kumbuka.dispatch.domain.HolderState;
-import ai.kumbuka.dispatch.domain.TaskState;
+import ai.kumbuka.dispatch.domain.InstanceAddress;
+import ai.kumbuka.dispatch.domain.Page;
+import ai.kumbuka.dispatch.domain.TaskAddress;
 import ai.kumbuka.dispatch.domain.TaskView;
+import ai.kumbuka.dispatch.domain.TraceEntryView;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -31,10 +32,30 @@ import static org.assertj.core.api.Assertions.assertThat;
  * had moved the lease. A clock with microsecond resolution, as on macOS, hides
  * the difference; this case does not depend on the clock. The rendering is the
  * serialiser's now, and the serialiser is what this writes with.
+ *
+ * <p>Two answers are written: a task as a call on it answers it, whose head is
+ * the one mapping of a task to its {@code fields} ({@link TaskView#fields()}),
+ * and a page of the trace as {@code read_trace} answers it ({@link
+ * Payloads#trace}), whose every act carries its time and, by its kind, the
+ * instants of its control. Every expected rendering is written here from
+ * C7.2 and C7.3: ISO-8601 in UTC, truncated to the microsecond, and a member
+ * without a value left out, never written as {@code null}. The steps of
+ * {@code next} and what a task waits for are worded from the message bundles
+ * of the running service; their wire form is held by the integration tests of
+ * the calls, and the task here is written with none.
  */
 class PayloadsTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static final Instant FROM_THE_CLOCK = Instant.parse("2026-10-06T11:05:42.538822988Z");
+    private static final String TO_THE_MICROSECOND = "2026-10-06T11:05:42.538822Z";
+    private static final TaskAddress TASK = new TaskAddress(
+        new InstanceAddress("probe", "sprint", 7), 2);
+    private static final String FIELDS = "fields";
+    private static final String LEASE_EXPIRES_AT = "lease_expires_at";
+    private static final String NOT_BEFORE = "not_before";
+    private static final String HOLD_REASON = "hold_reason";
 
     static {
         new SerialisationCustomizer().customize(JSON);
@@ -42,32 +63,70 @@ class PayloadsTest {
 
     @Test
     void an_instant_is_written_to_the_microsecond_as_it_is_stored() {
-        Instant fromTheClock = Instant.parse("2026-10-06T11:05:42.538822988Z");
-        TaskView held = new TaskView(UUID.randomUUID(), new ExchangeAddress("sprint", 7, 0),
-            TaskState.ACTIVE, null, null, null, HolderState.SELF, fromTheClock, fromTheClock, null, 0,
-            "t", "code", null, null, "token", null, List.of(), List.of());
+        TaskView held = new TaskView(1L, TASK, "active", null, "token", List.of(),
+            new TaskView.Standing(null, false, FROM_THE_CLOCK, false, FROM_THE_CLOCK,
+                "a-receipt"));
+        JsonNode task = JSON.valueToTree(answer(held));
 
-        JsonNode answer = JSON.valueToTree(Payloads.task(new CallBinding.Answered(
-            "dispatch://probe/sprint/7.0", held, false, List.of(), null, "receipt")));
+        assertThat(task.at("/fields/lease_expires_at").asText())
+            .as("the lease end of a claim's answer as the store keeps it, and not as the clock "
+                + "read it")
+            .isEqualTo(TO_THE_MICROSECOND);
+        assertThat(task.at("/fields/not_before").asText()).isEqualTo(TO_THE_MICROSECOND);
+        assertThat(task.get("receipt").asText()).isEqualTo("a-receipt");
 
-        assertThat(answer.at("/fields/lease_expires_at").asText())
-            .isEqualTo("2026-10-06T11:05:42.538822Z");
-        assertThat(answer.at("/fields/not_before").asText())
-            .isEqualTo("2026-10-06T11:05:42.538822Z");
+        JsonNode trace = JSON.valueToTree(Payloads.trace(new Page<>(List.of(claimed()),
+            Optional.empty())));
+        JsonNode act = trace.at("/objects/0");
+        assertThat(List.of(act.get("at").asText(), act.get(LEASE_EXPIRES_AT).asText(),
+                act.get(NOT_BEFORE).asText(), act.get("lapsed_at").asText()))
+            .as("every instant of an act of the trace, to the microsecond")
+            .containsOnly(TO_THE_MICROSECOND);
     }
 
     @Test
     void a_member_with_no_value_is_absent() {
-        TaskView open = new TaskView(UUID.randomUUID(), new ExchangeAddress("sprint", 7, 0),
-            TaskState.OPEN, null, null, null, HolderState.NOBODY, null, null, null, 0,
-            "t", "code", null, null, "token", null, List.of(), List.of());
+        TaskView open = new TaskView(1L, TASK, "open", null, "token", List.of());
+        JsonNode task = JSON.valueToTree(answer(open));
 
-        JsonNode answer = JSON.valueToTree(Payloads.task(new CallBinding.Answered(
-            "dispatch://probe/sprint/7.0", open, false, List.of(), null, null)));
+        assertThat(task.has("receipt")).as("no receipt outside a claim").isFalse();
+        assertThat(task.has("waiting_for")).as("nothing waited for is said").isFalse();
+        assertThat(task.get(FIELDS).has(LEASE_EXPIRES_AT)).isFalse();
+        assertThat(task.get(FIELDS).has(HOLD_REASON)).isFalse();
+        assertThat(task.get(FIELDS).has(NOT_BEFORE)).isFalse();
+        assertThat(task.get(FIELDS).has("resolution")).isFalse();
+        assertThat(task.get(FIELDS).get("state").asText())
+            .as("and a member with a value stands").isEqualTo("open");
 
-        assertThat(answer.has("receipt")).as("no receipt outside a claim").isFalse();
-        assertThat(answer.has("waiting_for")).isFalse();
-        assertThat(answer.get("fields").has("lease_expires_at")).isFalse();
-        assertThat(answer.get("fields").has("hold_reason")).isFalse();
+        JsonNode trace = JSON.valueToTree(Payloads.trace(new Page<>(List.of(sent()),
+            Optional.empty())));
+        assertThat(trace.has("next_cursor")).as("the last page names no cursor").isFalse();
+        JsonNode act = trace.at("/objects/0");
+        assertThat(List.of("task", "refers_to", "permission", "path", HOLD_REASON, NOT_BEFORE,
+                "outcome", "verdict", LEASE_EXPIRES_AT, "reference_kind", "lapsed_at"))
+            .as("an act of the trace without a value of its control writes no such member")
+            .noneMatch(act::has);
+        assertThat(act.get("kind").asText()).isEqualTo("send");
+    }
+
+    /** A task as a call on it answers it, with no step of {@code next} and nothing waited for. */
+    private static TaskPayload answer(TaskView view) {
+        return new TaskPayload(view.address().complete(), view.fields(), view.conflictToken(),
+            List.of(), null, view.standing().receipt());
+    }
+
+    /** A claim of the trace whose lease lapsed, every instant from the clock. */
+    private static TraceEntryView claimed() {
+        return new TraceEntryView(2, "claim", TASK.complete(), FROM_THE_CLOCK, "active", null,
+            "an-executor", "dispatch", "dispatch.task.execute", "interface",
+            new TraceEntryView.Control(null, FROM_THE_CLOCK, null, null, FROM_THE_CLOCK, null,
+                FROM_THE_CLOCK));
+    }
+
+    /** An act of the trace with no member of its control. */
+    private static TraceEntryView sent() {
+        return new TraceEntryView(1, "send", null, FROM_THE_CLOCK, "open", null, "a-commissioner",
+            "dispatch", null, null,
+            new TraceEntryView.Control(null, null, null, null, null, null, null));
     }
 }

@@ -7,375 +7,154 @@
  */
 package ai.kumbuka.dispatch.domain;
 
-import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.surface.ReadWire;
+import ai.kumbuka.dispatch.surface.SurfaceFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
-import ai.kumbuka.dispatch.tenancy.TenantContext;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestIdentityAssociation;
+import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
+import java.util.Map;
 
-import static ai.kumbuka.dispatch.domain.TaskStage.C;
-import static ai.kumbuka.dispatch.domain.TaskStage.H;
-import static ai.kumbuka.dispatch.domain.TaskStage.K;
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The recall of a sent task up to its first take-up, the instant that take-up
- * leaves, and the addendum that is added only while the work runs (TAR-0004
- * section 3, DEC-0014, REQ-0035), against a running database under the
- * service role.
+ * {@code recall} is offered on neither surface (REA-0010 step 5): it left the
+ * verb surface with the fifth step of the dispatch wave and returns as an
+ * intervention of a web surface in a later wave. The state {@code recalled}
+ * stays in the store, and no call of this wave reaches it.
  *
- * <p>Every refusal is held to its reason and to the words that carry state,
- * cause and way out; every task is staged through the kernel, except a lapse
- * and the traces of a take-up by an image that did not record its instant,
- * which no call of this kernel writes and which are written as the
- * administrator.
+ * <p>Held against a running database under the service role: {@code recall}
+ * on an open task answers on REST and on the assistant surface exactly as a
+ * call of an invented name answers on the same task, and in both cases the
+ * task keeps its state, its conflict token and its trail; the tool list and
+ * the declaration do not name it.
+ *
+ * <p>The class stood for fourteen tests of the recall of the old kernel. They
+ * are gone or carried elsewhere:
+ * <ul>
+ *   <li>{@code an_open_task_never_taken_up_is_recalled_changed_and_sent_again},
+ *       {@code recall_after_claim_and_release_is_refused}, {@code
+ *       recall_after_claim_and_defer_is_refused_before_and_after_its_instant},
+ *       {@code recall_after_a_lapsed_lease_is_refused}, {@code
+ *       recall_of_a_root_with_a_task_under_it_is_refused_whatever_the_task_s_state},
+ *       {@code a_child_never_taken_up_is_recalled_while_its_root_stays_open},
+ *       {@code recall_of_a_task_that_is_not_open_is_refused_for_its_state},
+ *       {@code recall_by_an_identity_without_the_commissioning_capacity_is_refused}
+ *       and {@code recall_under_a_stale_token_is_refused}: gone, since the
+ *       catalogue of REA-0010 has no recall; that it is not offered is
+ *       {@link #recall_is_offered_on_neither_surface}.</li>
+ *   <li>{@code the_first_take_up_is_stored_at_the_first_claim_and_never_changed}
+ *       and {@code a_stock_task_without_the_instant_is_taken_up_where_its_traces_say_so}:
+ *       gone, since the catalogue knows no first take-up as a lock on the
+ *       commission; the commission is kept as sent from {@code send} on.</li>
+ *   <li>{@code annotate_is_refused_in_open_delivered_and_closed_for_every_part}:
+ *       carried by {@code AnnotateCallsIT.an_addendum_is_taken_while_the_work_runs_and_refused_in_open_delivered_and_closed},
+ *       for a part the task has, and by {@code
+ *       AnnotateCallsIT.a_stale_or_missing_token_and_a_text_the_task_lacks_are_refused_naming_their_path}
+ *       for the parts it lacks.</li>
+ *   <li>{@code the_refusal_names_recall_on_an_open_task_and_rework_on_a_delivered_one}:
+ *       its delivered half carried by {@code
+ *       AnnotateCallsIT.an_addendum_is_taken_while_the_work_runs_and_refused_in_open_delivered_and_closed},
+ *       which holds that the refusal names {@code dispatch_rework}; its open
+ *       half gone with the recall, an open task being refused for its
+ *       state.</li>
+ *   <li>{@code annotate_is_accepted_while_the_work_runs_active_and_on_hold}:
+ *       carried by {@code
+ *       AnnotateCallsIT.an_addendum_is_taken_while_the_work_runs_and_refused_in_open_delivered_and_closed}
+ *       on hold and {@code
+ *       AnnotateCallsIT.addenda_to_the_commission_and_to_a_criterion_are_read_by_type_and_suffix}
+ *       while active.</li>
+ * </ul>
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class TaskRecallIT {
 
-    static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-000000000010");
-    static final String SELECTOR = "sprint";
+    private static final String RECALL = "recall";
 
-    @Inject TaskService tasks;
-    @Inject TenantContext tenantContext;
+    /** A name no call of the catalogue carries, nor ever did. */
+    private static final String INVENTED = "reconsider";
 
-    private AutoCloseable binding;
-    private TaskStage stage;
+    private static final String TOOL = "dispatch_";
+    private static final String CONFLICT_TOKEN = "conflict_token";
+
+    @Inject TestIdentityAssociation identity;
+
+    private String selector;
+    private String instance;
 
     @BeforeEach
-    void freshTenant() {
-        UUID tenant = UUID.randomUUID();
-        DomainFixture.declareSelector(tenant, SCOPE, SELECTOR);
-        binding = tenantContext.bind(tenant);
-        stage = new TaskStage(tasks, SCOPE);
-    }
-
-    @AfterEach
-    void unbind() throws Exception {
-        binding.close();
-    }
-
-    // =======================================================================
-    // Criterion 1: recalled, changed, sent again; the old text is gone
-    // =======================================================================
-
-    @Test
-    void an_open_task_never_taken_up_is_recalled_changed_and_sent_again() {
-        TaskStage.Staged s = stage.open(SELECTOR);
-        assertThat(tasks.read(SCOPE, s.address(), C).next())
-            .as("recall is listed as open to the commissioner").contains(TaskVerb.RECALL);
-        assertThat(tasks.query(SCOPE, SELECTOR, TaskFilter.none(), TaskStage.page(10), C)
-                .tasks().get(0).next())
-            .as("and a listing lists it alike").contains(TaskVerb.RECALL);
-
-        TaskView recalled = recall(s, C);
-        assertThat(recalled.state()).isEqualTo(TaskState.DRAFT);
-        assertThat(TaskStage.row(s.identity()).state()).isEqualTo("draft");
-
-        TaskView changed = tasks.update(SCOPE, s.address(),
-            new TaskService.Draft("the changed title", null, "the changed commission", null),
-            recalled.conflictToken(), C).answer();
-        tasks.act(SCOPE, s.address(), TaskVerb.SEND,
-            TaskCall.by(C).withConflictToken(changed.conflictToken()));
-
-        TaskView sent = tasks.read(SCOPE, s.address(), C);
-        assertThat(sent.state()).isEqualTo(TaskState.OPEN);
-        assertThat(sent.title()).isEqualTo("the changed title");
-        assertThat(tasks.readText(SCOPE, s.address(), TextPart.DISPATCH, C).entries())
-            .extracting(TaskTextView.Entry::text)
-            .containsExactly("the changed commission");
-        assertThat(TaskStage.texts(s.identity()))
-            .as("the text sent first is kept nowhere (DEC-0014)")
-            .containsExactly("dispatch=the changed commission");
-    }
-
-    // =======================================================================
-    // Criterion 2: refused once taken up, on an occupied root, outside open
-    // =======================================================================
-
-    @Test
-    void recall_after_claim_and_release_is_refused() {
-        TaskStage.Staged s = stage.active(SELECTOR);
-        tasks.act(SCOPE, s.address(), TaskVerb.RELEASE,
-            TaskCall.by(H).withReceipt(s.receipt()));
-
-        assertFrozen(s);
+    void stage() {
+        ReadWire.stage();
+        SurfaceFixture.asConsole(identity);
+        selector = ReadWire.plant(RECALL);
+        instance = String.valueOf(ReadWire.started(selector, Map.of("title", "an instance"))
+            .get(InstanceWire.ADDRESS));
     }
 
     @Test
-    void recall_after_claim_and_defer_is_refused_before_and_after_its_instant() {
-        TaskStage.Staged s = stage.deferred(SELECTOR);
-        assertFrozen(s);
+    void recall_is_offered_on_neither_surface() {
+        Map<String, Object> open = ReadWire.sent(selector, instance,
+            Map.of("title", "open", "text", "the commission"));
+        String address = String.valueOf(open.get(InstanceWire.ADDRESS));
+        String token = InstanceWire.token(open);
+        Map<String, Object> before = ReadWire.head(address);
+        List<Object> trailBefore = trail();
 
-        PlatformFixture.run("UPDATE dispatch.task SET not_before = now() - interval '1 minute' "
-            + "WHERE uuid = '" + s.identity() + "'");
-        assertThat(tasks.read(SCOPE, s.address(), C).state()).isEqualTo(TaskState.OPEN);
-        assertFrozen(s);
+        Response restRecall = InstanceWire.rest(address, RECALL, Map.of(), token);
+        Response restInvented = InstanceWire.rest(address, INVENTED, Map.of(), token);
+        assertThat(restRecall.statusCode())
+            .as("REST answers recall with the status of a call it does not have")
+            .isEqualTo(restInvented.statusCode())
+            .isGreaterThanOrEqualTo(400);
+        assertThat(restRecall.jsonPath().getString("reason"))
+            .as("and with its reason").isEqualTo(restInvented.jsonPath().getString("reason"));
+        assertThat(restRecall.jsonPath().getString("message"))
+            .as("and its message").isEqualTo(restInvented.jsonPath().getString("message"));
+        assertThat(restRecall.jsonPath().getMap("data"))
+            .as("and its data").isEqualTo(restInvented.jsonPath().getMap("data"));
+
+        Map<String, Object> arguments = Map.of(InstanceWire.ADDRESS, address, CONFLICT_TOKEN,
+            token);
+        Response mcpRecall = InstanceWire.mcp(TOOL + RECALL, arguments);
+        Response mcpInvented = InstanceWire.mcp(TOOL + INVENTED, arguments);
+        assertThat(mcpRecall.statusCode()).isEqualTo(mcpInvented.statusCode());
+        assertThat(mcpRecall.jsonPath().getMap("error"))
+            .as("the assistant surface answers dispatch_recall as a tool it does not have: "
+                + "the same error, code, message and data")
+            .isNotNull()
+            .isEqualTo(mcpInvented.jsonPath().getMap("error"));
+        assertThat(mcpRecall.jsonPath().getMap("result")).as("and no result").isNull();
+
+        Map<String, Object> after = ReadWire.head(address);
+        assertThat(ReadWire.fields(after).get(InstanceWire.STATE))
+            .as("the task stays open").isEqualTo("open")
+            .isEqualTo(ReadWire.fields(before).get(InstanceWire.STATE));
+        assertThat(after.get(CONFLICT_TOKEN)).as("its token stays")
+            .isEqualTo(before.get(CONFLICT_TOKEN));
+        assertThat(trail()).as("and its trail gains no act").isEqualTo(trailBefore);
+
+        assertThat(InstanceWire.rpc("tools/list", Map.of()).jsonPath()
+                .getList("result.tools.name", String.class))
+            .as("the tool list does not name it").doesNotContain(TOOL + RECALL)
+            .contains(TOOL + "send");
+        assertThat(given().get("/api/declaration").jsonPath()
+                .getList("calls.rest_name", String.class))
+            .as("nor does the declaration").doesNotContain(RECALL).contains("send");
     }
 
-    @Test
-    void recall_after_a_lapsed_lease_is_refused() {
-        TaskStage.Staged s = stage.lapse(stage.active(SELECTOR));
-        assertThat(tasks.read(SCOPE, s.address(), C).state()).isEqualTo(TaskState.OPEN);
-
-        assertFrozen(s);
-    }
-
-    @Test
-    void recall_of_a_root_with_a_task_under_it_is_refused_whatever_the_task_s_state() {
-        TaskStage.Staged root = stage.open(SELECTOR);
-        TaskView child = tasks.create(SCOPE, SELECTOR, root.address().number(),
-            new TaskService.Draft("a child", "code", "the child's commission", null), C,
-            IdempotencyKey.NONE).answer();
-        assertOccupied(root, "a draft child");
-
-        tasks.act(SCOPE, child.address(), TaskVerb.SEND,
-            TaskCall.by(C).withConflictToken(child.conflictToken()));
-        assertOccupied(root, "an open child");
-
-        TaskView sent = tasks.read(SCOPE, child.address(), C);
-        tasks.act(SCOPE, child.address(), TaskVerb.WITHDRAW,
-            TaskCall.by(C).withConflictToken(sent.conflictToken()));
-        assertOccupied(root, "a closed child");
-
-        assertThat(tasks.query(SCOPE, SELECTOR, TaskFilter.none(), TaskStage.page(10), C)
-                .tasks().get(0).next())
-            .as("a listing reads the bracket too, and lists no recall on the root")
-            .doesNotContain(TaskVerb.RECALL);
-    }
-
-    @Test
-    void a_child_never_taken_up_is_recalled_while_its_root_stays_open() {
-        TaskStage.Staged root = stage.open(SELECTOR);
-        TaskView child = tasks.create(SCOPE, SELECTOR, root.address().number(),
-            new TaskService.Draft("a child", "code", "the child's commission", null), C,
-            IdempotencyKey.NONE).answer();
-        tasks.act(SCOPE, child.address(), TaskVerb.SEND,
-            TaskCall.by(C).withConflictToken(child.conflictToken()));
-        TaskView sent = tasks.read(SCOPE, child.address(), C);
-
-        TaskView recalled = tasks.act(SCOPE, child.address(), TaskVerb.RECALL,
-            TaskCall.by(C).withConflictToken(sent.conflictToken())).answer();
-        assertThat(recalled.state()).isEqualTo(TaskState.DRAFT);
-        assertThat(tasks.read(SCOPE, root.address(), C).state()).isEqualTo(TaskState.OPEN);
-    }
-
-    @Test
-    void recall_of_a_task_that_is_not_open_is_refused_for_its_state() {
-        for (String situation : List.of("draft", "active", "asked", "waiting", "delivered",
-                "closed")) {
-            TaskStage.Staged s = stage.stage(situation, SELECTOR);
-            assertThatThrownBy(() -> recall(s, C))
-                .as("recall in %s", situation)
-                .isInstanceOfSatisfying(DispatchException.class, e -> {
-                    assertThat(e.reason()).isEqualTo(
-                        DispatchException.Reason.TRANSITION_NOT_PERMITTED);
-                    assertThat(e.getMessage()).as("names the state and where it applies")
-                        .contains(" is " + TaskStage.row(s.identity()).state())
-                        .contains("recall applies only in [open]");
-                });
-        }
-    }
-
-    // =======================================================================
-    // Criterion 3: the commissioner's call, under the current token
-    // =======================================================================
-
-    @Test
-    void recall_by_an_identity_without_the_commissioning_capacity_is_refused() {
-        TaskStage.Staged s = stage.open(SELECTOR);
-        for (Actor executor : List.of(H, K)) {
-            TaskHoldingIT.assertRefused(() -> recall(s, executor),
-                DispatchException.Reason.ACTOR_UNKNOWN);
-        }
-        assertThat(tasks.read(SCOPE, s.address(), H).next()).doesNotContain(TaskVerb.RECALL);
-        assertThat(TaskStage.row(s.identity()).state()).isEqualTo("open");
-    }
-
-    @Test
-    void recall_under_a_stale_token_is_refused() {
-        TaskStage.Staged s = stage.open(SELECTOR);
-        String stale = stage.token(s);
-        // A round trip through draft writes the task twice and moves its token.
-        TaskView recalled = recall(s, C);
-        tasks.act(SCOPE, s.address(), TaskVerb.SEND,
-            TaskCall.by(C).withConflictToken(recalled.conflictToken()));
-
-        TaskHoldingIT.assertRefused(() -> tasks.act(SCOPE, s.address(), TaskVerb.RECALL,
-                TaskCall.by(C).withConflictToken(stale)),
-            DispatchException.Reason.CONFLICT_TOKEN_STALE);
-    }
-
-    // =======================================================================
-    // Criterion 4: the first take-up, stored once and left as it stands
-    // =======================================================================
-
-    @Test
-    void the_first_take_up_is_stored_at_the_first_claim_and_never_changed() {
-        TaskStage.Staged open = stage.open(SELECTOR);
-        assertThat(TaskStage.row(open.identity()).firstTakenAt()).as("never taken up").isNull();
-
-        TaskStage.Staged s = stage.claimedBy(open, H);
-        Instant first = TaskStage.row(s.identity()).firstTakenAt();
-        assertThat(first).as("stored at the first claim").isNotNull();
-
-        tasks.act(SCOPE, s.address(), TaskVerb.RELEASE, TaskCall.by(H).withReceipt(s.receipt()));
-        assertFirstTakeUp(s, first, "after release");
-
-        s = stage.claimedBy(s, K);
-        assertFirstTakeUp(s, first, "after a second claim");
-        tasks.act(SCOPE, s.address(), TaskVerb.DEFER, TaskCall.by(K).withReceipt(s.receipt())
-            .with(new TaskInput.Deferral(Instant.now().plusSeconds(3600), null)));
-        assertFirstTakeUp(s, first, "after defer");
-
-        PlatformFixture.run("UPDATE dispatch.task SET not_before = now() - interval '1 minute' "
-            + "WHERE uuid = '" + s.identity() + "'");
-        s = stage.lapse(stage.claimedBy(s, H));
-        assertFirstTakeUp(s, first, "after a lapsed lease");
-
-        s = stage.claimedBy(s, K);
-        tasks.act(SCOPE, s.address(), TaskVerb.DELIVER, TaskCall.by(K).withReceipt(s.receipt())
-            .with(new TaskInput.Delivery("the answer", null)));
-        tasks.act(SCOPE, s.address(), TaskVerb.REWORK, TaskCall.by(C)
-            .withConflictToken(stage.token(s)).with(new TaskInput.RequiredRemark("once more")));
-        assertFirstTakeUp(s, first, "after rework");
-    }
-
-    @Test
-    void a_stock_task_without_the_instant_is_taken_up_where_its_traces_say_so() {
-        TaskStage.Staged lapses = stage.open(SELECTOR);
-        PlatformFixture.run("UPDATE dispatch.task SET lapse_count = 1 WHERE uuid = '"
-            + lapses.identity() + "'");
-        assertFrozen(lapses);
-
-        for (String type : List.of("return", "question", "answer", "remark")) {
-            TaskStage.Staged traced = stage.open(SELECTOR);
-            PlatformFixture.run("INSERT INTO dispatch.task_text (tenant_id, scope_id, task_id, "
-                + "text_type, text, created_by) SELECT tenant_id, scope_id, id, '" + type
-                + "', 'a trace', 'executor-h' FROM dispatch.task WHERE uuid = '"
-                + traced.identity() + "'");
-            assertThat(TaskStage.row(traced.identity()).firstTakenAt()).isNull();
-            assertFrozen(traced);
-        }
-
-        // An addendum to the commission, as the kernel before this one attached
-        // to an open task: the commissioner's, no trace of a take-up.
-        TaskStage.Staged untouched = stage.open(SELECTOR);
-        PlatformFixture.run("INSERT INTO dispatch.task_text (tenant_id, scope_id, task_id, "
-            + "text_type, addendum_suffix, text, created_by) SELECT tenant_id, scope_id, id, "
-            + "'dispatch', 'a', 'an addendum', 'commissioner' FROM dispatch.task WHERE uuid = '"
-            + untouched.identity() + "'");
-        assertThat(recall(untouched, C).state())
-            .as("no lapse, and no text but the commission and its addenda: never taken up")
-            .isEqualTo(TaskState.DRAFT);
-    }
-
-    // =======================================================================
-    // Criterion 5: an addendum only while the work runs
-    // =======================================================================
-
-    @Test
-    void annotate_is_refused_in_open_delivered_and_closed_for_every_part() {
-        for (String situation : List.of("open", "delivered", "closed")) {
-            for (TextType part : TextType.values()) {
-                TaskStage.Staged s = stage.stage(situation, SELECTOR);
-                Actor writer = part == TextType.DISPATCH || part == TextType.ANSWER ? C : H;
-                List<String> before = TaskStage.texts(s.identity());
-                assertThatThrownBy(() -> tasks.annotate(SCOPE, s.address(), part, "x", writer,
-                        IdempotencyKey.NONE))
-                    .as("%s on %s", part, situation)
-                    .isInstanceOfSatisfying(DispatchException.class, e -> {
-                        assertThat(e.reason()).isEqualTo(
-                            DispatchException.Reason.TRANSITION_NOT_PERMITTED);
-                        assertThat(e.getMessage()).contains(" is " + situation);
-                    });
-                assertThat(TaskStage.texts(s.identity())).as("nothing attached")
-                    .isEqualTo(before);
-            }
-        }
-    }
-
-    @Test
-    void the_refusal_names_recall_on_an_open_task_and_rework_on_a_delivered_one() {
-        TaskStage.Staged open = stage.open(SELECTOR);
-        assertThatThrownBy(() -> tasks.annotate(SCOPE, open.address(), TextType.DISPATCH, "x",
-                C, IdempotencyKey.NONE))
-            .hasMessageContaining("recall takes the commission back to draft");
-        TaskStage.Staged delivered = stage.stage("delivered", SELECTOR);
-        assertThatThrownBy(() -> tasks.annotate(SCOPE, delivered.address(), TextType.DISPATCH,
-                "x", C, IdempotencyKey.NONE))
-            .hasMessageContaining("Rework sends the answer back");
-    }
-
-    @Test
-    void annotate_is_accepted_while_the_work_runs_active_and_on_hold() {
-        TaskStage.Staged active = stage.active(SELECTOR);
-        assertThat(note(active, TextType.DISPATCH, C).texts())
-            .contains(new TaskView.TextHead(TextType.DISPATCH, "a"));
-
-        for (String situation : List.of("asked", "waiting", "parked")) {
-            TaskStage.Staged held = stage.stage(situation, SELECTOR);
-            assertThat(note(held, TextType.DISPATCH, C).texts())
-                .as("on_hold, %s", situation)
-                .contains(new TaskView.TextHead(TextType.DISPATCH, "a"));
-        }
-        TaskStage.Staged asked = stage.stage("asked", SELECTOR);
-        assertThat(note(asked, TextType.QUESTION, H).texts())
-            .as("the holder adds to its own question")
-            .contains(new TaskView.TextHead(TextType.QUESTION, "a"));
-    }
-
-    // -----------------------------------------------------------------------
-
-    private TaskView recall(TaskStage.Staged s, Actor caller) {
-        return tasks.act(SCOPE, s.address(), TaskVerb.RECALL,
-            TaskCall.by(caller).withConflictToken(stage.token(s))).answer();
-    }
-
-    private TaskView note(TaskStage.Staged s, TextType part, Actor writer) {
-        return tasks.annotate(SCOPE, s.address(), part, "an addendum", writer,
-            IdempotencyKey.NONE).answer();
-    }
-
-    private void assertFrozen(TaskStage.Staged s) {
-        assertThat(tasks.read(SCOPE, s.address(), C).next())
-            .as("recall is not listed on a task taken up").doesNotContain(TaskVerb.RECALL);
-        assertThatThrownBy(() -> recall(s, C))
-            .isInstanceOfSatisfying(DispatchException.class, e -> {
-                assertThat(e.reason()).isEqualTo(DispatchException.Reason.CONTENT_FROZEN);
-                assertThat(e.getMessage())
-                    .as("names state, cause and way out")
-                    .contains(" is open and was taken up")
-                    .contains("first take-up froze its content")
-                    .contains("Withdraw the task");
-            });
-        assertThat(TaskStage.row(s.identity()).state()).as("nothing moved").isNotEqualTo("draft");
-    }
-
-    private void assertOccupied(TaskStage.Staged root, String what) {
-        assertThat(tasks.read(SCOPE, root.address(), C).next())
-            .as("recall is not listed on a root with %s", what).doesNotContain(TaskVerb.RECALL);
-        assertThatThrownBy(() -> recall(root, C))
-            .as("a root with %s", what)
-            .isInstanceOfSatisfying(DispatchException.class, e -> {
-                assertThat(e.reason()).isEqualTo(DispatchException.Reason.BRACKET_OCCUPIED);
-                assertThat(e.getMessage())
-                    .contains(" is open, a bracket root with tasks under it")
-                    .contains("Withdraw the root with its bracket");
-            });
-    }
-
-    private static void assertFirstTakeUp(TaskStage.Staged s, Instant first, String when) {
-        assertThat(TaskStage.row(s.identity()).firstTakenAt()).as(when).isEqualTo(first);
+    /** The acts of the instance, as its trace reads them. */
+    private List<Object> trail() {
+        Object acts = InstanceWire.answer(InstanceWire.mcp(ReadWire.READ_TRACE,
+            Map.of(InstanceWire.ADDRESS, instance))).get("objects");
+        return List.copyOf((List<?>) acts);
     }
 }

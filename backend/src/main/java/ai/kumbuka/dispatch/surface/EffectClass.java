@@ -47,5 +47,11 @@ public enum EffectClass {
     /** DELETE on the item URI: the object goes. */
     ITEM_DELETE,
     /** Custom method in colon notation on the collection URI. */
-    COLLECTION_COMPOUND
+    COLLECTION_COMPOUND,
+    /**
+     * GET on the collection URI with a call in colon notation: a read, never
+     * writing, outside the band of writes; {@link #ITEM_READ_CALL} at the
+     * depth of a collection (D33, D41).
+     */
+    COLLECTION_READ_CALL
 }

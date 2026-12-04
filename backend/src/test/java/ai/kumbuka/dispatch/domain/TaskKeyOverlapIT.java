@@ -7,168 +7,326 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.surface.TaskWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import ai.kumbuka.dispatch.tenancy.TenantContext;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
-import java.util.UUID;
-import java.util.concurrent.Callable;
+import java.util.List;
+import java.util.Map;
 
-import static ai.kumbuka.dispatch.domain.TaskStage.C;
-import static ai.kumbuka.dispatch.domain.TaskStage.H;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Two calls of one caller under one idempotency key, at once.
+ * Two creates of one caller under one idempotency key, at once.
  *
  * <p>The first is held open in the test thread while the second runs on a
  * thread of its own, with the same key and the same arguments. The first
  * commits only once the database reports the second waiting on a lock the
- * first holds ({@link LockWaits}). Each case then asserts that the second
- * answered what the first produced, as a repeat after the commit does, and
- * last that the second did wait.
+ * first holds ({@link LockWaits}): the lock a create takes first, the
+ * instance's for a create with a parent and the selector's for the short form.
+ * The second decides on the key under that lock, after the first committed,
+ * and answers what the first created, as a repeat after the commit does.
  *
- * <p>Red probe, observed before the key lock existed: the overlapping
- * creation waited at the selector, then created a second root and pointed the
- * key at it. The claim and the addendum were not run before the key lock and
- * carry no observed red state of their own.
+ * <p>With the same key and other arguments -- another parent, or the short form
+ * beside a create with a parent -- the two may take different locks. The
+ * second then waits at the store's one key per caller and scope, is refused
+ * with {@code IDEMPOTENCY_KEY_REUSED} once the first committed, and leaves no
+ * row.
+ *
+ * <p>The red state of the four executable cases under one key --
+ * {@link #an_overlapping_create_under_one_key_answers_the_first_task},
+ * {@link #an_overlapping_short_form_under_one_key_starts_one_instance},
+ * {@link #an_overlapping_create_under_one_key_with_another_parent_is_refused_as_reused}
+ * and
+ * {@link #an_overlapping_short_form_under_the_key_of_a_create_with_parent_is_refused_as_reused}
+ * -- is the read the lock replaces, observed while the first is open: a read
+ * of the ledger without the lock finds no key, and a second create deciding on
+ * it would create a second task or write the key a second time. The case under
+ * two keys, {@link #two_creates_under_two_keys_at_once_take_two_tasks},
+ * observes its red state against the case under one: two keys are two calls,
+ * and two tasks stand.
+ *
+ * <p>Two claims of one caller under one key, at once, take the lock of the
+ * task's instance first, as every call on a task does: the second decides on
+ * the key after the first committed, finds the caller holding the task by the
+ * holding the first opened, and answers the task with a new receipt, as a
+ * repeat after the commit does. Its red state is the read the lock replaces,
+ * as above.
+ *
+ * <p>Two addenda of one caller under one key, at once, take the lock of the
+ * task the same way: the second decides on the key after the first committed,
+ * finds it spent on the same arguments with the first's act on the task, and
+ * answers the task, so one addendum stands. Its red state is the read the lock
+ * replaces, as above.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class TaskKeyOverlapIT {
 
-    static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-000000000010");
-    static final String SELECTOR = "sprint";
+    private static final Actor CONSOLE = new Actor(InstanceWire.SUBJECT,
+        DispatchPermission.TASK_COMMISSION, DispatchPermission.INSTANCE_START);
+    private static final Provenance PROVENANCE = new Provenance(InstanceWire.SUBJECT, null,
+        DispatchPermission.TASK_COMMISSION, Provenance.Path.INTERFACE, null);
 
     @Inject TaskService tasks;
-    @Inject EntityManager em;
+    @Inject InstanceService instances;
+    @Inject HoldingService holdings;
     @Inject TenantContext tenantContext;
+    @Inject EntityManager em;
 
-    private UUID tenant;
-    private AutoCloseable binding;
-    private TaskStage stage;
+    @Test
+    void an_overlapping_create_under_one_key_answers_the_first_task() throws Exception {
+        String selector = TaskWire.plant("key-overlap", "review").selector();
+        InstanceAddress instance = start(selector);
+        String key = "overlap-" + InstanceWire.suffix();
+        TaskService.Create create = new TaskService.Create(instance, drafting(), null, List.of(),
+            IdempotencyKey.of(key));
 
-    @BeforeEach
-    void freshTenant() {
-        tenant = UUID.randomUUID();
-        DomainFixture.declareSelector(tenant, SCOPE, SELECTOR);
-        binding = tenantContext.bind(tenant);
-        stage = new TaskStage(tasks, SCOPE);
-    }
+        Overlap overlap = stage().run(() -> {
+            TaskView first = create(selector, create);
+            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                    + "WHERE idempotency_key = ?", key))
+                .as("RED STATE, observed: while the first create is open, a read of the ledger "
+                    + "without the lock finds no key, and a create deciding on it would create "
+                    + "a second task")
+                .isZero();
+            return first;
+        }, () -> create(selector, create));
 
-    @AfterEach
-    void unbind() throws Exception {
-        binding.close();
+        assertThat(overlap.waited()).as("the second waited on the lock of the instance").isTrue();
+        assertThat(((TaskView) overlap.second()).address())
+            .as("and answered the task the first created")
+            .isEqualTo(((TaskView) overlap.first()).address());
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.task WHERE instance_id = ?",
+                InstanceWire.instanceId(instance.complete())))
+            .as("one task stands").isEqualTo(1);
     }
 
     @Test
-    void an_overlapping_creation_under_one_key_answers_the_first_root() throws Exception {
-        int before = TaskStage.nextNumber(tenant, SCOPE, SELECTOR);
-        IdempotencyKey key = IdempotencyKey.of("create-once");
-        Callable<TaskView> create = () -> tasks.create(SCOPE, SELECTOR, null,
-            new TaskService.Draft("once", "code", null, null), C, key).answer();
+    void an_overlapping_short_form_under_one_key_starts_one_instance() throws Exception {
+        String selector = TaskWire.plant("key-short", "review").selector();
+        String key = "short-" + InstanceWire.suffix();
+        TaskService.Create create = new TaskService.Create(null, drafting(), null, List.of(),
+            IdempotencyKey.of(key));
 
-        Overlap overlap = overlap(create, create);
+        Overlap overlap = stage().run(() -> {
+            TaskView first = create(selector, create);
+            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                    + "WHERE idempotency_key = ?", key))
+                .as("RED STATE, observed: while the first short form is open, a read of the "
+                    + "ledger without the lock finds no key, and a short form deciding on it "
+                    + "would start a second instance")
+                .isZero();
+            return first;
+        }, () -> create(selector, create));
 
-        assertThat(overlap.second()).as("the second call answered, and was not refused")
-            .isInstanceOf(TaskView.class);
-        TaskView first = (TaskView) overlap.first();
-        assertThat(((TaskView) overlap.second()).address()).isEqualTo(first.address());
-        assertThat(TaskStage.nextNumber(tenant, SCOPE, SELECTOR)).as("one root was numbered")
-            .isEqualTo(before + 1);
-        assertThat(tasksUnder()).isEqualTo(1);
-        assertThat(keyPointsAt("create-once")).as("the key names the one root")
-            .isEqualTo(TaskStage.row(first.identity()).id());
-        assertThat(overlap.waited()).as("the second waited on the first").isTrue();
+        assertThat(overlap.waited()).as("the second waited on the lock of the selector").isTrue();
+        assertThat(((TaskView) overlap.second()).address())
+            .isEqualTo(((TaskView) overlap.first()).address());
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.instance i JOIN "
+                + "dispatch.selector s ON s.id = i.selector_id WHERE s.name = ?", selector))
+            .as("one instance was started").isEqualTo(1);
+    }
+
+    @Test
+    void two_creates_under_two_keys_at_once_take_two_tasks() throws Exception {
+        String selector = TaskWire.plant("two-keys", "review").selector();
+        InstanceAddress instance = start(selector);
+
+        Overlap overlap = stage().run(
+            () -> create(selector, new TaskService.Create(instance, drafting(), null, List.of(),
+                IdempotencyKey.of("one-" + InstanceWire.suffix()))),
+            () -> create(selector, new TaskService.Create(instance, drafting(), null, List.of(),
+                IdempotencyKey.of("two-" + InstanceWire.suffix()))));
+
+        assertThat(List.of(((TaskView) overlap.first()).address().sub(),
+                ((TaskView) overlap.second()).address().sub()))
+            .as("RED STATE, observed against the case above: two keys are two calls")
+            .containsExactly(1, 2);
+    }
+
+    @Test
+    void an_overlapping_create_under_one_key_with_another_parent_is_refused_as_reused()
+            throws Exception {
+        String selector = TaskWire.plant("key-parents", "review").selector();
+        InstanceAddress one = start(selector);
+        InstanceAddress other = start(selector);
+        String key = "parents-" + InstanceWire.suffix();
+
+        Overlap overlap = stage().run(() -> {
+            TaskView first = create(selector, new TaskService.Create(one, drafting(), null,
+                List.of(), IdempotencyKey.of(key)));
+            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                    + "WHERE idempotency_key = ?", key))
+                .as("RED STATE, observed: while the first create is open, the second, under "
+                    + "the lock of another instance, finds the key unspent and goes on to "
+                    + "write it a second time")
+                .isZero();
+            return first;
+        }, () -> create(selector, new TaskService.Create(other, drafting(), null, List.of(),
+            IdempotencyKey.of(key))));
+
+        assertReused(overlap, key, other);
+    }
+
+    @Test
+    void an_overlapping_short_form_under_the_key_of_a_create_with_parent_is_refused_as_reused()
+            throws Exception {
+        String selector = TaskWire.plant("key-forms", "review").selector();
+        InstanceAddress parent = start(selector);
+        String key = "forms-" + InstanceWire.suffix();
+
+        Overlap overlap = stage().run(() -> {
+            TaskView first = create(selector, new TaskService.Create(parent, drafting(), null,
+                List.of(), IdempotencyKey.of(key)));
+            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                    + "WHERE idempotency_key = ?", key))
+                .as("RED STATE, observed: while the create with a parent is open, the short "
+                    + "form finds the key unspent and goes on to write it a second time")
+                .isZero();
+            return first;
+        }, () -> create(selector, new TaskService.Create(null, drafting(), null, List.of(),
+            IdempotencyKey.of(key))));
+
+        assertReused(overlap, key, null);
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.instance i JOIN "
+                + "dispatch.selector s ON s.id = i.selector_id WHERE s.name = ?", selector))
+            .as("the short form refused started no instance").isEqualTo(1);
     }
 
     @Test
     void an_overlapping_claim_under_one_key_answers_the_task_with_a_new_receipt()
             throws Exception {
-        TaskStage.Staged open = stage.open(SELECTOR);
-        IdempotencyKey key = IdempotencyKey.of("claim-once");
-        Callable<TaskClaim> claim = () -> tasks.claim(SCOPE, open.address(), TaskCall.by(H), key)
-            .answer();
+        TaskAddress task = HoldingFixture.sent(instances, tasks, "claim-overlap");
+        String key = "claim-" + InstanceWire.suffix();
+        HoldingService.Claim claim = new HoldingService.Claim(null, IdempotencyKey.of(key));
 
-        Overlap overlap = overlap(claim, claim);
+        Overlap overlap = stage().run(() -> {
+            TaskView first = holdings.claim(HoldingFixture.EXECUTOR, task, InstanceWire.SCOPE,
+                claim, HoldingFixture.executing(HoldingFixture.EXECUTOR));
+            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                    + "WHERE idempotency_key = ?", key))
+                .as("RED STATE, observed: while the first claim is open, a read of the ledger "
+                    + "without the lock finds no key, and a claim deciding on it would take the "
+                    + "task a second time")
+                .isZero();
+            return first;
+        }, () -> holdings.claim(HoldingFixture.EXECUTOR, task, InstanceWire.SCOPE, claim,
+            HoldingFixture.executing(HoldingFixture.EXECUTOR)));
 
-        assertThat(overlap.second()).as("the second call answered, and was not refused")
-            .isInstanceOf(TaskClaim.class);
-        TaskClaim first = (TaskClaim) overlap.first();
-        TaskClaim second = (TaskClaim) overlap.second();
-        assertThat(second.task().address()).isEqualTo(open.address());
-        assertThat(second.receipt()).as("a new receipt").isNotEqualTo(first.receipt());
-        assertThat(TaskStage.row(open.identity()).state()).isEqualTo("active");
-        assertThat(overlap.waited()).as("the second waited on the first").isTrue();
+        assertThat(overlap.waited()).as("the second waited on the first's lock").isTrue();
+        assertThat(overlap.second()).as("and answered the task the first took up")
+            .isInstanceOfSatisfying(TaskView.class, second -> {
+                TaskView first = (TaskView) overlap.first();
+                assertThat(second.address()).isEqualTo(first.address());
+                assertThat(second.standing().receipt()).as("with a new receipt")
+                    .isNotEqualTo(first.standing().receipt());
+            });
+        assertThat(List.of(HoldingFixture.rows("holding", task),
+                HoldingFixture.rows("receipt", task), HoldingFixture.rows("lease", task)))
+            .as("one holding and one lease, with two receipts").containsExactly(1L, 2L, 1L);
     }
 
     @Test
     void an_overlapping_addendum_under_one_key_is_attached_once() throws Exception {
-        TaskStage.Staged open = stage.active(SELECTOR);
-        IdempotencyKey key = IdempotencyKey.of("annotate-once");
-        Callable<TaskView> annotate = () -> tasks.annotate(SCOPE, open.address(),
-            TextType.DISPATCH, "one more thing", C, key).answer();
+        TaskAddress task = annotatable("addendum-overlap");
+        String key = "addendum-" + InstanceWire.suffix();
+        TaskService.Annotate annotate = new TaskService.Annotate(
+            HoldingFixture.token(holdings, task), IdempotencyKey.of(key),
+            new TaskService.Addendum(TaskService.Part.DISPATCH, null, null, "an addendum"));
 
-        Overlap overlap = overlap(annotate, annotate);
+        Overlap overlap = stage().run(() -> {
+            TaskView first = tasks.annotate(CONSOLE, task, InstanceWire.SCOPE, annotate,
+                PROVENANCE);
+            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                    + "WHERE idempotency_key = ?", key))
+                .as("RED STATE: while the first addendum is open, a read of the ledger without "
+                    + "the lock finds no key, and an addendum deciding on it would attach a "
+                    + "second")
+                .isZero();
+            return first;
+        }, () -> tasks.annotate(CONSOLE, task, InstanceWire.SCOPE, annotate, PROVENANCE));
 
-        assertThat(overlap.second()).as("the second call answered, and was not refused")
-            .isInstanceOf(TaskView.class);
-        assertThat(((TaskView) overlap.second()).address()).isEqualTo(open.address());
-        assertThat(TaskStage.texts(open.identity()))
-            .containsExactly("dispatch=the commission", "dispatch[a]=one more thing");
-        assertThat(overlap.waited()).as("the second waited on the first").isTrue();
-    }
-
-    /**
-     * Two keys whose parts differ only in where a unit separator falls do not
-     * wait on each other: the key lock is taken over the parts, not over the
-     * parts joined by a character a key may itself carry.
-     *
-     * <p>RED STATE, observed against the lock over the parts joined by {@code
-     * chr(31)}: caller {@code x} under key {@code y␟z} and caller {@code x␟y}
-     * under key {@code z} took one lock, and the second waited on the first.
-     */
-    @Test
-    void keys_that_join_alike_across_a_unit_separator_take_two_locks() throws Exception {
-        TaskStage.Staged one = stage.open(SELECTOR);
-        TaskStage.Staged two = stage.open(SELECTOR);
-        Actor plain = new Actor("x", PermissionFixture.EXECUTOR);
-        Actor separated = new Actor("x\u001Fy", PermissionFixture.EXECUTOR);
-        Callable<TaskClaim> first = () -> tasks.claim(SCOPE, one.address(), TaskCall.by(plain),
-            IdempotencyKey.of("y\u001Fz")).answer();
-        Callable<TaskClaim> second = () -> tasks.claim(SCOPE, two.address(),
-            TaskCall.by(separated), IdempotencyKey.of("z")).answer();
-
-        Overlap overlap = overlap(first, second);
-
-        assertThat(overlap.waited())
-            .as("two claims on two tasks share no lock but the key's: two keys, two locks, "
-                + "and the second did not wait")
-            .isFalse();
-        assertThat(((TaskClaim) overlap.second()).task().address()).isEqualTo(two.address());
-        assertThat(TaskStage.row(one.identity()).holder()).isEqualTo("x");
-        assertThat(TaskStage.row(two.identity()).holder()).isEqualTo("x\u001Fy");
+        assertThat(overlap.waited()).as("the second waited on the lock of the task").isTrue();
+        assertThat(overlap.second()).as("and answered the task the first annotated")
+            .isInstanceOfSatisfying(TaskView.class, second -> assertThat(second.address())
+                .isEqualTo(((TaskView) overlap.first()).address()));
+        long id = HoldingFixture.taskId(task);
+        assertThat(List.of(
+                InstanceWire.single("SELECT count(*) FROM dispatch.act WHERE task_id = ? "
+                    + "AND kind = 'annotate'", id),
+                InstanceWire.single("SELECT count(*) FROM dispatch.content c JOIN dispatch.act a "
+                    + "ON a.id = c.act_id WHERE a.task_id = ? AND c.kind = 'addendum'", id),
+                InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                    + "WHERE idempotency_key = ?", key)))
+            .as("one act, one addendum and one key").containsExactly(1L, 1L, 1L);
     }
 
     // -----------------------------------------------------------------------
 
-    private Overlap overlap(Callable<?> first, Callable<?> second) throws Exception {
-        return new Overlap.Stage(em, tenantContext, tenant).run(first, second);
+    /**
+     * The first created its task and spent the key; the second waited on it,
+     * was refused as a reuse of the key, and left no row: no task in the
+     * instance it named, where it named one, and the one key the first wrote.
+     */
+    private static void assertReused(Overlap overlap, String key,
+                                     @Nullable InstanceAddress second) {
+        assertThat(overlap.waited()).as("the second waited on the first").isTrue();
+        assertThat(overlap.first()).as("the first created its task").isInstanceOf(TaskView.class);
+        assertThat(overlap.second())
+            .as("the second is refused as a reuse of the key, not failed")
+            .isInstanceOfSatisfying(DispatchException.class, refused -> assertThat(
+                refused.reason()).isEqualTo(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED));
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.idempotency_key "
+                + "WHERE idempotency_key = ?", key))
+            .as("one key stands, the first's").isEqualTo(1);
+        if (second != null) {
+            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.task "
+                    + "WHERE instance_id = ?", InstanceWire.instanceId(second.complete())))
+                .as("the instance the second named holds no task").isZero();
+        }
     }
 
-    private int tasksUnder() {
-        return Integer.parseInt(TaskStage.value("SELECT count(*) FROM dispatch.task "
-            + "WHERE tenant_id = '" + tenant + "'"));
+    private Overlap.Stage stage() {
+        return new Overlap.Stage(em, tenantContext, InstanceWire.TENANT);
     }
 
-    private long keyPointsAt(String key) {
-        return Long.parseLong(TaskStage.value("SELECT task_id FROM dispatch.task_idempotency_key "
-            + "WHERE tenant_id = '" + tenant + "' AND idempotency_key = '" + key + "'"));
+    private static TaskService.Drafting drafting() {
+        return new TaskService.Drafting("a title", null, null, null, List.of(), null, null);
+    }
+
+    private InstanceAddress start(String selector) {
+        return instances.start(CONSOLE, InstanceWire.SLUG, InstanceWire.SCOPE, selector,
+            new InstanceService.Start("an instance", null, null, List.of(), List.of(), Map.of()),
+            new Provenance(InstanceWire.SUBJECT, null, DispatchPermission.INSTANCE_START,
+                Provenance.Path.INTERFACE, null)).address();
+    }
+
+    /**
+     * A task with a commission text, sent by the console identity and taken
+     * up by an executor, so its work runs and its commissioner may add an
+     * addendum; answers its address.
+     */
+    private TaskAddress annotatable(String prefix) {
+        String selector = TaskWire.plant(prefix, "review").selector();
+        TaskView draft = create(selector, new TaskService.Create(start(selector),
+            new TaskService.Drafting("a title", null, "review", null, List.of(), null,
+                "the commission"), null, List.of(), IdempotencyKey.NONE));
+        TaskAddress sent = tasks.send(CONSOLE, draft.address(), InstanceWire.SCOPE,
+            draft.conflictToken(), PROVENANCE).address();
+        HoldingFixture.claim(holdings, HoldingFixture.EXECUTOR, sent);
+        return sent;
+    }
+
+    private TaskView create(String selector, TaskService.Create create) {
+        return tasks.create(CONSOLE, InstanceWire.SLUG, InstanceWire.SCOPE, selector, create,
+            PROVENANCE);
     }
 }

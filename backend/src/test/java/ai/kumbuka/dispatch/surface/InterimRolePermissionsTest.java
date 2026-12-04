@@ -24,30 +24,45 @@ import static org.assertj.core.api.Assertions.assertThat;
  * realm roles {@code dispatch-console} and {@code dispatch-executor} holds
  * once the source has seen it.
  *
- * <p>The expectation is the table of the order of this step, written here
- * name by name, and read back from the identity the way the checks read it,
- * through {@code checkPermission}: never from the source's own table.
+ * <p>The expectation is the table "The interim mapping of step 2" of
+ * REA-0010, written here name by name, and read back from the identity the
+ * way the checks read it, through {@code checkPermission}: never from the
+ * source's own table. {@code dispatch.instance.refer} is the console's there
+ * and not the executor's. From T10 on the catalogue names {@code
+ * dispatch.instance.read-free-fields} where it named {@code read-metadata}
+ * (D15), and {@code dispatch.instance.read-text-own} where it named the read
+ * as holder and the read as commissioner; the roles reach as far as before.
  */
 class InterimRolePermissionsTest {
 
-    /** Every permission of the catalogue, by name, as the order lists it. */
+    /** The permission of the appendices of a task (D46), which both roles hold. */
+    private static final String APPENDIX_ATTACH = "dispatch.task.appendix-attach";
+
+    /**
+     * Every permission of the catalogue, by name, as REA-0010 lists it, and the
+     * three names the catalogue retired, which no role may hold any more.
+     */
     private static final List<String> CATALOGUE = List.of(
         "dispatch.task.commission", "dispatch.task.execute", "dispatch.task.decide",
         "dispatch.task.confirm", "dispatch.task.withdraw", "dispatch.task.tag",
-        "dispatch.instance.start", "dispatch.instance.conclude", "dispatch.instance.withdraw",
-        "dispatch.instance.read", "dispatch.instance.read-metadata",
-        "dispatch.instance.read-text", "dispatch.instance.read-text-as-holder",
-        "dispatch.instance.read-text-as-commissioner");
+        APPENDIX_ATTACH, "dispatch.instance.start", "dispatch.instance.conclude", "dispatch.instance.withdraw",
+        "dispatch.instance.refer", "dispatch.instance.read",
+        "dispatch.instance.read-free-fields", "dispatch.instance.read-text",
+        "dispatch.instance.read-text-own", "dispatch.instance.read-metadata",
+        "dispatch.instance.read-text-as-holder", "dispatch.instance.read-text-as-commissioner");
 
     private static final Set<String> CONSOLE = Set.of(
         "dispatch.instance.start", "dispatch.instance.conclude", "dispatch.instance.withdraw",
+        "dispatch.instance.refer",
         "dispatch.task.commission", "dispatch.task.decide", "dispatch.task.confirm",
-        "dispatch.task.withdraw", "dispatch.task.tag", "dispatch.instance.read",
-        "dispatch.instance.read-metadata", "dispatch.instance.read-text");
+        "dispatch.task.withdraw", "dispatch.task.tag", APPENDIX_ATTACH,
+        "dispatch.instance.read", "dispatch.instance.read-free-fields",
+        "dispatch.instance.read-text");
 
     private static final Set<String> EXECUTOR = Set.of(
-        "dispatch.task.execute", "dispatch.task.tag", "dispatch.instance.read",
-        "dispatch.instance.read-metadata", "dispatch.instance.read-text-as-holder");
+        "dispatch.task.execute", "dispatch.task.tag", APPENDIX_ATTACH,
+        "dispatch.instance.read", "dispatch.instance.read-free-fields",
+        "dispatch.instance.read-text-own");
 
     @Test
     void the_console_role_stands_for_the_consoles_permissions() {
@@ -75,9 +90,19 @@ class InterimRolePermissionsTest {
     }
 
     @Test
-    void the_permission_read_text_as_commissioner_is_granted_to_no_role() {
+    void the_retired_names_of_the_reads_are_granted_to_no_role() {
         assertThat(held("dispatch-console", "dispatch-executor"))
-            .doesNotContain("dispatch.instance.read-text-as-commissioner");
+            .doesNotContain("dispatch.instance.read-metadata",
+                "dispatch.instance.read-text-as-holder",
+                "dispatch.instance.read-text-as-commissioner");
+    }
+
+    @Test
+    void only_the_executor_reads_its_own_text_and_only_the_console_every_text() {
+        assertThat(held("dispatch-executor")).contains("dispatch.instance.read-text-own")
+            .doesNotContain("dispatch.instance.read-text");
+        assertThat(held("dispatch-console")).contains("dispatch.instance.read-text")
+            .doesNotContain("dispatch.instance.read-text-own");
     }
 
     @Test

@@ -7,6 +7,11 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.repository.ActRepository;
+import ai.kumbuka.dispatch.repository.DefinitionRepository;
+import ai.kumbuka.dispatch.repository.ElicitationRepository;
+import ai.kumbuka.dispatch.repository.HoldingRepository;
+import ai.kumbuka.dispatch.repository.InstanceRepository;
 import ai.kumbuka.dispatch.repository.TagRepository;
 import ai.kumbuka.dispatch.repository.TaskRepository;
 import ai.kumbuka.dispatch.tenancy.TenantBound;
@@ -16,10 +21,12 @@ import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -27,980 +34,1164 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The kernel of the task lifecycle (TAR-0004, concept section 2): the
- * sixteen transitions and the eleven calls that are not transitions.
+ * The draft and the commission of a task (REA-0010, catalogues "Calls that
+ * are not transitions" and "Transitions of a task"): {@code create} writes a
+ * task in draft, {@code update} changes its draft, {@code delete} deletes it,
+ * and {@code send} makes the draft the task's commission. Beside them stand
+ * the calls on a sent task that are no transition, each one act: {@code
+ * tag_attach} and {@code tag_detach} set and end a tag of the task, {@code
+ * relate} and {@code unrelate} the curation of a closed task, both as
+ * references with the act that set and the act that ended them (D5, D22), and
+ * {@code annotate} adds an addendum to the commission or to an answer, a text
+ * with the idempotency of {@code create} (D30, D37).
  *
- * <p>Every transition is one transaction: lock the row, compute the
- * {@link TaskSituation}, call {@link Decision#of}, set the attributes the
- * {@link TaskVerb} row names, insert its text row, stamp {@code
- * state_changed_at} and {@code state_changed_by}. Nothing here decides
- * whether a transition is permitted; the row and the decision do.
+ * <p><strong>A draft writes no act.</strong> {@code create}, {@code update}
+ * and {@code delete} work on the draft workspace -- {@code draft}, its
+ * criteria, its free fields and its texts -- and leave no trace (data model
+ * A.7): the trace of a task begins with its first {@code send}. The conflict
+ * token of a draft is its {@code changed_at}, written at every create and
+ * update as the later of the clock and the previous value plus one
+ * microsecond, under the lock of the draft's row; from the first send on it is
+ * the time of the task's last act (D29).
  *
- * <p>The verb surface binds it: every call of both surfaces reaches the
- * kernel through one method of this class.
+ * <p>{@code create} with a parent adds the task to a running instance, at the
+ * sub its counter hands out under the lock of the instance's row, from 1
+ * (D24). Without a parent it is the short form: it starts an instance as
+ * {@code start} does, with the task's title as the instance's title, its
+ * optional trigger and references and no field values, and adds the task as
+ * its first. A task takes an activity of the version its instance is bound to:
+ * the only one where the version declares one and the call names none (S5).
  *
- * <p>No answer of this class carries a text of a task except {@link
- * #readText}, which carries exactly one part.
+ * <p>{@code send} writes, in one transaction and under the lock of the draft's
+ * row, the act {@code send}, the commission with its criteria, the free fields
+ * and the texts of the commission and its criteria as content, each anchored
+ * at the act; it sets the task's projection from the commission, empties the
+ * draft workspace and opens the task (DEC-0014). What the draft does not carry,
+ * the commission does not carry either. {@code delete} removes the task and
+ * its draft outright (DEC-0015).
  *
- * <p>Logs nothing (DEC-0051, C4). A write answers a {@link Written}, and the
- * verb surface that called it writes the write's line from it.
+ * <p>An idempotency key of {@code create} belongs to its caller, holds for
+ * twenty-four hours from its first use, and hangs on the task (C10.4, D30): a
+ * repeat with the same key and the same arguments answers the task the first
+ * call created and writes nothing, also after its send; with other arguments,
+ * or once the draft is deleted, it is refused. A repeat is decided under the
+ * lock the create itself takes first -- the instance's, or for the short form
+ * the selector's. Two calls with the same arguments take the same lock, so the
+ * second waits for the first and answers what it created. Two calls with
+ * other arguments may take different locks and both find the key unspent;
+ * then the second waits at the store's one key per caller and scope until the
+ * first ends, and where the first wrote the key, the second is refused with
+ * {@code IDEMPOTENCY_KEY_REUSED} and its transaction is rolled back, so it
+ * leaves no row.
+ *
+ * <p>Nothing here checks the caller's permission: the call checked it before
+ * it was made, and the provenance it hands in names it. The actor is read for
+ * the calls the answer names as open, and as the owner of a key.
+ *
+ * <p>Logs nothing (DEC-0051, C4).
  */
 @ApplicationScoped
 @TenantBound
 public class TaskService {
 
-    /** The call names an idempotency key is spent on. */
-    static final String CREATE = "dispatch_create";
-    static final String ANNOTATE = "dispatch_annotate";
-    static final String CLAIM = "dispatch_claim";
+    /** How long a spent key answers the call it was spent on (C10.4). */
+    static final Duration KEY_LIFE = Duration.ofHours(24);
 
-    /** The last letter an addendum suffix may take; past it is refused, never wrapped. */
-    private static final char LAST_SUFFIX = 'z';
+    static final String ACTIVITY = "fields.activity";
+    static final String CONCERNS = "fields.concerns";
+    static final String TAG = "fields.tag";
+    static final String CURATED_IN = "fields.curated_in";
+    static final String PART = "fields.part";
+    static final String CRITERION = "fields.criterion";
+    static final String QUESTION = "fields.question";
 
-    /** The argument a refusal of a tag names. */
-    private static final String TAG = "tag";
+    /** The addenda one text carries at most: a to z (data model A.6). */
+    static final int LETTERS = 26;
 
-    @Inject TaskRepository tasks;
-    @Inject TagRepository tags;
-    @Inject SelectorRegistry selectors;
-
+    private final TaskRepository tasks;
+    private final InstanceRepository instances;
+    private final DefinitionRepository definitions;
+    private final ActRepository actRows;
+    private final ActService acts;
+    private final InstanceService instanceService;
     private final Clock clock;
 
+    /**
+     * The holdings of a task, which the calls on a sent task read where it
+     * stands; injected beside the constructor's seven, as are the two below,
+     * which only those calls read.
+     */
+    @Inject HoldingRepository holdings;
+
+    /** The texts of the bundles an addendum to an answer supplements. */
+    @Inject ElicitationRepository elicitations;
+
+    /** The platform's vocabulary of tags. */
+    @Inject TagRepository tags;
+
     @Inject
-    TaskService(Clock clock) {
+    TaskService(TaskRepository tasks, InstanceRepository instances,
+                DefinitionRepository definitions, ActRepository actRows, ActService acts,
+                InstanceService instanceService, Clock clock) {
+        this.tasks = tasks;
+        this.instances = instances;
+        this.definitions = definitions;
+        this.actRows = actRows;
+        this.acts = acts;
+        this.instanceService = instanceService;
         this.clock = clock;
     }
 
     /**
-     * What a draft carries: on {@link #create} title and apparatus are
-     * mandatory; on {@link #update} an absent one leaves the stored value.
+     * What a draft holds and a create hands in, besides where it goes.
      *
-     * @param title     the title; absent on an update that leaves it
-     * @param apparatus the apparatus; absent on an update that leaves it
-     * @param text      the dispatch text; absent where none is written
-     * @param metadata  the dispatch metadata; absent where none is written
+     * @param title      the task's title
+     * @param apparatus  the role it is addressed to (D16); absent where it names none
+     * @param activity   the name of its activity; absent where the call names none
+     * @param concerns   a task of the same instance it concerns; absent where it
+     *                   concerns none
+     * @param criteria   the text of each criterion, in their order; the service
+     *                   gives their identifiers
+     * @param freeFields the caller's own document; absent where it carries none
+     * @param text       the text of the commission; absent where it carries none
      */
-    public record Draft(@Nullable String title, @Nullable String apparatus,
-                        @Nullable String text, @Nullable Map<String, Object> metadata) {
+    public record Drafting(String title, @Nullable String apparatus, @Nullable String activity,
+                           @Nullable TaskAddress concerns, List<String> criteria,
+                           @Nullable Map<String, Object> freeFields, @Nullable String text) {
 
-        boolean isEmpty() {
-            return title == null && apparatus == null && text == null && metadata == null;
+        public Drafting {
+            criteria = List.copyOf(criteria);
+            freeFields = freeFields == null ? null
+                : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(freeFields));
+        }
+    }
+
+    /**
+     * What a create hands in.
+     *
+     * @param parent     the running instance the task joins; absent for the short
+     *                   form, which starts an instance with the task as its first
+     * @param drafting   what the draft holds
+     * @param trigger    the trigger reference of the instance the short form
+     *                   starts; absent where it carries none, and always with a parent
+     * @param references the references of the instance the short form starts;
+     *                   empty with a parent
+     * @param key        the caller's idempotency key, or none
+     * @param dueDate    the calendar day the task is due; absent where the
+     *                   create names none, and the service derives none (D47)
+     */
+    public record Create(@Nullable InstanceAddress parent, Drafting drafting,
+                         @Nullable String trigger, List<String> references, IdempotencyKey key,
+                         @Nullable LocalDate dueDate) {
+
+        public Create {
+            references = List.copyOf(references);
+        }
+
+        /** A create that names no due date. */
+        public Create(@Nullable InstanceAddress parent, Drafting drafting,
+                      @Nullable String trigger, List<String> references, IdempotencyKey key) {
+            this(parent, drafting, trigger, references, key, null);
+        }
+    }
+
+    /** The fields of a draft an update may clear (C7.7); its title stays. */
+    public enum Clearable {
+        APPARATUS, ACTIVITY, CONCERNS, CRITERIA, FREE_FIELDS, TEXT, DUE_DATE
+    }
+
+    /**
+     * What an update hands in: each field that changes, and those to clear.
+     * A field neither given nor cleared stays as it is.
+     *
+     * @param conflictToken the token of the caller's last answer; absent where none
+     *                      arrived, which is refused
+     * @param title         the new title; absent where it stays
+     * @param apparatus     the new role; absent where it stays or is cleared
+     * @param activity      the new activity's name; absent where it stays or is cleared
+     * @param concerns      the new task concerned; absent where it stays or is cleared
+     * @param criteria      the new criteria, in their order; absent where they
+     *                      stay or are cleared
+     * @param freeFields    the new document; absent where it stays or is cleared
+     * @param text          the new text of the commission; absent where it stays or
+     *                      is cleared
+     * @param dueDate       the new day the task is due; absent where it stays or
+     *                      is cleared (D47)
+     * @param clear         the fields to clear; never one that is given as well,
+     *                      which the form check refuses
+     */
+    public record Update(@Nullable String conflictToken, @Nullable String title,
+                         @Nullable String apparatus, @Nullable String activity,
+                         @Nullable TaskAddress concerns, @Nullable List<String> criteria,
+                         @Nullable Map<String, Object> freeFields, @Nullable String text,
+                         @Nullable LocalDate dueDate, Set<Clearable> clear) {
+
+        public Update {
+            criteria = criteria == null ? null : List.copyOf(criteria);
+            clear = clear.isEmpty() ? Set.of() : java.util.EnumSet.copyOf(clear);
         }
     }
 
     // ======================================================================
-    // The calls that are not transitions
+    // create
     // ======================================================================
 
     /**
-     * Creates a task in {@code draft}: a bracket root, or a child under the
-     * root numbered {@code parentNumber}. The caller becomes its commissioner.
+     * Creates a task as a draft: in the running instance its parent names, or
+     * as the first task of an instance it starts.
      *
-     * <p>Under an idempotency key a repeat by the same caller in the same scope
-     * with the same arguments creates nothing and answers the first task as it
-     * stands; the same key on other arguments is refused, as {@code
-     * commission} handles it today.
+     * @param scope    the scope's name, for the address
+     * @param scopeId  the scope as the directory resolved it
+     * @param selector the selector of the instance
+     * @throws DispatchException {@code NOT_FOUND}, {@code INSTANCE_CLOSED},
+     *         {@code IDEMPOTENCY_KEY_REUSED}, {@code ACTIVITY_MISSING}, {@code
+     *         ACTIVITY_UNDECLARED}, {@code CONCERNS_UNRELATED}, or a refusal of
+     *         the start contract for the short form
      */
     @Transactional
-    public Written<TaskView> create(UUID scopeId, String selector, @Nullable Integer parentNumber,
-                                    Draft draft,
-                                    Actor caller, IdempotencyKey key) {
-        requireCommissioner(caller, "create");
-        String title = Objects.requireNonNull(draft.title(), "title");
-        String apparatus = Objects.requireNonNull(draft.apparatus(), "apparatus");
-        Metadata.validate(draft.metadata());
-
-        String digest = IdempotencyService.digestOf(Arrays.asList(selector,
-            parentNumber == null ? null : String.valueOf(parentNumber), draft.title(),
-            draft.apparatus(), draft.text(), String.valueOf(draft.metadata())));
-        Optional<Long> repeat = firstAnswerFor(scopeId, caller, key, CREATE, digest);
+    public TaskView create(Actor actor, String scope, UUID scopeId, String selector,
+                           Create create, Provenance provenance) {
+        String digest = digest(scope, selector, create);
+        InstanceAddress parent = create.parent();
+        if (parent != null) {
+            Instance instance = instances.lockInstance(scopeId, parent.selector(), parent.number())
+                .orElseThrow(TaskService::absent);
+            Optional<TaskView> repeat = repeat(actor, scope, scopeId, selector, create.key(),
+                digest);
+            if (repeat.isPresent()) {
+                return repeat.get();
+            }
+            if (!instance.running()) {
+                throw new DispatchException(DispatchException.Reason.INSTANCE_CLOSED,
+                    "a closed instance takes no further task.",
+                    instanceService.standing(actor, parent, instance));
+            }
+            return draft(actor, scopeId, instance, parent, create, digest);
+        }
+        instances.lockSelector(scopeId, selector).orElseThrow(TaskService::absent);
+        Optional<TaskView> repeat = repeat(actor, scope, scopeId, selector, create.key(), digest);
         if (repeat.isPresent()) {
-            return Written.unchanged(view(tasks.findById(scopeId, repeat.get()).orElseThrow(
-                TaskService::firstResultGone), caller));
+            return repeat.get();
         }
+        InstanceView started = instanceService.start(actor, scope, scopeId, selector,
+            new InstanceService.Start(create.drafting().title(), null, create.trigger(),
+                List.of(), create.references(), Map.of()), provenance);
+        Instance instance = instances.lockInstance(scopeId, selector, started.address().number())
+            .orElseThrow(() -> new IllegalStateException("an instance started is there"));
+        return draft(actor, scopeId, instance, started.address(), create, digest);
+    }
 
-        Selector declared = selectors.requireDeclared(scopeId, selector);
-        Task task = new Task();
-        task.scopeId = scopeId;
-        task.selector = declared;
-        if (parentNumber == null) {
-            task.number = allocateNumber(declared);
-            task.sub = 0;
-        } else {
-            requireOpenBracket(scopeId, declared, parentNumber);
-            task.number = parentNumber;
-            Integer highest = tasks.highestSub(scopeId, declared.id, parentNumber);
-            task.sub = highest == null ? 1 : highest + 1;
-        }
-        task.title = title;
-        task.apparatus = apparatus;
-        task.dispatchMetadata = draft.metadata();
-        task.begin(now(), caller.subject());
+    /** The task in draft, at the next sub of its instance, with its workspace and its key. */
+    private TaskView draft(Actor actor, UUID scopeId, Instance instance, InstanceAddress address,
+                           Create create, String digest) {
+        Drafting drafting = create.drafting();
+        DefinitionRepository.Declared declared = boundTo(scopeId, instance);
+        Long activity = drafting.activity() == null ? onlyActivity(declared)
+            : activity(declared, drafting.activity());
+        Long concerns = concerns(scopeId, instance, address, drafting.concerns(), null);
+
+        int sub = instance.takeSub();
+        Instant created = ActService.timeAfter(clock.instant(), null);
+        Task task = Task.drafted(scopeId, instance, sub, created);
+        task.due(create.dueDate());
         tasks.insert(task);
-        String text = draft.text();
-        if (text != null) {
-            insertText(task, TextType.DISPATCH, null, text, caller);
-        }
-        remember(scopeId, caller, key, CREATE, digest, task);
-        return Written.of(view(task, caller), task);
-    }
-
-    /** Changes a draft's title, apparatus, text or metadata. Refused once sent. */
-    @Transactional
-    public Written<TaskView> update(UUID scopeId, ExchangeAddress address, Draft changes,
-                           @Nullable String conflictToken, Actor caller) {
-        Task task = lockOrRefuse(scopeId, address);
-        TaskSituation s = situation(task);
-        requireDraft(s, "update");
-        requireCommissioner(caller, "update");
-        requireToken(s, conflictToken);
-        if (changes.isEmpty()) {
-            throw new DispatchException(DispatchException.Reason.UPDATE_EMPTY,
-                "update on a draft takes at least one of title, apparatus, text or metadata; "
-                    + "an empty write would rotate the conflict token and change nothing.");
-        }
-        Metadata.validate(changes.metadata());
-
-        // The text first: it reads the task's texts, and a read flushes what
-        // the task already carries. The task is written once, below.
-        Instant now = now();
-        String text = changes.text();
-        boolean textChanged = text != null && writeDispatchText(task, text, caller);
-        task.touch(caller.subject(), now);
-        String title = changes.title();
-        if (title != null) {
-            task.title = title;
-        }
-        String apparatus = changes.apparatus();
-        if (apparatus != null) {
-            task.apparatus = apparatus;
-        }
-        if (changes.metadata() != null) {
-            task.dispatchMetadata = changes.metadata();
-        }
-        if (textChanged) {
-            task.changedBeside(now);
-        }
-        tasks.flush();
-        return Written.of(view(task, caller), task);
-    }
-
-    /**
-     * Deletes a draft outright: it leaves no marker (DEC-0015).
-     *
-     * @return the address the draft had, which is the whole answer
-     */
-    @Transactional
-    public Written<ExchangeAddress> delete(UUID scopeId, ExchangeAddress address,
-                                           @Nullable String conflictToken,
-                                           Actor caller) {
-        Task task = lockOrRefuse(scopeId, address);
-        TaskSituation s = situation(task);
-        requireDraft(s, "delete");
-        requireCommissioner(caller, "delete");
-        requireToken(s, conflictToken);
-        if (task.isBracketRoot()) {
-            List<Task> under = tasks.lockChildren(scopeId, task.selector.id, task.number);
-            if (!under.isEmpty()) {
-                throw new DispatchException(DispatchException.Reason.CHILDREN_PRESENT,
-                    address + " is a draft root with tasks under it; it is deleted only alone, "
-                        + "and nothing is deleted along.",
-                    under.stream().map(child -> child.address().toString()).toList());
+        Draft draft = tasks.insert(new Draft(scopeId, task.id(), new Draft.Control(
+            drafting.title(), activity, concerns, drafting.apparatus()), created));
+        writeCriteria(scopeId, draft, drafting.criteria());
+        writeFreeFields(scopeId, draft, drafting.freeFields());
+        writeText(scopeId, draft, drafting.text());
+        if (create.key() instanceof IdempotencyKey.Given given) {
+            Instant now = clock.instant();
+            tasks.deleteExpiredKeys(scopeId, actor.subject(), now.minus(KEY_LIFE));
+            if (!tasks.spendKey(new IdempotencyRecord(scopeId, actor.subject(), given.value(),
+                    task.id(), digest, now))) {
+                throw reused();
             }
         }
-        tasks.delete(task);
-        return Written.of(address, task);
+        return view(actor, scopeId, new TaskAddress(address, sub), task, draft);
     }
-
-    /** The head of one task: process and tags, never text. Writes nothing. */
-    @Transactional
-    public TaskView read(UUID scopeId, ExchangeAddress address, Actor caller) {
-        return tagged(findOrRefuse(scopeId, address), caller);
-    }
-
-    // ----------------------------------------------------------------------
-    // Tags (sprint/210): a relation of the task, never a field of it
-    // ----------------------------------------------------------------------
 
     /**
-     * Attaches a tag of the task's scope to the task, in any state of the
-     * task; a tag the task already carries is attached already, and the call
-     * changes nothing.
+     * The answer of a repeat under a key the caller spent in the last
+     * twenty-four hours, which writes nothing; empty where no such key stands.
      *
-     * <p>The relation is no change of the task: no state, no text, no lease
-     * and no conflict token is read or written, so the task is neither locked
-     * nor touched, and the call takes no token. Whoever may write in the
-     * scope attaches, in whatever part it takes in the task; the scope's
-     * write right is checked where the scope is resolved.
+     * @throws DispatchException {@code IDEMPOTENCY_KEY_REUSED} where the key
+     *         came with other arguments, or the draft it created was deleted
+     */
+    private Optional<TaskView> repeat(Actor actor, String scope, UUID scopeId, String selector,
+                                      IdempotencyKey key, String digest) {
+        if (!(key instanceof IdempotencyKey.Given given)) {
+            return Optional.empty();
+        }
+        Optional<IdempotencyRecord> spent = tasks.spentKey(scopeId, actor.subject(),
+            given.value(), clock.instant().minus(KEY_LIFE));
+        if (spent.isEmpty()) {
+            return Optional.empty();
+        }
+        Task task = spent.filter(held -> held.sameArguments(digest))
+            .flatMap(IdempotencyRecord::taskId)
+            .flatMap(id -> tasks.task(scopeId, id))
+            .orElseThrow(TaskService::reused);
+        Instance instance = tasks.instance(scopeId, task.instanceId())
+            .orElseThrow(() -> new IllegalStateException("a task belongs to an instance"));
+        TaskAddress address = new TaskAddress(new InstanceAddress(scope, selector,
+            instance.number()), task.sub());
+        return Optional.of(view(actor, scopeId, address, task,
+            tasks.draft(scopeId, task.id()).orElse(null)));
+    }
+
+    /** The refusal of a key spent on other arguments, or on a draft since deleted. */
+    private static DispatchException reused() {
+        return new DispatchException(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED,
+            "the key was spent on other arguments, or on a draft since deleted.");
+    }
+
+    // ======================================================================
+    // update, delete, send
+    // ======================================================================
+
+    /**
+     * Changes the draft of a task: each field given takes its value, each
+     * field cleared is emptied, and every other stays. Moves the conflict token
+     * on where anything changed, and leaves it where nothing did (C10.1).
      *
-     * @throws DispatchException {@code TAG_UNKNOWN} for a token the task's
-     *                           scope does not declare, {@code TAG_WITHDRAWN}
-     *                           for one the platform withdrew
+     * @throws DispatchException {@code NOT_FOUND}, {@code TRANSITION_NOT_PERMITTED}
+     *         outside draft, {@code CONFLICT_TOKEN_MISSING}, {@code
+     *         CONFLICT_TOKEN_STALE}, {@code ACTIVITY_UNDECLARED} or {@code
+     *         CONCERNS_UNRELATED}
      */
     @Transactional
-    public Written<TaskView> tagAttach(UUID scopeId, ExchangeAddress address, String token,
-                                       Actor caller) {
-        Task task = findOrRefuse(scopeId, address);
-        Tag tag = declaredTag(scopeId, token);
+    public TaskView update(Actor actor, TaskAddress address, UUID scopeId, Update update) {
+        Instance instance = located(scopeId, address);
+        Task task = tasks.lockTask(scopeId, instance.id, address.sub())
+            .orElseThrow(TaskService::absent);
+        Draft draft = drafted(actor, scopeId, address, task);
+        requireToken(actor, scopeId, address, task, draft, update.conflictToken());
+
+        Draft.Control was = draft.control();
+        Draft.Control control = new Draft.Control(
+            update.title() == null ? was.title() : update.title(),
+            updatedActivity(scopeId, instance, update, was),
+            updatedConcerns(scopeId, instance, address, task, update, was),
+            changed(update, Clearable.APPARATUS, update.apparatus(), was.addressedRole()));
+        boolean changed = !control.equals(was);
+        changed |= replaceCriteria(scopeId, draft, update.clear().contains(Clearable.CRITERIA)
+            ? List.of() : update.criteria());
+        changed |= replaceFreeFields(scopeId, draft,
+            update.clear().contains(Clearable.FREE_FIELDS), update.freeFields());
+        changed |= replaceText(scopeId, draft, update.clear().contains(Clearable.TEXT),
+            update.text());
+        LocalDate due = changed(update, Clearable.DUE_DATE, update.dueDate(),
+            task.dueDate().orElse(null));
+        if (!Objects.equals(due, task.dueDate().orElse(null))) {
+            task.due(due);
+            changed = true;
+        }
+        if (changed) {
+            draft.take(control);
+            draft.changedAt(ActService.timeAfter(clock.instant(), draft.changedAt()));
+            tasks.flush();
+        }
+        return view(actor, scopeId, address, task, draft);
+    }
+
+    /**
+     * Deletes a task in draft outright, with its draft (DEC-0015). An
+     * idempotency key that names it keeps its row and lets go of the task.
+     *
+     * @return the task as it stood before it was deleted, for its address
+     * @throws DispatchException {@code NOT_FOUND}, {@code TRANSITION_NOT_PERMITTED}
+     *         outside draft, {@code CONFLICT_TOKEN_MISSING} or {@code
+     *         CONFLICT_TOKEN_STALE}
+     */
+    @Transactional
+    public TaskView delete(Actor actor, TaskAddress address, UUID scopeId,
+                           @Nullable String conflictToken) {
+        Instance instance = located(scopeId, address);
+        Task task = tasks.lockTask(scopeId, instance.id, address.sub())
+            .orElseThrow(TaskService::absent);
+        Draft draft = drafted(actor, scopeId, address, task);
+        requireToken(actor, scopeId, address, task, draft, conflictToken);
+        TaskView deleted = view(actor, scopeId, address, task, draft);
+        tasks.deleteWorkspace(scopeId, draft);
+        tasks.deleteTask(scopeId, task);
+        return deleted;
+    }
+
+    /**
+     * Sends a task in draft: its commission, from its draft, anchored at the
+     * act {@code send}, and the task opens.
+     *
+     * @throws DispatchException {@code NOT_FOUND}, {@code TRANSITION_NOT_PERMITTED}
+     *         outside draft, {@code CONFLICT_TOKEN_MISSING}, {@code
+     *         CONFLICT_TOKEN_STALE} or {@code DRAFT_INCOMPLETE} for a draft
+     *         without an activity
+     */
+    @Transactional
+    public TaskView send(Actor actor, TaskAddress address, UUID scopeId,
+                         @Nullable String conflictToken, Provenance provenance) {
+        InstanceAddress at = address.instance();
+        Instance instance = instances.lockInstance(scopeId, at.selector(), at.number())
+            .orElseThrow(TaskService::absent);
+        Task task = tasks.lockTask(scopeId, instance.id, address.sub())
+            .orElseThrow(TaskService::absent);
+        Draft draft = drafted(actor, scopeId, address, task);
+        requireToken(actor, scopeId, address, task, draft, conflictToken);
+        long activity = draft.activityId().orElseThrow(() -> new DispatchException(
+            DispatchException.Reason.DRAFT_INCOMPLETE, "a commission names its activity.",
+            view(actor, scopeId, address, task, draft)));
+
+        Act act = acts.write(scopeId, instance.id, Act.Kind.SEND, Act.State.OPEN, task.id(),
+            provenance);
+        Commission commission = tasks.insert(new Commission(scopeId, act.id(), instance.id,
+            draft, activity));
+        List<DraftText> texts = tasks.texts(scopeId, draft.id());
+        for (DraftCriterion drafted : tasks.criteria(scopeId, draft.id())) {
+            CommissionCriterion criterion = tasks.insert(new CommissionCriterion(scopeId,
+                commission.id(), drafted));
+            tasks.insert(Content.criterion(scopeId, act.id(), criterion.id(),
+                textOf(texts, drafted.id())));
+        }
+        texts.stream().filter(DraftText::ofTheCommission).findFirst().ifPresent(text ->
+            tasks.insert(new Content(scopeId, act.id(), Content.Kind.COMMISSION, text.body())));
+        tasks.freeFields(scopeId, draft.id()).ifPresent(free ->
+            tasks.insert(new FreeFields(scopeId, act.id(), free.document())));
+        task.send(commission);
+        tasks.deleteWorkspace(scopeId, draft);
+        tasks.flush();
+        return view(actor, scopeId, address, task, null);
+    }
+
+    // ======================================================================
+    // tag_attach, tag_detach
+    // ======================================================================
+
+    /**
+     * Attaches a tag of the scope to a task, in any state from its first send
+     * on: the act {@code tag} and a reference of the kind {@code tag} whose
+     * value is the platform's identifier of the tag (D5). A tag the task
+     * carries already writes nothing. The task's state, texts and conflict
+     * token stay as they are (D29).
+     *
+     * @param token the token of the tag, as the platform declares it in the scope
+     * @throws DispatchException {@code NOT_FOUND}, {@code TRANSITION_NOT_PERMITTED}
+     *         on a draft, {@code TAG_UNKNOWN} or {@code TAG_WITHDRAWN}
+     */
+    @Transactional
+    public TaskView tagAttach(Actor actor, TaskAddress address, UUID scopeId, String token,
+                              Provenance provenance) {
+        Sent sent = sent(actor, scopeId, address);
+        TagRepository.Tag tag = tag(scopeId, token);
         if (tag.withdrawn()) {
             throw new DispatchException(DispatchException.Reason.TAG_WITHDRAWN,
-                "the tag is withdrawn in the scope of " + address + ", and a withdrawn tag "
-                    + "takes no further task; the tasks that carry it keep it.",
-                List.of(TAG));
+                "a withdrawn tag takes no further task.", List.of(TAG));
         }
-        tags.attach(task.id, tag.id(), caller.subject());
-        return Written.of(tagged(task, caller), task);
+        String value = tag.tagId().toString();
+        if (tasks.currentReference(scopeId, sent.task().id(), ExternalReference.Kind.TAG, value)
+                .isEmpty()) {
+            Act act = acts.write(scopeId, sent.instance().id, Act.Kind.TAG, stateOf(sent.task()),
+                sent.task().id(), provenance);
+            tasks.insert(ExternalReference.ofTask(scopeId, sent.task().id(),
+                ExternalReference.Kind.TAG, value, act.id()));
+        }
+        return sent.view(actor, scopeId, address);
     }
 
     /**
-     * Detaches a tag from the task, in any state of the task and whether or
-     * not the tag is withdrawn; a tag the task does not carry leaves nothing
-     * to do. Like {@link #tagAttach}, no change of the task.
+     * Detaches a tag from a task, in any state from its first send on, a
+     * withdrawn tag included: the act {@code untag}, which ends the reference
+     * (D22). A tag the task does not carry writes nothing. The task's state,
+     * texts and conflict token stay as they are.
      *
-     * @throws DispatchException {@code TAG_UNKNOWN} for a token the task's
-     *                           scope does not declare
+     * @throws DispatchException {@code NOT_FOUND}, {@code TRANSITION_NOT_PERMITTED}
+     *         on a draft, or {@code TAG_UNKNOWN}
      */
     @Transactional
-    public Written<TaskView> tagDetach(UUID scopeId, ExchangeAddress address, String token,
-                                       Actor caller) {
-        Task task = findOrRefuse(scopeId, address);
-        Tag tag = declaredTag(scopeId, token);
-        tags.detach(task.id, tag.id());
-        return Written.of(tagged(task, caller), task);
+    public TaskView tagDetach(Actor actor, TaskAddress address, UUID scopeId, String token,
+                              Provenance provenance) {
+        Sent sent = sent(actor, scopeId, address);
+        String value = tag(scopeId, token).tagId().toString();
+        Optional<ExternalReference> carried = tasks.currentReference(scopeId, sent.task().id(),
+            ExternalReference.Kind.TAG, value);
+        if (carried.isPresent()) {
+            Act act = acts.write(scopeId, sent.instance().id, Act.Kind.UNTAG,
+                stateOf(sent.task()), sent.task().id(), provenance);
+            carried.get().endBy(act.id());
+            tasks.flush();
+        }
+        return sent.view(actor, scopeId, address);
     }
 
-    /** The tag of a token in the scope, through the platform's vocabulary; refused where none is. */
-    private Tag declaredTag(UUID scopeId, String token) {
+    /** The tag of a token in the scope; refused where the scope declares none. */
+    private TagRepository.Tag tag(UUID scopeId, String token) {
         return tags.find(scopeId, token).orElseThrow(() -> new DispatchException(
             DispatchException.Reason.TAG_UNKNOWN,
-            "the scope declares no tag of that token; a tag is declared in the platform "
-                + "before it is attached.",
-            List.of(TAG)));
-    }
-
-    /** The head of a task with the tokens of the tags it carries. */
-    private TaskView tagged(Task task, Actor caller) {
-        return view(task, caller).withTags(
-            tags.tokens(List.of(task.id)).getOrDefault(task.id, List.of()));
+            "a tag is one the platform declares in the scope of the task.", List.of(TAG)));
     }
 
     /**
-     * One part of a task's text.
-     *
-     * <p>A caller holding {@code instance.read-text} reads every part in every
-     * state; one that reads a text only as its holder reads only a task it
-     * holds (TAR-0004 section 6). Writes nothing.
+     * A task a call that is no transition is made on, locked, from its first
+     * send on: refused while it is a draft, with the task as it stands.
      */
-    @Transactional
-    public TaskTextView readText(UUID scopeId, ExchangeAddress address, TextPart part,
-                                 Actor caller) {
-        Task task = findOrRefuse(scopeId, address);
-        TaskSituation s = situation(task);
-        if (!caller.holds(DispatchPermission.INSTANCE_READ_TEXT) && !s.heldBy(caller)) {
-            throw new DispatchException(s.formerHolder(caller)
-                ? DispatchException.Reason.LEASE_LAPSED
-                : DispatchException.Reason.CLAIM_REQUIRED,
-                "an executor reads the text of a task only while it holds it, and "
-                    + address + " is not held by the caller.");
-        }
-        return TaskTexts.part(part, tasks.texts(task.id));
-    }
-
-    /**
-     * One page of the heads of a selector's tasks, narrowed by the declared
-     * filter, in the order asked for. Writes nothing.
-     *
-     * <p>The database does the narrowing, the ordering and the cut: the
-     * effective state, the keyset after the cursor and the bound of the page
-     * are all in the one statement, so no path loads the tasks of a selector
-     * to cut them afterwards. One more task than the page holds is read, and
-     * its presence is what says that a next page exists. The texts of the page
-     * are read as type and suffix only, the curation targets of the page in
-     * one statement, and the tags of the page in two at most: the relation,
-     * and the vocabulary only where a task of the page carries a tag.
-     *
-     * <p>A tag filter is resolved in the scope through the platform's
-     * vocabulary first; a token the scope does not declare carries no task,
-     * and the answer is an empty page rather than a refusal.
-     *
-     * @throws DispatchException {@code CURSOR_MALFORMED} or {@code CURSOR_FOREIGN}
-     *                           for a cursor that does not continue this listing
-     */
-    @Transactional
-    public Page query(UUID scopeId, String selector, TaskFilter filter, PageRequest page,
-                      Actor caller) {
-        Selector declared = selectors.requireDeclared(scopeId, selector);
-        PageCursor.Binding binding = PageCursor.Binding.of(scopeId, selector, filter, page);
-        Optional<PageCursor.Position> after = page.after()
-            .map(raw -> PageCursor.decode(raw).continuing(binding));
-        Instant now = now();
-
-        @Nullable UUID tagged = null;
-        String token = filter.tag();
-        if (token != null) {
-            Optional<Tag> tag = tags.find(scopeId, token);
-            if (tag.isEmpty()) {
-                return new Page(List.of(), Optional.empty());
-            }
-            tagged = tag.get().id();
-        }
-        List<Task> read = tasks.page(scopeId, declared, filter, tagged, page, after, now);
-        boolean more = read.size() > page.pageSize();
-        List<Task> shown = more ? read.subList(0, page.pageSize()) : read;
-
-        List<Long> ids = shown.stream().map(t -> t.id).toList();
-        Map<Long, List<TaskView.TextHead>> texts = tasks.textHeads(ids);
-        Map<Long, List<String>> carried = tags.tokens(ids);
-        Map<Long, String> curated = tasks.completeAddresses(shown.stream()
-            .flatMap(t -> t.curatedInId().stream()).distinct().toList());
-        Set<Integer> occupied = tasks.bracketsWithChildren(scopeId, declared.id, shown.stream()
-            .filter(Task::isBracketRoot).map(t -> t.number).toList());
-        List<TaskView> heads = shown.stream()
-            .map(t -> {
-                List<TaskView.TextHead> written = texts.getOrDefault(t.id, List.of());
-                TaskSituation.Beside beside = TaskSituation.Beside.of(written,
-                    t.isBracketRoot() && occupied.contains(t.number));
-                return TaskView.of(t, TaskSituation.of(t, now, List.of(), beside), caller,
-                    written, t.curatedInId().map(curated::get).orElse(null))
-                    .withTags(carried.getOrDefault(t.id, List.of()));
-            })
-            .toList();
-        Optional<String> next = more
-            ? Optional.of(new PageCursor(binding,
-                PageCursor.Position.of(shown.get(shown.size() - 1))).encode())
-            : Optional.empty();
-        return new Page(heads, next);
-    }
-
-    /**
-     * Adds an addendum to a text of a task whose work runs: {@code active} or
-     * {@code on_hold} (TAR-0004 section 3). Before the first take-up the
-     * commissioner recalls the commission to change it; a delivered answer
-     * goes back with rework; a closed task is finished.
-     *
-     * <p>Only the identity that wrote the supplemented text adds to it; the
-     * addendum hangs on the youngest text of that type, takes the next free
-     * letter of that type, and has no title.
-     *
-     * <p>Under an idempotency key a repeat attaches nothing and answers the
-     * task: an addendum cannot be removed, so a duplicate would be permanent.
-     */
-    @Transactional
-    public Written<TaskView> annotate(UUID scopeId, ExchangeAddress address, TextType part,
-                                      String text, Actor caller, IdempotencyKey key) {
-        if (text == null || text.isBlank()) {
-            throw new DispatchException(DispatchException.Reason.ADDENDUM_TEXT_MISSING,
-                "an addendum carries its text, and it arrives with this call or never.");
-        }
-        String digest = IdempotencyService.digestOf(
-            Arrays.asList(address.toString(), part.wireName(), text));
-        boolean repeat = firstAnswerFor(scopeId, caller, key, ANNOTATE, digest).isPresent();
-        Task task = lockOrRefuse(scopeId, address);
-        if (repeat) {
-            return Written.unchanged(view(task, caller));
-        }
-        TaskSituation s = situation(task);
-        if (s.state() != TaskState.ACTIVE && s.state() != TaskState.ON_HOLD) {
+    private Sent sent(Actor actor, UUID scopeId, TaskAddress address) {
+        TaskStanding standing = standing();
+        TaskStanding.Locked locked = standing.lock(scopeId, address);
+        Task task = locked.task();
+        if (task.draft()) {
             throw new DispatchException(DispatchException.Reason.TRANSITION_NOT_PERMITTED,
-                address + " is " + s.state().wireName() + ", and an addendum is added while "
-                    + "the work runs, active or on_hold (TAR-0004 section 3). "
-                    + outsideTheWork(s.state()));
+                "a task takes this call once it was sent.",
+                view(actor, scopeId, address, task, tasks.draft(scopeId, task.id()).orElse(null)));
         }
-        TaskText supplemented = TaskTexts.youngestBase(tasks.texts(task.id), part)
-            .orElseThrow(() -> new DispatchException(DispatchException.Reason.NOT_FOUND,
-                address + " has no " + part.wireName() + " text to supplement."));
-        if (!caller.subject().equals(supplemented.createdBy)) {
-            throw new DispatchException(DispatchException.Reason.ACTOR_UNKNOWN,
-                "an addendum is added by the identity that wrote the text it supplements.");
-        }
-        insertText(task, part, nextSuffix(task, part, address), text, caller);
-        remember(scopeId, caller, key, ANNOTATE, digest, task);
-        return Written.of(view(task, caller), task);
+        Instant now = clock.instant();
+        return new Sent(standing, locked.instance(), task,
+            standing.situation(scopeId, task, now), now);
     }
 
-    /** What the commissioner does with a task an addendum does not reach, by its state. */
-    private static String outsideTheWork(TaskState state) {
-        return switch (state) {
-            case DRAFT -> "A draft is changed with update.";
-            case OPEN -> "Before the first take-up recall takes the commission back to draft; "
-                + "withdraw gives it up.";
-            case DELIVERED -> "Rework sends the answer back with a remark.";
-            case CLOSED -> "A closed task is finished.";
-            case ACTIVE, ON_HOLD -> throw new IllegalStateException(state + " takes addenda");
-        };
+    /**
+     * A sent task a call is made on, where it stands at the instant the call
+     * began, and the derivation every call on a task makes.
+     */
+    private record Sent(TaskStanding standing, Instance instance, Task task,
+                        TaskStanding.Situation at, Instant now) {
+
+        /** The task as it stands after the call, as every call on a task answers it. */
+        TaskView view(Actor actor, UUID scopeId, TaskAddress address) {
+            return standing.view(actor, scopeId, address, task,
+                standing.situation(scopeId, task, now), now, null);
+        }
+
+        /** The refusal of a call the task's state as it stands does not take. */
+        DispatchException refused(Actor actor, UUID scopeId, TaskAddress address) {
+            return standing.refused(actor, scopeId, address, task, at, now);
+        }
+
+        /** The state the task stands in, as a reader is told it. */
+        String state() {
+            return at.state().state();
+        }
     }
 
-    /** Records the object a closed task was curated into: any task of the tenant. */
+    /** The state an act that is no transition leaves the task in: the one the store holds. */
+    private static Act.State stateOf(Task task) {
+        return Act.State.valueOf(task.state().toUpperCase(Locale.ROOT));
+    }
+
+    /** The derivation of where a task stands, over this service's repositories. */
+    private TaskStanding standing() {
+        return new TaskStanding(tasks, instances, holdings, actRows);
+    }
+
+    // ======================================================================
+    // relate, unrelate
+    // ======================================================================
+
+    /**
+     * What a relate hands in.
+     *
+     * @param conflictToken the token of the caller's last answer; absent where
+     *                      none arrived, which is refused
+     * @param target        the task the closed task was curated into, by its
+     *                      complete address
+     * @param targetScopeId the scope of that task, as the directory resolved it
+     *                      for the caller
+     */
+    public record Relate(@Nullable String conflictToken, TaskAddress target, UUID targetScopeId) {
+    }
+
+    /**
+     * Records the task a closed task was curated into: the act {@code relate},
+     * which sets a reference of the kind {@code curation} with the target's
+     * complete address and ends a curation that held before, so a task
+     * carries one at most. The same target once more writes nothing. Open to
+     * every caller with the permission, whoever commissioned the task
+     * (ADR-0053/C10).
+     *
+     * @throws DispatchException {@code NOT_FOUND} for a task or a target the
+     *         caller cannot see, {@code TRANSITION_NOT_PERMITTED} outside
+     *         {@code closed}, {@code CONFLICT_TOKEN_MISSING}, {@code
+     *         CONFLICT_TOKEN_STALE} or {@code CURATION_TARGET_SELF}
+     */
     @Transactional
-    public Written<TaskView> relate(UUID scopeId, ExchangeAddress address, UUID targetScopeId,
-                                    ExchangeAddress target, @Nullable String conflictToken,
-                                    Actor caller) {
-        Task task = requireClosedForRelation(scopeId, address, conflictToken, caller);
-        Task into = tasks.find(targetScopeId, target).orElseThrow(() -> new DispatchException(
-            DispatchException.Reason.NOT_FOUND, "no task at " + target));
-        if (into.id.equals(task.id)) {
+    public TaskView relate(Actor actor, TaskAddress address, UUID scopeId, Relate relate,
+                           Provenance provenance) {
+        Sent sent = closed(actor, scopeId, address, relate.conflictToken());
+        if (relate.target().complete().equals(address.complete())) {
             throw new DispatchException(DispatchException.Reason.CURATION_TARGET_SELF,
-                "a task cannot be curated into itself");
+                "a task is curated into another task.", List.of(CURATED_IN));
         }
-        task.curateIn(into.id);
-        task.touch(caller.subject(), now());
-        tasks.flush();
-        return Written.of(view(task, caller), task);
+        InstanceAddress at = relate.target().instance();
+        tasks.instance(relate.targetScopeId(), at.selector(), at.number())
+            .flatMap(instance -> tasks.task(relate.targetScopeId(), instance.id,
+                relate.target().sub()))
+            .orElseThrow(TaskService::absent);
+        String value = relate.target().complete();
+        List<ExternalReference> held = tasks.currentReferences(scopeId, sent.task().id(),
+            ExternalReference.Kind.CURATION);
+        if (held.stream().anyMatch(reference -> reference.value().equals(value))) {
+            return sent.view(actor, scopeId, address);
+        }
+        Act act = acts.write(scopeId, sent.instance().id, Act.Kind.RELATE, Act.State.CLOSED,
+            sent.task().id(), provenance);
+        held.forEach(reference -> reference.endBy(act.id()));
+        tasks.insert(ExternalReference.ofTask(scopeId, sent.task().id(),
+            ExternalReference.Kind.CURATION, value, act.id()));
+        return sent.view(actor, scopeId, address);
     }
 
-    /** Removes the relation {@code curated_in} from a closed task. */
+    /**
+     * Ends the curation of a closed task: the act {@code unrelate}, which
+     * stands in the reference's column. A task without a curation writes nothing.
+     *
+     * @throws DispatchException {@code NOT_FOUND}, {@code TRANSITION_NOT_PERMITTED}
+     *         outside {@code closed}, {@code CONFLICT_TOKEN_MISSING} or {@code
+     *         CONFLICT_TOKEN_STALE}
+     */
     @Transactional
-    public Written<TaskView> unrelate(UUID scopeId, ExchangeAddress address,
-                                      @Nullable String conflictToken,
-                                      Actor caller) {
-        Task task = requireClosedForRelation(scopeId, address, conflictToken, caller);
-        task.curateIn(null);
-        task.touch(caller.subject(), now());
-        tasks.flush();
-        return Written.of(view(task, caller), task);
+    public TaskView unrelate(Actor actor, TaskAddress address, UUID scopeId,
+                             @Nullable String conflictToken, Provenance provenance) {
+        Sent sent = closed(actor, scopeId, address, conflictToken);
+        List<ExternalReference> held = tasks.currentReferences(scopeId, sent.task().id(),
+            ExternalReference.Kind.CURATION);
+        if (!held.isEmpty()) {
+            Act act = acts.write(scopeId, sent.instance().id, Act.Kind.UNRELATE,
+                Act.State.CLOSED, sent.task().id(), provenance);
+            held.forEach(reference -> reference.endBy(act.id()));
+            tasks.flush();
+        }
+        return sent.view(actor, scopeId, address);
+    }
+
+    /** A closed task, locked, under its conflict token; refused in every other state. */
+    private Sent closed(Actor actor, UUID scopeId, TaskAddress address,
+                        @Nullable String conflictToken) {
+        Sent sent = sent(actor, scopeId, address);
+        if (!Task.CLOSED.equals(sent.state())) {
+            throw sent.refused(actor, scopeId, address);
+        }
+        sent.standing().requireToken(actor, scopeId, address, sent.task(), sent.at(), sent.now(),
+            conflictToken);
+        return sent;
     }
 
     // ======================================================================
-    // The transitions
+    // annotate
     // ======================================================================
 
+    /** The part of the texts of a task an addendum supplements. */
+    public enum Part {
+        /** The text of the commission in force, or of one of its criteria. */
+        DISPATCH,
+        /** The text of an answer the commissioner gave, or of the question it answered. */
+        ANSWER
+    }
+
     /**
-     * Applies one transition other than a take-up.
+     * What an addendum supplements and says.
      *
-     * <p>On a bracket root, a closing verb confirmed by the caller withdraws
-     * the unfinished children first and then closes the root, in this
-     * transaction.
+     * @param part      the part it supplements
+     * @param criterion the identifier of a criterion of the commission in
+     *                  force, c1, c2 and so on; absent for the commission's own
+     *                  text, and always with the part answer
+     * @param question  the identifier of a question of the bundle the youngest
+     *                  answer answered; present with the part answer alone
+     * @param text      the addendum, at least one character
+     */
+    public record Addendum(Part part, @Nullable String criterion, @Nullable String question,
+                           String text) {
+    }
+
+    /**
+     * What an annotate hands in.
      *
-     * <p>A closing verb on a root locks the root, then each child in the order
-     * of the address, and reads the unfinished set under those locks. A child
-     * another transaction finished meanwhile is read as finished and keeps its
-     * outcome; a child another transaction is creating waits on the root's
-     * lock in {@link #create} and finds the root closed. A recall of a root
-     * locks the same way and reads whether any child stands; a child being
-     * created waits on the root's lock and finds the root a draft. A
-     * transition on a child locks its own row only.
+     * @param conflictToken the token of the caller's last answer; absent where
+     *                      none arrived, which is refused
+     * @param key           the caller's idempotency key, or none
+     */
+    public record Annotate(@Nullable String conflictToken, IdempotencyKey key,
+                           Addendum addendum) {
+    }
+
+    /**
+     * Supplements the commission in force, one of its criteria, or an answer
+     * the caller gave, by an addendum: the act {@code annotate} and a text of
+     * the kind {@code addendum} that names the text it supplements -- in
+     * {@code content} for the commission and a criterion, in {@code
+     * elicitation_content} for an answer, and for an answer without a text the
+     * text of the question it answered (D37). Admitted on a task whose work
+     * runs, active or on hold, for the identity that sent the commission in
+     * force alone, and for an answer besides only for the identity that gave
+     * it (D17, D40). Moves the task's token on. A repeat under a key the
+     * caller spent on the same arguments answers the task and writes nothing
+     * (D30, I17).
+     *
+     * @throws DispatchException {@code NOT_FOUND}, {@code IDEMPOTENCY_KEY_REUSED},
+     *         {@code TRANSITION_NOT_PERMITTED} outside {@code active} and {@code
+     *         on_hold} and on a draft, {@code RATIFICATION_NOT_PERMITTED} for
+     *         another caller, {@code CONFLICT_TOKEN_MISSING}, {@code
+     *         CONFLICT_TOKEN_STALE}, {@code REFERENCE_ABSENT} for a part, a
+     *         criterion or a question the task does not have, or {@code
+     *         ADDENDUM_SUFFIX_EXHAUSTED} for a text that carries twenty-six
      */
     @Transactional
-    public Written<TaskView> act(UUID scopeId, ExchangeAddress address, TaskVerb verb,
-                                 TaskCall call) {
-        if (verb.holding() == TaskVerb.Holding.TAKE) {
-            throw new IllegalArgumentException(verb.wireName() + " hands out a receipt; call "
-                + "claim");
+    public TaskView annotate(Actor actor, TaskAddress address, UUID scopeId, Annotate annotate,
+                             Provenance provenance) {
+        String digest = digest(address, annotate.addendum());
+        Sent sent = sent(actor, scopeId, address);
+        if (repeated(actor, scopeId, sent, annotate.key(), digest)) {
+            return sent.view(actor, scopeId, address);
         }
-        Task task = lockOrRefuse(scopeId, address);
-        Instant now = now();
-        boolean readsChildren = verb.closes()
-            || verb.condition() == TaskVerb.Condition.NEVER_TAKEN_UP;
-        List<Task> children = task.isBracketRoot() && readsChildren
-            ? tasks.lockChildren(scopeId, task.selector.id, task.number)
-            : List.of();
-        TaskSituation s = situation(task, now, children);
-        if (Decision.of(verb, s, call) instanceof Decision.AlreadyThere) {
-            return Written.unchanged(view(task, call.caller()));
+        if (!Task.ACTIVE.equals(sent.state()) && !Task.ON_HOLD.equals(sent.state())) {
+            throw sent.refused(actor, scopeId, address);
         }
-        TaskInput payload = decide(verb, s, call);
-
-        String by = call.caller().subject();
-        List<Task> withdrawn = s.unfinishedChildren().isEmpty()
-            ? List.of()
-            : withdrawChildren(children, now, by);
-        apply(task, verb, s, payload, now, by);
-        tasks.flush();
-        writeText(task, verb, payload, call.caller());
-
-        return new Written<>(view(task, call.caller()), task, withdrawn, false);
+        Act send = tasks.youngestOfKind(scopeId, sent.task().id(), Act.Kind.SEND.wireName())
+            .filter(commission -> actor.subject().equals(commission.actorSubject()))
+            .orElseThrow(() -> notTheAuthor(actor, scopeId, address, sent));
+        sent.standing().requireToken(actor, scopeId, address, sent.task(), sent.at(), sent.now(),
+            annotate.conflictToken());
+        Addendum addendum = annotate.addendum();
+        Act act;
+        if (addendum.part() == Part.DISPATCH) {
+            long supplements = commissionText(scopeId, sent.task(), send, addendum.criterion());
+            requireLetter(tasks.addendaTo(scopeId, supplements));
+            act = writeAnnotate(scopeId, sent, provenance);
+            tasks.insert(Content.addendum(scopeId, act.id(), supplements, addendum.text()));
+        } else {
+            long supplements = answerText(actor, scopeId, address, sent,
+                Objects.requireNonNull(addendum.question(), "an answer names its question"));
+            requireLetter(elicitations.addendaTo(scopeId, supplements));
+            act = writeAnnotate(scopeId, sent, provenance);
+            elicitations.insertText(ElicitationContent.addendum(scopeId, act.id(), supplements,
+                addendum.text()));
+        }
+        spend(actor, scopeId, annotate.key(), act, digest);
+        return sent.view(actor, scopeId, address);
     }
 
-    /** Takes up the task at an address and mints its receipt. */
-    @Transactional
-    public Written<TaskClaim> claim(UUID scopeId, ExchangeAddress address, TaskCall call) {
-        return claim(scopeId, address, call, IdempotencyKey.NONE);
+    private Act writeAnnotate(UUID scopeId, Sent sent, Provenance provenance) {
+        return acts.write(scopeId, sent.instance().id, Act.Kind.ANNOTATE, stateOf(sent.task()),
+            sent.task().id(), provenance);
     }
 
     /**
-     * Takes up the task at an address and mints its receipt, under an
-     * idempotency key.
+     * Whether the call repeats an addendum under a key the caller spent in
+     * the last twenty-four hours on the same arguments, whose act stands.
      *
-     * <p>A repeat by the same caller with the same key and the same arguments,
-     * while the caller still holds the task under a running lease, answers the
-     * same task with a new receipt and takes nothing up again: see {@link
-     * #reissue}.
+     * @throws DispatchException {@code IDEMPOTENCY_KEY_REUSED} where the key
+     *         came with another call or other arguments
      */
-    @Transactional
-    public Written<TaskClaim> claim(UUID scopeId, ExchangeAddress address, TaskCall call,
-                                    IdempotencyKey key) {
-        String digest = IdempotencyService.digestOf(
-            Arrays.asList(address.toString(), leaseOf(call)));
-        Optional<Long> repeat = firstAnswerFor(scopeId, call.caller(), key, CLAIM, digest);
-        if (repeat.isPresent()) {
-            return reissue(scopeId, repeat.get(), TaskVerb.CLAIM, call);
-        }
-        Task task = lockOrRefuse(scopeId, address);
-        TaskClaim claimed = take(task, TaskVerb.CLAIM, call);
-        remember(scopeId, call.caller(), key, CLAIM, digest, task);
-        return Written.of(claimed, task);
-    }
-
-    /**
-     * Answers a repeated claim: the same task, a new receipt, and nothing else.
-     *
-     * <p>The service keeps only the hash of a receipt, so the first one cannot
-     * be handed out again; the repeat replaces the hash, and the earlier
-     * receipt stops matching. State, holder, lease end and lapse count stay as
-     * they are. Where the caller no longer holds the task under a running
-     * lease, the repeat is refused with the reason the situation gives and
-     * nothing is taken.
-     */
-    private Written<TaskClaim> reissue(UUID scopeId, Long taskId, TaskVerb verb,
-                                       TaskCall call) {
-        Task task = tasks.lockById(scopeId, taskId).orElseThrow(TaskService::firstResultGone);
-        TaskSituation s = situation(task);
-        Actor caller = call.caller();
-        if (s.state() != TaskState.ACTIVE || !s.heldBy(caller)) {
-            if (Decision.of(verb, s, call) instanceof Decision.Refused refused) {
-                throw refused.asException();
-            }
-            throw new DispatchException(s.formerHolder(caller)
-                ? DispatchException.Reason.LEASE_LAPSED
-                : DispatchException.Reason.CLAIM_REQUIRED,
-                "the claim this key took on " + s.address() + " no longer holds, and a "
-                    + "repeat under the key takes nothing up. Take the task up again with "
-                    + "a new key.");
-        }
-        String receipt = Receipt.mint();
-        task.reissue(receipt);
-        task.touch(caller.subject(), now());
-        tasks.flush();
-        return new Written<>(new TaskClaim(view(task, caller), receipt), task, List.of(), true);
-    }
-
-    /** The lease a claim asked for, as its digest records it: the duration or the default. */
-    private static String leaseOf(TaskCall call) {
-        return call.payload() instanceof TaskInput.Lease lease
-            ? lease.duration().toString()
-            : "default";
-    }
-
-    private TaskClaim take(Task task, TaskVerb verb, TaskCall call) {
-        Instant now = now();
-        TaskSituation s = situation(task, now, List.of());
-        TaskInput.Lease lease = (TaskInput.Lease) decide(verb, s, call);
-
-        String by = call.caller().subject();
-        if (s.lapsed()) {
-            task.recordLapse();
-        }
-        task.enter(TaskState.ACTIVE, null, null, now, by);
-        String receipt = Receipt.mint();
-        task.award(by, receipt, now.plus(lease.duration()), now);
-        task.touch(by, now);
-        tasks.flush();
-        return new TaskClaim(view(task, call.caller()), receipt);
-    }
-
-    /** Decides, and refuses with the decision's reason; answers the payload to apply. */
-    private static TaskInput decide(TaskVerb verb, TaskSituation s, TaskCall call) {
-        Decision decision = Decision.of(verb, s, call);
-        if (decision instanceof Decision.AlreadyThere) {
-            throw new IllegalStateException(verb.wireName() + " never closes a task");
-        }
-        if (decision instanceof Decision.Refused refused) {
-            throw refused.asException();
-        }
-        return verb.payloadOf(call);
-    }
-
-    /** Sets what the row names: state, attributes, holder, lease, payload attributes. */
-    private static void apply(Task task, TaskVerb verb, TaskSituation s, TaskInput payload,
-                              Instant now, String by) {
-        if (verb.target() != s.state()) {
-            HoldReason reason = payload instanceof TaskInput.Pause pause
-                ? pause.reason()
-                : verb.holdReason();
-            task.enter(verb.target(), reason, verb.outcome(), now, by);
-        }
-        if (verb.outcome() == Outcome.ACCEPTED) {
-            // The mark on acceptance (TAR-0004 section 3): a stamp, not a check.
-            task.stampAcceptance(by.equals(s.storedHolder()));
-        }
-        switch (verb.holding()) {
-            case NONE, TAKE -> {
-                // TAKE is applied by take(), which mints the receipt.
-            }
-            case LEASE -> task.lease(now.plus(((TaskInput.Lease) payload).duration()));
-            case PAUSE -> task.pause();
-            case RESTART -> task.lease(now.plus(TaskInput.DEFAULT_LEASE));
-            case DROP -> task.dropHolder();
-        }
-        switch (payload) {
-            case TaskInput.Deferral deferral -> task.deferUntil(deferral.notBefore());
-            case TaskInput.Question question -> task.ask(question.asOptions());
-            case TaskInput.Delivery delivery -> task.writeReturnMetadata(delivery.metadata());
-            default -> {
-                // The other payloads set no attribute of the task.
-            }
-        }
-        task.touch(by, now);
-    }
-
-    /** Inserts the text row the verb names, where the payload carries its text. */
-    private void writeText(Task task, TaskVerb verb, TaskInput payload, Actor caller) {
-        TextType type = verb.text();
-        if (type == null) {
-            return;
-        }
-        @Nullable String text = switch (payload) {
-            case TaskInput.Remark remark -> remark.text();
-            case TaskInput.RequiredRemark remark -> remark.text();
-            case TaskInput.Deferral deferral -> deferral.remark();
-            case TaskInput.Question question -> question.text();
-            case TaskInput.Reply reply -> reply.recorded();
-            case TaskInput.Pause pause -> pause.remark();
-            case TaskInput.Delivery delivery -> delivery.text();
-            case TaskInput.Nothing ignored -> null;
-            case TaskInput.Lease ignored -> null;
-        };
-        if (text != null && !text.isBlank()) {
-            insertText(task, type, null, text, caller);
-        }
-    }
-
-    /**
-     * Closes each unfinished child as withdrawn, before its root closes.
-     *
-     * @return the children it closed, in the order of their address
-     */
-    private List<Task> withdrawChildren(List<Task> children, Instant now, String by) {
-        List<Task> withdrawn = new ArrayList<>();
-        for (Task child : children) {
-            if (TaskSituation.of(child, now, List.of(), TaskSituation.Beside.NOTHING).state()
-                    != TaskState.CLOSED) {
-                child.enter(TaskState.CLOSED, null, Outcome.WITHDRAWN, now, by);
-                child.dropHolder();
-                child.touch(by, now);
-                withdrawn.add(child);
-            }
-        }
-        tasks.flush();
-        return withdrawn;
-    }
-
-    // ======================================================================
-    // Machinery
-    // ======================================================================
-
-    private TaskView view(Task task, Actor caller) {
-        TaskSituation s = situation(task);
-        return TaskView.of(task, s, caller, tasks.textHeads(List.of(task.id))
-            .getOrDefault(task.id, List.of()), curatedIn(task).orElse(null));
-    }
-
-    /**
-     * The situation of a task now, without its unfinished children.
-     *
-     * <p>Only check 6 reads the unfinished children, and only {@link #act}
-     * runs it on a closing verb, with the children it read there. A head's
-     * {@code next} comes from checks 1 to 3 and does not need them; check 2
-     * of a recall needs whether a child stands at all, which {@link #beside}
-     * reads.
-     */
-    private TaskSituation situation(Task task) {
-        return situation(task, now(), List.of());
-    }
-
-    /** The situation of a task at {@code now}, with the children a call locked. */
-    private TaskSituation situation(Task task, Instant now, List<Task> children) {
-        return TaskSituation.of(task, now, children, beside(task, children));
-    }
-
-    /**
-     * What is read beside the row: the texts that exist, and whether a task
-     * stands under a root. Children the call locked answer the second;
-     * otherwise it is read.
-     */
-    private TaskSituation.Beside beside(Task task, List<Task> lockedChildren) {
-        boolean occupied = task.isBracketRoot()
-            && (!lockedChildren.isEmpty() || hasChildren(task));
-        return TaskSituation.Beside.of(
-            tasks.textHeads(List.of(task.id)).getOrDefault(task.id, List.of()), occupied);
-    }
-
-    /** Whether a task of the root's bracket stands under it, in any state. */
-    private boolean hasChildren(Task root) {
-        Integer highest = tasks.highestSub(root.scopeId, root.selector.id, root.number);
-        return highest != null && highest > 0;
-    }
-
-    /**
-     * The complete address of the curation target, where the caller may see
-     * its scope; the target's scope answers for the bound subject.
-     */
-    private Optional<String> curatedIn(Task task) {
-        return task.curatedInId()
-            .map(target -> tasks.completeAddresses(List.of(target)).get(target));
-    }
-
-    private Task requireClosedForRelation(UUID scopeId, ExchangeAddress address,
-                                          @Nullable String conflictToken, Actor caller) {
-        Task task = lockOrRefuse(scopeId, address);
-        TaskSituation s = situation(task);
-        if (s.state() != TaskState.CLOSED) {
-            throw new DispatchException(DispatchException.Reason.TRANSITION_NOT_PERMITTED,
-                address + " is " + s.state().wireName() + "; a relation is recorded only on "
-                    + "a closed task.");
-        }
-        requireCommissioner(caller, "a relation");
-        requireToken(s, conflictToken);
-        return task;
-    }
-
-    private static void requireDraft(TaskSituation s, String call) {
-        if (s.state() != TaskState.DRAFT) {
-            throw new DispatchException(DispatchException.Reason.TRANSITION_NOT_PERMITTED,
-                s.address() + " is " + s.state().wireName() + "; " + call + " applies only "
-                    + "to a draft. A sent task returns to draft by recall until its first "
-                    + "take-up; while its work runs, an addendum supplements it.");
-        }
-    }
-
-    /**
-     * Refuses a caller without {@code task.commission}: the one permission
-     * create, update, delete, relate and unrelate check.
-     */
-    private static void requireCommissioner(Actor caller, String call) {
-        if (!caller.holds(DispatchPermission.TASK_COMMISSION)) {
-            throw new DispatchException(DispatchException.Reason.ACTOR_UNKNOWN,
-                call + " is the commissioner's, and the caller does not hold "
-                    + DispatchPermission.TASK_COMMISSION.wireName() + ".");
-        }
-    }
-
-    private static void requireToken(TaskSituation s, @Nullable String presented) {
-        Checks.conflictToken(s, presented).ifPresent(refused -> {
-            throw refused.asException();
-        });
-    }
-
-    /**
-     * Locks the bracket root and refuses one that is a draft or closed: a
-     * child is created only under a root that was sent and is not closed
-     * (TAR-0004 section 2).
-     *
-     * <p>Locked, so the check and the insert of the child stand in one order
-     * with the closing of the root: a root that is being closed is read once
-     * that transaction ended, and a child is never created under a root that
-     * closes past it.
-     */
-    private void requireOpenBracket(UUID scopeId, Selector selector, int number) {
-        Task root = tasks.lock(scopeId, ExchangeAddress.bracket(selector.name, number))
-            .orElseThrow(() -> new DispatchException(DispatchException.Reason.NOT_FOUND,
-                "no bracket " + selector.name + "/" + number + "; a bracket opens with its "
-                    + "root."));
-        TaskState state = TaskSituation.of(root, now(), List.of(), TaskSituation.Beside.NOTHING)
-            .state();
-        if (state == TaskState.DRAFT) {
-            throw new DispatchException(DispatchException.Reason.ROOT_UNSENT,
-                root.address() + " is a draft, and a bracket opens when its root is sent.");
-        }
-        if (state == TaskState.CLOSED) {
-            throw new DispatchException(DispatchException.Reason.ROOT_CLOSED,
-                root.address() + " is closed, and a closed root has only closed children.");
-        }
-    }
-
-    /**
-     * Takes the next bracket number under the selector's row lock, in this
-     * transaction, and refuses a selector withdrawn meanwhile: the lock is the
-     * one {@link SelectorRegistry#withdraw} takes, so the row read under it is
-     * the one a withdrawal left.
-     */
-    private int allocateNumber(Selector selector) {
-        Selector locked = tasks.lockSelector(selector.id).orElseThrow(() ->
-            new DispatchException(DispatchException.Reason.SELECTOR_NOT_DECLARED,
-                "selector '" + selector.name + "' is not declared in this scope."));
-        SelectorRegistry.refuseIfWithdrawn(locked);
-        int allocated = locked.nextNumber;
-        locked.nextNumber = allocated + 1;
-        return allocated;
-    }
-
-    private String nextSuffix(Task task, TextType type, ExchangeAddress address) {
-        String highest = tasks.highestSuffix(task.id, type);
-        if (highest == null) {
-            return "a";
-        }
-        char next = (char) (highest.charAt(0) + 1);
-        if (next > LAST_SUFFIX) {
-            throw new DispatchException(DispatchException.Reason.ADDENDUM_SUFFIX_EXHAUSTED,
-                address + " already carries addenda through 'z' on its " + type.wireName()
-                    + " text; a wrapped suffix would reissue one that exists.");
-        }
-        return String.valueOf(next);
-    }
-
-    /**
-     * Writes a draft's dispatch text.
-     *
-     * @return whether the text changed: a text written as it stands is no change
-     */
-    private boolean writeDispatchText(Task task, String text, Actor caller) {
-        Optional<TaskText> base = TaskTexts.youngestBase(tasks.texts(task.id), TextType.DISPATCH);
-        if (base.isEmpty()) {
-            insertText(task, TextType.DISPATCH, null, text, caller);
-            return true;
-        }
-        if (base.get().text.equals(text)) {
+    private boolean repeated(Actor actor, UUID scopeId, Sent sent, IdempotencyKey key,
+                             String digest) {
+        if (!(key instanceof IdempotencyKey.Given given)) {
             return false;
         }
-        base.get().text = text;
+        Optional<IdempotencyRecord> spent = tasks.spentKey(scopeId, actor.subject(),
+            given.value(), sent.now().minus(KEY_LIFE));
+        if (spent.isEmpty()) {
+            return false;
+        }
+        spent.filter(held -> held.sameArguments(digest))
+            .flatMap(IdempotencyRecord::actId)
+            .flatMap(act -> actRows.find(scopeId, act))
+            .filter(act -> act.taskId().filter(sent.task().id()::equals).isPresent())
+            .orElseThrow(TaskService::reused);
         return true;
     }
 
-    private void insertText(Task task, TextType type, @Nullable String suffix, String text,
-                            Actor caller) {
-        TaskText row = new TaskText();
-        row.scopeId = task.scopeId;
-        row.taskId = task.id;
-        row.type(type);
-        row.addendumSuffix = suffix;
-        row.text = text;
-        row.createdBy = caller.subject();
-        tasks.insert(row);
-    }
-
-    private Task lockOrRefuse(UUID scopeId, ExchangeAddress address) {
-        return tasks.lock(scopeId, address).orElseThrow(() -> notFound(address));
-    }
-
-    private Task findOrRefuse(UUID scopeId, ExchangeAddress address) {
-        return tasks.find(scopeId, address).orElseThrow(() -> notFound(address));
-    }
-
-    private static DispatchException notFound(ExchangeAddress address) {
-        return new DispatchException(DispatchException.Reason.NOT_FOUND, "no task at " + address);
+    /** Writes the key an addendum spends, hung on its act; nothing where the call carries none. */
+    private void spend(Actor actor, UUID scopeId, IdempotencyKey key, Act act, String digest) {
+        if (key instanceof IdempotencyKey.Given given) {
+            Instant now = clock.instant();
+            tasks.deleteExpiredKeys(scopeId, actor.subject(), now.minus(KEY_LIFE));
+            if (!tasks.spendKey(IdempotencyRecord.ofAddendum(scopeId, actor.subject(),
+                    given.value(), act.id(), digest, now))) {
+                throw reused();
+            }
+        }
+        tasks.flush();
     }
 
     /**
-     * Now, to the microsecond: the precision the columns store. An instant
-     * this class writes -- a lease end above all -- is answered as it is
-     * stored; with the clock's nanoseconds the answer to a claim and every
-     * later read of the same lease would differ (measured on the CI runner,
-     * where the database rounds the nanoseconds rather than cutting them).
-     */
-    private Instant now() {
-        return Instant.now(clock).truncatedTo(java.time.temporal.ChronoUnit.MICROS);
-    }
-
-    // ----------------------------------------------------------------------
-    // Idempotency of create, on task_idempotency_key
-    // ----------------------------------------------------------------------
-
-    /**
-     * The task a repeat of a call answers with, if it is one; refuses the key
-     * spent on another call or other arguments, on the task's own ledger, and
-     * the repeat whose first result is gone (C10.4).
+     * The text an addendum to the commission supplements: of the commission
+     * in force, or of the criterion named.
      *
-     * <p>Takes the key's lock first ({@link TaskRepository#lockKeyUse}), and a
-     * call under a key calls this before it locks anything else. A second call
-     * under the same key that overlaps the first therefore waits here until
-     * the first has committed, and then reads the first's entry as a repeat.
-     * Without a key nothing is locked. A key older than {@link
-     * SpentTaskKey#REMEMBERED_FOR} counts as absent.
+     * @throws DispatchException {@code REFERENCE_ABSENT} for a commission
+     *         without a text and a criterion it does not have (D42)
      */
-    private Optional<Long> firstAnswerFor(UUID scopeId, Actor caller, IdempotencyKey key,
-                                          String call, String digest) {
-        if (!(key instanceof IdempotencyKey.Given given)) {
-            return Optional.empty();
+    private long commissionText(UUID scopeId, Task task, Act send, @Nullable String criterion) {
+        if (criterion == null) {
+            return tasks.commissionText(scopeId, send.id())
+                .orElseThrow(() -> absentPart(PART));
         }
-        tasks.lockKeyUse(scopeId, caller.subject(), given.value());
-        Optional<SpentTaskKey> held = tasks.lockKey(scopeId, caller.subject(), given.value());
-        if (held.isEmpty() || !held.get().stillStandsAt(now())) {
-            return Optional.empty();
-        }
-        if (!held.get().records(call, digest)) {
-            throw new DispatchException(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED,
-                "the key was already spent on a different call in this scope");
-        }
-        Long produced = held.get().taskId;
-        if (produced == null) {
-            throw firstResultGone();
-        }
-        return Optional.of(produced);
+        return tasks.commissionCriteria(scopeId, task.id()).stream()
+            .filter(held -> held.identifier().equals(criterion))
+            .findFirst()
+            .flatMap(held -> tasks.criterionText(scopeId, held.id()))
+            .orElseThrow(() -> absentPart(CRITERION));
     }
 
     /**
-     * The refusal of a repeat whose first result no longer stands: the draft
-     * it created was deleted. The call is never carried out a second time
-     * (C10.4).
+     * The text an addendum to an answer supplements: the text the youngest
+     * answer of the task gave the question named, or where it gave none, the
+     * text of that question (D37). The caller is the identity that gave the
+     * answer, or the call is refused as another's.
      */
-    private static DispatchException firstResultGone() {
-        return new DispatchException(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED,
-            "the task this key was spent on is no longer there, and a repeat under the key "
-                + "does nothing a second time. Make the call with a new key.");
+    private long answerText(Actor actor, UUID scopeId, TaskAddress address, Sent sent,
+                            String question) {
+        Act answer = tasks.youngestOfKind(scopeId, sent.task().id(), Act.Kind.ANSWER.wireName())
+            .orElseThrow(() -> absentPart(PART));
+        if (!actor.subject().equals(answer.actorSubject())) {
+            throw notTheAuthor(actor, scopeId, address, sent);
+        }
+        ElicitationQuestion asked = elicitations.askBefore(scopeId, sent.task().id(),
+                answer.sequence())
+            .flatMap(ask -> elicitations.questions(scopeId, ask.id()).stream()
+                .filter(held -> held.identifier().equals(question))
+                .findFirst())
+            .orElseThrow(() -> absentPart(QUESTION));
+        return elicitations.answerText(scopeId, answer.id(), asked.id())
+            .or(() -> elicitations.questionText(scopeId, asked.id()))
+            .orElseThrow(() -> absentPart(QUESTION));
     }
 
-    /**
-     * Remembers the key a call was carried out under, and removes the
-     * caller's keys older than {@link SpentTaskKey#REMEMBERED_FOR}: expiry is
-     * lazy, on the caller's next key, with no background job (C10.4).
-     */
-    private void remember(UUID scopeId, Actor caller, IdempotencyKey key, String call,
-                          String digest, Task produced) {
-        if (!(key instanceof IdempotencyKey.Given given)) {
-            return;
-        }
-        tasks.forgetExpiredKeys(caller.subject(), given.value(),
-            now().minus(SpentTaskKey.REMEMBERED_FOR));
-        Optional<SpentTaskKey> held = tasks.lockKey(scopeId, caller.subject(), given.value());
-        SpentTaskKey row = held.orElseGet(SpentTaskKey::new);
-        row.scopeId = scopeId;
-        row.callerSubject = caller.subject();
-        row.key = given.value();
-        row.callName = call;
-        row.argumentDigest = digest;
-        row.taskId = produced.id;
-        row.firstSeenAt = now();
-        if (held.isEmpty()) {
-            tasks.insert(row);
+    /** Refuses an addendum to a text that carries addenda a to z already. */
+    private static void requireLetter(long addenda) {
+        if (addenda >= LETTERS) {
+            throw new DispatchException(DispatchException.Reason.ADDENDUM_SUFFIX_EXHAUSTED,
+                "the text carries addenda a to z already.", List.of(PART));
         }
     }
 
-    // ----------------------------------------------------------------------
-    // What a write answers
-    // ----------------------------------------------------------------------
+    /** The refusal of an addendum by a caller who did not write the text it supplements. */
+    private static DispatchException notTheAuthor(Actor actor, UUID scopeId,
+                                                  TaskAddress address, Sent sent) {
+        return new DispatchException(DispatchException.Reason.RATIFICATION_NOT_PERMITTED,
+            "an addendum is the call of the identity that wrote the text it supplements.",
+            sent.standing().view(actor, scopeId, address, sent.task(), sent.at(), sent.now(),
+                null));
+    }
+
+    /** The refusal of a part, a criterion or a question the task does not have. */
+    private static DispatchException absentPart(String path) {
+        return new DispatchException(DispatchException.Reason.REFERENCE_ABSENT,
+            "the task has no text there for an addendum.", List.of(path));
+    }
+
+    /** The digest of an addendum's arguments that an idempotency key is held against. */
+    static String digest(TaskAddress address, Addendum addendum) {
+        List<String> values = new ArrayList<>();
+        values.add("annotate");
+        values.add(address.complete());
+        values.add(addendum.part().name());
+        values.add(addendum.criterion());
+        values.add(addendum.question());
+        values.add(addendum.text());
+        return IdempotencyService.digestOf(values);
+    }
+
+    // ======================================================================
+
+    /** The instance an address of a task names, unlocked; refused where the scope holds none. */
+    private Instance located(UUID scopeId, TaskAddress address) {
+        InstanceAddress at = address.instance();
+        return tasks.instance(scopeId, at.selector(), at.number()).orElseThrow(TaskService::absent);
+    }
+
+    /** The draft of a task in draft, locked; refused where the task is in another state. */
+    private Draft drafted(Actor actor, UUID scopeId, TaskAddress address, Task task) {
+        if (!task.draft()) {
+            throw new DispatchException(DispatchException.Reason.TRANSITION_NOT_PERMITTED,
+                "the draft of a task is changed, deleted and sent while it is a draft.",
+                view(actor, scopeId, address, task, null));
+        }
+        return tasks.lockDraft(scopeId, task.id())
+            .orElseThrow(() -> new IllegalStateException("a task in draft has its draft"));
+    }
+
+    private void requireToken(Actor actor, UUID scopeId, TaskAddress address, Task task,
+                              Draft draft, @Nullable String presented) {
+        if (presented == null) {
+            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_MISSING,
+                "a draft is changed, deleted and sent under its conflict token.");
+        }
+        if (!draft.changedAt().toString().equals(presented)) {
+            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_STALE,
+                "the draft changed since the token was read.",
+                view(actor, scopeId, address, task, draft));
+        }
+    }
+
+    /** The value of a field after an update: cleared, given, or as it was. */
+    private static <T> @Nullable T changed(Update update, Clearable field, @Nullable T given,
+                                           @Nullable T was) {
+        if (update.clear().contains(field)) {
+            return null;
+        }
+        return given == null ? was : given;
+    }
+
+    /** The activity of a draft after an update: cleared, named, or as it was. */
+    private @Nullable Long updatedActivity(UUID scopeId, Instance instance, Update update,
+                                           Draft.Control was) {
+        if (update.clear().contains(Clearable.ACTIVITY)) {
+            return null;
+        }
+        if (update.activity() == null) {
+            return was.activityId();
+        }
+        return activity(boundTo(scopeId, instance), update.activity());
+    }
+
+    /** The task a draft concerns after an update: cleared, named, or as it was. */
+    private @Nullable Long updatedConcerns(UUID scopeId, Instance instance, TaskAddress address,
+                                           Task task, Update update, Draft.Control was) {
+        if (update.clear().contains(Clearable.CONCERNS)) {
+            return null;
+        }
+        if (update.concerns() == null) {
+            return was.concernsTaskId();
+        }
+        return concerns(scopeId, instance, address.instance(), update.concerns(), task.id());
+    }
+
+    private DefinitionRepository.Declared boundTo(UUID scopeId, Instance instance) {
+        return definitions.bound(scopeId, instance.definitionVersionId())
+            .orElseThrow(() -> new IllegalStateException("an instance is bound to a version"));
+    }
 
     /**
-     * What a write answers, and the task it wrote, if it wrote one.
+     * The activity a task takes where the call names none: the only one of
+     * the version; none where the version declares none.
      *
-     * <p>This class logs nothing (DEC-0051, C4). The INFO line of a completed
-     * write (C13.3) is written by the verb surface, which called the write,
-     * and it names the task by its technical address -- which only the entity
-     * carries. So the entity travels back beside the answer, inside the
-     * transaction the surface opened, and stays absent where nothing was
-     * written: a repeat under an idempotency key, a closing verb the task had
-     * already reached.
-     *
-     * @param answer    what the call answers its caller
-     * @param stored    the task the write laid down, changed, deleted, tagged
-     *                  or took up; absent where it wrote nothing
-     * @param withdrawn the children a closing verb on a bracket root closed
-     *                  along, before the root; empty on every other write
-     * @param reissued  whether the write was a repeated take-up under its key,
-     *                  which replaced the receipt and took nothing up again
+     * @throws DispatchException {@code ACTIVITY_MISSING} where it declares more than one
      */
-    public record Written<T>(T answer, @Nullable Task stored, List<Task> withdrawn,
-                             boolean reissued) {
-
-        public Written {
-            withdrawn = List.copyOf(withdrawn);
+    private static @Nullable Long onlyActivity(DefinitionRepository.Declared declared) {
+        List<Activity> declaredActivities = declared.activities();
+        if (declaredActivities.size() > 1) {
+            throw new DispatchException(DispatchException.Reason.ACTIVITY_MISSING,
+                "the version declares more than one activity, and the task names none.",
+                List.of(ACTIVITY));
         }
+        return declaredActivities.isEmpty() ? null : declaredActivities.get(0).id();
+    }
 
-        static <T> Written<T> of(T answer, Task stored) {
-            return new Written<>(answer, stored, List.of(), false);
-        }
+    /** The activity of a name, of the version. */
+    private static Long activity(DefinitionRepository.Declared declared, String name) {
+        return declared.activities().stream()
+            .filter(activity -> activity.name().equals(name))
+            .findFirst()
+            .map(Activity::id)
+            .orElseThrow(() -> new DispatchException(
+                DispatchException.Reason.ACTIVITY_UNDECLARED,
+                "an activity is one the version of the instance declares.", List.of(ACTIVITY)));
+    }
 
-        static <T> Written<T> unchanged(T answer) {
-            return new Written<>(answer, null, List.of(), false);
+    /**
+     * The task a draft concerns: another task of the same instance.
+     *
+     * @param self the task the draft belongs to, which it cannot concern;
+     *             absent for a task not yet created
+     */
+    private @Nullable Long concerns(UUID scopeId, Instance instance, InstanceAddress at,
+                                    @Nullable TaskAddress concerned, @Nullable Long self) {
+        if (concerned == null) {
+            return null;
         }
+        return Optional.of(concerned)
+            .filter(address -> address.in(at))
+            .flatMap(address -> tasks.task(scopeId, instance.id, address.sub()))
+            .map(Task::id)
+            .filter(id -> !id.equals(self))
+            .orElseThrow(() -> new DispatchException(DispatchException.Reason.CONCERNS_UNRELATED,
+                "a draft concerns another task of its own instance.", List.of(CONCERNS)));
+    }
+
+    private void writeCriteria(UUID scopeId, Draft draft, List<String> criteria) {
+        for (int i = 0; i < criteria.size(); i++) {
+            DraftCriterion criterion = tasks.insert(new DraftCriterion(scopeId, draft.id(), i + 1));
+            tasks.insert(DraftText.criterion(scopeId, draft.id(), criterion.id(), criteria.get(i)));
+        }
+    }
+
+    private void writeFreeFields(UUID scopeId, Draft draft,
+                                 @Nullable Map<String, Object> document) {
+        if (document != null) {
+            tasks.insert(new DraftFreeFields(scopeId, draft.id(), document));
+        }
+    }
+
+    private void writeText(UUID scopeId, Draft draft, @Nullable String text) {
+        if (text != null) {
+            tasks.insert(DraftText.commission(scopeId, draft.id(), text));
+        }
+    }
+
+    /**
+     * Puts the criteria given in place of the draft's, where they differ.
+     *
+     * @param criteria the criteria after the update; absent where they stay,
+     *                 empty where they are cleared
+     * @return whether they changed
+     */
+    private boolean replaceCriteria(UUID scopeId, Draft draft, @Nullable List<String> criteria) {
+        if (criteria == null) {
+            return false;
+        }
+        List<DraftText> texts = tasks.texts(scopeId, draft.id());
+        List<String> standing = tasks.criteria(scopeId, draft.id()).stream()
+            .map(criterion -> textOf(texts, criterion.id()))
+            .toList();
+        if (standing.equals(criteria)) {
+            return false;
+        }
+        tasks.deleteCriteria(scopeId, draft.id());
+        writeCriteria(scopeId, draft, criteria);
+        return true;
+    }
+
+    /**
+     * Clears the draft's document, or puts the one given in its place, where
+     * that changes it.
+     *
+     * @param document the document given; absent where it stays or is cleared
+     * @return whether it changed
+     */
+    private boolean replaceFreeFields(UUID scopeId, Draft draft, boolean clear,
+                                      @Nullable Map<String, Object> document) {
+        if (!clear && document == null) {
+            return false;
+        }
+        Optional<Map<String, Object>> standing = tasks.freeFields(scopeId, draft.id())
+            .map(DraftFreeFields::document);
+        if (clear ? standing.isEmpty() : standing.filter(was -> same(was, document)).isPresent()) {
+            return false;
+        }
+        tasks.deleteFreeFields(scopeId, draft.id());
+        writeFreeFields(scopeId, draft, clear ? null : document);
+        return true;
+    }
+
+    /**
+     * Clears the text of the draft's commission, or puts the one given in its
+     * place, where that changes it.
+     *
+     * @param text the text given; absent where it stays or is cleared
+     * @return whether it changed
+     */
+    private boolean replaceText(UUID scopeId, Draft draft, boolean clear, @Nullable String text) {
+        if (!clear && text == null) {
+            return false;
+        }
+        Optional<String> standing = tasks.texts(scopeId, draft.id()).stream()
+            .filter(DraftText::ofTheCommission).findFirst().map(DraftText::body);
+        if (clear ? standing.isEmpty() : standing.filter(was -> was.equals(text)).isPresent()) {
+            return false;
+        }
+        tasks.deleteCommissionText(scopeId, draft.id());
+        writeText(scopeId, draft, clear ? null : text);
+        return true;
+    }
+
+    private static String textOf(List<DraftText> texts, long criterionId) {
+        return texts.stream()
+            .filter(text -> text.draftCriterionId().filter(id -> id == criterionId).isPresent())
+            .findFirst()
+            .map(DraftText::body)
+            .orElseThrow(() -> new IllegalStateException("a criterion of a draft has its text"));
+    }
+
+    /**
+     * The task as it stands now, with its conflict token and the calls open to
+     * the actor: the time of its draft's last change while it has a draft,
+     * otherwise the time of its last act; the appendix for the identity that
+     * sent its commission in force (D46).
+     */
+    private TaskView view(Actor actor, UUID scopeId, TaskAddress address, Task task,
+                          @Nullable Draft draft) {
+        String token = draft != null ? draft.changedAt().toString()
+            : actRows.lastTaskAt(scopeId, task.id()).map(Object::toString).orElse("");
+        boolean appender = TaskStanding.takesAnAppendix(task.state())
+            && actor.holds(DispatchPermission.TASK_APPENDIX_ATTACH)
+            && standing().commissionedBy(actor, scopeId, task);
+        return new TaskView(task.id(), address, task.state(), task.resolution().orElse(null),
+            token, TaskCall.openTo(actor, task.state(), null,
+                new TaskCall.Part(false, false, appender),
+                task.notBefore().filter(clock.instant()::isBefore).isPresent()));
+    }
+
+    /**
+     * The digest of a create's arguments, in a canonical form, that an
+     * idempotency key is held against: every argument in its order, an
+     * absent one as absent, and the caller's document with its keys sorted.
+     * The due date stands last and only where one is named, so a create
+     * without one keeps the digest it had before V9.
+     */
+    static String digest(String scope, String selector, Create create) {
+        Drafting drafting = create.drafting();
+        List<String> values = new java.util.ArrayList<>();
+        values.add("create");
+        values.add(scope);
+        values.add(selector);
+        values.add(create.parent() == null ? null : create.parent().complete());
+        values.add(drafting.title());
+        values.add(drafting.apparatus());
+        values.add(drafting.activity());
+        values.add(drafting.concerns() == null ? null : drafting.concerns().complete());
+        values.add("criteria " + drafting.criteria().size());
+        values.addAll(drafting.criteria());
+        values.add(drafting.freeFields() == null ? null : canonical(drafting.freeFields()));
+        values.add(drafting.text());
+        values.add(create.trigger());
+        values.add("references " + create.references().size());
+        values.addAll(create.references());
+        if (create.dueDate() != null) {
+            values.add("due_date " + create.dueDate());
+        }
+        return IdempotencyService.digestOf(values);
+    }
+
+    /**
+     * A value of the caller's document in one form whatever the order of its
+     * keys: an object with its keys sorted, a list in its order, every leaf
+     * with its type. It is written by hand for its numbers, compared as exact
+     * decimals without trailing zeros: Jackson with sorted keys keeps the scale
+     * of a decimal, so 2.50 and 2.5 would differ, and RFC 8785 writes every
+     * number as a double, so 9007199254740993 and 9007199254740992 would be one.
+     */
+    static String canonical(@Nullable Object value) {
+        if (value instanceof Map<?, ?> map) {
+            StringBuilder object = new StringBuilder("{");
+            map.entrySet().stream()
+                .sorted(java.util.Comparator.comparing(entry -> String.valueOf(entry.getKey())))
+                .forEach(entry -> object.append(quoted(String.valueOf(entry.getKey())))
+                    .append(':').append(canonical(entry.getValue())).append(','));
+            return object.append('}').toString();
+        }
+        if (value instanceof List<?> list) {
+            StringBuilder array = new StringBuilder("[");
+            list.forEach(element -> array.append(canonical(element)).append(','));
+            return array.append(']').toString();
+        }
+        if (value instanceof String text) {
+            return quoted(text);
+        }
+        if (value instanceof Number number) {
+            return "n" + new java.math.BigDecimal(number.toString()).stripTrailingZeros()
+                .toPlainString();
+        }
+        return String.valueOf(value);
+    }
+
+    private static String quoted(String text) {
+        return '"' + text.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+    }
+
+    private static DispatchException absent() {
+        return new DispatchException(DispatchException.Reason.NOT_FOUND,
+            "no task, instance or version is there at that address.");
+    }
+
+    /** Whether two values of the caller's document are one. */
+    static boolean same(@Nullable Object a, @Nullable Object b) {
+        return Objects.equals(canonical(a), canonical(b));
     }
 }

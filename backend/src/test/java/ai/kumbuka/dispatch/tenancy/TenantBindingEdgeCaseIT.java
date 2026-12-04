@@ -7,8 +7,6 @@
  */
 package ai.kumbuka.dispatch.tenancy;
 
-import ai.kumbuka.dispatch.domain.DomainFixture;
-import ai.kumbuka.dispatch.domain.IdempotencyKey;
 import ai.kumbuka.dispatch.domain.TaskService;
 import io.quarkus.hibernate.orm.PersistenceUnitExtension;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -17,6 +15,10 @@ import jakarta.inject.Inject;
 import org.flywaydb.core.api.callback.Event;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,6 +51,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class TenantBindingEdgeCaseIT {
 
+    @Inject TaskService tasks;
     @Inject TenantContext tenantContext;
     @Inject TenantDatabaseBinding binding;
     @Inject TenantResolver resolver;
@@ -57,11 +60,6 @@ class TenantBindingEdgeCaseIT {
     // which shares its simple name. Without it here the injection point
     // matches by type and is rejected for want of a matching qualifier.
     @Inject @PersistenceUnitExtension HibernateTenantResolver hibernateResolver;
-    /** A console actor: these probes are about tenancy, not about permissions. */
-    static final ai.kumbuka.dispatch.domain.Actor PROBE = new ai.kumbuka.dispatch.domain.Actor(
-        "probe", ai.kumbuka.dispatch.domain.PermissionFixture.CONSOLE);
-
-    @Inject TaskService tasks;
 
     // -----------------------------------------------------------------------
     // The bind stack
@@ -194,34 +192,42 @@ class TenantBindingEdgeCaseIT {
     // The repository's count, which the fail-closed probe asserts on
     // -----------------------------------------------------------------------
 
+    /**
+     * A write through the ORM carries the bound tenant, and a read through it
+     * reads back what it wrote under that tenant and nothing under another:
+     * the count the fail-closed probe asserts on is a count of this tenant's
+     * rows.
+     */
     @Test
     void the_orm_read_is_scoped_to_the_bound_tenant() throws Exception {
+        UUID scope = UUID.randomUUID();
         UUID tenant = UUID.randomUUID();
-        UUID scope = UUID.fromString("00000000-0000-0000-0000-000000000010");
-        DomainFixture.declareSelector(tenant, scope, "sprint");
-
+        UUID other = UUID.randomUUID();
+        TenantTasks.plant(tenant, scope);
         try (AutoCloseable ignored = tenantContext.bind(tenant)) {
-            var opened = tasks.create(scope, "sprint", null,
-                new TaskService.Draft("count-probe", "code", null, null), PROBE,
-                IdempotencyKey.NONE).answer();
-            assertThat(tenantOf(opened.identity()))
-                .as("a write through the ORM carries the bound tenant without the caller "
-                    + "supplying it — that is what the @TenantId filter is for")
-                .isEqualTo(tenant.toString());
-            assertThat(tasks.read(scope, opened.address(), PROBE).title())
-                .as("and reads back exactly what it wrote")
-                .isEqualTo("count-probe");
+            tasks.create(TenantTasks.ACTOR, "probe", scope, TenantTasks.SELECTOR,
+                TenantTasks.create("written under the tenant", null), TenantTasks.PROVENANCE);
         }
+        assertThat(tasksIn(scope, tenant))
+            .as("the write carried the bound tenant: read back under it by the service role")
+            .isEqualTo(1);
+        assertThat(tasksIn(scope, other))
+            .as("RED STATE, observed: under another tenant the same read finds nothing, so the "
+                + "one above was the tenant's row")
+            .isZero();
     }
 
-    /** The tenant a task row carries, read as the administrator. */
-    private static String tenantOf(UUID identity) throws java.sql.SQLException {
-        try (var c = Db.asAdmin();
-             var st = c.prepareStatement("SELECT tenant_id::text FROM dispatch.task WHERE uuid = ?")) {
-            st.setObject(1, identity);
-            try (var rs = st.executeQuery()) {
-                rs.next();
-                return rs.getString(1);
+    /** The tasks of a scope the service role reads with a tenant bound, past the ORM. */
+    private static long tasksIn(UUID scope, UUID tenant) throws SQLException {
+        try (Connection c = Db.asService()) {
+            Db.bindTenant(c, tenant);
+            try (PreparedStatement st = c.prepareStatement(
+                    "SELECT count(*) FROM dispatch.task WHERE scope_id = ?")) {
+                st.setObject(1, scope);
+                try (ResultSet rs = st.executeQuery()) {
+                    rs.next();
+                    return rs.getLong(1);
+                }
             }
         }
     }

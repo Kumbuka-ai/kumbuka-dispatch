@@ -7,162 +7,132 @@
  */
 package ai.kumbuka.dispatch.domain;
 
-import ai.kumbuka.dispatch.surface.SurfaceFixture;
+import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.surface.TaskWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import ai.kumbuka.dispatch.tenancy.TenantContext;
-import io.quarkus.arc.Arc;
-import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
-import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.Set;
 
-import static ai.kumbuka.dispatch.domain.TaskStage.C;
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 
 /**
- * Two writers present the same conflict token: exactly one writes, and the
- * other is refused with {@code CONFLICT_TOKEN_STALE} and the task as it now
- * stands (C10.2, DEC-0041).
+ * Two writers present the same conflict token of a draft: exactly one writes,
+ * and the other is refused with {@code CONFLICT_TOKEN_STALE} and the task as
+ * it now stands (C10.2, DEC-0041).
  *
  * <p>The comparison of the presented token and the write happen under the
- * row lock, refreshed under it (C11.1). The first case makes the two writers
- * overlap for real: the first holds the lock in an open transaction while the
- * second is started, and the database is asked whether the second waits on
- * the first ({@link LockWaits}) before the first commits. Without the lock the
- * second reads the committed row, finds its token current, and writes too.
+ * locks of the task's row and its draft's row, refreshed under them (C11.1).
+ * The first case makes the two writers overlap for real: the first holds the
+ * locks in an open transaction while the second is started, and the database
+ * is asked whether the second waits on the first ({@link LockWaits}) before
+ * the first commits. The red state is the read the lock replaces: while the
+ * first is open, a read without the lock still finds the draft as it was, and
+ * a writer deciding on it would find its token current and write too.
  *
  * <p>The second case is the wire: the refusal carries {@code address}, {@code
  * conflict_token}, {@code fields} and {@code service} with status 412, the
  * token being the one the winner's answer handed out.
- *
- * <p>RED STATE, observed with the update reading the task without the lock
- * (a read, then a compare, then a write): the second writer wrote as well,
- * and the first case failed on the refusal it expected. Against the tree with
- * the database trigger both cases were green: the lock serialised the two
- * writers there too, and the token the trigger wrote differed from the one
- * presented.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class ConcurrentWriteIT {
 
-    static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-000000000010");
-    static final String SELECTOR = "sprint";
+    private static final Actor CONSOLE = new Actor(InstanceWire.SUBJECT,
+        DispatchPermission.TASK_COMMISSION, DispatchPermission.INSTANCE_START);
+    private static final Provenance PROVENANCE = new Provenance(InstanceWire.SUBJECT, null,
+        DispatchPermission.TASK_COMMISSION, Provenance.Path.INTERFACE, null);
 
     @Inject TaskService tasks;
+    @Inject InstanceService instances;
     @Inject TenantContext tenantContext;
     @Inject EntityManager em;
     @Inject TestIdentityAssociation identity;
 
     @Test
     void two_writers_with_one_token_exactly_one_writes() throws Exception {
-        UUID tenant = UUID.randomUUID();
-        DomainFixture.declareSelector(tenant, SCOPE, SELECTOR);
-        TaskView draft;
-        try (AutoCloseable ignored = tenantContext.bind(tenant)) {
-            draft = tasks.create(SCOPE, SELECTOR, null,
-                new TaskService.Draft("contested", "code", "the commission", null), C,
-                IdempotencyKey.NONE).answer();
-        }
-        String token = draft.conflictToken();
-        ExchangeAddress address = draft.address();
+        TaskView draft = create("writers");
 
-        ExecutorService second = Executors.newSingleThreadExecutor();
-        Future<TaskView> secondWrite;
-        try (AutoCloseable ignored = tenantContext.bind(tenant)) {
-            QuarkusTransaction.begin();
-            try {
-                tasks.update(SCOPE, address, new TaskService.Draft("first", null, null, null),
-                    token, C);
-                int holder = LockWaits.sessionOf(em);
+        Overlap overlap = new Overlap.Stage(em, tenantContext, InstanceWire.TENANT).run(() -> {
+            TaskView first = update(draft, "the first writer");
+            assertThat(InstanceWire.rows("SELECT title FROM dispatch.draft WHERE task_id = ?",
+                    draft.id()))
+                .as("RED STATE, observed: while the first writer is open, a read without the "
+                    + "lock still finds the draft as it was, under the token both presented")
+                .containsExactly(Map.of("title", "a title"));
+            return first;
+        }, () -> update(draft, "the second writer"));
 
-                secondWrite = second.submit(() -> onItsOwnThread(tenant, () ->
-                    tasks.update(SCOPE, address,
-                        new TaskService.Draft("second", null, null, null), token, C).answer()));
-
-                assertThat(LockWaits.waitsOn(holder, secondWrite))
-                    .as("the second writer met the first one's lock; otherwise this case "
-                        + "shows nothing about the two overlapping")
-                    .isTrue();
-            } finally {
-                QuarkusTransaction.commit();
-            }
-        }
-
-        Throwable refused;
-        try {
-            refused = catchThrowable(() -> secondWrite.get(30, TimeUnit.SECONDS));
-        } finally {
-            second.shutdownNow();
-        }
-        assertThat(refused).as("the second writer must be refused, not write")
-            .isInstanceOf(ExecutionException.class);
-        assertThat(refused.getCause()).isInstanceOf(DispatchException.class);
-        assertThat(((DispatchException) refused.getCause()).reason())
-            .isEqualTo(DispatchException.Reason.CONFLICT_TOKEN_STALE);
-        try (AutoCloseable ignored = tenantContext.bind(tenant)) {
-            assertThat(tasks.read(SCOPE, address, C).title())
-                .as("the first writer's change stands").isEqualTo("first");
-        }
+        assertThat(overlap.waited()).as("the second writer waited on the first's lock").isTrue();
+        assertThat(overlap.second())
+            .as("the second found the token moved on and was refused")
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason())
+                    .isEqualTo(DispatchException.Reason.CONFLICT_TOKEN_STALE);
+                assertThat(refused.task()).hasValueSatisfying(at -> assertThat(
+                    at.conflictToken()).isEqualTo(((TaskView) overlap.first()).conflictToken()));
+            });
+        assertThat(InstanceWire.rows("SELECT title FROM dispatch.draft WHERE task_id = ?",
+                draft.id()))
+            .as("the first writer's title stands, and the second wrote nothing")
+            .containsExactly(Map.of("title", "the first writer"));
     }
 
     @Test
     void the_loser_is_told_the_task_as_it_now_stands_412() {
-        SurfaceFixture.stage();
-        SurfaceFixture.asConsole(identity);
-        String id = SurfaceFixture.idOf(SurfaceFixture.create(Map.of("title", "contested",
-            "apparatus", "code")));
-        String token = given().get(SurfaceFixture.item(id)).jsonPath()
-            .getString("conflict_token");
+        PlatformFixture.grantDirectoryAccess();
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        TaskWire.Planted planted = TaskWire.plant("loser", "review");
+        Map<String, Object> created = TaskWire.drafted(planted.selector(),
+            TaskWire.started(planted.selector()), "a title");
+        String address = String.valueOf(created.get(InstanceWire.ADDRESS));
+        String token = String.valueOf(created.get(InstanceWire.TOKEN));
+        Response winner = TaskWire.rest("PATCH", address, null,
+            Map.of(InstanceWire.FIELDS, Map.of("title", "the winner")), token);
 
-        Response won = given().contentType(ContentType.JSON).header("If-Match", "\"" + token + "\"")
-            .body(Map.of("fields", Map.of("title", "won"))).patch(SurfaceFixture.item(id));
-        Response lost = given().contentType(ContentType.JSON).header("If-Match", "\"" + token + "\"")
-            .body(Map.of("fields", Map.of("title", "lost"))).patch(SurfaceFixture.item(id));
+        Response loser = TaskWire.rest("PATCH", address, null,
+            Map.of(InstanceWire.FIELDS, Map.of("title", "the loser")), token);
 
-        assertThat(won.statusCode()).as(won.asString()).isEqualTo(200);
-        assertThat(lost.statusCode()).as(lost.asString()).isEqualTo(412);
-        assertThat(lost.jsonPath().getString("reason")).isEqualTo("CONFLICT_TOKEN_STALE");
-        assertThat(lost.jsonPath().getMap("data"))
-            .containsKeys("address", "conflict_token", "fields", "service");
-        assertThat(lost.jsonPath().getString("data.conflict_token"))
-            .as("the token the winner's answer handed out")
-            .isEqualTo(won.jsonPath().getString("conflict_token"));
-        assertThat(lost.jsonPath().getString("data.address"))
-            .isEqualTo(SurfaceFixture.address(id));
-        assertThat(lost.jsonPath().getString("data.fields.title")).isEqualTo("won");
-        assertThat(lost.jsonPath().getString("data.service")).isEqualTo("dispatch");
+        assertThat(winner.statusCode()).as(winner.asString()).isEqualTo(200);
+        assertThat(loser.statusCode()).as(loser.asString()).isEqualTo(412);
+        assertThat(loser.jsonPath().getString("reason")).isEqualTo("CONFLICT_TOKEN_STALE");
+        assertThat(List.of(loser.jsonPath().getString("data.address"),
+                loser.jsonPath().getString("data.conflict_token"),
+                loser.jsonPath().getString("data.service")))
+            .as("the task as it stands, under the token the winner's answer handed out")
+            .containsExactly(address, winner.jsonPath().getString("conflict_token"), "dispatch");
+        assertThat(loser.jsonPath().getMap("data.fields")).containsEntry("state", "draft")
+            .containsEntry("sub", 1);
+        assertThat(loser.asString()).as("and nothing of what the loser sent")
+            .doesNotContain("the loser");
     }
 
     // -----------------------------------------------------------------------
 
-    /**
-     * Runs one call in a transaction of its own, on this thread, with a request
-     * context and tenant binding of its own.
-     */
-    private <T> T onItsOwnThread(UUID tenant, java.util.concurrent.Callable<T> call)
-            throws Exception {
-        var request = Arc.container().requestContext();
-        request.activate();
-        try (AutoCloseable ignored = tenantContext.bind(tenant)) {
-            return call.call();
-        } finally {
-            request.terminate();
-        }
+    private TaskView create(String prefix) {
+        String selector = TaskWire.plant(prefix, "review").selector();
+        InstanceAddress instance = instances.start(CONSOLE, InstanceWire.SLUG, InstanceWire.SCOPE,
+            selector, new InstanceService.Start("an instance", null, null, List.of(), List.of(),
+                Map.of()), new Provenance(InstanceWire.SUBJECT, null,
+                DispatchPermission.INSTANCE_START, Provenance.Path.INTERFACE, null)).address();
+        return tasks.create(CONSOLE, InstanceWire.SLUG, InstanceWire.SCOPE, selector,
+            new TaskService.Create(instance, new TaskService.Drafting("a title", null, null, null,
+                List.of(), null, null), null, List.of(), IdempotencyKey.NONE), PROVENANCE);
+    }
+
+    private TaskView update(TaskView standing, String title) {
+        return tasks.update(CONSOLE, standing.address(), InstanceWire.SCOPE,
+            new TaskService.Update(standing.conflictToken(), title, null, null, null, null, null,
+                null, null, Set.of()));
     }
 }

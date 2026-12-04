@@ -7,150 +7,138 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.surface.TaskWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
-import ai.kumbuka.dispatch.tenancy.TenantContext;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.UUID;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
-import static ai.kumbuka.dispatch.domain.TaskStage.C;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The conflict token is the task's {@code updated_at} at microsecond
+ * The conflict token of a draft is its {@code changed_at} at microsecond
  * precision, written by the application from the injected clock as {@code
- * max(now, previous + 1 µs)} on every write that changes the task, and left
- * as it is by a write that changes nothing (C10.1, DEC-0041).
+ * max(now, previous + 1 µs)} on every create and every update that changes the
+ * draft, under the lock of its row, and left as it is by an update that
+ * changes nothing (C10.1, DEC-0041, REA-0010 D29).
  *
  * <p>The clock is the test's: {@link SettableClock} holds one instant, so two
  * writes fall into the same microsecond by construction and the expected
- * tokens are written here from that instant, not read from the service.
- *
- * <p>RED STATE, observed against the tree with the database trigger: the
- * token was the database's transaction time, not the clock's, so the cases on
- * two writes in one microsecond and on a clock set back failed on the first
- * token; the update of the text alone left the token where it was, because
- * the task row was not written. The write that changes nothing kept its token
- * there too, as it must.
+ * tokens are written here from that instant, not read from the service. The
+ * store's column is read back by SQL beside the token the answer hands out.
  */
 @QuarkusTest
 @TestProfile(SettableClock.Profile.class)
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class ConflictTokenIT {
 
-    static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-000000000010");
-    static final String SELECTOR = "sprint";
-
-    private static final Instant T = Instant.parse("2031-03-04T05:06:07.123456Z");
+    private static final Instant STILL = Instant.parse("2032-05-06T07:08:09.123456Z");
+    private static final Actor CONSOLE = new Actor(InstanceWire.SUBJECT,
+        DispatchPermission.TASK_COMMISSION, DispatchPermission.INSTANCE_START);
+    private static final Provenance PROVENANCE = new Provenance(InstanceWire.SUBJECT, null,
+        DispatchPermission.TASK_COMMISSION, Provenance.Path.INTERFACE, null);
 
     @Inject TaskService tasks;
-    @Inject TenantContext tenantContext;
+    @Inject InstanceService instances;
     @Inject SettableClock clock;
 
-    private AutoCloseable binding;
-
-    @BeforeEach
-    void freshTenant() {
-        UUID tenant = UUID.randomUUID();
-        DomainFixture.declareSelector(tenant, SCOPE, SELECTOR);
-        binding = tenantContext.bind(tenant);
-        clock.set(T);
-    }
-
-    @AfterEach
-    void unbind() throws Exception {
-        binding.close();
-    }
-
     @Test
-    void two_writes_in_the_same_microsecond_yield_two_tokens() {
-        TaskView created = draft("first");
-        assertThat(created.conflictToken())
-            .as("the token of a new task is the clock's instant at the microsecond")
-            .isEqualTo(token(T));
+    void two_updates_in_the_same_microsecond_yield_two_rising_tokens() {
+        clock.set(STILL);
+        TaskView draft = create("same-microsecond");
 
-        TaskView once = rename(created, "second");
-        TaskView twice = rename(once, "third");
+        TaskView first = update(draft, "first", null);
+        TaskView second = update(first, "second", null);
 
-        assertThat(once.conflictToken())
-            .as("a write in the same microsecond moves the token by one microsecond")
-            .isEqualTo(token(T.plus(1, ChronoUnit.MICROS)));
-        assertThat(twice.conflictToken()).isEqualTo(token(T.plus(2, ChronoUnit.MICROS)));
+        assertThat(clock.instant())
+            .as("RED STATE, observed: the clock stood still through the create and both "
+                + "updates, so the clock alone would give all three the one token")
+            .isEqualTo(STILL);
+        assertThat(List.of(draft.conflictToken(), first.conflictToken(), second.conflictToken()))
+            .as("the create takes the clock's instant, and each update one microsecond more")
+            .containsExactly(STILL.toString(), STILL.plusNanos(1000).toString(),
+                STILL.plusNanos(2000).toString());
+        assertThat(changedAt(second)).as("as the store holds it")
+            .isEqualTo(STILL.plusNanos(2000));
     }
 
     @Test
     void the_token_follows_the_clock_and_never_returns_to_an_earlier_value() {
-        TaskView created = draft("first");
+        clock.set(STILL.plusSeconds(60));
+        TaskView draft = create("follows");
 
-        Instant later = T.plusSeconds(60);
-        clock.set(later);
-        TaskView forward = rename(created, "second");
-        assertThat(forward.conflictToken()).as("the clock moved on, so does the token")
-            .isEqualTo(token(later));
+        clock.set(STILL.plusSeconds(120));
+        TaskView later = update(draft, "later", null);
+        clock.set(STILL.plusSeconds(30));
+        TaskView setBack = update(later, "set back", null);
 
-        clock.set(T.minusSeconds(3600));
-        TaskView back = rename(forward, "third");
-        assertThat(back.conflictToken())
-            .as("a clock set back moves the token past the last one, never to the clock")
-            .isEqualTo(token(later.plus(1, ChronoUnit.MICROS)));
+        assertThat(later.conflictToken()).as("the clock moved on, and the token with it")
+            .isEqualTo(STILL.plusSeconds(120).toString());
+        assertThat(setBack.conflictToken())
+            .as("the clock was set back, and the token rose by one microsecond instead")
+            .isEqualTo(STILL.plusSeconds(120).plusNanos(1000).toString());
     }
 
     @Test
-    void a_write_that_changes_nothing_keeps_the_token() {
-        TaskView created = draft("unchanged");
-        clock.set(T.plusSeconds(5));
+    void an_update_that_changes_nothing_keeps_the_token() {
+        clock.set(STILL.plusSeconds(180));
+        TaskView draft = create("unchanged");
+        clock.set(STILL.plusSeconds(240));
 
-        TaskView same = tasks.update(SCOPE, created.address(),
-            new TaskService.Draft("unchanged", null, null, null), created.conflictToken(), C).answer();
+        TaskView same = update(draft, "a title", null);
 
-        assertThat(same.conflictToken())
-            .as("the title written is the title stored: nothing changed, neither does the token")
-            .isEqualTo(created.conflictToken());
-        assertThat(read(created).conflictToken()).isEqualTo(created.conflictToken());
+        assertThat(same.conflictToken()).as("the title it already has: nothing changed")
+            .isEqualTo(draft.conflictToken());
+        assertThat(update(same, "another title", null).conflictToken())
+            .as("RED STATE, observed: another title moves it")
+            .isEqualTo(STILL.plusSeconds(240).toString());
     }
 
     @Test
-    void a_change_of_the_dispatch_text_alone_moves_the_token() {
-        TaskView created = draft("texted");
+    void a_change_of_the_text_alone_moves_the_token() {
+        clock.set(STILL.plusSeconds(300));
+        TaskView draft = create("text-alone");
+        clock.set(STILL.plusSeconds(360));
 
-        TaskView changed = tasks.update(SCOPE, created.address(),
-            new TaskService.Draft(null, null, "another commission", null),
-            created.conflictToken(), C).answer();
+        TaskView changed = update(draft, null, "a new text");
 
-        assertThat(changed.conflictToken())
-            .as("a draft's text is part of what its token fences; a writer holding the earlier "
-                + "token must be refused, so the token moves")
-            .isNotEqualTo(created.conflictToken())
-            .isEqualTo(token(T.plus(1, ChronoUnit.MICROS)));
-        assertThat(read(created).conflictToken()).isEqualTo(changed.conflictToken());
+        assertThat(changed.conflictToken()).as("the text is the draft's, and changes it")
+            .isEqualTo(STILL.plusSeconds(360).toString());
+        assertThat(update(changed, null, "a new text").conflictToken())
+            .as("and the same text again changes nothing").isEqualTo(changed.conflictToken());
     }
 
     // -----------------------------------------------------------------------
 
-    private TaskView draft(String title) {
-        return tasks.create(SCOPE, SELECTOR, null,
-            new TaskService.Draft(title, "code", "the commission", null), C, IdempotencyKey.NONE).answer();
+    private TaskView create(String prefix) {
+        String selector = TaskWire.plant(prefix, "review").selector();
+        InstanceAddress instance = instances.start(CONSOLE, InstanceWire.SLUG, InstanceWire.SCOPE,
+            selector, new InstanceService.Start("an instance", null, null, List.of(), List.of(),
+                Map.of()), new Provenance(InstanceWire.SUBJECT, null,
+                DispatchPermission.INSTANCE_START, Provenance.Path.INTERFACE, null)).address();
+        return tasks.create(CONSOLE, InstanceWire.SLUG, InstanceWire.SCOPE, selector,
+            new TaskService.Create(instance, new TaskService.Drafting("a title", null, null, null,
+                List.of(), null, null), null, List.of(), IdempotencyKey.NONE), PROVENANCE);
     }
 
-    private TaskView rename(TaskView task, String title) {
-        return tasks.update(SCOPE, task.address(), new TaskService.Draft(title, null, null, null),
-            task.conflictToken(), C).answer();
+    private TaskView update(TaskView standing, @Nullable String title, @Nullable String text) {
+        return tasks.update(CONSOLE, standing.address(), InstanceWire.SCOPE,
+            new TaskService.Update(standing.conflictToken(), title, null, null, null, null, null,
+                text, null, Set.of()));
     }
 
-    private TaskView read(TaskView task) {
-        return tasks.read(SCOPE, task.address(), C);
-    }
-
-    /** The token an instant renders as: ISO-8601, UTC, cut to the microsecond. */
-    private static String token(Instant at) {
-        return at.truncatedTo(ChronoUnit.MICROS).toString();
+    private static Instant changedAt(TaskView task) {
+        return ((Timestamp) InstanceWire.rows("SELECT changed_at FROM dispatch.draft "
+            + "WHERE task_id = ?", task.id()).get(0).get("changed_at")).toInstant();
     }
 }

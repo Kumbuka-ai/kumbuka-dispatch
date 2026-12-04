@@ -105,10 +105,15 @@ public enum RefusalCode {
     /** A receipt arrived, the caller's hold stands, and it is not that hold's receipt. */
     RECEIPT_WRONG(409),
 
-    /** The call would close a bracket root with unfinished children. */
+    /** The call would close an instance with unfinished tasks. */
     CHILDREN_UNFINISHED(409),
 
-    /** A child is created only under a root that was sent; this one is a draft. */
+    /**
+     * A child is created only under a root that was sent; this one is a draft.
+     * Raised by no call of the catalogue (REA-0010), like the two codes after
+     * it: the bracket rule they state left with the old kernel, and a code
+     * stays declared until the contract changes its set.
+     */
     ROOT_UNSENT(409),
 
     /** A child is created only under a root that is not closed; this one is. */
@@ -139,7 +144,11 @@ public enum RefusalCode {
     /** The bracket kind is not declared in this scope. */
     SELECTOR_UNDECLARED(422),
 
-    /** The bracket kind was declared in this scope and is withdrawn. */
+    /**
+     * The bracket kind was declared in this scope and is withdrawn. Raised by
+     * no call of the catalogue (REA-0010); declared until the contract changes
+     * the set of codes.
+     */
     SELECTOR_WITHDRAWN(422),
 
     /** The scope is of a kind this service does not carry tasks in. */
@@ -165,43 +174,44 @@ public enum RefusalCode {
     /**
      * The code a kernel refusal is told as.
      *
-     * <p>{@code CLAIM_REQUIRED} is told as {@link #CLAIM_HELD}: a holder's call
-     * by a caller who holds nothing. Where nobody holds the task the edge
-     * answers {@link #CLAIM_ABSENT} instead, because it reads the task's
-     * situation and the kernel's reason does not say which it was.
+     * <p>The kernel tells the three causes of a holder's call without a hold
+     * apart: another holds the task ({@code CLAIM_HELD}, told as {@link
+     * #CLAIM_HELD}), nobody does ({@code CLAIM_REQUIRED}), or the caller's own
+     * lease ended ({@code LEASE_LAPSED}); the last two are told as {@link
+     * #CLAIM_ABSENT}, each with its own message.
      */
     public static RefusalCode of(DispatchException.Reason reason) {
         return switch (reason) {
             case NOT_FOUND, SCOPE_UNRESOLVED -> NOT_FOUND;
-            case TRANSITION_NOT_PERMITTED, CONTENT_FROZEN, BRACKET_OCCUPIED -> TRANSITION_REFUSED;
+            case TRANSITION_NOT_PERMITTED -> TRANSITION_REFUSED;
             case RATIFICATION_NOT_PERMITTED, ACTOR_UNKNOWN -> ROLE_INSUFFICIENT;
-            case CLAIM_REQUIRED -> CLAIM_HELD;
-            case LEASE_LAPSED -> CLAIM_ABSENT;
+            case CLAIM_HELD -> CLAIM_HELD;
+            case CLAIM_REQUIRED, LEASE_LAPSED -> CLAIM_ABSENT;
             case RECEIPT_MISMATCH -> RECEIPT_WRONG;
             case CONFIRMATION_REQUIRED, CONFIRMATION_STALE -> CHILDREN_UNFINISHED;
-            case ROOT_UNSENT -> ROOT_UNSENT;
-            case ROOT_CLOSED -> ROOT_CLOSED;
-            case CHILDREN_PRESENT -> CHILDREN_PRESENT;
-            case ANSWER_NOT_AN_OPTION -> OPTION_UNOFFERED;
             case DEFERRAL_PENDING -> DEFERRAL_PENDING;
             case PAGE_SIZE_REJECTED -> PAGE_SIZE_REJECTED;
             case CURSOR_MALFORMED -> CURSOR_MALFORMED;
             case CURSOR_FOREIGN -> CURSOR_FOREIGN;
             case SORT_UNDECLARED -> SORT_UNDECLARED;
-            case SELECTOR_NOT_DECLARED, SELECTOR_IN_USE -> SELECTOR_UNDECLARED;
-            case SELECTOR_WITHDRAWN -> SELECTOR_WITHDRAWN;
+            case SELECTOR_NOT_DECLARED -> SELECTOR_UNDECLARED;
             case SCOPE_KIND_UNSUPPORTED -> SCOPE_KIND_UNSUPPORTED;
             case SCOPE_READ_ONLY -> SCOPE_READ_ONLY;
             case SCOPE_LOCKED -> SCOPE_LOCKED;
-            case CLAIM_DURATION_NOT_POSITIVE, ADDENDUM_SUFFIX_EXHAUSTED, METADATA_REFUSED,
-                 FILTER_VALUE_REFUSED, CURATION_TARGET_SELF, TAG_UNKNOWN, TAG_WITHDRAWN ->
-                ARGUMENT_INVALID;
+            case LEASE_END_INVALID, ADDENDUM_SUFFIX_EXHAUSTED, FILTER_VALUE_REFUSED,
+                 CURATION_TARGET_SELF, TAG_UNKNOWN, TAG_WITHDRAWN -> ARGUMENT_INVALID;
             case IDEMPOTENCY_KEY_REUSED -> IDEMPOTENCY_KEY_REUSED;
             case FILTER_FIELD_UNKNOWN -> ARGUMENT_UNKNOWN;
-            case UPDATE_EMPTY, ADDENDUM_TEXT_MISSING, RECEIPT_ABSENT -> ARGUMENT_MISSING;
             case CONFLICT_TOKEN_MISSING -> CONFLICT_TOKEN_MISSING;
             case CONFLICT_TOKEN_STALE -> CONFLICT_TOKEN_STALE;
             case SESSION_NOT_BOUND -> UNEXPECTED_FAILURE;
+            case CONTRACT_FIELD_MISSING, RETURN_PART_MISSING -> ARGUMENT_MISSING;
+            case CONTRACT_FIELD_UNDECLARED -> ARGUMENT_UNKNOWN;
+            case CONTRACT_FIELD_MISTYPED, CONTRACT_VALUE_UNENUMERATED, RETURN_OUTCOME_UNDECLARED,
+                 RETURN_BASIS_UNLABELLED, REFERENCE_ABSENT -> ARGUMENT_INVALID;
+            case INSTANCE_CLOSED, DRAFT_INCOMPLETE -> TRANSITION_REFUSED;
+            case ACTIVITY_MISSING -> ARGUMENT_MISSING;
+            case ACTIVITY_UNDECLARED, CONCERNS_UNRELATED -> ARGUMENT_INVALID;
         };
     }
 
@@ -282,25 +292,17 @@ public enum RefusalCode {
         STATE_DOES_NOT_ALLOW(RefusalCode.TRANSITION_REFUSED, "stateDoesNotAllow"),
         STATE_NOTHING_OPEN(RefusalCode.TRANSITION_REFUSED, "stateNothingOpen"),
         STATE_CLOSED(RefusalCode.TRANSITION_REFUSED, "stateClosed"),
-        CONTENT_FROZEN(RefusalCode.TRANSITION_REFUSED, "contentFrozen"),
-        BRACKET_OCCUPIED(RefusalCode.TRANSITION_REFUSED, "bracketOccupied"),
-        ADDENDUM_BEFORE_TAKE_UP(RefusalCode.TRANSITION_REFUSED, "addendumBeforeTakeUp"),
         ADDENDUM_AFTER_DELIVERY(RefusalCode.TRANSITION_REFUSED, "addendumAfterDelivery"),
         HOLDER_NOBODY(RefusalCode.CLAIM_ABSENT, "holderNobody"),
         TEXT_HOLDER_NOBODY(RefusalCode.CLAIM_ABSENT, "textHolderNobody"),
-        ROLE_COMMISSIONER(RefusalCode.ROLE_INSUFFICIENT, "roleCommissioner"),
-        ROLE_EXECUTOR(RefusalCode.ROLE_INSUFFICIENT, "roleExecutor"),
-        ROLE_HOLDER(RefusalCode.ROLE_INSUFFICIENT, "roleHolder"),
         ROLE_AUTHOR(RefusalCode.ROLE_INSUFFICIENT, "roleAuthor"),
-        ROLE_OTHER_THAN_THE_DELIVERER(RefusalCode.ROLE_INSUFFICIENT, "roleOtherThanTheDeliverer"),
-        ROLE_CAPACITY(RefusalCode.ROLE_INSUFFICIENT, "roleCapacity"),
+        ROLE_APPENDER(RefusalCode.ROLE_INSUFFICIENT, "roleAppender"),
+        ROLE_PERMISSION(RefusalCode.ROLE_INSUFFICIENT, "rolePermission"),
         HOLDER_OTHER(RefusalCode.CLAIM_HELD, "holderOther"),
         TEXT_HOLDER_OTHER(RefusalCode.CLAIM_HELD, "textHolderOther"),
         HOLDER_LAPSED(RefusalCode.CLAIM_ABSENT, "holderLapsed"),
         TEXT_HOLDER_LAPSED(RefusalCode.CLAIM_ABSENT, "textHolderLapsed"),
         RECEIPT_WRONG(RefusalCode.RECEIPT_WRONG, "receiptWrong"),
-        CHILDREN_UNFINISHED(RefusalCode.CHILDREN_UNFINISHED, "childrenUnfinished"),
-        CHILDREN_CONFIRMATION_STALE(RefusalCode.CHILDREN_UNFINISHED, "childrenConfirmationStale"),
         ROOT_UNSENT(RefusalCode.ROOT_UNSENT, "rootUnsent"),
         ROOT_CLOSED(RefusalCode.ROOT_CLOSED, "rootClosed"),
         CHILDREN_PRESENT(RefusalCode.CHILDREN_PRESENT, "childrenPresent"),
@@ -317,9 +319,6 @@ public enum RefusalCode {
         CALL_UNKNOWN(RefusalCode.VERB_NOT_CARRIED, "callUnknown"),
         METHOD_NOT_CARRIED(RefusalCode.VERB_NOT_CARRIED, "methodNotCarried"),
         ARGUMENT_MISSING(RefusalCode.ARGUMENT_MISSING, "argumentMissing"),
-        ARGUMENT_MISSING_OPTIONS(RefusalCode.ARGUMENT_MISSING, "argumentMissingOptions"),
-        ARGUMENT_MISSING_ANSWER(RefusalCode.ARGUMENT_MISSING, "argumentMissingAnswer"),
-        ARGUMENT_MISSING_CHANGE(RefusalCode.ARGUMENT_MISSING, "argumentMissingChange"),
         CONFLICT_TOKEN_MISSING(RefusalCode.CONFLICT_TOKEN_MISSING, "conflictTokenMissing"),
         INVALID_FIELDS_OBJECT(RefusalCode.ARGUMENT_INVALID, "invalidFieldsObject"),
         INVALID_STRING(RefusalCode.ARGUMENT_INVALID, "invalidString"),
@@ -327,23 +326,19 @@ public enum RefusalCode {
         INVALID_LIST_OF_STRINGS(RefusalCode.ARGUMENT_INVALID, "invalidListOfStrings"),
         INVALID_OBJECT(RefusalCode.ARGUMENT_INVALID, "invalidObject"),
         INVALID_BOOLEAN(RefusalCode.ARGUMENT_INVALID, "invalidBoolean"),
-        INVALID_WHOLE_NUMBER(RefusalCode.ARGUMENT_INVALID, "invalidWholeNumber"),
+        INVALID_WHOLE_NUMBER_FROM_ONE(RefusalCode.ARGUMENT_INVALID, "invalidWholeNumberFromOne"),
         INVALID_PARENT_ELSEWHERE(RefusalCode.ARGUMENT_INVALID, "invalidParentElsewhere"),
-        INVALID_PARENT_NOT_A_ROOT(RefusalCode.ARGUMENT_INVALID, "invalidParentNotARoot"),
         INVALID_APPARATUS_PATTERN(RefusalCode.ARGUMENT_INVALID, "invalidApparatusPattern"),
         INVALID_STATE_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidStateFilter"),
         INVALID_BRACKET_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidBracketFilter"),
         INVALID_ADDRESS_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidAddressFilter"),
         INVALID_ADDRESS_FILTER_ELSEWHERE(RefusalCode.ARGUMENT_INVALID, "invalidAddressFilterElsewhere"),
-        INVALID_VALUE_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidValueFilter"),
         INVALID_LEASE_END(RefusalCode.ARGUMENT_INVALID, "invalidLeaseEnd"),
         INVALID_INSTANT(RefusalCode.ARGUMENT_INVALID, "invalidInstant"),
         INVALID_INSTANT_RANGE(RefusalCode.ARGUMENT_INVALID, "invalidInstantRange"),
-        INVALID_ANSWER_ONE_OF_TWO(RefusalCode.ARGUMENT_INVALID, "invalidAnswerOneOfTwo"),
         INVALID_ADDRESS(RefusalCode.ADDRESS_MALFORMED, "invalidAddress"),
         INVALID_SCOPE(RefusalCode.ADDRESS_MALFORMED, "invalidScope"),
         INVALID_SELECTOR(RefusalCode.ADDRESS_MALFORMED, "invalidSelector"),
-        INVALID_METADATA(RefusalCode.ARGUMENT_INVALID, "invalidMetadata"),
         INVALID_CURATION_TARGET(RefusalCode.ARGUMENT_INVALID, "invalidCurationTarget"),
         INVALID_ADDENDUM_TARGET(RefusalCode.ARGUMENT_INVALID, "invalidAddendumTarget"),
         INVALID_ADDENDA_EXHAUSTED(RefusalCode.ARGUMENT_INVALID, "invalidAddendaExhausted"),
@@ -356,7 +351,6 @@ public enum RefusalCode {
         HEADER_INVALID(RefusalCode.HEADER_INVALID, "headerInvalid"),
         INVALID_IN_REQUEST(RefusalCode.ADDRESS_MALFORMED, "invalidInRequest"),
         SCOPE_RESERVED(RefusalCode.ADDRESS_MALFORMED, "scopeReserved"),
-        VALUE_INVALID(RefusalCode.ARGUMENT_INVALID, "valueInvalid"),
         VALUE_GIVEN_TWICE(RefusalCode.ARGUMENT_INVALID, "valueGivenTwice"),
         CONFLICT_TOKEN_STALE(RefusalCode.CONFLICT_TOKEN_STALE, "conflictTokenStale"),
         SELECTOR_UNKNOWN(RefusalCode.SELECTOR_UNDECLARED, "selectorUnknown"),
@@ -365,16 +359,64 @@ public enum RefusalCode {
         SCOPE_READ_ONLY(RefusalCode.SCOPE_READ_ONLY, "scopeReadOnly"),
         SCOPE_LOCKED(RefusalCode.SCOPE_LOCKED, "scopeLocked"),
         IDEMPOTENCY_KEY_REUSED(RefusalCode.IDEMPOTENCY_KEY_REUSED, "idempotencyKeyReused"),
-        ROUTE_CREATE(RefusalCode.VERB_NOT_CARRIED, "routeCreate"),
-        ROUTE_QUERY(RefusalCode.VERB_NOT_CARRIED, "routeQuery"),
-        ROUTE_ON_A_BRACKET_KIND(RefusalCode.VERB_NOT_CARRIED, "routeOnABracketKind"),
-        ROUTE_READ(RefusalCode.VERB_NOT_CARRIED, "routeRead"),
-        ROUTE_READ_CALL(RefusalCode.VERB_NOT_CARRIED, "routeReadCall"),
-        ROUTE_UPDATE(RefusalCode.VERB_NOT_CARRIED, "routeUpdate"),
-        ROUTE_DELETE(RefusalCode.VERB_NOT_CARRIED, "routeDelete"),
-        ROUTE_ON_A_TASK(RefusalCode.VERB_NOT_CARRIED, "routeOnATask"),
         UNEXPECTED_FAILURE(RefusalCode.UNEXPECTED_FAILURE, "unexpectedFailure"),
-        UNEXPECTED_FAILURE_OF_REQUEST(RefusalCode.UNEXPECTED_FAILURE, "unexpectedFailureOfRequest");
+        UNEXPECTED_FAILURE_OF_REQUEST(RefusalCode.UNEXPECTED_FAILURE, "unexpectedFailureOfRequest"),
+        INSTANCE_CLOSED(RefusalCode.TRANSITION_REFUSED, "instanceClosed"),
+        TASKS_UNFINISHED(RefusalCode.CHILDREN_UNFINISHED, "tasksUnfinished"),
+        TASKS_CONFIRMATION_STALE(RefusalCode.CHILDREN_UNFINISHED, "tasksConfirmationStale"),
+        INSTANCE_TOKEN_STALE(RefusalCode.CONFLICT_TOKEN_STALE, "instanceTokenStale"),
+        CONTRACT_FIELD_MISSING(RefusalCode.ARGUMENT_MISSING, "contractFieldMissing"),
+        CONTRACT_FIELD_UNDECLARED(RefusalCode.ARGUMENT_UNKNOWN, "contractFieldUndeclared"),
+        CONTRACT_FIELD_MISTYPED(RefusalCode.ARGUMENT_INVALID, "contractFieldMistyped"),
+        CONTRACT_VALUE_UNENUMERATED(RefusalCode.ARGUMENT_INVALID, "contractValueUnenumerated"),
+        RETURN_PART_MISSING(RefusalCode.ARGUMENT_MISSING, "returnPartMissing"),
+        RETURN_OUTCOME_UNDECLARED(RefusalCode.ARGUMENT_INVALID, "returnOutcomeUndeclared"),
+        REFERENCE_ABSENT(RefusalCode.ARGUMENT_INVALID, "referenceAbsent"),
+        INVALID_INSTANCE_ADDRESS(RefusalCode.ADDRESS_MALFORMED, "invalidInstanceAddress"),
+        INVALID_APPARATUS(RefusalCode.ARGUMENT_INVALID, "invalidApparatus"),
+        INVALID_CLEAR(RefusalCode.ARGUMENT_INVALID, "invalidClear"),
+        INVALID_CLEAR_AND_VALUE(RefusalCode.ARGUMENT_INVALID, "invalidClearAndValue"),
+        INVALID_ONLY_WITHOUT_PARENT(RefusalCode.ARGUMENT_INVALID, "invalidOnlyWithoutParent"),
+        INVALID_QUESTIONS(RefusalCode.ARGUMENT_INVALID, "invalidQuestions"),
+        INVALID_OPTIONS(RefusalCode.ARGUMENT_INVALID, "invalidOptions"),
+        INVALID_IDENTIFIER(RefusalCode.ARGUMENT_INVALID, "invalidIdentifier"),
+        INVALID_QUESTION_TEXT(RefusalCode.ARGUMENT_INVALID, "invalidQuestionText"),
+        INVALID_OPTION_LABEL(RefusalCode.ARGUMENT_INVALID, "invalidOptionLabel"),
+        INVALID_SELECTION_NONE(RefusalCode.ARGUMENT_INVALID, "invalidSelectionNone"),
+        INVALID_REPEATED(RefusalCode.ARGUMENT_INVALID, "invalidRepeated"),
+        INVALID_ANSWERS(RefusalCode.ARGUMENT_INVALID, "invalidAnswers"),
+        INVALID_ANSWER_TEXT(RefusalCode.ARGUMENT_INVALID, "invalidAnswerText"),
+        INVALID_ANSWERS_DECLINED(RefusalCode.ARGUMENT_INVALID, "invalidAnswersDeclined"),
+        INVALID_QUESTION_UNASKED(RefusalCode.ARGUMENT_INVALID, "invalidQuestionUnasked"),
+        INVALID_ANSWER_REPEATED(RefusalCode.ARGUMENT_INVALID, "invalidAnswerRepeated"),
+        INVALID_ANSWER_OPTIONS(RefusalCode.ARGUMENT_INVALID, "invalidAnswerOptions"),
+        ARGUMENT_MISSING_REQUIRED(RefusalCode.ARGUMENT_MISSING, "argumentMissingRequired"),
+        ACTIVITY_MISSING(RefusalCode.ARGUMENT_MISSING, "activityMissing"),
+        ACTIVITY_UNDECLARED(RefusalCode.ARGUMENT_INVALID, "activityUndeclared"),
+        CONCERNS_UNRELATED(RefusalCode.ARGUMENT_INVALID, "concernsUnrelated"),
+        DRAFT_INCOMPLETE(RefusalCode.TRANSITION_REFUSED, "draftIncomplete"),
+        RETURN_BASIS_UNLABELLED(RefusalCode.ARGUMENT_INVALID, "returnBasisUnlabelled"),
+        DELIVERY_PART_MISSING(RefusalCode.ARGUMENT_MISSING, "deliveryPartMissing"),
+        DELIVERY_OUTCOME_UNDECLARED(RefusalCode.ARGUMENT_INVALID, "deliveryOutcomeUndeclared"),
+        RESULT_FIELD_MISSING(RefusalCode.ARGUMENT_MISSING, "resultFieldMissing"),
+        RESULT_FIELD_UNDECLARED(RefusalCode.ARGUMENT_UNKNOWN, "resultFieldUndeclared"),
+        CRITERION_UNREPORTED(RefusalCode.ARGUMENT_MISSING, "criterionUnreported"),
+        INVALID_CRITERIA(RefusalCode.ARGUMENT_INVALID, "invalidCriteria"),
+        INVALID_CRITERION_UNKNOWN(RefusalCode.ARGUMENT_INVALID, "invalidCriterionUnknown"),
+        INVALID_CRITERION_REPEATED(RefusalCode.ARGUMENT_INVALID, "invalidCriterionRepeated"),
+        INVALID_TEXT_EMPTY(RefusalCode.ARGUMENT_INVALID, "invalidTextEmpty"),
+        INVALID_OBJECT_ADDRESS(RefusalCode.ADDRESS_MALFORMED, "invalidObjectAddress"),
+        INVALID_ADDRESS_OF_A_TASK(RefusalCode.ARGUMENT_INVALID, "invalidAddressOfATask"),
+        INVALID_ADDRESS_OF_AN_INSTANCE(RefusalCode.ARGUMENT_INVALID, "invalidAddressOfAnInstance"),
+        INVALID_PART_OF_AN_INSTANCE(RefusalCode.ARGUMENT_INVALID, "invalidPartOfAnInstance"),
+        INVALID_OBJECT_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidObjectFilter"),
+        INVALID_REFERENCE_PAIR(RefusalCode.ARGUMENT_INVALID, "invalidReferencePair"),
+        INVALID_FIELD_VALUE(RefusalCode.ARGUMENT_INVALID, "invalidFieldValue"),
+        INVALID_PART_MEMBER(RefusalCode.ARGUMENT_INVALID, "invalidPartMember"),
+        INVALID_TITLE(RefusalCode.ARGUMENT_INVALID, "invalidTitle"),
+        INVALID_DATE(RefusalCode.ARGUMENT_INVALID, "invalidDate"),
+        FILTER_FIELD_UNDECLARED(RefusalCode.ARGUMENT_UNKNOWN, "filterFieldUndeclared"),
+        SORT_UNDECLARED_OF_A_LISTING(RefusalCode.SORT_UNDECLARED, "sortUndeclaredOfAListing");
 
         private final RefusalCode code;
         private final String key;

@@ -8,22 +8,35 @@
 package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.Actor;
-import ai.kumbuka.dispatch.domain.ExchangeAddress;
-import ai.kumbuka.dispatch.domain.IdempotencyKey;
-import ai.kumbuka.dispatch.domain.SelectorRegistry;
-import ai.kumbuka.dispatch.domain.Task;
-import ai.kumbuka.dispatch.domain.TaskCall;
-import ai.kumbuka.dispatch.domain.TaskClaim;
-import ai.kumbuka.dispatch.domain.TaskFilter;
+import ai.kumbuka.dispatch.domain.Appended;
+import ai.kumbuka.dispatch.domain.AppendixService;
+import ai.kumbuka.dispatch.domain.AppendixView;
+import ai.kumbuka.dispatch.domain.DefinitionService;
+import ai.kumbuka.dispatch.domain.DefinitionView;
+import ai.kumbuka.dispatch.domain.DeliveryCall;
+import ai.kumbuka.dispatch.domain.DeliveryService;
+import ai.kumbuka.dispatch.domain.ExternalReference;
+import ai.kumbuka.dispatch.domain.FreeFieldsView;
+import ai.kumbuka.dispatch.domain.HoldingService;
+import ai.kumbuka.dispatch.domain.Instance;
+import ai.kumbuka.dispatch.domain.InstanceAddress;
+import ai.kumbuka.dispatch.domain.InstanceHeadView;
+import ai.kumbuka.dispatch.domain.InstanceService;
+import ai.kumbuka.dispatch.domain.InstanceView;
+import ai.kumbuka.dispatch.domain.Listing;
 import ai.kumbuka.dispatch.domain.Page;
 import ai.kumbuka.dispatch.domain.PageRequest;
+import ai.kumbuka.dispatch.domain.Provenance;
+import ai.kumbuka.dispatch.domain.QueryService;
+import ai.kumbuka.dispatch.domain.ReadService;
+import ai.kumbuka.dispatch.domain.TaskAddress;
+import ai.kumbuka.dispatch.domain.TaskHeadView;
 import ai.kumbuka.dispatch.domain.TaskService;
-import ai.kumbuka.dispatch.domain.TaskState;
-import ai.kumbuka.dispatch.domain.TaskTextView;
-import ai.kumbuka.dispatch.domain.TaskVerb;
 import ai.kumbuka.dispatch.domain.TaskView;
 import ai.kumbuka.dispatch.domain.TextPart;
-import ai.kumbuka.dispatch.domain.TextType;
+import ai.kumbuka.dispatch.domain.TextView;
+import ai.kumbuka.dispatch.domain.TraceEntryView;
+import ai.kumbuka.dispatch.domain.TransitionService;
 import ai.kumbuka.dispatch.platform.Access;
 import ai.kumbuka.dispatch.platform.ScopeDirectory;
 import ai.kumbuka.dispatch.tenancy.TenantBound;
@@ -33,299 +46,491 @@ import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 /**
- * The twenty-seven calls, each bound to the kernel in one transaction.
+ * The one entry of both surfaces into the kernel (C1.1).
  *
- * <p>Both surfaces reach the kernel through here and through nothing else
- * (C1.1): the adapter reads the call, checks its form against the declaration
- * and calls one method of this class. Each method resolves the
- * scope the caller names — so a scope the caller may not see answers {@code
- * NOT_FOUND} however the rest of the call looks — and then makes exactly one
- * call of {@link TaskService}, which decides. Nothing here decides whether a
- * transition is permitted, and nothing here composes two kernel calls into
- * one act.
+ * <p>The adapter reads a call, checks its form against the declaration and
+ * calls one method of this class, which resolves the scope the caller names
+ * and makes exactly one call of the kernel in one transaction (C1.4). Nothing
+ * here decides whether an act is permitted, and nothing here composes two
+ * kernel calls into one act.
  *
- * <p>What comes back is the kernel's {@link TaskView}, which has no component
- * that could carry a text, and the scope's slug the complete address is
- * rendered with. Only {@link #readText} answers a text.
+ * <p>Each call enters this class in the same change that declares it in
+ * {@link ProcessVerb}; a call is never offered before it is bound here.
+ * {@code read_definition}, the five reads of a task and an instance and
+ * {@code query} write nothing, resolve their scope for reading, and so write
+ * no log line of a completed write; nor does a line name a filter, a tag
+ * token, a reference, the target of a curation, or the title or the body of
+ * an appendix. Every act on an instance writes one, naming the call, the
+ * instance's technical address and the scope's id, and every call on a task
+ * one naming the task's technical address, and nothing a caller or a tenant
+ * chose (C13.3, D23): no receipt, no remark, no title, no role, of an
+ * {@code ask} no text, label or identifier of its bundle, of an {@code
+ * answer} no text, label or identifier it names, and of a {@code deliver} no
+ * return, basis, evidence, label, identifier of a criterion, value or free
+ * field. The lines of
+ * the refusals carry their codes
+ * alone, so no title, label, field name, value or text reaches the log
+ * (DEC-0051).
  *
- * <p>The lines of a completed write are written here, through {@link
- * PlatformLog}, and not in the kernel, which logs nothing (DEC-0051, C4): the
- * call, the task by its technical address, the state it entered and the scope
- * by its id. Never the complete address, whose scope name and selector are the
- * caller's words. The kernel's {@link TaskService.Written} hands the written
- * task back for that, and is absent where the call wrote nothing.
+ * <p>Every act a call writes here records where it comes from, derived from
+ * the verified identity and never from the call: the subject of the token as
+ * its actor (D17), the one permission the call checked, the path {@code
+ * interface}, and no authentication level, which a call over an interface
+ * does not carry. Until delegated identities exist, identity and owner
+ * coincide, and the act names no owner beside its actor (REA-0010 section 1).
  */
 @ApplicationScoped
 @TenantBound
 public class VerbSurface {
 
+    @Inject DefinitionService definitions;
+    @Inject InstanceService instances;
     @Inject TaskService tasks;
+    @Inject HoldingService holdings;
+    @Inject TransitionService transitions;
+    @Inject DeliveryService deliveries;
+    @Inject ReadService reads;
+    @Inject QueryService queries;
+    @Inject AppendixService appendices;
     @Inject ScopeDirectory scopes;
-    @Inject SelectorRegistry selectors;
-
-    /** A task the caller addressed: the scope as the caller named it, and the address in it. */
-    public record Item(String scope, ExchangeAddress address) {
-
-        /** The complete address, as every answer writes it. */
-        public String complete() {
-            return address.complete(scope);
-        }
-    }
-
-    /** What a call on one task answers: its head, and the scope it is addressed in. */
-    public record Result(String scope, TaskView view) {
-
-        public String address() {
-            return view.address().complete(scope);
-        }
-    }
-
-    /** A claim: the head and the receipt, which is the only copy there is. */
-    public record Claimed(Result result, String receipt) {
-    }
-
-    /** A listing: one page of heads, and where the listing goes on. */
-    public record Listing(String scope, Page page) {
-    }
-
-    // ======================================================================
-    // The calls that are not transitions
-    // ======================================================================
-
-    @Transactional
-    public Result create(Actor actor, String scope, String selector,
-                         @Nullable Integer parentNumber,
-                         TaskService.Draft draft, IdempotencyKey key) {
-        UUID scopeId = resolve(actor, scope, Access.WRITE);
-        TaskService.Written<TaskView> created =
-            tasks.create(scopeId, selector, parentNumber, draft, actor, key);
-        Task stored = created.stored();
-        if (stored != null) {
-            PlatformLog.TechnicalAddress entry = PlatformLog.TechnicalAddress.of(stored);
-            PlatformLog.created(entry, PlatformLog.Status.of(TaskState.DRAFT));
-            PlatformLog.createdInScope(entry, PlatformLog.ScopeId.of(scopeId));
-        }
-        return new Result(scope, created.answer());
-    }
-
-    @Transactional
-    public Result update(Actor actor, Item at, TaskService.Draft changes,
-                         @Nullable String conflictToken) {
-        UUID scopeId = resolve(actor, at.scope(), Access.WRITE);
-        return new Result(at.scope(), logged(
-            tasks.update(scopeId, at.address(), changes, conflictToken, actor),
-            PlatformLog::updated));
-    }
-
-    /** Deletes a draft and answers the complete address it had. */
-    @Transactional
-    public String delete(Actor actor, Item at, @Nullable String conflictToken) {
-        UUID scopeId = resolve(actor, at.scope(), Access.WRITE);
-        return logged(tasks.delete(scopeId, at.address(), conflictToken, actor),
-            PlatformLog::deleted).complete(at.scope());
-    }
 
     /**
-     * The answer of a write, after its INFO line (C13.3): the task by its
-     * technical address, for a write that wrote something.
-     */
-    private static <T> T logged(TaskService.Written<T> written,
-                                Consumer<PlatformLog.TechnicalAddress> line) {
-        Task stored = written.stored();
-        if (stored != null) {
-            line.accept(PlatformLog.TechnicalAddress.of(stored));
-        }
-        return written.answer();
-    }
-
-    @Transactional
-    public Result read(Actor actor, Item at) {
-        UUID scopeId = resolve(actor, at.scope(), Access.READ);
-        return new Result(at.scope(), tasks.read(scopeId, at.address(), actor));
-    }
-
-    /** One part of a task's text: the only answer of this class that carries text. */
-    @Transactional
-    public TaskTextView readText(Actor actor, Item at, TextPart part) {
-        UUID scopeId = resolve(actor, at.scope(), Access.READ);
-        return tasks.readText(scopeId, at.address(), part, actor);
-    }
-
-    @Transactional
-    public Listing query(Actor actor, String scope, String selector, TaskFilter filter,
-                         PageRequest page) {
-        UUID scopeId = resolve(actor, scope, Access.READ);
-        Page answered = tasks.query(scopeId, selector, filter, page, actor);
-        PlatformLog.queried(PlatformLog.ScopeId.of(scopeId),
-            PlatformLog.Count.of(answered.tasks()));
-        return new Listing(scope, answered);
-    }
-
-    /**
-     * Adds an addendum to a text of a sent task.
+     * A seeded version of a selector's definition, behind the scope it names:
+     * a scope the caller may not see answers {@code NOT_FOUND} as an absent
+     * definition does.
      *
-     * <p>Refuses a part a sent task has no text of, by name, before the kernel
-     * is called: the kernel answers that case as not found, and an answer that
-     * says "nothing is addressed here" about a task the caller just read sends
-     * it looking for a typo it does not have. A draft is left to the kernel,
-     * which refuses it by its state.
+     * @param version the number of the version; absent for the active one
      */
     @Transactional
-    public Result annotate(Actor actor, Item at, TextType part, String text, VerbName call,
-                           ArgumentPath partPath, IdempotencyKey key) {
-        UUID scopeId = resolve(actor, at.scope(), Access.WRITE);
-        TaskView head = tasks.read(scopeId, at.address(), actor);
-        boolean written = head.texts().stream()
-            .anyMatch(x -> x.type() == part && x.addendumSuffix() == null);
-        if (!written && head.state() != TaskState.DRAFT) {
-            throw new SurfaceException(
-                Refusal.argumentInvalid(call, partPath, Form.ADDENDUM_TARGET));
-        }
-        return new Result(at.scope(), logged(
-            tasks.annotate(scopeId, at.address(), part, text, actor, key),
-            PlatformLog::annotated));
+    public DefinitionView readDefinition(Actor actor, String scope, String selector,
+                                         @Nullable Integer version) {
+        UUID scopeId = resolve(actor, scope, Access.READ).scopeId();
+        return definitions.read(scopeId, selector, version);
+    }
+
+    /** {@code start}: an instance of a selector, bound to the version in force. */
+    @Transactional
+    public InstanceView start(Actor actor, String scope, String selector,
+                              InstanceService.Start start) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, scope, Access.WRITE);
+        return written(ProcessVerb.START, resolved, instances.start(actor, scope,
+            resolved.scopeId(), selector, start, provenance(actor, ProcessVerb.START)));
+    }
+
+    /** {@code conclude} and {@code instance_withdraw}: closes a running instance with its return. */
+    @Transactional
+    public InstanceView close(Actor actor, ProcessVerb verb, InstanceAddress address,
+                              InstanceService.Closing closing) {
+        Instance.Resolution how = switch (verb) {
+            case CONCLUDE -> Instance.Resolution.CONCLUDED;
+            case INSTANCE_WITHDRAW -> Instance.Resolution.WITHDRAWN;
+            default -> throw new IllegalArgumentException(verb.call() + " closes no instance");
+        };
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.scope(), Access.WRITE);
+        return written(verb, resolved, instances.close(actor, address, resolved.scopeId(), how,
+            closing, provenance(actor, verb)));
+    }
+
+    /** {@code reference_attach}: sets a reference of a running instance. */
+    @Transactional
+    public InstanceView attach(Actor actor, InstanceAddress address,
+                               ExternalReference.Kind kind, String value) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.scope(), Access.WRITE);
+        return written(ProcessVerb.REFERENCE_ATTACH, resolved, instances.attach(actor, address,
+            resolved.scopeId(), kind, value, provenance(actor, ProcessVerb.REFERENCE_ATTACH)));
+    }
+
+    /** {@code reference_detach}: ends a reference of a running instance. */
+    @Transactional
+    public InstanceView detach(Actor actor, InstanceAddress address,
+                               ExternalReference.Kind kind, String value) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.scope(), Access.WRITE);
+        return written(ProcessVerb.REFERENCE_DETACH, resolved, instances.detach(actor, address,
+            resolved.scopeId(), kind, value, provenance(actor, ProcessVerb.REFERENCE_DETACH)));
+    }
+
+    /** {@code create}: a task in draft, in a running instance or the first of a new one. */
+    @Transactional
+    public TaskView create(Actor actor, String scope, String selector, TaskService.Create create) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, scope, Access.WRITE);
+        return written(ProcessVerb.CREATE, resolved, tasks.create(actor, scope,
+            resolved.scopeId(), selector, create, provenance(actor, ProcessVerb.CREATE)));
+    }
+
+    /** {@code update}: changes the draft of a task. */
+    @Transactional
+    public TaskView update(Actor actor, TaskAddress address, TaskService.Update update) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.UPDATE, resolved,
+            tasks.update(actor, address, resolved.scopeId(), update));
+    }
+
+    /** {@code delete}: deletes a task in draft; answers it as it stood. */
+    @Transactional
+    public TaskView delete(Actor actor, TaskAddress address, @Nullable String conflictToken) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.DELETE, resolved,
+            tasks.delete(actor, address, resolved.scopeId(), conflictToken));
+    }
+
+    /** {@code send}: makes the draft of a task its commission. */
+    @Transactional
+    public TaskView send(Actor actor, TaskAddress address, @Nullable String conflictToken) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.SEND, resolved, tasks.send(actor, address,
+            resolved.scopeId(), conflictToken, provenance(actor, ProcessVerb.SEND)));
+    }
+
+    /** {@code claim}: takes an open task up, with a receipt and a lease. */
+    @Transactional
+    public TaskView claim(Actor actor, TaskAddress address, HoldingService.Claim claim) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.CLAIM, resolved, holdings.claim(actor, address,
+            resolved.scopeId(), claim, provenance(actor, ProcessVerb.CLAIM)));
+    }
+
+    /** {@code renew}: extends the holder's lease. */
+    @Transactional
+    public TaskView renew(Actor actor, TaskAddress address, HoldingService.Renew renew) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.RENEW, resolved, holdings.renew(actor, address,
+            resolved.scopeId(), renew, provenance(actor, ProcessVerb.RENEW)));
+    }
+
+    /** {@code release}: gives the task back. */
+    @Transactional
+    public TaskView release(Actor actor, TaskAddress address, HoldingService.Release release) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.RELEASE, resolved, holdings.release(actor, address,
+            resolved.scopeId(), release, provenance(actor, ProcessVerb.RELEASE)));
+    }
+
+    /** {@code defer}: gives the task back until an instant. */
+    @Transactional
+    public TaskView defer(Actor actor, TaskAddress address, HoldingService.Defer defer) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.DEFER, resolved, holdings.defer(actor, address,
+            resolved.scopeId(), defer, provenance(actor, ProcessVerb.DEFER)));
+    }
+
+    /** {@code hold}: puts the holder's active task on hold. */
+    @Transactional
+    public TaskView hold(Actor actor, TaskAddress address, TransitionService.Hold hold) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.HOLD, resolved, transitions.hold(actor, address,
+            resolved.scopeId(), hold, provenance(actor, ProcessVerb.HOLD)));
+    }
+
+    /** {@code ask}: puts the holder's active task on hold for a bundle of questions. */
+    @Transactional
+    public TaskView ask(Actor actor, TaskAddress address, TransitionService.Ask ask) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.ASK, resolved, transitions.ask(actor, address,
+            resolved.scopeId(), ask, provenance(actor, ProcessVerb.ASK)));
     }
 
     /**
-     * Records what a closed task was curated into.
+     * {@code answer}: answers the bundle a task waits on and gives the task
+     * back to its holder, with a fresh lease.
+     */
+    @Transactional
+    public TaskView answer(Actor actor, TaskAddress address, TransitionService.Answer answer) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.ANSWER, resolved, transitions.answer(actor, address,
+            resolved.scopeId(), answer, provenance(actor, ProcessVerb.ANSWER)));
+    }
+
+    /** {@code resume}: continues the holder's task on hold, with a fresh lease. */
+    @Transactional
+    public TaskView resume(Actor actor, TaskAddress address, TransitionService.Resume resume) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.RESUME, resolved, transitions.resume(actor, address,
+            resolved.scopeId(), resume, provenance(actor, ProcessVerb.RESUME)));
+    }
+
+    /** {@code fail}: closes the holder's task as failed. */
+    @Transactional
+    public TaskView fail(Actor actor, TaskAddress address, TransitionService.Fail fail) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.FAIL, resolved, transitions.fail(actor, address,
+            resolved.scopeId(), fail, provenance(actor, ProcessVerb.FAIL)));
+    }
+
+    /** {@code reject}: declines an open task. */
+    @Transactional
+    public TaskView reject(Actor actor, TaskAddress address, TransitionService.Reject reject) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.REJECT, resolved, transitions.reject(actor, address,
+            resolved.scopeId(), reject, provenance(actor, ProcessVerb.REJECT)));
+    }
+
+    /** {@code deliver}: delivers the holder's active task with its return. */
+    @Transactional
+    public TaskView deliver(Actor actor, TaskAddress address, DeliveryCall.Deliver deliver) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.DELIVER, resolved, deliveries.deliver(actor, address,
+            resolved.scopeId(), deliver, provenance(actor, ProcessVerb.DELIVER)));
+    }
+
+    /** {@code rework}: sends a delivered task back to its holder, with a fresh lease. */
+    @Transactional
+    public TaskView rework(Actor actor, TaskAddress address, DeliveryCall.Rework rework) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.REWORK, resolved, deliveries.rework(actor, address,
+            resolved.scopeId(), rework, provenance(actor, ProcessVerb.REWORK)));
+    }
+
+    /** {@code accept}: accepts a delivered task and closes it. */
+    @Transactional
+    public TaskView accept(Actor actor, TaskAddress address, DeliveryCall.Accept accept) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.ACCEPT, resolved, deliveries.accept(actor, address,
+            resolved.scopeId(), accept, provenance(actor, ProcessVerb.ACCEPT)));
+    }
+
+    /** {@code withdraw}: withdraws a task and closes it. */
+    @Transactional
+    public TaskView withdraw(Actor actor, TaskAddress address,
+                             TransitionService.Withdraw withdraw) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.WITHDRAW, resolved, transitions.withdraw(actor, address,
+            resolved.scopeId(), withdraw, provenance(actor, ProcessVerb.WITHDRAW)));
+    }
+
+    /** {@code read} of a task: its head, without its texts and its free fields. */
+    @Transactional
+    public TaskHeadView readTask(Actor actor, TaskAddress address) {
+        return reads.task(actor, address, readable(actor, address.instance().scope()));
+    }
+
+    /** {@code read} of an instance: its head, without its texts and its free fields. */
+    @Transactional
+    public InstanceHeadView readInstance(Actor actor, InstanceAddress address) {
+        return reads.instance(actor, address, readable(actor, address.scope()));
+    }
+
+    /** {@code read_text} of a task: one part of its texts. */
+    @Transactional
+    public TextView readTaskText(Actor actor, TaskAddress address, TextPart part) {
+        return reads.taskText(address, readable(actor, address.instance().scope()), part);
+    }
+
+    /** {@code read_text} of an instance: its input or its return. */
+    @Transactional
+    public TextView readInstanceText(Actor actor, InstanceAddress address, TextPart part) {
+        return reads.instanceText(address, readable(actor, address.scope()), part);
+    }
+
+    /** {@code read_own_text}: one part of the texts of a task its caller holds or commissioned. */
+    @Transactional
+    public TextView readOwnText(Actor actor, TaskAddress address, TextPart part) {
+        return reads.ownTaskText(actor, address, readable(actor, address.instance().scope()),
+            part);
+    }
+
+    /** {@code read_free_fields} of a task: the documents of its commission and its return. */
+    @Transactional
+    public FreeFieldsView<TaskView> readTaskFreeFields(Actor actor, TaskAddress address) {
+        return reads.taskFreeFields(actor, address, readable(actor, address.instance().scope()));
+    }
+
+    /** {@code read_free_fields} of an instance: the documents of its start and its return. */
+    @Transactional
+    public FreeFieldsView<InstanceView> readInstanceFreeFields(Actor actor,
+                                                               InstanceAddress address) {
+        return reads.instanceFreeFields(actor, address, readable(actor, address.scope()));
+    }
+
+    /** {@code read_trace}: one page of the acts of an instance. */
+    @Transactional
+    public Page<TraceEntryView> readTrace(Actor actor, InstanceAddress address,
+                                          PageRequest page) {
+        return reads.trace(address, readable(actor, address.scope()), page);
+    }
+
+    /** {@code query}: one page of the tasks or the instances of a selector. */
+    @Transactional
+    public Page<Listing.Entry> query(Actor actor, String scope, String selector,
+                                     Listing.Query query) {
+        return queries.query(actor, scope, readable(actor, scope), selector, query);
+    }
+
+    /** {@code tag_attach}: a tag of the scope on a task. */
+    @Transactional
+    public TaskView tagAttach(Actor actor, TaskAddress address, String token) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.TAG_ATTACH, resolved, tasks.tagAttach(actor, address,
+            resolved.scopeId(), token, provenance(actor, ProcessVerb.TAG_ATTACH)));
+    }
+
+    /** {@code tag_detach}: ends a tag of a task. */
+    @Transactional
+    public TaskView tagDetach(Actor actor, TaskAddress address, String token) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.TAG_DETACH, resolved, tasks.tagDetach(actor, address,
+            resolved.scopeId(), token, provenance(actor, ProcessVerb.TAG_DETACH)));
+    }
+
+    /** {@code appendix_attach}: an appendix to a task, with the ordinal it took. */
+    @Transactional
+    public Appended appendixAttach(Actor actor, TaskAddress address,
+                                   AppendixService.Attach attach) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        Appended appended = appendices.attach(actor, address, resolved.scopeId(), attach,
+            provenance(actor, ProcessVerb.APPENDIX_ATTACH));
+        written(ProcessVerb.APPENDIX_ATTACH, resolved, appended.task());
+        return appended;
+    }
+
+    /** {@code read_appendices}: one page of the appendices of a task. */
+    @Transactional
+    public Page<AppendixView> readAppendices(Actor actor, TaskAddress address,
+                                             PageRequest page) {
+        return appendices.read(actor, address, readable(actor, address.instance().scope()),
+            page);
+    }
+
+    /** {@code annotate}: an addendum to the commission or to an answer of a task. */
+    @Transactional
+    public TaskView annotate(Actor actor, TaskAddress address, TaskService.Annotate annotate) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.ANNOTATE, resolved, tasks.annotate(actor, address,
+            resolved.scopeId(), annotate, provenance(actor, ProcessVerb.ANNOTATE)));
+    }
+
+    /**
+     * {@code relate}: the task a closed task was curated into. The scope of
+     * the target is resolved for reading as the caller sees it, so a target
+     * in a scope the caller may not see answers {@code NOT_FOUND}.
+     */
+    @Transactional
+    public TaskView relate(Actor actor, TaskAddress address, @Nullable String conflictToken,
+                           TaskAddress target) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        UUID targetScope = readable(actor, target.instance().scope());
+        return written(ProcessVerb.RELATE, resolved, tasks.relate(actor, address,
+            resolved.scopeId(), new TaskService.Relate(conflictToken, target, targetScope),
+            provenance(actor, ProcessVerb.RELATE)));
+    }
+
+    /** {@code unrelate}: ends the curation of a closed task. */
+    @Transactional
+    public TaskView unrelate(Actor actor, TaskAddress address, @Nullable String conflictToken) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
+            Access.WRITE);
+        return written(ProcessVerb.UNRELATE, resolved, tasks.unrelate(actor, address,
+            resolved.scopeId(), conflictToken, provenance(actor, ProcessVerb.UNRELATE)));
+    }
+
+    /**
+     * The calls open to the caller on the object a call names, for the {@code
+     * next} of a refusal of the call's permission (C8.7, REA-0010 D45): of a
+     * task as {@code read} would name them to the caller, of an instance
+     * likewise. None where the address names no object the scope holds, so
+     * the refusal says no more about an absent object than about one on which
+     * nothing is open to the caller. Writes nothing.
      *
-     * <p>The target's scope is resolved for reading only: the relation is
-     * written on the task in its own scope and nothing in the target's, so a
-     * target in a scope the caller may read and not write is admissible.
+     * @param address the complete address the call names, a task's or an instance's
      */
     @Transactional
-    public Result relate(Actor actor, Item at, Item target, @Nullable String conflictToken) {
-        UUID scopeId = resolve(actor, at.scope(), Access.WRITE);
-        UUID targetScopeId = resolve(actor, target.scope(), Access.READ);
-        return new Result(at.scope(), logged(tasks.relate(scopeId, at.address(), targetScopeId,
-            target.address(), conflictToken, actor), PlatformLog::related));
-    }
-
-    @Transactional
-    public Result unrelate(Actor actor, Item at, @Nullable String conflictToken) {
-        UUID scopeId = resolve(actor, at.scope(), Access.WRITE);
-        return new Result(at.scope(), logged(
-            tasks.unrelate(scopeId, at.address(), conflictToken, actor),
-            PlatformLog::unrelated));
-    }
-
-    /**
-     * Attaches a tag to a task. The scope is resolved for writing, which is
-     * the whole of the right to it: the part the caller takes in the task is
-     * not asked.
-     */
-    @Transactional
-    public Result tagAttach(Actor actor, Item at, String tag) {
-        UUID scopeId = resolve(actor, at.scope(), Access.WRITE);
-        return new Result(at.scope(), logged(tasks.tagAttach(scopeId, at.address(), tag, actor),
-            PlatformLog::tagAttached));
-    }
-
-    /** Detaches a tag from a task, under the scope's write right as above. */
-    @Transactional
-    public Result tagDetach(Actor actor, Item at, String tag) {
-        UUID scopeId = resolve(actor, at.scope(), Access.WRITE);
-        return new Result(at.scope(), logged(tasks.tagDetach(scopeId, at.address(), tag, actor),
-            PlatformLog::tagDetached));
-    }
-
-    // ======================================================================
-    // The transitions
-    // ======================================================================
-
-    /** One transition other than a take-up, as its row of the table decides it. */
-    @Transactional
-    public Result act(Item at, TaskVerb verb, TaskCall call) {
-        UUID scopeId = resolve(call.caller(), at.scope(), Access.WRITE);
-        TaskService.Written<TaskView> after = tasks.act(scopeId, at.address(), verb, call);
-        for (Task child : after.withdrawn()) {
-            PlatformLog.childWithdrawn(PlatformLog.TechnicalAddress.of(child),
-                PlatformLog.Status.of(TaskState.CLOSED));
+    public List<NextList.Step> openOn(Actor actor, String address, Surface surface) {
+        Optional<TaskAddress> task = AddressParser.taskOf(address);
+        if (task.isPresent()) {
+            UUID scopeId = readable(actor, task.get().instance().scope());
+            return holdings.standing(actor, task.get(), scopeId)
+                .map(view -> NextList.ofTask(view.open(), surface))
+                .orElse(List.of());
         }
-        Task stored = after.stored();
-        if (stored != null) {
-            PlatformLog.TechnicalAddress entry = PlatformLog.TechnicalAddress.of(stored);
-            VerbName named = callOf(verb);
-            PlatformLog.transitioned(named, entry, PlatformLog.Status.of(verb.target()));
-            PlatformLog.transitionedInScope(named, entry, PlatformLog.ScopeId.of(scopeId));
-        }
-        return new Result(at.scope(), after.answer());
-    }
-
-    @Transactional
-    public Claimed claim(Item at, TaskCall call, IdempotencyKey key) {
-        UUID scopeId = resolve(call.caller(), at.scope(), Access.WRITE);
-        TaskClaim claimed = taken(TaskVerb.CLAIM,
-            tasks.claim(scopeId, at.address(), call, key));
-        return new Claimed(new Result(at.scope(), claimed.task()), claimed.receipt());
+        return AddressParser.instanceOf(address)
+            .flatMap(instance -> instances.standingOf(actor, instance,
+                readable(actor, instance.scope())))
+            .map(view -> NextList.of(view.open(), surface))
+            .orElse(List.of());
     }
 
     /**
-     * The answer of a take-up, after its INFO line: the task it took up and
-     * the state it entered, or, for a repeat under the key, the receipt it
-     * reissued.
-     */
-    private static TaskClaim taken(TaskVerb verb, TaskService.Written<TaskClaim> written) {
-        Task stored = written.stored();
-        if (stored != null) {
-            PlatformLog.TechnicalAddress entry = PlatformLog.TechnicalAddress.of(stored);
-            if (written.reissued()) {
-                PlatformLog.receiptReissued(callOf(verb), entry);
-            } else {
-                PlatformLog.transitioned(callOf(verb), entry,
-                    PlatformLog.Status.of(TaskState.ACTIVE));
-            }
-        }
-        return written.answer();
-    }
-
-    /**
-     * The call a transition row is declared as, by the name TAR-0004 gives
-     * it: the REST name, which is the row's own.
-     */
-    private static VerbName callOf(TaskVerb verb) {
-        return VerbName.of(ProcessVerb.of(verb), Surface.REST);
-    }
-
-    // ======================================================================
-    // What a refusal needs to name
-    // ======================================================================
-
-    /**
-     * The bracket kinds a scope declares, for the refusal that names them.
-     * Behind scope visibility like everything else.
+     * Resolves a scope a call names, for reading, and makes no call: for the
+     * check order, which answers a scope the caller may not see before the
+     * caller's permission (C1.3). The adapter resolves the scope through here
+     * before it makes the call under the call's permission, so that a caller
+     * without the permission meets {@code NOT_FOUND} for a scope it may not
+     * see and {@code ROLE_INSUFFICIENT} only for one it may.
      */
     @Transactional
-    public List<String> declaredSelectors(Actor actor, String scope) {
-        UUID scopeId = resolve(actor, scope, Access.READ);
-        return selectors.declared(scopeId).stream().map(s -> s.name).toList();
+    public void resolveScope(Actor actor, String scope) {
+        resolve(actor, scope, Access.READ);
     }
 
     /**
-     * Resolves a scope a call names, with the access the call takes in it,
-     * and makes no call: for a call its caller's permission does not reach.
-     * The permission is checked at the adapter, before this surface is
-     * called; the refusal is answered after the scope as every other one
-     * (C1.3), so a scope the caller may not see still answers {@code
-     * NOT_FOUND}, a locked one {@code SCOPE_LOCKED}, and one it may only read
-     * {@code SCOPE_READ_ONLY} for a write.
-     *
-     * @param writes whether the call writes in the scope or only reads it
+     * Resolves a scope a writing call names, and makes no call: as {@link
+     * #resolveScope}, and besides refuses a locked scope before the caller's
+     * permission is checked, since a lock is the scope's state and holds for
+     * every caller (C8.7, {@code SCOPE_LOCKED} before {@code
+     * ROLE_INSUFFICIENT}).
      */
     @Transactional
-    public void resolveScope(Actor actor, String scope, boolean writes) {
-        resolve(actor, scope, writes ? Access.WRITE : Access.READ);
+    public void resolveScopeToWrite(Actor actor, String scope) {
+        resolve(actor, scope, Access.WRITE);
     }
 
     /**
      * The one way to a scope: the platform's directory decides whether the
      * caller may see it and, for a write, whether it may write to it.
      */
-    private UUID resolve(Actor actor, String scope, Access access) {
-        return scopes.resolve(actor.subject(), scope, access).scopeId();
+    private ScopeDirectory.ScopeAccess resolve(Actor actor, String scope, Access access) {
+        return scopes.resolve(actor.subject(), scope, access);
+    }
+
+    /** The scope a read names, resolved for reading: a read writes nothing and logs no write. */
+    private UUID readable(Actor actor, String scope) {
+        return resolve(actor, scope, Access.READ).scopeId();
+    }
+
+    /** The line of a completed write, and the instance it wrote. */
+    private static InstanceView written(ProcessVerb verb, ScopeDirectory.ScopeAccess scope,
+                                        InstanceView instance) {
+        PlatformLog.written(VerbName.of(verb, Surface.MCP),
+            PlatformLog.TechnicalAddress.of(instance), PlatformLog.ScopeId.of(scope));
+        return instance;
+    }
+
+    /** The line of a completed write, and the task it wrote. */
+    private static TaskView written(ProcessVerb verb, ScopeDirectory.ScopeAccess scope,
+                                    TaskView task) {
+        PlatformLog.written(VerbName.of(verb, Surface.MCP),
+            PlatformLog.TechnicalAddress.of(task), PlatformLog.ScopeId.of(scope));
+        return task;
+    }
+
+    /** Where the acts of a call come from: its actor, its permission, its path. */
+    private static Provenance provenance(Actor actor, ProcessVerb verb) {
+        return new Provenance(actor.subject(), null, verb.permissions().get(0),
+            Provenance.Path.INTERFACE, null);
     }
 }

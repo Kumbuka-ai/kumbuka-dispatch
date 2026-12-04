@@ -7,169 +7,133 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.repository.TaskRepository;
+import ai.kumbuka.dispatch.surface.InstanceWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import ai.kumbuka.dispatch.tenancy.TenantContext;
-import io.quarkus.arc.Arc;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 
-import java.util.UUID;
-import java.util.concurrent.Callable;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import static ai.kumbuka.dispatch.domain.TaskStage.C;
-import static ai.kumbuka.dispatch.domain.TaskStage.H;
-import static ai.kumbuka.dispatch.domain.TaskStage.K;
+import static ai.kumbuka.dispatch.domain.HoldingFixture.EXECUTOR;
+import static ai.kumbuka.dispatch.domain.HoldingFixture.OTHER;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
- * The kernel decides on the row as it stands once locked, even where the same
- * transaction read the task before it took the lock.
+ * A claim decides on the task's row as it stands under the lock (C11.1).
  *
- * <p>The first transaction reads a task without a lock, which puts the task
- * into its persistence context. A second transaction changes the row and
- * commits. Only then does the first call a kernel operation that locks and
- * decides. Nothing here waits on a lock: the second transaction has ended
- * before the first takes one, so the order is fixed by the test and not by a
- * timing.
+ * <p>Two claims of one task at once: the first is held open in the test
+ * thread while the second runs on a thread of its own, and the first commits
+ * only once the database reports the second waiting on a lock the first holds
+ * ({@link LockWaits}). Exactly one takes the task; the second decides after
+ * the first committed and is refused as held. The red state is the read the
+ * lock replaces, observed while the first is open: a read of the store without
+ * the lock finds no holding, and a claim deciding on it would take the task a
+ * second time.
  *
- * <p>Red probe, observed: with the refresh under the lock taken out of {@code
- * TaskRepository}, the first case lets K take over a task H holds, and the
- * second overwrites an accepted child as withdrawn.
+ * <p>A claim after an unlocked read: the first transaction reads the task
+ * without a lock, which puts it into its persistence context; a second
+ * transaction claims it and commits; only then does the first claim. It
+ * decides on the row as it stands under the lock and is refused as held.
+ * Nothing waits on a lock there: the order is fixed by the test, not by a
+ * timing. Its red state is the row the unlocked read left in the context,
+ * still open, observed before the claim.
+ *
+ * <p>The old case of a bracket root closing after an unlocked read of its
+ * child has no subject in the new model, which has no root; the rule it held
+ * -- a closing keeps a task another transaction closed as it was -- is held by
+ * {@code TaskBracketLockIT.a_task_closed_by_a_second_transaction_before_the_closing_keeps_its_state}.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class TaskLockedRowIT {
 
-    static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-000000000010");
-    static final String SELECTOR = "sprint";
-
+    @Inject HoldingService holdings;
     @Inject TaskService tasks;
+    @Inject InstanceService instances;
+    @Inject TaskRepository taskRows;
     @Inject TenantContext tenantContext;
+    @Inject EntityManager em;
 
-    private UUID tenant;
-    private AutoCloseable binding;
-    private TaskStage stage;
+    @Test
+    void two_claims_at_once_take_the_task_once_and_the_second_is_refused_as_held()
+            throws Exception {
+        TaskAddress task = HoldingFixture.sent(instances, tasks, "claim-race");
 
-    @BeforeEach
-    void freshTenant() {
-        tenant = UUID.randomUUID();
-        DomainFixture.declareSelector(tenant, SCOPE, SELECTOR);
-        binding = tenantContext.bind(tenant);
-        stage = new TaskStage(tasks, SCOPE);
-    }
+        Overlap overlap = new Overlap.Stage(em, tenantContext, InstanceWire.TENANT).run(() -> {
+            TaskView first = HoldingFixture.claim(holdings, EXECUTOR, task);
+            assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.holding "
+                    + "WHERE task_id = ?", HoldingFixture.taskId(task)))
+                .as("RED STATE, observed: while the first claim is open, a read of the store "
+                    + "without the lock finds no holding, and a claim deciding on it would take "
+                    + "the task a second time")
+                .isZero();
+            return first;
+        }, () -> HoldingFixture.claim(holdings, OTHER, task));
 
-    @AfterEach
-    void unbind() throws Exception {
-        binding.close();
+        assertThat(overlap.waited()).as("the second waited on the first's lock").isTrue();
+        assertThat(overlap.first()).as("the first took the task").isInstanceOf(TaskView.class);
+        assertThat(overlap.second())
+            .as("the second is refused as held, not failed")
+            .isInstanceOfSatisfying(DispatchException.class, refused -> assertThat(
+                refused.reason()).isEqualTo(DispatchException.Reason.CLAIM_HELD));
+        assertThat(InstanceWire.single("SELECT count(*) FROM dispatch.holding WHERE task_id = ?",
+                HoldingFixture.taskId(task)))
+            .as("one holding stands").isEqualTo(1);
     }
 
     @Test
     void a_claim_after_an_unlocked_read_decides_on_the_claim_another_transaction_committed()
             throws Exception {
-        TaskStage.Staged open = stage.open(SELECTOR);
-
-        DispatchException refused;
-        QuarkusTransaction.begin();
-        try {
-            assertThat(tasks.read(SCOPE, open.address(), C).state()).isEqualTo(TaskState.OPEN);
-            onItsOwnThread(() -> tasks.claim(SCOPE, open.address(), TaskCall.by(H)));
-
-            refused = catchThrowableOfType(DispatchException.class, () ->
-                tasks.claim(SCOPE, open.address(), TaskCall.by(K)));
-        } finally {
-            end();
-        }
-
-        assertThat(refused)
-            .as("K's claim decided on the row H's claim left, not on the open task read before")
-            .isNotNull();
-        assertThat(refused.reason()).isEqualTo(DispatchException.Reason.TRANSITION_NOT_PERMITTED);
-        assertThat(TaskStage.row(open.identity()).holder()).isEqualTo(H.subject());
-    }
-
-    @Test
-    void a_root_closing_after_an_unlocked_read_of_its_child_keeps_the_child_accepted()
-            throws Exception {
-        TaskStage.Staged root = stage.open(SELECTOR);
-        TaskStage.Staged delivered = stage.claimedBy(child(root), H);
-        tasks.act(SCOPE, delivered.address(), TaskVerb.DELIVER, TaskCall.by(H)
-            .withReceipt(delivered.receipt()).with(new TaskInput.Delivery("done", null)));
-        String confirmation = catchThrowableOfType(DispatchException.class, () ->
-                tasks.act(SCOPE, root.address(), TaskVerb.WITHDRAW,
-                    TaskCall.by(C).withConflictToken(stage.token(root))))
-            .confirmation().orElseThrow();
-        String childToken = stage.token(delivered);
-        String rootToken = stage.token(root);
-
-        QuarkusTransaction.begin();
-        try {
-            assertThat(tasks.read(SCOPE, delivered.address(), C).state())
-                .isEqualTo(TaskState.DELIVERED);
-            onItsOwnThread(() -> tasks.act(SCOPE, delivered.address(), TaskVerb.ACCEPT,
-                TaskCall.by(C).withConflictToken(childToken)));
-
-            tasks.act(SCOPE, root.address(), TaskVerb.WITHDRAW,
-                TaskCall.by(C).withConflictToken(rootToken).withConfirmation(confirmation));
-        } finally {
-            end();
-        }
-
-        TaskStage.Row child = TaskStage.row(delivered.identity());
-        assertThat(child.state()).isEqualTo("closed");
-        assertThat(child.outcome())
-            .as("the closing of the root read the child under its lock and found it accepted")
-            .isEqualTo("accepted");
-        assertThat(TaskStage.row(root.identity()).state()).isEqualTo("closed");
-    }
-
-    // -----------------------------------------------------------------------
-
-    /** Commits the first transaction, or rolls it back where a refusal marked it. */
-    private static void end() {
-        if (QuarkusTransaction.isRollbackOnly()) {
-            QuarkusTransaction.rollback();
-        } else {
-            QuarkusTransaction.commit();
-        }
-    }
-
-    /**
-     * Runs one call to its end in a transaction of its own, on a thread with a
-     * request context and tenant binding of its own, and fails on a refusal.
-     */
-    private void onItsOwnThread(Callable<?> call) throws Exception {
+        TaskAddress task = HoldingFixture.sent(instances, tasks, "claim-unlocked");
+        long instance = InstanceWire.instanceId(task.instance().complete());
         ExecutorService thread = Executors.newSingleThreadExecutor();
         try {
-            thread.submit(() -> {
-                var request = Arc.container().requestContext();
-                request.activate();
-                try (AutoCloseable ignored = tenantContext.bind(tenant)) {
-                    return call.call();
-                } finally {
-                    request.terminate();
+            QuarkusTransaction.begin();
+            try {
+                Task read = taskRows.task(InstanceWire.SCOPE, instance, task.sub()).orElseThrow();
+                Future<TaskView> other = thread.submit(() -> {
+                    var request = io.quarkus.arc.Arc.container().requestContext();
+                    request.activate();
+                    try (AutoCloseable ignored = tenantContext.bind(InstanceWire.TENANT)) {
+                        return HoldingFixture.claim(holdings, OTHER, task);
+                    } finally {
+                        request.terminate();
+                    }
+                });
+                assertThat(other.get(30, TimeUnit.SECONDS).state())
+                    .as("another transaction claimed the task and committed").isEqualTo("active");
+                assertThat(read.state())
+                    .as("RED STATE, observed: the context still holds the task as the unlocked "
+                        + "read found it, open, so a claim deciding on it would take it again")
+                    .isEqualTo("open");
+
+                Throwable refused = null;
+                try {
+                    HoldingFixture.claim(holdings, EXECUTOR, task);
+                } catch (DispatchException e) {
+                    refused = e;
                 }
-            }).get(30, TimeUnit.SECONDS);
+                assertThat(refused).as("the claim decides on the row under the lock: held")
+                    .isInstanceOfSatisfying(DispatchException.class, e -> assertThat(e.reason())
+                        .isEqualTo(DispatchException.Reason.CLAIM_HELD));
+            } finally {
+                QuarkusTransaction.rollback();
+            }
         } finally {
             thread.shutdownNow();
         }
-    }
-
-    private TaskStage.Staged child(TaskStage.Staged root) {
-        TaskView v = tasks.create(SCOPE, SELECTOR, root.address().number(),
-            new TaskService.Draft("a child", "code", "its commission", null), C,
-            IdempotencyKey.NONE).answer();
-        TaskStage.Staged child = new TaskStage.Staged(v.address(), v.identity(), SELECTOR, null);
-        tasks.act(SCOPE, child.address(), TaskVerb.SEND,
-            TaskCall.by(C).withConflictToken(stage.token(child)));
-        return child;
+        assertThat(HoldingFixture.holdingRows(task)).as("the other's holding alone")
+            .hasSize(1);
+        assertThat(List.of(HoldingFixture.taskRow(task).get("state"))).containsExactly("active");
     }
 }

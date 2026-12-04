@@ -9,18 +9,20 @@ package ai.kumbuka.dispatch.domain;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Arrays;
 import java.util.List;
 
 /**
- * What a listing of tasks may be sorted by, and nothing else.
+ * What a listing may be sorted by, and nothing else.
  *
- * <p>Two keys, on both surfaces: the address and the instant of creation. The
- * address sorts as the two numbers it is made of, so {@code 194.2} comes
- * before {@code 194.18}; the instant of creation always takes the address as
- * its second key, so two tasks created in the same microsecond still stand in
- * one order. Never the technical identity: a UUID orders nothing a caller can
- * name.
+ * <p>Two keys on both surfaces and for both objects: the address and the
+ * instant of creation. The address sorts as the numbers it is made of, so
+ * {@code 194.2} comes before {@code 194.18}; the instant of creation always
+ * takes the address as its second key, so two objects created in the same
+ * microsecond still stand in one order. A listing of instances sorts besides
+ * by the value in force of one of its control fields, named {@code
+ * fields.<name>}, with the address again as its last key (ADR-0049/C20, D41,
+ * D42); which field is the listing's, and a key names none. Never the
+ * technical identity: a UUID orders nothing a caller can name.
  */
 public enum SortKey {
 
@@ -28,7 +30,17 @@ public enum SortKey {
     ID("id"),
 
     /** {@code created_at}, then {@code (number, sub)}. */
-    CREATED_AT("created_at");
+    CREATED_AT("created_at"),
+
+    /**
+     * The value in force of one control field of an instance, then its
+     * number; an instance without a value for the field comes last in either
+     * direction. Named on the wire with the field, {@code fields.<name>}.
+     */
+    FIELD("fields");
+
+    /** The prefix of a sort by a control field on the wire. */
+    public static final String FIELD_PREFIX = "fields.";
 
     private final String wireName;
 
@@ -40,13 +52,14 @@ public enum SortKey {
         return wireName;
     }
 
-    /** Every declared key, by its name on the wire. */
+    /** Every key a caller names by itself, by its name on the wire. */
     public static List<String> wireNames() {
-        return Arrays.stream(values()).map(SortKey::wireName).toList();
+        return List.of(ID.wireName, CREATED_AT.wireName);
     }
 
     /**
-     * The key a caller named, or {@link #ID} where it named none.
+     * The key a caller named, or {@link #ID} where it named none. A sort by a
+     * control field is the listing's to read, with its field.
      *
      * @throws DispatchException {@code SORT_UNDECLARED} for a key not declared,
      *                           naming the argument {@code sort} and not the key
@@ -55,13 +68,13 @@ public enum SortKey {
         if (wireName == null) {
             return ID;
         }
-        for (SortKey key : values()) {
+        for (SortKey key : List.of(ID, CREATED_AT)) {
             if (key.wireName.equals(wireName)) {
                 return key;
             }
         }
         throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED,
-            "a listing of tasks sorts by " + String.join(", ", wireNames())
+            "a listing sorts by " + String.join(", ", wireNames())
                 + " and by nothing else.", List.of("sort"));
     }
 
@@ -82,7 +95,7 @@ public enum SortKey {
 
         /** Every direction, by its name on the wire. */
         public static List<String> wireNames() {
-            return Arrays.stream(values()).map(Direction::wireName).toList();
+            return java.util.Arrays.stream(values()).map(Direction::wireName).toList();
         }
 
         /** The direction a caller named, or {@link #ASC} where it named none. */
@@ -96,7 +109,7 @@ public enum SortKey {
                 }
             }
             throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED,
-                "a listing of tasks sorts " + String.join(" or ", wireNames()) + ".",
+                "a listing sorts " + String.join(" or ", wireNames()) + ".",
                 List.of("direction"));
         }
     }

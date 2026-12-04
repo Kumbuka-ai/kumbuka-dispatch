@@ -7,36 +7,132 @@
  */
 package ai.kumbuka.dispatch.surface;
 
-import ai.kumbuka.dispatch.domain.Actor;
-import ai.kumbuka.dispatch.domain.DispatchPermission;
-import ai.kumbuka.dispatch.domain.HoldReason;
-import ai.kumbuka.dispatch.domain.HolderState;
-import ai.kumbuka.dispatch.domain.TaskState;
-import ai.kumbuka.dispatch.domain.TaskVerb;
+import ai.kumbuka.dispatch.domain.InstanceCall;
+import ai.kumbuka.dispatch.domain.InstanceView;
+import ai.kumbuka.dispatch.domain.TaskCall;
 import ai.kumbuka.dispatch.domain.TaskView;
+import org.jspecify.annotations.Nullable;
 
-import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 /**
- * The calls open to a caller, with one sentence each, and what the task waits
- * for where none is (TAR-0004 section 7).
+ * The calls open to a caller, with one sentence each (TAR-0004 section 7).
  *
- * <p>The list is the kernel's: {@link TaskView#next()} is {@code
- * Decision.openVerbs}, the transitions whose situational checks pass for this
- * caller, in table order, each with the sentence of its step in {@code
- * messages/next.properties}. This class names
- * them on the caller's surface and adds one call the table cannot list,
- * because it is not a transition: {@code read_text}, first, at the two points
- * of the main course where the text is what the caller needs next (concept
- * section 3.4) — for the holder right after a claim, and for a caller that
- * reads every text, on a delivered task, before it accepts.
+ * <p>A step is what {@code next} carries in an answer and in a refusal: the
+ * call by its name on the caller's surface, and what it does. Which calls are
+ * open on an object is the kernel's to decide; this class names them in the
+ * vocabulary of the caller's surface.
  */
 public final class NextList {
 
     private NextList() {
+    }
+
+    /** The calls the kernel names as open on an instance, as one surface names them. */
+    public static List<Step> of(List<InstanceCall> open, Surface surface) {
+        NextStepTexts texts = Texts.next();
+        return open.stream().map(call -> switch (call) {
+            case CONCLUDE -> new Step(VerbName.of(ProcessVerb.CONCLUDE, surface),
+                texts.conclude());
+            case INSTANCE_WITHDRAW -> new Step(VerbName.of(ProcessVerb.INSTANCE_WITHDRAW, surface),
+                texts.instanceWithdraw());
+            case REFERENCE_ATTACH -> new Step(VerbName.of(ProcessVerb.REFERENCE_ATTACH, surface),
+                texts.referenceAttach());
+            case REFERENCE_DETACH -> new Step(VerbName.of(ProcessVerb.REFERENCE_DETACH, surface),
+                texts.referenceDetach());
+        }).toList();
+    }
+
+    /** The calls the kernel names as open on a task, as one surface names them. */
+    public static List<Step> ofTask(List<TaskCall> open, Surface surface) {
+        NextStepTexts texts = Texts.next();
+        return open.stream().map(call -> switch (call) {
+            case UPDATE -> new Step(VerbName.of(ProcessVerb.UPDATE, surface), texts.update());
+            case DELETE -> new Step(VerbName.of(ProcessVerb.DELETE, surface), texts.delete());
+            case SEND -> new Step(VerbName.of(ProcessVerb.SEND, surface), texts.send());
+            case CLAIM -> new Step(VerbName.of(ProcessVerb.CLAIM, surface), texts.claim());
+            case RENEW -> new Step(VerbName.of(ProcessVerb.RENEW, surface), texts.renew());
+            case RELEASE -> new Step(VerbName.of(ProcessVerb.RELEASE, surface), texts.release());
+            case DEFER -> new Step(VerbName.of(ProcessVerb.DEFER, surface), texts.defer());
+            case HOLD -> new Step(VerbName.of(ProcessVerb.HOLD, surface), texts.hold());
+            case ASK -> new Step(VerbName.of(ProcessVerb.ASK, surface), texts.ask());
+            case ANSWER -> new Step(VerbName.of(ProcessVerb.ANSWER, surface), texts.answer());
+            case RESUME -> new Step(VerbName.of(ProcessVerb.RESUME, surface), texts.resume());
+            case DELIVER -> new Step(VerbName.of(ProcessVerb.DELIVER, surface), texts.deliver());
+            case REWORK -> new Step(VerbName.of(ProcessVerb.REWORK, surface), texts.rework());
+            case ACCEPT -> new Step(VerbName.of(ProcessVerb.ACCEPT, surface), texts.accept());
+            case FAIL -> new Step(VerbName.of(ProcessVerb.FAIL, surface), texts.fail());
+            case REJECT -> new Step(VerbName.of(ProcessVerb.REJECT, surface), texts.reject());
+            case WITHDRAW -> new Step(VerbName.of(ProcessVerb.WITHDRAW, surface),
+                texts.withdraw());
+            case ANNOTATE -> new Step(VerbName.of(ProcessVerb.ANNOTATE, surface),
+                texts.annotate());
+            case RELATE -> new Step(VerbName.of(ProcessVerb.RELATE, surface), texts.relate());
+            case UNRELATE -> new Step(VerbName.of(ProcessVerb.UNRELATE, surface),
+                texts.unrelate());
+            case TAG_ATTACH -> new Step(VerbName.of(ProcessVerb.TAG_ATTACH, surface),
+                texts.tagAttach());
+            case APPENDIX_ATTACH -> new Step(VerbName.of(ProcessVerb.APPENDIX_ATTACH, surface),
+                texts.appendixAttach());
+            case READ_COMMISSION -> new Step(VerbName.of(ProcessVerb.READ_TEXT, surface),
+                texts.readTheCommission());
+            case READ_OWN_COMMISSION -> new Step(VerbName.of(ProcessVerb.READ_OWN_TEXT, surface),
+                texts.readTheCommission());
+            case READ_RETURN -> new Step(VerbName.of(ProcessVerb.READ_TEXT, surface),
+                texts.readTheAnswer());
+            case READ_OWN_RETURN -> new Step(VerbName.of(ProcessVerb.READ_OWN_TEXT, surface),
+                texts.readTheAnswer());
+        }).toList();
+    }
+
+    /**
+     * What an instance waits for where no call is open to the caller on it
+     * and it runs (C6.1): the work on its tasks, then its closing; absent
+     * where a call is open or the instance is closed and finished.
+     */
+    public static @Nullable String waitingFor(InstanceView instance, List<Step> next) {
+        if (!next.isEmpty() || !instance.running()) {
+            return null;
+        }
+        return Texts.notices().waitingRunning();
+    }
+
+    /**
+     * What a task waits for where no call that moves its work on is open to
+     * the caller and it is unfinished (C6.1); absent where such a call is
+     * open or the task is closed. The calls beside the work -- an addendum, an
+     * appendix, a curation, a tag -- move nothing on, so a task on which they alone are
+     * open still waits, and says for what.
+     */
+    public static @Nullable String waitingFor(TaskView task) {
+        if (task.open().stream().anyMatch(call -> !call.besideTheWork()) || task.closed()) {
+            return null;
+        }
+        Notices notices = Texts.notices();
+        TaskView.Standing standing = task.standing();
+        return switch (task.state()) {
+            case "draft" -> notices.waitingDraft();
+            case "active" -> notices.waitingActive();
+            case "on_hold" -> onHold(notices, standing);
+            case "delivered" -> notices.waitingDelivered();
+            default -> standing.deferralPending() ? notices.waitingDeferred()
+                : notices.waitingOpen();
+        };
+    }
+
+    /** What a task on hold waits for: a person where its lapses parked it, else by its reason. */
+    private static String onHold(Notices notices, TaskView.Standing standing) {
+        if (standing.parked()) {
+            return notices.waitingParked();
+        }
+        return "question".equals(standing.holdReason()) ? notices.waitingQuestion()
+            : notices.waitingResume();
+    }
+
+    /** Where a task stands, for a refusal about it: its state, the calls open, what it waits for. */
+    public static Refusal.Situation situation(TaskView task, Surface surface) {
+        return new Refusal.Situation(task.state(), ofTask(task.open(), surface),
+            waitingFor(task));
     }
 
     /** One open call: its name on the caller's surface, and what it does. */
@@ -46,101 +142,5 @@ public final class NextList {
         public String call() {
             return name.toString();
         }
-    }
-
-    /**
-     * Steps as the wire carries them: {@code call} and {@code does}. Built
-     * here rather than left to a JSON encoder, which would write the record's
-     * components and not its wire form.
-     */
-    public static List<java.util.Map<String, String>> wire(List<Step> steps) {
-        return steps.stream().map(step -> {
-            java.util.Map<String, String> rendered = new java.util.LinkedHashMap<>();
-            rendered.put("call", step.call());
-            rendered.put("does", step.does());
-            return rendered;
-        }).toList();
-    }
-
-    /**
-     * The calls open to {@code caller} on the task whose head is {@code view}.
-     *
-     * @param afterClaim whether this answers the claim that just made the
-     *                   caller its holder
-     */
-    public static List<Step> of(Surface surface, TaskView view, Actor caller,
-                                boolean afterClaim) {
-        List<Step> steps = new ArrayList<>();
-        if (afterClaim && view.holder() == HolderState.SELF) {
-            steps.add(new Step(VerbName.of(ProcessVerb.READ_TEXT, surface),
-                Texts.next().readTheCommission()));
-        } else if (caller.holds(DispatchPermission.INSTANCE_READ_TEXT)
-                && view.state() == TaskState.DELIVERED) {
-            steps.add(new Step(VerbName.of(ProcessVerb.READ_TEXT, surface),
-                Texts.next().readTheAnswer()));
-        }
-        view.next().stream()
-            .map(verb -> new Step(VerbName.of(ProcessVerb.of(verb), surface), does(verb)))
-            .forEach(steps::add);
-        return List.copyOf(steps);
-    }
-
-    /**
-     * What the task waits for, where nothing is open to the caller; empty
-     * otherwise.
-     *
-     * <p>A parked task -- on hold without a holder, after its third lapsed
-     * lease -- waits for a person: only the web interface moves it out of the
-     * hold, or the commissioner withdraws it.
-     */
-    public static Optional<String> waitingFor(TaskView view, List<Step> next, Instant now) {
-        if (!next.isEmpty()) {
-            return Optional.empty();
-        }
-        Notices notices = Texts.notices();
-        Instant notBefore = view.notBefore();
-        return Optional.of(switch (view.state()) {
-            case DRAFT -> notices.waitingDraft();
-            case OPEN -> notBefore != null && notBefore.isAfter(now)
-                ? notices.waitingDeferred()
-                : notices.waitingOpen();
-            case ACTIVE -> notices.waitingActive();
-            case ON_HOLD -> onHold(view, notices);
-            case DELIVERED -> notices.waitingDelivered();
-            case CLOSED -> notices.waitingClosed();
-        });
-    }
-
-    private static String onHold(TaskView view, Notices notices) {
-        if (view.holdReason() == HoldReason.QUESTION) {
-            return notices.waitingQuestion();
-        }
-        if (view.holder() == HolderState.NOBODY) {
-            return notices.waitingParked();
-        }
-        return notices.waitingResume();
-    }
-
-    /** What one transition does, as its step of {@code next} says it. */
-    static String does(TaskVerb verb) {
-        NextStepTexts next = Texts.next();
-        return switch (verb) {
-            case SEND -> next.send();
-            case RECALL -> next.recall();
-            case CLAIM -> next.claim();
-            case RELEASE -> next.release();
-            case DEFER -> next.defer();
-            case RENEW -> next.renew();
-            case ASK -> next.ask();
-            case ANSWER -> next.answer();
-            case HOLD -> next.hold();
-            case RESUME -> next.resume();
-            case DELIVER -> next.deliver();
-            case REWORK -> next.rework();
-            case ACCEPT -> next.accept();
-            case REJECT -> next.reject();
-            case FAIL -> next.fail();
-            case WITHDRAW -> next.withdraw();
-        };
     }
 }

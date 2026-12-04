@@ -7,15 +7,15 @@
  */
 package ai.kumbuka.dispatch.adapter.rest;
 
-import ai.kumbuka.dispatch.adapter.payload.CallBinding;
-import ai.kumbuka.dispatch.adapter.payload.DomainRefusals;
+import ai.kumbuka.dispatch.adapter.payload.CallRefusals;
 import ai.kumbuka.dispatch.adapter.payload.Payloads;
-import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchException;
 import ai.kumbuka.dispatch.surface.AddressParser;
+import ai.kumbuka.dispatch.surface.CallerActor;
 import ai.kumbuka.dispatch.surface.PlatformLog;
 import ai.kumbuka.dispatch.surface.Refusal;
 import ai.kumbuka.dispatch.surface.RefusalCode;
+import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.SurfaceException;
 import ai.kumbuka.dispatch.surface.UnexpectedFailures;
 import ai.kumbuka.dispatch.surface.VerbName;
@@ -26,13 +26,13 @@ import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Request;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.UriInfo;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 import org.jspecify.annotations.Nullable;
 
-import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 
@@ -43,11 +43,14 @@ import java.util.Optional;
  *
  * <p>One mapper per type, nested here: the surface's refusals, which arrive
  * worded; the domain's, which are worded here against the call the request
- * became; a call the caller's permission does not reach, worded as the
- * domain's refusal of the caller's part; and everything else, which is ours
- * and answered as {@code
- * UNEXPECTED_FAILURE} with a reference (C8.3). The status of a refusal is its
- * code's, from the catalogue.
+ * became; a call the caller's permission does not reach; and everything else,
+ * which is ours and answered as {@code UNEXPECTED_FAILURE} with a reference
+ * (C8.3). The status of a refusal is its code's, from the catalogue.
+ *
+ * <p>The call a request became is read from the request itself: its method
+ * and its path name the route ({@link CustomMethod#of}), and the {@code
+ * Kumbuka-Surface} header the vocabulary the call is named in (C14.4). A
+ * request that names no route became no call, and its refusal says so.
  */
 @Provider
 public class RefusalMapper implements ExceptionMapper<SurfaceException> {
@@ -70,128 +73,134 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
     }
 
     /**
-     * A refusal of the domain. Under a call it is worded against that call,
-     * with the task's situation read again; outside one only the not-found
-     * class can be said, and anything else is ours.
+     * The surface a REST caller came through, for the names an answer gives
+     * the calls: the assistant surface where {@code Kumbuka-Surface} says so,
+     * this one otherwise. {@link SurfaceHeaderFilter} refused every other
+     * value before the route was looked up.
+     */
+    static Surface surfaceOf(HttpHeaders http) {
+        List<String> named = http.getRequestHeader(SurfaceHeaderFilter.SURFACE);
+        return named == null || named.isEmpty() ? Surface.REST : Surface.MCP;
+    }
+
+    /**
+     * The request a mapper answers, read once for the three mappers that word
+     * a refusal against the call the request became. Each part is absent where
+     * the mapper is handed an exception outside a request.
+     */
+    abstract static class OnTheRequest {
+
+        @Context @Nullable Request request;
+        @Context @Nullable UriInfo uri;
+        @Context @Nullable HttpHeaders http;
+
+        /** The call the request became, as its surface names it; empty where it became none. */
+        Optional<VerbName> call() {
+            if (request == null || uri == null || http == null) {
+                return Optional.empty();
+            }
+            Surface surface = surfaceOf(http);
+            return CustomMethod.of(request.getMethod(), uri.getPath())
+                .map(route -> VerbName.of(route.verb(), surface));
+        }
+
+        /** The route the request took; empty where it took none. */
+        Optional<CustomMethod> route() {
+            if (request == null || uri == null || http == null) {
+                return Optional.empty();
+            }
+            return CustomMethod.of(request.getMethod(), uri.getPath());
+        }
+
+        /**
+         * The complete address of the object the request's path names, a task
+         * or an instance; empty where the path names a collection.
+         */
+        Optional<String> address() {
+            if (uri == null || depth().filter(CustomMethod.Depth.ITEM::equals).isEmpty()) {
+                return Optional.empty();
+            }
+            String path = uri.getPath().substring("/api/".length());
+            int colon = path.lastIndexOf(':');
+            int slash = path.lastIndexOf('/');
+            return Optional.of(AddressParser.SCHEME + "://"
+                + (colon > slash ? path.substring(0, colon) : path));
+        }
+
+        /** The depth of the address the request names; empty where it names none. */
+        Optional<CustomMethod.Depth> depth() {
+            return uri == null ? Optional.empty() : CustomMethod.depthOf(uri.getPath());
+        }
+
+        /** The surface the caller came through; this one where no request is known. */
+        Surface surface() {
+            return http == null ? Surface.REST : surfaceOf(http);
+        }
+    }
+
+    /**
+     * A refusal of the domain or of the platform's directory. Under a call it
+     * is worded against that call; outside one only the not-found class can be
+     * said, and anything else is ours.
      */
     @Provider
-    public static class Domain implements ExceptionMapper<DispatchException> {
-
-        @Inject CallContext context;
-        @Inject VerbSurface verbs;
-        @Inject Clock clock;
+    public static class Domain extends OnTheRequest implements ExceptionMapper<DispatchException> {
 
         @Override
         public Response toResponse(DispatchException e) {
             // DEBUG by its code, and WARN where the scope refused (C13.3): the
             // directory below logs nothing, so its line is written here.
             PlatformLog.domainRefused(e.reason());
-            Optional<CallContext.Made> made = context.made();
-            if (made.isEmpty()) {
-                return answer(RefusalCode.of(e.reason()) == RefusalCode.NOT_FOUND
-                    ? Refusal.notFound()
-                    : UnexpectedFailures.refuse(null, e), null);
+            Optional<VerbName> call = call();
+            if (call.isPresent()) {
+                return answer(CallRefusals.of(e, call.get(), surface()), null);
             }
-            CallContext.Made call = made.get();
-            return answer(DomainRefusals.of(e, call.surface(), context.actor().orElse(null),
-                call.verb(), call.given(), this::readQuietly, clock), null);
-        }
-
-        /**
-         * The task at a complete address, read in a transaction of its own
-         * after the refused one rolled back; empty where the caller may not
-         * read it, which is itself a refusal and the reason this read lives
-         * at the edge.
-         */
-        private Optional<VerbSurface.Result> readQuietly(String complete) {
-            return RefusalMapper.readQuietly(verbs, context, complete);
+            return answer(RefusalCode.of(e.reason()) == RefusalCode.NOT_FOUND
+                ? Refusal.notFound()
+                : UnexpectedFailures.refuse(null, e), null);
         }
     }
 
     /**
-     * A call the caller's permission does not reach, refused by the check
-     * at {@code DeclaredCalls} before the call was made: a refusal of the
-     * service in the platform's table, {@code ROLE_INSUFFICIENT}, and not
-     * the security layer's bare 403. It is answered after the call's scopes,
-     * as the check order wants every refusal of the caller's part (C1.3): a
-     * scope the caller may not see answers {@code NOT_FOUND}, a locked one
-     * {@code SCOPE_LOCKED}, and the task the call names is read again for
-     * the calls open to the caller, or answers {@code NOT_FOUND} where it
-     * cannot be read. A 403 outside a call is the security layer's and goes
+     * A call the caller's permission does not reach, refused by the check at
+     * {@code DeclaredCalls} before the call was made: {@code
+     * ROLE_INSUFFICIENT}, a refusal of the service in the platform's table and
+     * not the security layer's bare 403. The scope the call names was resolved
+     * before, so a scope the caller may not see has answered {@code NOT_FOUND}
+     * already (C1.3). A 403 outside a call is the security layer's and goes
      * back as it is.
      */
     @Provider
-    public static class NotPermitted implements ExceptionMapper<ForbiddenException> {
+    public static class NotPermitted extends OnTheRequest
+        implements ExceptionMapper<ForbiddenException> {
 
-        @Inject CallContext context;
         @Inject VerbSurface verbs;
-        @Inject Clock clock;
+        @Inject CallerActor caller;
 
         @Override
         public Response toResponse(ForbiddenException e) {
-            Optional<CallContext.Made> made = context.made();
-            Optional<Actor> actor = context.actor();
-            Optional<CallBinding.Prepared> prepared = context.prepared();
-            if (made.isEmpty() || actor.isEmpty() || prepared.isEmpty()) {
+            Optional<CustomMethod> route = route();
+            if (route.isEmpty()) {
                 return Response.status(Response.Status.FORBIDDEN).build();
             }
-            CallContext.Made call = made.get();
-            try {
-                prepared.get().resolveScopes(verbs);
-            } catch (SurfaceException refused) {
-                PlatformLog.refused(PlatformLog.Reason.of(refused.refusal().code()));
-                return answer(refused.refusal(), refused.allow().orElse(null));
-            } catch (DispatchException refused) {
-                PlatformLog.domainRefused(refused.reason());
-                return answer(DomainRefusals.of(refused, call.surface(), actor.get(),
-                    call.verb(), call.given(), this::readQuietly, clock), null);
-            }
-            PlatformLog.domainRefused(DispatchException.Reason.ACTOR_UNKNOWN);
-            return answer(DomainRefusals.ofPermission(call.surface(), actor.get(), call.verb(),
-                call.given(), this::readQuietly, clock), null);
-        }
-
-        private Optional<VerbSurface.Result> readQuietly(String complete) {
-            return RefusalMapper.readQuietly(verbs, context, complete);
-        }
-    }
-
-    /**
-     * The task at a complete address, read in a transaction of its own after
-     * the refused one rolled back; empty where the caller may not read it,
-     * which is itself a refusal and the reason this read lives at the edge.
-     */
-    private static Optional<VerbSurface.Result> readQuietly(VerbSurface verbs,
-                                                            CallContext context,
-                                                            String complete) {
-        Optional<Actor> actor = context.actor();
-        if (actor.isEmpty()) {
-            return Optional.empty();
-        }
-        try {
-            AddressParser.Parts parts = AddressParser.uri(complete);
-            return Optional.of(verbs.read(actor.get(), new VerbSurface.Item(
-                parts.scope(), AddressParser.item(parts.selector(), parts.id()))));
-        } catch (DispatchException | SurfaceException unreadable) {
-            return Optional.empty();
+            PlatformLog.refused(PlatformLog.Reason.of(RefusalCode.ROLE_INSUFFICIENT));
+            return answer(CallRefusals.ofPermission(verbs, caller.current(), route.get().verb(),
+                surface(), address().orElse(null)), null);
         }
     }
 
     /**
      * Everything that is no refusal (C8.3). A {@link WebApplicationException}
      * is the framework's own answer. A route that does not exist is {@code
-     * NOT_FOUND}, byte for byte the one of an absent task; a method the route
+     * NOT_FOUND}, byte for byte the one of an absent object; a method the route
      * does not take is {@code VERB_NOT_CARRIED} with the route's {@code Allow}
-     * and the calls carried at the address. Every other status of the
+     * and the calls carried at the address (C3.3). Every other status of the
      * framework, the security layer's 401 and 403 among them, goes back
      * unchanged (the authentication exception of DEC-0042). Anything else is a
      * defect on our side, logged once with a reference and answered with it.
      */
     @Provider
-    public static class Unexpected implements ExceptionMapper<Throwable> {
-
-        @Inject CallContext context;
-        @Context UriInfo uri;
+    public static class Unexpected extends OnTheRequest implements ExceptionMapper<Throwable> {
 
         @Override
         public Response toResponse(Throwable failure) {
@@ -199,44 +208,29 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
                 Response given = framework.getResponse();
                 return switch (given.getStatus()) {
                     case 404 -> answer(Refusal.notFound(), null);
-                    case 405 -> methodNotCarried(given, depthOf(uri.getPath()));
+                    case 405 -> methodNotCarried(given);
                     default -> given;
                 };
             }
-            Optional<CallContext.Made> made = context.made();
-            @Nullable VerbName call = made.map(m -> VerbName.of(m.verb(), m.surface()))
-                .orElse(null);
-            return answer(UnexpectedFailures.refuse(call, failure), null);
+            return answer(UnexpectedFailures.refuse(call().orElse(null), failure), null);
         }
 
         /**
          * The framework's 405 in the envelope: the calls carried at the address
          * where it is one, and the route's methods in {@code Allow}. The
          * framework's own {@code Allow} is taken where it sends one; where it
-         * does not, the route's methods are this surface's, as every other 405
-         * of it names them.
+         * does not, the methods of the routes at that depth.
          */
-        private static Response methodNotCarried(Response given,
-                                                 Optional<CustomMethod.Depth> depth) {
+        private Response methodNotCarried(Response given) {
+            Optional<CustomMethod.Depth> depth = depth();
+            Surface surface = surface();
             String allow = given.getHeaderString(HttpHeaders.ALLOW);
             if (allow == null) {
-                allow = depth.map(CustomMethod::allow).orElse(null);
+                allow = depth.flatMap(CustomMethod::allow).orElse(null);
             }
-            return answer(Refusal.methodNotCarried(
-                depth.map(CustomMethod::accepts).orElse(List.of())), allow);
-        }
-
-        /** The depth of a REST path: a collection, a task, or neither. */
-        private static Optional<CustomMethod.Depth> depthOf(String path) {
-            String[] segments = (path.startsWith("/") ? path.substring(1) : path).split("/", -1);
-            if (segments.length < 3 || !"api".equals(segments[0])) {
-                return Optional.empty();
-            }
-            return switch (segments.length) {
-                case 3 -> Optional.of(CustomMethod.Depth.COLLECTION);
-                case 4 -> Optional.of(CustomMethod.Depth.ITEM);
-                default -> Optional.empty();
-            };
+            return answer(Refusal.methodNotCarried(depth
+                .map(at -> CustomMethod.accepts(at, surface))
+                .orElse(List.of())), allow);
         }
     }
 }

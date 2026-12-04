@@ -7,14 +7,16 @@
  */
 package ai.kumbuka.dispatch.contract;
 
-import ai.kumbuka.dispatch.surface.Mcp;
-import ai.kumbuka.dispatch.surface.SurfaceFixture;
+import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.surface.InstanceWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
+import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -26,21 +28,28 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The refusals of a listing that the kernel decides carry no value the caller
- * sent, on REST and on MCP (DEC-0042, DEC-0043 R18).
+ * The refusals of {@code query} carry no value the caller sent, on REST and
+ * on MCP (DEC-0042, DEC-0043 R18, R19; D40, D41, D42; ADR-0049; C7.8).
  *
- * <p>Each case sends a value that passes every check of form the adapter makes
- * and reaches the kernel's own refusal: a page size that is a whole number
- * outside the page's bounds, a cursor that is a string and no cursor, a filter
- * value outside the field's form. The refusal is then searched for the value,
- * and {@code data.offenders} must name the declared argument — {@code
- * page_size}, {@code after}, the filter by its name, with the value's position
- * where it is one of several — and nothing else.
+ * <p>Each case sends a value marked {@code zz...7319} where the case has a
+ * value of its own, and the refusal is searched for it: {@code data.offenders}
+ * must name the declared argument by its path -- {@code page_size}, {@code
+ * after}, {@code sort}, {@code direction}, a filter by its name with the
+ * value's position where it is one of several, {@code fields.<name>} for a
+ * value of a control field -- and nothing else; a name under {@code fields}
+ * that no version declares is named nowhere, and {@code data.accepts} lists
+ * the declared fields by their paths. The cases are those of the order's
+ * point 2 of {@code query}: a page size outside the page, a cursor this
+ * service did not hand out and one of another listing, a sort the listing does
+ * not take, a filter of the other object, a reference without its kind and a
+ * kind without its reference, a control field no version declares and a value
+ * the field cannot take.
  *
- * <p>A sort or a direction the listing does not declare is refused by the
- * adapter before the kernel is reached, because both are declared closed sets;
- * the case stands here so that the wire carries no value for either, and the
- * kernel's own refusal of them is held in {@code ListingRefusalsTest}.
+ * <p>Every expectation is written here from the order and the contract: the
+ * codes, the paths, the declared fields of the planted version. The selector
+ * is planted by {@link InstanceWire#plant}, whose version declares the
+ * control fields {@code amount}, {@code urgent}, {@code due}, {@code summary},
+ * {@code priority} and {@code internal}.
  *
  * <p>RED STATE, observed 2026-10-16 against the tree in which the edge maps a
  * kernel refusal with the kernel's {@code offenders} and the kernel still
@@ -57,84 +66,252 @@ class ListingRefusalsEchoNoValueIT {
     private static final String DIRECTION = "zzdirection7319";
     private static final String STATE = "zzstate7319";
     private static final String BRACKET = "zzbracket7319";
+    private static final String REFERENCE = "zzreference7319";
+    private static final String FIELD = "zzfield7319";
+    private static final String VALUE = "zzvalue7319";
+    private static final String TAG = "zztag7319";
+    private static final String APPARATUS = "zzapparatus7319";
+
+    private static final String OBJECT = "object";
+    private static final String INSTANCE = "instance";
+    private static final String TASK = "task";
+    private static final String FIELDS = "fields";
+    private static final String AFTER = "after";
+    private static final String SORT_ARGUMENT = "sort";
+    private static final String PAGE_SIZE_ARGUMENT = "page_size";
+    private static final String STATE_ARGUMENT = "state";
+    private static final String DIRECTION_ARGUMENT = "direction";
+    private static final String REFERENCE_ARGUMENT = "reference";
+    private static final String AMOUNT = "fields.amount";
+    private static final String SUMMARY = "fields.summary";
+    private static final String QUERY = "dispatch_query";
+    private static final String INVALID = "ARGUMENT_INVALID";
+    private static final String SORT_UNDECLARED = "SORT_UNDECLARED";
+    private static final String PAGE_SIZE_REJECTED = "PAGE_SIZE_REJECTED";
+    private static final String CURSOR_FOREIGN = "CURSOR_FOREIGN";
+
+    /** The control fields the planted version declares, by their paths. */
+    private static final List<String> DECLARED = List.of(AMOUNT, "fields.urgent",
+        "fields.due", SUMMARY, "fields.priority", "fields.internal");
 
     @Inject TestIdentityAssociation identity;
 
+    private String selector;
+
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
-        SurfaceFixture.asConsole(identity);
+        PlatformFixture.grantDirectoryAccess();
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        selector = InstanceWire.plant("listing-refusals").selector();
+        InstanceWire.started(selector);
+        InstanceWire.started(selector);
     }
+
+    // -----------------------------------------------------------------------
+    // The page
+    // -----------------------------------------------------------------------
 
     @Test
     void a_page_size_outside_the_page_names_page_size_and_not_the_value() {
-        for (Refused refused : both(Map.of("page_size", PAGE_SIZE))) {
-            refused.is("PAGE_SIZE_REJECTED", List.of("page_size"), PAGE_SIZE);
+        for (Refused refused : both(Map.of(PAGE_SIZE_ARGUMENT, Long.valueOf(PAGE_SIZE)))) {
+            refused.is(PAGE_SIZE_REJECTED, List.of(PAGE_SIZE_ARGUMENT), PAGE_SIZE);
+        }
+        for (Object outside : List.of(0, 201, 1.5)) {
+            for (Refused refused : both(Map.of(PAGE_SIZE_ARGUMENT, outside))) {
+                refused.is(PAGE_SIZE_REJECTED, List.of(PAGE_SIZE_ARGUMENT), null);
+            }
         }
     }
 
     @Test
     void a_cursor_this_service_did_not_hand_out_names_after_and_not_the_value() {
-        for (Refused refused : both(Map.of("after", CURSOR))) {
-            refused.is("CURSOR_MALFORMED", List.of("after"), CURSOR);
+        for (Refused refused : both(Map.of(AFTER, CURSOR))) {
+            refused.is("CURSOR_MALFORMED", List.of(AFTER), CURSOR);
+        }
+    }
+
+    @Test
+    void a_cursor_of_another_object_filter_sort_or_direction_is_foreign_and_not_repeated() {
+        Map<String, Object> first = new LinkedHashMap<>(Map.of(OBJECT, INSTANCE,
+            PAGE_SIZE_ARGUMENT, 1));
+        Object cursor = InstanceWire.answer(InstanceWire.mcp(QUERY, arguments(first)))
+            .get("next_cursor");
+        assertThat(cursor).as("the first of two instances hands out a cursor").isNotNull();
+        String handedOut = String.valueOf(cursor);
+
+        List<Map<String, Object>> others = List.of(
+            Map.of(OBJECT, TASK, PAGE_SIZE_ARGUMENT, 1, AFTER, handedOut),
+            Map.of(OBJECT, INSTANCE, PAGE_SIZE_ARGUMENT, 1, STATE_ARGUMENT, "running", AFTER,
+                handedOut),
+            Map.of(OBJECT, INSTANCE, PAGE_SIZE_ARGUMENT, 1, DIRECTION_ARGUMENT, "desc", AFTER,
+                handedOut),
+            Map.of(OBJECT, INSTANCE, PAGE_SIZE_ARGUMENT, 1, SORT_ARGUMENT, "created_at", AFTER,
+                handedOut));
+        for (Map<String, Object> other : others) {
+            for (Refused refused : both(other)) {
+                refused.is(CURSOR_FOREIGN, List.of(AFTER), handedOut);
+            }
         }
     }
 
     @Test
     void an_undeclared_sort_or_direction_names_the_argument_and_not_the_value() {
-        for (Refused refused : both(Map.of("sort", SORT))) {
-            refused.is("SORT_UNDECLARED", List.of("sort"), SORT);
+        for (Refused refused : both(Map.of(SORT_ARGUMENT, SORT))) {
+            refused.is(SORT_UNDECLARED, List.of(SORT_ARGUMENT), SORT);
         }
-        for (Refused refused : both(Map.of("direction", DIRECTION))) {
-            refused.is("ARGUMENT_INVALID", List.of("direction"), DIRECTION);
+        for (Refused refused : both(Map.of(DIRECTION_ARGUMENT, DIRECTION))) {
+            refused.is(INVALID, List.of(DIRECTION_ARGUMENT), DIRECTION);
         }
     }
 
     @Test
-    void a_filter_value_the_field_cannot_take_names_the_filter_and_not_the_value() {
-        for (Refused refused : both(Map.of("state", STATE))) {
-            refused.is("ARGUMENT_INVALID", List.of("state"), STATE);
+    void a_sort_by_a_text_field_an_undeclared_field_or_a_field_of_tasks_is_undeclared() {
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, SORT_ARGUMENT, SUMMARY))) {
+            refused.is(SORT_UNDECLARED, List.of(SORT_ARGUMENT), SUMMARY);
         }
-        for (Refused refused : both(Map.of("state", "open," + STATE))) {
-            refused.is("ARGUMENT_INVALID", List.of("state[1]"), STATE);
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, SORT_ARGUMENT,
+                "fields." + FIELD))) {
+            refused.is(SORT_UNDECLARED, List.of(SORT_ARGUMENT), FIELD);
+        }
+        for (Refused refused : both(Map.of(OBJECT, TASK, SORT_ARGUMENT, AMOUNT))) {
+            refused.is(SORT_UNDECLARED, List.of(SORT_ARGUMENT), AMOUNT);
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // The filters
+    // -----------------------------------------------------------------------
+
+    @Test
+    void a_filter_value_the_field_cannot_take_names_the_filter_and_not_the_value() {
+        for (Refused refused : both(Map.of(STATE_ARGUMENT, STATE))) {
+            refused.is(INVALID, List.of(STATE_ARGUMENT), STATE);
+        }
+        for (Refused refused : both(Map.of(STATE_ARGUMENT, "open," + STATE))) {
+            refused.is(INVALID, List.of("state[1]"), STATE);
         }
         for (Refused refused : both(Map.of("bracket", "1," + BRACKET))) {
-            refused.is("ARGUMENT_INVALID", List.of("bracket[1]"), BRACKET);
+            refused.is(INVALID, List.of("bracket[1]"), BRACKET);
+        }
+    }
+
+    @Test
+    void a_filter_of_the_other_object_names_the_filter_and_not_the_value() {
+        for (Refused refused : both(Map.of(OBJECT, TASK, REFERENCE_ARGUMENT, REFERENCE))) {
+            refused.is(INVALID, List.of(REFERENCE_ARGUMENT), REFERENCE);
+        }
+        for (Refused refused : both(Map.of(FIELDS, Map.of("amount", VALUE)))) {
+            refused.is(INVALID, List.of(FIELDS), VALUE);
+        }
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, "apparatus", APPARATUS))) {
+            refused.is(INVALID, List.of("apparatus"), APPARATUS);
+        }
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, "tag", TAG))) {
+            refused.is(INVALID, List.of("tag"), TAG);
+        }
+    }
+
+    @Test
+    void a_reference_without_its_kind_and_a_kind_without_its_reference_name_the_one_sent() {
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, REFERENCE_ARGUMENT, REFERENCE))) {
+            refused.is(INVALID, List.of(REFERENCE_ARGUMENT), REFERENCE);
+        }
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, "reference_kind", "item"))) {
+            refused.is(INVALID, List.of("reference_kind"), null);
+        }
+    }
+
+    @Test
+    void a_control_field_no_version_declares_is_unknown_and_named_by_the_declared_ones() {
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, FIELDS, Map.of(FIELD, "1")))) {
+            refused.isUnknown(FIELD);
+        }
+    }
+
+    @Test
+    void a_value_a_control_field_cannot_take_names_the_field_by_its_path_and_not_the_value() {
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, FIELDS, Map.of("amount", VALUE)))) {
+            refused.is(INVALID, List.of(AMOUNT), VALUE);
+        }
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, FIELDS,
+                Map.of("priority", VALUE)))) {
+            refused.is(INVALID, List.of("fields.priority"), VALUE);
+        }
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, FIELDS, Map.of("due", VALUE)))) {
+            refused.is(INVALID, List.of("fields.due"), VALUE);
         }
     }
 
     // -----------------------------------------------------------------------
 
     /** One refusal as a surface answered it: its status where it has one, and the envelope. */
-    private record Refused(String surface, Integer status, String body,
+    private record Refused(String surface, @Nullable Integer status, String body,
                            Map<String, Object> envelope) {
 
+        void is(String reason, List<String> offenders, @Nullable String sent) {
+            reason(reason);
+            assertThat(InstanceWire.data(envelope).get("offenders"))
+                .as("%s names the declared argument (DEC-0042)", surface)
+                .isEqualTo(offenders);
+            if (sent != null) {
+                assertThat(body)
+                    .as("%s carries no value the caller sent (DEC-0043 R18)", surface)
+                    .doesNotContain(sent);
+            }
+        }
+
         @SuppressWarnings("unchecked")
-        void is(String reason, List<String> offenders, String sent) {
-            assertThat(envelope.get("reason")).as("%s: %s", surface, body).isEqualTo(reason);
+        void isUnknown(String sent) {
+            reason("ARGUMENT_UNKNOWN");
+            assertThat((List<String>) InstanceWire.data(envelope).get("accepts"))
+                .as("%s lists the control fields the versions declare (C7.8)", surface)
+                .containsExactlyInAnyOrderElementsOf(DECLARED);
+            assertThat(body).as("%s carries no name the caller sent (DEC-0043 R19)", surface)
+                .doesNotContain(sent);
+        }
+
+        private void reason(String reason) {
+            assertThat(envelope.get(InstanceWire.REASON)).as("%s: %s", surface, body)
+                .isEqualTo(reason);
             if (status != null) {
                 assertThat(status).as("%s status", surface).isEqualTo(400);
             }
-            Map<String, Object> data = (Map<String, Object>) envelope.get("data");
-            assertThat(data.get("offenders"))
-                .as("%s names the declared argument (DEC-0042)", surface)
-                .isEqualTo(offenders);
-            assertThat(body)
-                .as("%s carries no value the caller sent (DEC-0043 R18)", surface)
-                .doesNotContain(sent);
         }
     }
 
     /** The same listing refused on both surfaces. */
-    private static List<Refused> both(Map<String, Object> narrowed) {
-        Map<String, Object> mcp = new LinkedHashMap<>(Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR));
-        mcp.putAll(narrowed);
-        Response overMcp = Mcp.call("dispatch_query", mcp);
-        Response overRest = given().queryParams(narrowed).get(SurfaceFixture.collection());
+    private List<Refused> both(Map<String, Object> narrowed) {
+        Response overMcp = InstanceWire.mcp(QUERY, arguments(narrowed));
+        Response overRest = rest(narrowed);
         return List.of(
-            new Refused("MCP", null, overMcp.asString(), Mcp.refusal(overMcp)),
+            new Refused("MCP", null, overMcp.asString(), InstanceWire.refusal(overMcp)),
             new Refused("REST", overRest.statusCode(), overRest.asString(),
-                overRest.jsonPath().getMap("$")));
+                InstanceWire.object(overRest, "$")));
+    }
+
+    /** The arguments of {@code dispatch_query} on the planted selector. */
+    private Map<String, Object> arguments(Map<String, Object> narrowed) {
+        Map<String, Object> arguments = new LinkedHashMap<>();
+        arguments.put("scope", InstanceWire.SLUG);
+        arguments.put("selector", selector);
+        arguments.putAll(narrowed);
+        return arguments;
+    }
+
+    /** {@code query} on REST: the plain GET on the collection, each control field as {@code fields.<name>}. */
+    @SuppressWarnings("unchecked")
+    private Response rest(Map<String, Object> narrowed) {
+        RequestSpecification request = given();
+        for (Map.Entry<String, Object> argument : narrowed.entrySet()) {
+            if (FIELDS.equals(argument.getKey())) {
+                for (Map.Entry<String, Object> field
+                        : ((Map<String, Object>) argument.getValue()).entrySet()) {
+                    request = request.queryParam(FIELDS + "." + field.getKey(), field.getValue());
+                }
+            } else {
+                request = request.queryParam(argument.getKey(), argument.getValue());
+            }
+        }
+        return request.get("/api/" + InstanceWire.SLUG + "/" + selector);
     }
 }

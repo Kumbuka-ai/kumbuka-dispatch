@@ -7,19 +7,19 @@
  */
 package ai.kumbuka.dispatch.tenancy;
 
-import ai.kumbuka.dispatch.domain.DomainFixture;
-import ai.kumbuka.dispatch.domain.IdempotencyKey;
-import ai.kumbuka.dispatch.domain.PageRequest;
-import ai.kumbuka.dispatch.domain.TaskFilter;
+import ai.kumbuka.dispatch.domain.Draft;
 import ai.kumbuka.dispatch.domain.TaskService;
-import ai.kumbuka.dispatch.domain.TaskView;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
@@ -41,35 +41,33 @@ import static org.assertj.core.api.Assertions.assertThat;
  * which one did the work — and a layer that is quietly doing nothing is a
  * layer that will not be there when the other one is removed. Each is
  * therefore observed alone, by switching the other off for the length of one
- * assertion.
+ * assertion. The tasks are written through the kernel, so both layers are on
+ * the path that wrote them, and read in a scope of this test's own.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class FailClosedProbeIT {
 
-    /** The scope the selectors are declared in. Any uuid; fixed for legibility. */
-    static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-000000000010");
-
     /**
-     * A fresh pair of tenants per test method — the tests share one database,
-     * and a count under a fixed tenant would include whatever an earlier test
-     * planted there. See the same note in {@link RowLevelSecurityProbeIT}.
+     * A fresh pair of tenants and a fresh scope per test method — the tests
+     * share one database, and a count under a fixed tenant would include
+     * whatever an earlier test planted there. See the same note in {@link
+     * RowLevelSecurityProbeIT}.
      */
     private UUID tenantA;
     private UUID tenantB;
+    private UUID scope;
+
+    @Inject TaskService tasks;
+    @Inject TenantContext tenantContext;
+    @Inject EntityManager em;
 
     @BeforeEach
     void freshTenants() {
         tenantA = UUID.randomUUID();
         tenantB = UUID.randomUUID();
+        scope = UUID.randomUUID();
     }
-
-    /** A console actor: these probes are about tenancy, not about permissions. */
-    static final ai.kumbuka.dispatch.domain.Actor PROBE = new ai.kumbuka.dispatch.domain.Actor(
-        "probe", ai.kumbuka.dispatch.domain.PermissionFixture.CONSOLE);
-
-    @Inject TaskService tasks;
-    @Inject TenantContext tenantContext;
 
     @Test
     void an_unbound_read_returns_nothing_and_the_rows_are_still_there() throws SQLException {
@@ -92,8 +90,9 @@ class FailClosedProbeIT {
             // simply empty, and an empty table proves nothing about a policy.
             Db.bindTenant(c, tenantA);
             assertThat(Db.countTasks(c))
-                .as("and with the tenant bound the row is present and unchanged — which is "
-                    + "what makes the emptiness above a lock rather than an absence")
+                .as("RED STATE, observed: with the tenant bound the row is present and "
+                    + "unchanged — which is what makes the emptiness above a lock rather than "
+                    + "an absence")
                 .isEqualTo(1);
         }
     }
@@ -108,36 +107,34 @@ class FailClosedProbeIT {
      */
     @Test
     void the_orm_filter_isolates_on_its_own_when_the_policy_is_off() throws Exception {
-        plantOneScopePerTenant();
+        plantOneTaskPerTenant();
 
         try (Connection c = Db.asService()) {
             try {
                 // Switched by the table's OWNER — the migrator. The service
-                // role owns nothing any more and may not reconfigure
-                // a policy; the measurement below is still its own, which is
-                // the half that matters.
-                Db.switchPolicyAsOwner(c, "ALTER TABLE dispatch.task DISABLE ROW LEVEL SECURITY");
+                // role owns nothing and may not reconfigure a policy; the
+                // measurement below is still its own, which is the half that
+                // matters.
+                Db.switchPolicyAsOwner(c, "ALTER TABLE dispatch.draft DISABLE ROW LEVEL SECURITY");
 
                 try (AutoCloseable ignored = tenantContext.bind(tenantA)) {
-                    List<TaskView> listed = tasks.query(SCOPE, "sprint", TaskFilter.none(),
-                        PageRequest.of(100L, null, null, null),
-                        PROBE).tasks();
-                    assertThat(listed).extracting(TaskView::title)
+                    assertThat(draftTitles())
                         .as("with the policy disabled, the ORM filter is the only thing "
                             + "scoping this read — and it must still scope it")
                         .containsExactly("layers-a");
                 }
                 // The other side of the same observation: raw SQL, which the
-                // ORM never rewrote, now sees everything. That is precisely
-                // the gap layer 2 exists to close, and it is visible here.
+                // ORM never rewrote, now sees both. That is precisely the gap
+                // layer 2 exists to close, and it is visible here.
                 Db.bindTenant(c, tenantA);
-                assertThat(Db.countTasks(c))
+                assertThat(draftsInScope(c))
                     .as("RED STATE, observed: with the policy off, raw SQL under tenant A "
-                        + "reads tenant B's row too. The ORM filter cannot reach a statement "
+                        + "reads tenant B's draft too. The ORM filter cannot reach a statement "
                         + "it did not build, which is the whole reason for a second layer")
                     .isEqualTo(2);
+                c.rollback();
             } finally {
-                Db.switchPolicyAsOwner(c, "ALTER TABLE dispatch.task ENABLE ROW LEVEL SECURITY");
+                Db.switchPolicyAsOwner(c, "ALTER TABLE dispatch.draft ENABLE ROW LEVEL SECURITY");
             }
         }
     }
@@ -149,28 +146,51 @@ class FailClosedProbeIT {
      */
     @Test
     void the_policy_isolates_raw_sql_that_the_orm_never_touched() throws Exception {
-        plantOneScopePerTenant();
+        plantOneTaskPerTenant();
 
         try (Connection c = Db.asService()) {
             Db.bindTenant(c, tenantA);
-            assertThat(Db.countTasks(c))
+            assertThat(draftsInScope(c))
                 .as("raw SQL bypasses the ORM filter entirely, so this count is the policy's "
                     + "work and nobody else's")
                 .isEqualTo(1);
+            Db.bindTenant(c, tenantB);
+            assertThat(draftsInScope(c)).as("and B sees its own one").isEqualTo(1);
         }
     }
 
-    /** One row per tenant, written through the ORM so both layers are on the path. */
-    private void plantOneScopePerTenant() throws Exception {
-        DomainFixture.declareSelector(tenantA, SCOPE, "sprint");
-        DomainFixture.declareSelector(tenantB, SCOPE, "sprint");
-        try (AutoCloseable ignored = tenantContext.bind(tenantA)) {
-            tasks.create(SCOPE, "sprint", null,
-                new TaskService.Draft("layers-a", "code", null, null), PROBE, IdempotencyKey.NONE);
+    /** One task in draft per tenant, written through the kernel so both layers are on the path. */
+    private void plantOneTaskPerTenant() throws Exception {
+        for (UUID tenant : List.of(tenantA, tenantB)) {
+            TenantTasks.plant(tenant, scope);
+            try (AutoCloseable ignored = tenantContext.bind(tenant)) {
+                tasks.create(TenantTasks.ACTOR, "probe", scope, TenantTasks.SELECTOR,
+                    TenantTasks.create(tenant.equals(tenantA) ? "layers-a" : "layers-b", null),
+                    TenantTasks.PROVENANCE);
+            }
         }
-        try (AutoCloseable ignored = tenantContext.bind(tenantB)) {
-            tasks.create(SCOPE, "sprint", null,
-                new TaskService.Draft("layers-b", "code", null, null), PROBE, IdempotencyKey.NONE);
+    }
+
+    /** The titles of the drafts of this test's scope the ORM reads under the bound tenant. */
+    private List<String> draftTitles() {
+        return QuarkusTransaction.requiringNew().call(() -> em.createQuery(
+                "SELECT d FROM Draft d WHERE d.scopeId = :scope", Draft.class)
+            .setParameter("scope", scope)
+            .getResultList()
+            .stream()
+            .map(Draft::title)
+            .toList());
+    }
+
+    /** The drafts of this test's scope the session sees, past the ORM. */
+    private long draftsInScope(Connection c) throws SQLException {
+        try (PreparedStatement st = c.prepareStatement(
+                "SELECT count(*) FROM dispatch.draft WHERE scope_id = ?")) {
+            st.setObject(1, scope);
+            try (ResultSet rs = st.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
         }
     }
 }

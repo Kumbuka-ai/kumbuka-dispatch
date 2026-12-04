@@ -12,14 +12,15 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.http.ContentType;
-import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
 import io.restassured.http.Header;
 import io.restassured.http.Headers;
+import io.restassured.response.Response;
+import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,18 +30,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The REST surface with {@code Kumbuka-Surface: assistant}: it answers in the
- * vocabulary of the assistant surface, and that is all the header changes.
+ * vocabulary of the assistant surface, and that is all the header changes --
+ * held for each of the thirty-seven calls of the catalogue of REA-0010 step 5.
  *
- * <p>Each comparison is a JSON value against a JSON value — the body of the
+ * <p>Each comparison is a JSON value against a JSON value -- the body of the
  * REST answer against {@code structuredContent} of the service's own MCP
  * adapter, for the same call by the same identity at the same task. Where two
- * tasks are needed, because a transition happens once, only the address and the
- * conflict token are set aside.
+ * tasks are needed, because a transition happens once, only the address and
+ * the conflict token are set aside. For every call of the catalogue, the
+ * header makes its refusal name the call by its assistant name, {@code
+ * dispatch_<verb>}, and the refusal of a caller without the call's permission
+ * differs from the one without the header in that prefix alone.
  *
  * <p>A value the header cannot take is {@code HEADER_INVALID} 400 with no
  * {@code data}, decided after the caller is authenticated and before anything
  * else: before the route, the address, the body and the task (C14.4, C14.5).
  * The MCP adapter does not read the header at all.
+ *
+ * <p>The thirty-seven calls and their forms are written in {@link
+ * WireCatalogue}; the prefix {@code dispatch_} is the assistant surface's of
+ * TAR-0004 section 3; the header and its one value are C14.4's.
  *
  * <p>Red probes, observed: with the header unread and the surface fixed to
  * REST, {@link #with_the_header_rest_answers_what_the_assistant_surface_answers}
@@ -57,172 +66,238 @@ class SurfaceHeaderIT {
 
     private static final String HEADER = "Kumbuka-Surface";
     private static final String ASSISTANT = "assistant";
+    private static final String WRONG = "mcp";
+    private static final String REASON = "reason";
+    private static final String ATTEMPTED = "data.attempted";
+    private static final String ADDRESS = "address";
+    private static final String TOKEN = "conflict_token";
+    private static final String IF_MATCH = "If-Match";
+    private static final String FIELDS = "fields";
+    private static final String INVENTED = "invented";
+    private static final String READ = "dispatch_read";
+
+    private static final String CLAIM = ":claim";
+    /**
+     * The calls whose permission the console's realm role does not hold: the
+     * catalogue's {@code task.execute} and {@code instance.read-text-own},
+     * against the console's permissions in the interim source of REA-0010.
+     */
+    private static final List<String> CONSOLE_LACKS = List.of("claim", "release", "defer",
+        "renew", "ask", "hold", "resume", "deliver", "fail", "reject", "read_own_text");
+
+    /**
+     * The calls whose permission the executor's realm role does not hold:
+     * {@code task.commission}, {@code task.decide}, {@code task.confirm},
+     * {@code task.withdraw}, the four of an instance and {@code
+     * instance.read-text}, which the read of the appendices checks too.
+     */
+    private static final List<String> EXECUTOR_LACKS = List.of("send", "answer", "rework",
+        "accept", "withdraw", "start", "conclude", "instance_withdraw", "reference_attach",
+        "reference_detach", "create", "update", "delete", "annotate", "relate", "unrelate",
+        "read_text", "read_appendices");
+
+    /**
+     * The calls whose permission both roles hold -- {@code task.tag}, {@code
+     * task.appendix-attach}, {@code instance.read} and {@code
+     * instance.read-free-fields} -- so no role of
+     * the two meets their refusal for the permission, and a caller without
+     * any role meets the not-found of an object it may not see, which names
+     * no call. Their names under the header are held by
+     * {@link #with_the_header_every_call_of_the_catalogue_is_named_by_its_assistant_name}.
+     */
+    private static final List<String> BOTH_HOLD = List.of("tag_attach", "tag_detach",
+        "appendix_attach", "read", "query", "read_trace", "read_definition", "read_free_fields");
 
     @Inject TestIdentityAssociation identity;
 
+    private WireStore.Staged staged;
+
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
-        SurfaceFixture.asConsole(identity);
+        staged = WireStore.stage(identity, "surface-header");
     }
 
     @Test
     void with_the_header_rest_answers_what_the_assistant_surface_answers() {
-        String id = SurfaceFixture.open("the header's task", "code");
-        String address = SurfaceFixture.address(id);
+        String address = staged.open();
 
-        Response read = assistant().get(SurfaceFixture.item(id));
+        Response read = assistant().get(InstanceWire.path(address));
         assertThat(read.statusCode()).isEqualTo(200);
         assertThat(Mcp.nextCalls(body(read))).as("the read has calls to name").isNotEmpty();
         assertThat(body(read)).as("read")
-            .isEqualTo(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", address))));
+            .isEqualTo(Mcp.answer(Mcp.call(READ, Map.of(ADDRESS, address))));
 
-        Response listed = assistant().get(SurfaceFixture.collection() + "?address=" + address);
+        Response listed = assistant().get(collection() + "?address=" + address);
         assertThat(listed.statusCode()).isEqualTo(200);
         assertThat(body(listed)).as("the page carries its objects under objects")
             .containsKey("objects").doesNotContainKey("tasks");
-        assertThat(given().get(SurfaceFixture.collection() + "?address=" + address)
-                .jsonPath().getMap("$")).as("and so does the page without the header")
-            .containsKey("objects").doesNotContainKey("tasks");
-        Response rejected = assistant().get(SurfaceFixture.collection() + "?page_size=abc");
+        Response rejected = assistant().get(collection() + "?page_size=abc");
         assertThat(rejected.statusCode()).isEqualTo(400);
-        assertThat(rejected.jsonPath().getString("reason")).isEqualTo("PAGE_SIZE_REJECTED");
+        assertThat(rejected.jsonPath().getString(REASON)).isEqualTo("PAGE_SIZE_REJECTED");
         assertThat(rejected.jsonPath().getList("data.offenders", String.class))
             .containsExactly("page_size");
         assertThat(body(listed)).as("query")
             .isEqualTo(Mcp.answer(Mcp.call("dispatch_query", Map.of(
-                "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR,
-                "address", address))));
+                "scope", staged.place().scope(), "selector", staged.selector(),
+                ADDRESS, address))));
 
-        Response overRest = SurfaceFixture.create(draft());
-        Response overMcp = SurfaceFixture.create(draft());
-        Response sentOverRest = assistant().header("If-Match", overRest.header("ETag"))
-            .post(SurfaceFixture.item(SurfaceFixture.idOf(overRest)) + ":send");
-        assertThat(sentOverRest.statusCode()).isEqualTo(200);
-        Map<String, Object> sentOverMcp = Mcp.answer(Mcp.call("dispatch_send", Map.of(
-            "address", SurfaceFixture.address(SurfaceFixture.idOf(overMcp)),
-            "conflict_token", overMcp.jsonPath().getString("conflict_token"))));
+        Map<String, Object> overRest = TaskWire.drafted(staged.selector(), staged.instance(),
+            "sent on either surface");
+        Map<String, Object> overMcp = TaskWire.drafted(staged.selector(), staged.instance(),
+            "sent on either surface");
+        Response sentOverRest = assistant()
+            .header(IF_MATCH, "\"" + overRest.get(TOKEN) + "\"")
+            .post(InstanceWire.path(String.valueOf(overRest.get(ADDRESS))) + ":send");
+        assertThat(sentOverRest.statusCode()).as(sentOverRest.asString()).isEqualTo(200);
+        Map<String, Object> sentOverMcp = Mcp.answer(Mcp.call(TaskWire.SEND,
+            TaskWire.on(overMcp, Map.of())));
         assertThat(apartFromTheTask(body(sentOverRest))).as("send")
             .isEqualTo(apartFromTheTask(sentOverMcp));
 
-        String token = read.jsonPath().getString("conflict_token");
-        Response again = assistant().header("If-Match", "\"" + token + "\"")
-            .post(SurfaceFixture.item(id) + ":send");
+        String token = read.jsonPath().getString(TOKEN);
+        Response again = assistant().header(IF_MATCH, "\"" + token + "\"")
+            .post(InstanceWire.path(address) + ":send");
         assertThat(again.statusCode()).isEqualTo(409);
-        assertThat(again.jsonPath().getString("reason")).isEqualTo("TRANSITION_REFUSED");
-        assertThat(again.jsonPath().getString("message")).contains("dispatch_send");
+        assertThat(again.jsonPath().getString(REASON)).isEqualTo("TRANSITION_REFUSED");
+        assertThat(again.jsonPath().getString("message")).contains(TaskWire.SEND);
         assertThat(again.jsonPath().getList("data.next.call", String.class))
-            .isNotEmpty().allMatch(call -> call.startsWith(ProcessVerb.PREFIX));
+            .isNotEmpty().allMatch(call -> call.startsWith(WireCatalogue.PREFIX));
         assertThat(body(again)).as("a refusal for the state")
-            .isEqualTo(Mcp.refusal(Mcp.call("dispatch_send", Map.of(
-                "address", address, "conflict_token", token))));
+            .isEqualTo(Mcp.refusal(Mcp.call(TaskWire.SEND, Map.of(
+                ADDRESS, address, TOKEN, token))));
 
         Map<String, Object> invented = new LinkedHashMap<>();
-        invented.put("invented", "x");
+        invented.put(INVENTED, "x");
         invented.put("made_up", "y");
         Response unknown = assistant().contentType(ContentType.JSON).body(invented)
-            .post(SurfaceFixture.item(id) + ":claim");
+            .post(InstanceWire.path(address) + CLAIM);
         assertThat(unknown.statusCode()).isEqualTo(400);
-        assertThat(unknown.jsonPath().getString("reason")).isEqualTo("ARGUMENT_UNKNOWN");
+        assertThat(unknown.jsonPath().getString(REASON)).isEqualTo("ARGUMENT_UNKNOWN");
         Map<String, Object> mcpArguments = new LinkedHashMap<>();
-        mcpArguments.put("address", address);
+        mcpArguments.put(ADDRESS, address);
         mcpArguments.putAll(invented);
         assertThat(body(unknown)).as("two invented arguments")
             .isEqualTo(Mcp.refusal(Mcp.call("dispatch_claim", mcpArguments)));
 
-        String nowhere = SurfaceFixture.address("999999.0");
-        Response missing = assistant().get(SurfaceFixture.item("999999.0"));
+        String nowhere = staged.instance() + ".99";
+        Response missing = assistant().get(InstanceWire.path(nowhere));
         assertThat(missing.statusCode()).isEqualTo(404);
         assertThat(body(missing)).as("NOT_FOUND")
-            .isEqualTo(Mcp.refusal(Mcp.call("dispatch_read", Map.of("address", nowhere))));
+            .isEqualTo(Mcp.refusal(Mcp.call(READ, Map.of(ADDRESS, nowhere))));
+    }
+
+    @Test
+    void with_the_header_every_call_of_the_catalogue_is_named_by_its_assistant_name() {
+        List<String> differing = new ArrayList<>();
+        for (WireCatalogue.Call call : WireCatalogue.CALLS) {
+            Response without = invented(given(), call);
+            Response with = invented(assistant(), call);
+            assertThat(with.jsonPath().getString(REASON)).as(call.verb())
+                .isEqualTo("ARGUMENT_UNKNOWN");
+            assertThat(with.jsonPath().getString(ATTEMPTED))
+                .as("the refusal names its call as the assistant surface does")
+                .isEqualTo(call.tool());
+            if (!sameButTheNames(with, without)) {
+                differing.add(call.verb() + ": " + with.asString() + " / " + without.asString());
+            }
+        }
+        assertThat(differing)
+            .as("and differs from the refusal without the header in the names alone, for each "
+                + "of the thirty-seven")
+            .isEmpty();
     }
 
     @Test
     void an_unknown_value_is_header_invalid_and_writes_nothing() {
-        for (String value : List.of("mcp", "Assistant", "rest", "")) {
-            String before = Writes.snapshot();
+        for (String value : List.of(WRONG, "Assistant", "rest", "")) {
+            Map<String, Object> before = WireStore.fingerprint();
             Response refused = given().header(HEADER, value).contentType(ContentType.JSON)
-                .body(Map.of("fields", draft()))
-                .post(SurfaceFixture.collection());
+                .body(draft()).post(collection());
             headerInvalid(refused, "'" + value + "'");
-            assertThat(Writes.snapshot()).as("'%s' wrote nothing", value).isEqualTo(before);
+            assertThat(WireStore.fingerprint()).as("'%s' wrote nothing", value)
+                .isEqualTo(before);
         }
 
-        String before = Writes.snapshot();
+        Map<String, Object> before = WireStore.fingerprint();
         Response twice = given().header(HEADER, ASSISTANT, ASSISTANT)
-            .contentType(ContentType.JSON).body(Map.of("fields", draft()))
-            .post(SurfaceFixture.collection());
+            .contentType(ContentType.JSON).body(draft()).post(collection());
         headerInvalid(twice, "the header twice");
-        assertThat(Writes.snapshot()).as("twice wrote nothing").isEqualTo(before);
+        assertThat(WireStore.fingerprint()).as("twice wrote nothing").isEqualTo(before);
     }
 
     @Test
     void the_header_is_decided_before_anything_else() {
-        String id = SurfaceFixture.open("the header's first task", "code");
-        RequestSpecification wrong = given().header(HEADER, "mcp");
+        String task = InstanceWire.path(staged.open());
 
-        headerInvalid(wrong.post(SurfaceFixture.item(id) + ":invented"),
+        headerInvalid(wrong().post(task + ":invented"),
             "before the route: a verb not carried");
-        headerInvalid(given().header(HEADER, "mcp").delete(SurfaceFixture.collection()),
+        headerInvalid(wrong().delete(collection()),
             "before the route: a method not carried");
-        headerInvalid(given().header(HEADER, "mcp").get(SurfaceFixture.item("999999.0")),
+        headerInvalid(wrong().get(InstanceWire.path(staged.instance() + ".99")),
             "before the address: a task that is not there");
-        headerInvalid(given().header(HEADER, "mcp").get(
-                "/api/elsewhere/" + SurfaceFixture.SELECTOR + "/" + id),
+        headerInvalid(wrong().get("/api/elsewhere/" + staged.selector() + "/1.1"),
             "before the scope: a scope the caller does not see");
-        headerInvalid(given().header(HEADER, "mcp").contentType(ContentType.JSON)
-                .body("[not json").post(SurfaceFixture.item(id) + ":claim"),
+        headerInvalid(wrong().contentType(ContentType.JSON).body("[not json")
+                .post(task + CLAIM),
             "before the body: no JSON object");
-        headerInvalid(given().header(HEADER, "mcp").contentType(ContentType.JSON)
-                .body(Map.of("duration", "PT1H")).post(SurfaceFixture.item(id) + ":claim"),
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        headerInvalid(wrong().contentType(ContentType.JSON).body(Map.of("duration", "PT1H"))
+                .post(task + CLAIM),
             "before the caller's part");
-        headerInvalid(given().header(HEADER, "mcp").get("/api"),
-            "on the base path itself, which no route takes (F-0429)");
-        headerInvalid(given().header(HEADER, "mcp").get("/api/declaration"),
+        headerInvalid(wrong().get("/api"),
+            "on the base path itself, which no route takes");
+        headerInvalid(wrong().get("/api/declaration"),
             "on the literal path of the declaration");
     }
 
     @Test
     void the_mcp_adapter_does_not_read_the_header() {
-        String id = SurfaceFixture.open("the adapter's task", "code");
-        String address = SurfaceFixture.address(id);
         Map<String, Object> envelope = new LinkedHashMap<>();
         envelope.put("jsonrpc", "2.0");
         envelope.put("id", 1);
         envelope.put("method", "tools/call");
-        envelope.put("params", Map.of("name", "dispatch_read",
-            "arguments", Map.of("address", address)));
+        envelope.put("params", Map.of("name", READ, "arguments",
+            Map.of(ADDRESS, staged.open())));
 
-        for (Headers headers : List.of(new Headers(new Header(HEADER, "mcp")),
+        for (Headers headers : List.of(new Headers(new Header(HEADER, WRONG)),
                 new Headers(new Header(HEADER, ASSISTANT), new Header(HEADER, ASSISTANT)))) {
             Response read = given().headers(headers).contentType(ContentType.JSON)
                 .body(envelope).post("/mcp");
             assertThat(read.statusCode()).as("%s", headers).isEqualTo(200);
             assertThat(Mcp.answer(read)).as("%s", headers)
-                .isEqualTo(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", address))));
+                .isEqualTo(Mcp.answer(Mcp.call(READ, Map.of(ADDRESS, staged.open()))));
         }
     }
 
     @Test
     void the_header_decides_nothing_but_the_names() {
-        String id = SurfaceFixture.open("the role's task", "code");
-        String before = Writes.snapshot();
+        assertThat(concat(concat(CONSOLE_LACKS, EXECUTOR_LACKS), BOTH_HOLD))
+            .as("the three lists name the thirty-seven calls of the catalogue, each once")
+            .containsExactlyInAnyOrderElementsOf(WireCatalogue.verbs());
+        Map<String, Object> before = WireStore.fingerprint();
+        List<String> differing = new ArrayList<>();
+        for (WireCatalogue.Call call : WireCatalogue.CALLS) {
+            if (BOTH_HOLD.contains(call.verb())) {
+                continue;
+            }
+            InstanceWire.as(identity, CONSOLE_LACKS.contains(call.verb())
+                ? InstanceWire.CONSOLE : InstanceWire.EXECUTOR);
+            Response without = WireRest.call(given(), call, staged.place(),
+                WireCatalogue.complete(call, staged.place()));
+            Response with = WireRest.call(assistant(), call, staged.place(),
+                WireCatalogue.complete(call, staged.place()));
 
-        Response without = given().contentType(ContentType.JSON)
-            .body(Map.of("duration", "PT1H")).post(SurfaceFixture.item(id) + ":claim");
-        Response with = assistant().contentType(ContentType.JSON)
-            .body(Map.of("duration", "PT1H")).post(SurfaceFixture.item(id) + ":claim");
-
-        assertThat(without.jsonPath().getString("reason")).isEqualTo("ROLE_INSUFFICIENT");
-        assertThat(with.statusCode()).isEqualTo(without.statusCode());
-        assertThat(with.jsonPath().getString("reason"))
-            .isEqualTo(without.jsonPath().getString("reason"));
-        assertThat(with.asString()).as("the header changes the names").contains("dispatch_claim")
-            .isNotEqualTo(without.asString());
-        assertThat(with.asString().replace(ProcessVerb.PREFIX, ""))
-            .as("and nothing but the names")
-            .isEqualTo(without.asString());
-        assertThat(Writes.snapshot()).as("neither wrote").isEqualTo(before);
+            assertThat(without.jsonPath().getString(REASON))
+                .as("%s by a role without its permission: %s", call.verb(), without.asString())
+                .isEqualTo("ROLE_INSUFFICIENT");
+            assertThat(with.jsonPath().getString(ATTEMPTED)).as("the header changes the names")
+                .isEqualTo(call.tool());
+            if (!sameButTheNames(with, without)) {
+                differing.add(call.verb() + ": " + with.asString() + " / " + without.asString());
+            }
+        }
+        assertThat(differing).as("and nothing but the names").isEmpty();
+        assertThat(WireStore.fingerprint()).as("none wrote").isEqualTo(before);
     }
 
     // -----------------------------------------------------------------------
@@ -231,10 +306,41 @@ class SurfaceHeaderIT {
         return given().header(HEADER, ASSISTANT);
     }
 
+    /**
+     * The complete call with an invented argument: in the query of a read and
+     * a delete, which carry no body, and in the body of every other.
+     */
+    private Response invented(RequestSpecification request, WireCatalogue.Call call) {
+        Map<String, Object> arguments = new LinkedHashMap<>(
+            WireCatalogue.complete(call, staged.place()));
+        if ("GET".equals(call.method()) || "DELETE".equals(call.method())) {
+            return WireRest.call(request.queryParam(INVENTED, 1), call, staged.place(),
+                arguments);
+        }
+        arguments.put(INVENTED, 1);
+        return WireRest.call(request, call, staged.place(), arguments);
+    }
+
+    /** The same status, and the same body once the prefix of the assistant names is taken out. */
+    private static boolean sameButTheNames(Response with, Response without) {
+        return with.statusCode() == without.statusCode()
+            && with.asString().replace(WireCatalogue.PREFIX, "").equals(without.asString());
+    }
+
+    private static List<String> concat(List<String> first, List<String> second) {
+        List<String> all = new ArrayList<>(first);
+        all.addAll(second);
+        return all;
+    }
+
+    private static RequestSpecification wrong() {
+        return given().header(HEADER, WRONG);
+    }
+
     /** {@code HEADER_INVALID} 400: the header and its one value named, and no data. */
     private static void headerInvalid(Response refused, String what) {
         assertThat(refused.statusCode()).as(what).isEqualTo(400);
-        assertThat(refused.jsonPath().getString("reason")).as(what).isEqualTo("HEADER_INVALID");
+        assertThat(refused.jsonPath().getString(REASON)).as(what).isEqualTo("HEADER_INVALID");
         assertThat(refused.jsonPath().getString("message")).as(what)
             .contains(HEADER).contains(ASSISTANT);
         assertThat(body(refused)).as(what + ": no data").doesNotContainKey("data");
@@ -244,15 +350,28 @@ class SurfaceHeaderIT {
         return response.jsonPath().getMap("$");
     }
 
-    private static Map<String, Object> draft() {
-        return Map.of("title", "the header's draft", "apparatus", "code");
+    /** The collection of the planted selector. */
+    private String collection() {
+        return "/api/" + staged.place().scope() + "/" + staged.selector();
     }
 
-    /** An answer with what names the task set aside: its address and its token. */
+    /** The body of a create in the running instance. */
+    private Map<String, Object> draft() {
+        return Map.of("parent", staged.instance(), FIELDS, Map.of("title", "the header's draft"));
+    }
+
+    /**
+     * An answer with what names the task set aside: its address, its token,
+     * and its sub-position in the instance.
+     */
     private static Map<String, Object> apartFromTheTask(Map<String, Object> answer) {
         Map<String, Object> rest = new LinkedHashMap<>(answer);
-        assertThat(rest.remove("address")).isNotNull();
-        assertThat(rest.remove("conflict_token")).isNotNull();
+        assertThat(rest.remove(ADDRESS)).isNotNull();
+        assertThat(rest.remove(TOKEN)).isNotNull();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> fields = new LinkedHashMap<>((Map<String, Object>) rest.get(FIELDS));
+        assertThat(fields.remove("sub")).as("the sub-position of the task").isNotNull();
+        rest.put(FIELDS, fields);
         return rest;
     }
 }

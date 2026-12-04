@@ -10,183 +10,92 @@ package ai.kumbuka.dispatch.domain;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
- * The head of one task: its process, never its text (TAR-0004 section 6).
+ * A task as a call on it answers it: its address, its head, its conflict
+ * token and the calls open to the caller (C6.1).
  *
- * <p>There is no component here that could carry a text of the task -- not an
- * empty one, none. The texts that exist are listed by type and suffix in
- * {@link #texts}; their content comes only from {@code read_text}. That is
- * what makes "no transition and no writing call returns a text" a property of
- * the type every such call returns.
+ * <p>The answer is lean: the head is the task's place and its state, with
+ * the resolution of a closed task, and the attributes of its state -- why it
+ * is on hold, the instant a deferral named, and for its holder the end of the
+ * lease. Its title, its texts, its criteria and its free fields are read by
+ * the calls that read them, in later orders, and no writing call answers with
+ * a text. A {@code claim} adds the receipt it handed out.
  *
- * <p>The holder is reported as nobody, self or other, never as an identity,
- * and the end of the lease only to the holder.
- *
- * @param identity        the durable identity; the technical address
- * @param address         where the task lives in its scope
- * @param state           the effective state
- * @param holdReason      set exactly in {@code on_hold}; absent in every other state
- * @param outcome         set exactly in {@code closed}; absent in every other state
- * @param selfAccepted    the stamp of the acceptance: true where the identity that
- *                        delivered accepted it, false where another did; absent where
- *                        it is unknown -- on every task not closed as {@code accepted},
- *                        and on every task accepted before the stamp existed
- *                        (TAR-0004 section 3)
- * @param holder          whether nobody, the caller or another holds the task
- * @param leaseExpiresAt  the end of the lease, for the holder only; absent for every
- *                        other caller and where no lease runs
- * @param notBefore       the instant a {@code defer} named; absent where none stands
- * @param questionOptions the pending question's options and whether free text is
- *                        admitted; absent without a question
- * @param lapseCount      the lapsed leases recorded so far
- * @param title           the commission's title
- * @param apparatus       the apparatus the task is addressed to
- * @param dispatchMetadata the commissioner's metadata; absent where none was given
- * @param returnMetadata  the executor's metadata; absent where none was delivered
- * @param conflictToken   the token a fenced call presents
- * @param curatedIn       the complete address of the object the task was curated
- *                        into, when the caller may see its scope; absent otherwise
- * @param texts           the texts that exist, by type and suffix
- * @param next            the transitions open to the caller
- * @param tags            the tokens of the tags the task carries, ascending, withdrawn
- *                        ones included; absent where the call that answers did not
- *                        read them -- every writing call but the two on tags
+ * @param id            the task's surrogate, for the log line of a write and
+ *                      never on the wire
+ * @param address       its complete address
+ * @param state         its state as a reader is told it: the stored one, or the
+ *                      one its lapses make of it (EffectiveState)
+ * @param resolution    how it was closed; absent while it is not closed
+ * @param conflictToken the time of its draft's last change while it is a
+ *                      draft, and from the first send the time of its last act,
+ *                      rendered and opaque to a caller (D29)
+ * @param open          the calls open to the caller
+ * @param standing      the attributes of its state, and what a holder's call hands out
  */
-public record TaskView(
-    UUID identity,
-    ExchangeAddress address,
-    TaskState state,
-    @Nullable HoldReason holdReason,
-    @Nullable Outcome outcome,
-    @Nullable Boolean selfAccepted,
-    HolderState holder,
-    @Nullable Instant leaseExpiresAt,
-    @Nullable Instant notBefore,
-    @Nullable Map<String, Object> questionOptions,
-    int lapseCount,
-    String title,
-    String apparatus,
-    @Nullable Map<String, Object> dispatchMetadata,
-    @Nullable Map<String, Object> returnMetadata,
-    String conflictToken,
-    @Nullable String curatedIn,
-    List<TextHead> texts,
-    List<TaskVerb> next,
-    @Nullable List<String> tags) {
-
-    /**
-     * One text that exists, without its content.
-     *
-     * @param addendumSuffix the letter of an addendum; absent on the text it supplements
-     */
-    public record TextHead(TextType type, @Nullable String addendumSuffix) {
-
-        /** One text that exists, as a head lists it: its type, and its suffix where it has one. */
-        Map<String, Object> fields() {
-            Map<String, Object> rendered = new LinkedHashMap<>();
-            rendered.put("type", type.wireName());
-            if (addendumSuffix != null) {
-                rendered.put("suffix", addendumSuffix);
-            }
-            return rendered;
-        }
-    }
+public record TaskView(long id, TaskAddress address, String state, @Nullable String resolution,
+                       String conflictToken, List<TaskCall> open, Standing standing) {
 
     public TaskView {
-        texts = List.copyOf(texts);
-        next = List.copyOf(next);
-        tags = tags == null ? null : List.copyOf(tags);
+        open = List.copyOf(open);
     }
 
-    /** A head whose tags were not read. */
-    @SuppressWarnings("java:S107") // the record's components, as the canonical constructor
-    public TaskView(UUID identity, ExchangeAddress address, TaskState state,
-                    @Nullable HoldReason holdReason, @Nullable Outcome outcome,
-                    @Nullable Boolean selfAccepted, HolderState holder,
-                    @Nullable Instant leaseExpiresAt, @Nullable Instant notBefore,
-                    @Nullable Map<String, Object> questionOptions, int lapseCount, String title,
-                    String apparatus, @Nullable Map<String, Object> dispatchMetadata,
-                    @Nullable Map<String, Object> returnMetadata, String conflictToken,
-                    @Nullable String curatedIn, List<TextHead> texts, List<TaskVerb> next) {
-        this(identity, address, state, holdReason, outcome, selfAccepted, holder, leaseExpiresAt,
-            notBefore, questionOptions, lapseCount, title, apparatus, dispatchMetadata,
-            returnMetadata, conflictToken, curatedIn, texts, next, null);
-    }
-
-    /** The same head, carrying the tokens of the tags the task carries. */
-    TaskView withTags(List<String> carried) {
-        return new TaskView(identity, address, state, holdReason, outcome, selfAccepted, holder,
-            leaseExpiresAt, notBefore, questionOptions, lapseCount, title, apparatus,
-            dispatchMetadata, returnMetadata, conflictToken, curatedIn, texts, next, carried);
+    /** A task whose state carries no attribute, and to whose caller nothing is handed out. */
+    public TaskView(long id, TaskAddress address, String state, @Nullable String resolution,
+                    String conflictToken, List<TaskCall> open) {
+        this(id, address, state, resolution, conflictToken, open, Standing.NONE);
     }
 
     /**
-     * The head for {@code caller}, as the task stands in {@code situation}.
+     * The attributes of a task's state, and what a holder's call hands out.
      *
-     * @param texts the texts that exist, by type and suffix, in the order written
+     * @param holdReason      why the task waits; absent where it is not on hold
+     * @param parked          whether it is parked after its lapses
+     * @param notBefore       the instant a deferral named; absent where the task
+     *                        is not deferred
+     * @param deferralPending whether that instant has not come yet
+     * @param leaseExpiresAt  the end of the caller's lease; absent but for the holder
+     * @param receipt         the receipt a claim handed out now; absent on every
+     *                        other answer, and never stored
      */
-    static TaskView of(Task task, TaskSituation situation, Actor caller, List<TextHead> texts,
-                       @Nullable String curatedIn) {
-        HolderState holder = HolderState.of(situation.holder(), caller);
-        return new TaskView(task.uuid, task.address(), situation.state(),
-            situation.holdReason(), task.outcome().orElse(null),
-            task.selfAccepted().orElse(null),
-            holder,
-            holder == HolderState.SELF ? task.leaseExpiresAt().orElse(null) : null,
-            task.notBefore().orElse(null), task.questionOptions().orElse(null),
-            task.lapseCount(), task.title, task.apparatus, task.dispatchMetadata,
-            task.returnMetadata().orElse(null),
-            task.conflictToken(), curatedIn,
-            texts,
-            Decision.openVerbs(situation, caller));
+    public record Standing(@Nullable String holdReason, boolean parked,
+                           @Nullable Instant notBefore, boolean deferralPending,
+                           @Nullable Instant leaseExpiresAt, @Nullable String receipt) {
+
+        /** No attribute, and nothing handed out. */
+        public static final Standing NONE = new Standing(null, false, null, false, null, null);
+    }
+
+    /** Whether the task is closed and finished: it waits for nothing then. */
+    public boolean closed() {
+        return Task.CLOSED.equals(state);
     }
 
     /**
-     * The task's fields as an answer carries them (C7.1): lean for a writing
-     * call — the state with its attributes and, for the holder, the end of
-     * the lease — and the full head for a read or a listing, which adds the
-     * title, the apparatus, both metadata, the technical address as {@code
-     * identity}, who holds the task, and the texts that exist by type and
-     * suffix, and {@code tags}, the tokens of the tags the task carries. A
-     * writing call on the tags answers lean with {@code tags} besides. The one
-     * mapping of this object type to the wire; an absent value is left out,
-     * and an instant stays an instant for the serialiser to write (C7.3).
+     * The fields of the answer, in their order: the one mapping of a task to
+     * the {@code fields} a caller reads (C7.1). A member without a value is
+     * left out.
      */
-    public Map<String, Object> fields(boolean head) {
+    public Map<String, Object> fields() {
         Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put("state", state.wireName());
-        putIfPresent(fields, "hold_reason", holdReason == null ? null : holdReason.wireName());
-        putIfPresent(fields, "outcome", outcome == null ? null : outcome.wireName());
-        putIfPresent(fields, "self_accepted", selfAccepted);
-        putIfPresent(fields, "not_before", notBefore);
-        putIfPresent(fields, "lease_expires_at", leaseExpiresAt);
-        if (!head) {
-            putIfPresent(fields, "tags", tags);
-            return fields;
-        }
-        fields.put("title", title);
-        fields.put("apparatus", apparatus);
-        fields.put("identity", ExchangeAddress.SCHEME + "://" + identity);
-        fields.put("holder", holder.wireName());
-        fields.put("lapse_count", lapseCount);
-        if (holdReason == HoldReason.QUESTION && questionOptions != null) {
-            fields.put("question", questionOptions);
-        }
-        putIfPresent(fields, "dispatch_metadata", dispatchMetadata);
-        putIfPresent(fields, "return_metadata", returnMetadata);
-        putIfPresent(fields, "curated_in", curatedIn);
-        fields.put("texts", texts.stream().map(TextHead::fields).toList());
-        fields.put("tags", tags == null ? List.of() : tags);
-        return fields;
+        fields.put("selector", address.instance().selector());
+        fields.put("number", address.instance().number());
+        fields.put("sub", address.sub());
+        fields.put("state", state);
+        putPresent(fields, "hold_reason", standing.holdReason());
+        putPresent(fields, "not_before", standing.notBefore());
+        putPresent(fields, "lease_expires_at", standing.leaseExpiresAt());
+        putPresent(fields, "resolution", resolution);
+        return Collections.unmodifiableMap(fields);
     }
 
-    private static void putIfPresent(Map<String, Object> fields, String name,
-                                     @Nullable Object value) {
+    private static void putPresent(Map<String, Object> fields, String name,
+                                   @Nullable Object value) {
         if (value != null) {
             fields.put(name, value);
         }

@@ -1,8 +1,8 @@
 ---
 type: contract-copy
-title: "The dispatch service's verb surface: twenty-seven calls, two sizes of answer, refusals that explain themselves"
+title: "The dispatch service's verb surface: thirty-seven calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-11-14
+amended: 2026-12-04
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -14,17 +14,15 @@ sources:
   - "the operator's addendum of 2026-10-16 to this service: CHILDREN_UNFINISHED and OPTION_UNOFFERED, codes of this service"
   - "platform-specs ff0a4ba, TAR-0004 sections 2 and 3 and concept section 2.5: the bracket rule (ROOT_UNSENT, ROOT_CLOSED, CHILDREN_PRESENT) and no addendum to the commission of a delivered task"
   - "platform-specs 37f4d6e, code-conventions/service-contract.md, contract round 3: attempted as a rule, the framework's 404 and 405 in the envelope (C3.3, C8.3), no transport location in offenders"
-  - "platform-specs 4978ca9, TAR-0004 sections 2 and 3, DEC-0014, REQ-0035: recall from open to draft up to the first take-up and never on a root with a task under it, an addendum only to a task whose work runs, take-up by claim naming the task and claim_next retiring"
+  - "platform-specs 4978ca9, TAR-0004 sections 2 and 3, DEC-0014, REQ-0035: an addendum only to a task whose work runs, take-up by claim naming the task and claim_next retiring"
   - "the commission of sprint/210 (tag system v1), 2026-11-10: tag_attach and tag_detach, the field tags, the filter tag, the platform contract platform.tag_access; the wording of the two calls and of the three refusal messages of a tag is the service's proposal"
   - "REA-0010 S2 as of 2026-11-12 (platform-specs, ratified): claim_next leaves the surface, with its description, its argument apparatus and the message of an unbounded pattern"
+  - "REA-0010 D39 as the tracker recorded it on 2026-12-01 (platform-specs 9c7e683f): the five reads read, read_text, read_own_text, read_free_fields and read_trace, their arguments and answers, and the first entry of next after a claim"
+  - "REA-0010 step 5 (platform-specs f6ca9280), with D13, D15 and D38: recall leaves the surface, and the messages no call raises leave the table"
+  - "REA-0010 step 5 (platform-specs 4971f0e4), the catalogue of thirty-five calls: the copy describes them all and nothing more, the bracket rule of the old kernel leaves the prose, and the descriptions stand as the bundle holds them"
+  - "REA-0010 D46 (platform-specs d83506e4), the appendices of a task: appendix_attach and read_appendices join the catalogue, thirty-seven calls; their descriptions, the answer member ordinal, the member appendices of the read of a task, and the messages roleAppender and invalidTitle are the service's proposal"
+  - "REA-0010 S10 and D47 (platform-specs 4803d682), the field type ref and the due date of a task: due_date under fields of create and update and in the answers of read and query, the filters due_until and overdue of query, fields.due_date in clear; the descriptions and the message invalidDate are the service's proposal"
 ---
-<!--
-Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
-SPDX-License-Identifier: AGPL-3.0-only
-This file is part of Kumbuka and is licensed under the GNU Affero
-General Public License v3.0 only. See the LICENSE file in the
-repository root for the full licence text.
--->
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
 SPDX-License-Identifier: AGPL-3.0-only
@@ -46,17 +44,19 @@ proposal until the concept apparatus ratifies it.
 
 ## 1. What the service holds
 
-A **task** is one commission and its answer, addressed as
-`dispatch://<scope>/<selector>/<number>.<sub>`; its technical address is `dispatch://<uuid>`. Tasks
-are grouped in **brackets**: a root, sub-position `0`, and the children `1`, `2` and so on. A root
-that is closed has only closed children.
+An **instance** is one run of the process a selector declares, numbered under that selector in its
+scope and addressed as `dispatch://<scope>/<selector>/<number>`; it is bound to the version of its
+definition in force when it started. A **task** is one commission and its answer within an
+instance, addressed as `dispatch://<scope>/<selector>/<number>.<sub>`, its sub counted from `1` in
+the order the tasks were created. No call takes or answers any other address of an instance or a
+task. An instance runs until it is concluded or withdrawn, and a closed instance takes no further
+task.
 
 A task is in one of six states: `draft`, `open`, `active`, `on_hold` (with `question`,
 `dependency` or `external`), `delivered`, `closed` (with `accepted`, `rejected`, `failed` or
-`withdrawn`). An acceptance is stamped `self_accepted`: `true` where the identity that delivered
-the task accepted it itself, `false` where another did. Nothing changes the stamp. Where it is
-unknown -- a task not closed as `accepted`, or one accepted before the stamp existed -- it is
-absent.
+`withdrawn`). No answer and no record marks an acceptance by the identity that delivered (REQ-0034
+as amended 2026-11-17, REA-0010 D13): that identity accepts as any other with the permission does,
+and the trail names who delivered and who accepted.
 
 Commissioning and executing are capacities of an identity, not kinds of caller. An identity may
 hold both and takes whichever part a call asks for; holding the executing capacity alone, it never
@@ -66,7 +66,7 @@ accepts.
 
 What names the target stands at the top level: the address, or scope and selector where no task
 exists yet. The transport artefacts stand at the top level too: conflict token, receipt, duration,
-idempotency key and the confirmation for a bracket root. Everything a call writes stands under
+idempotency key and the confirmation for closing an instance with unfinished tasks. Everything a call writes stands under
 `fields`. Both levels are closed: an argument a call does not declare is refused, the refusal lists the
 arguments the level accepts under `data.accepts` and never the name that arrived, and nothing is
 written. JSON `null` on an argument means the argument is absent, at both levels and on both
@@ -83,21 +83,10 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 ### 3.1 Transitions
 
 **`dispatch_send`**
-> Sends your draft: it opens for an executor to take it up. Moves the task from draft to open
-> (intermediate). Call as the commissioner, with the conflict token of your last read.
->
-> Until the first take-up, dispatch_recall takes it back to draft for you to change and send again;
-> from the first take-up on its text stays as sent, and dispatch_annotate supplements it while the
-> work runs. Withdraw the task with dispatch_withdraw.
-
-**`dispatch_recall`**
-> Takes your sent task back to draft, up to the moment an executor first takes it up. Moves the task
-> from open to draft (intermediate). Call as the commissioner, with the conflict token of your last
-> read. A bracket root comes back while its bracket is empty.
->
-> Change the draft with dispatch_update and send it again with dispatch_send; the new text replaces
-> the one sent. From the first take-up on the text stays as sent: give the task up with
-> dispatch_withdraw.
+> Sends your draft: its title, activity, role, criteria, texts and free fields become the
+> commission of the task, kept as sent, and the task opens for an executor to take it up. Moves the
+> task from draft to open. Send the conflict token of your last answer on the task; the draft names
+> its activity before it is sent.
 
 **`dispatch_claim`** (concept section 3.5, worded positively under DEC-0043 R21)
 > Takes up one open task and makes you its holder. Moves the task from open to active
@@ -106,8 +95,8 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > Returns a receipt and the end of your hold. Keep the receipt: every later call on this task needs
 > it.
 >
-> The task's text comes from dispatch_read_text, part "dispatch": read it next, before you start
-> working.
+> The task's text comes from dispatch_read_own_text, or dispatch_read_text where you read every
+> text, part "dispatch": read it next, before you start working.
 >
 > Your hold lasts 30 minutes, or the duration you state; extend it with dispatch_renew.
 
@@ -131,19 +120,17 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > The answer carries the new end of your hold.
 
 **`dispatch_ask`**
-> Pauses a task you hold and asks the commissioner a question, with answer options, free text
-> admitted, or both. Moves the task from active to on_hold (intermediate). Call as its holder, with
-> your receipt.
->
-> You keep the task. The commissioner's dispatch_answer makes it active again with a fresh 30-minute
-> hold; read the answer with dispatch_read_text, part "thread".
+> Pauses a task you hold and asks a bundle of one to eight questions, each with answer options,
+> free text admitted, or both. Moves the task from active to on_hold (intermediate). Call as its
+> holder, with your receipt and the conflict token of your last read. You keep the task, and your
+> hold stays in place while the task waits for the answer; mark the bundle with human_required
+> where a person answers it.
 
 **`dispatch_answer`**
-> Answers the question the holder asked: name one of its options, or give text where free text is
-> admitted. Moves the task from on_hold to active (intermediate); the holder continues with a fresh
-> 30-minute hold. Call as the commissioner, with the conflict token of your last read.
->
-> Read the question first with dispatch_read_text, part "thread".
+> Answers the bundle of questions the holder asked: answered, with an entry per question naming its
+> options by their identifiers or giving text where the question admits it, or declined. Moves the
+> task from on_hold to active (intermediate); the holder continues with a fresh 30-minute hold. Call
+> with the conflict token of your last read.
 
 **`dispatch_hold`**
 > Pauses a task you hold while it waits on a dependency or on something external. Moves the task
@@ -159,26 +146,23 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > A question you asked continues with the commissioner's dispatch_answer.
 
 **`dispatch_deliver`**
-> Delivers your answer, its text and your metadata in one act. Moves the task from active to
-> delivered (intermediate). Call as its holder, with your receipt.
->
-> You keep the task while the commissioner reviews it. The commissioner closes it with
-> dispatch_accept, or sends it back to you with a remark through dispatch_rework.
+> Delivers your answer on a task you hold: its text, and the verdict, the outcome label with its
+> translation basis, the status of each criterion and the field values the activity of the task asks
+> for, with free fields of your own. Moves the task from active to delivered (intermediate). Call as
+> its holder, with your receipt and the conflict token of your last read. You keep the task while it
+> is reviewed: dispatch_accept closes it, and dispatch_rework sends it back to you with a remark.
 
 **`dispatch_rework`**
 > Sends a delivered answer back to its holder with a remark saying what to change. Moves the task
-> from delivered to active (intermediate); the holder continues with a fresh 30-minute hold. Call as
-> the commissioner, with the conflict token of your last read.
->
-> Read the answer first with dispatch_read_text, part "return".
+> from delivered to active (intermediate); the holder continues with a fresh 30-minute hold under the
+> receipt it holds, and delivers again. Call with the permission to confirm tasks and the conflict
+> token of your last read.
 
 **`dispatch_accept`**
 > Accepts the delivered answer and closes the task. Moves the task from delivered to closed, outcome
-> accepted (final). Call as the commissioner, with the conflict token of your last read; acceptance
-> is the act of an identity other than the one that delivered.
->
-> Read the answer first with dispatch_read_text, part "return". On a bracket root with unfinished
-> children, repeat with the confirmation the refusal hands out.
+> accepted (final); the hold on the task ends, and the field values of the answer come into force
+> for its instance. Call with the permission to confirm tasks and the conflict token of your last
+> read.
 
 **`dispatch_reject`**
 > Declines a commission you were offered, with a remark saying why. Moves the task from open to
@@ -188,147 +172,260 @@ scope and selector or the address, the `If-Match` header the conflict token, and
 > Closes a task you hold as failed, with a remark saying why. Moves the task from active or on_hold
 > to closed, outcome failed (final). Call as its holder, with your receipt. For a technical abort
 > use dispatch_defer; to hand the task back, dispatch_release.
->
-> On a bracket root with unfinished children, repeat with the confirmation the refusal hands out.
 
 **`dispatch_withdraw`**
 > Withdraws a commission you give up. Moves the task from open, active, on_hold or delivered to
-> closed, outcome withdrawn (final). Call as the commissioner, with the conflict token of your last
-> read.
->
-> On a bracket root with unfinished children the first call is refused and names them; repeat it
-> with the confirmation it hands out to withdraw them and the root together.
+> closed, outcome withdrawn (final); a task parked after its lapses leaves its hold this way. Call
+> with the permission to withdraw tasks and the conflict token of your last read.
 
 ### 3.2 Calls that are not transitions
 
 **`dispatch_create`**
-> Creates a task as a draft, for you to complete and send. With parent it adds a child to that
-> bracket; left out, it opens a new bracket and the task is its root. The service allocates the
-> number. Call as a commissioner; you become the task's commissioner.
->
-> The draft stays yours until you send it with dispatch_send. Change it with dispatch_update, or
-> discard it with dispatch_delete.
+> Creates a task as a draft, for you to complete and send. With parent, the address of a running
+> instance, the task joins that instance at its next sub; left out, the call starts an instance of
+> the selector, titled as the task, with its trigger and references, and the task becomes its
+> first. The task takes the activity you name of the instance's version, or the version's only one
+> when you leave it out. Answers the draft dispatch://<scope>/<selector>/<number>.<sub> with its
+> conflict token.
 
 **`dispatch_update`**
-> Changes your draft: its title, apparatus, text or metadata; what you leave out stays as it is.
-> Call as the commissioner, with the conflict token of your last read. The task stays a draft.
->
-> A sent task comes back to draft with dispatch_recall up to its first take-up; from then on it
-> keeps its text.
+> Changes your draft: each field you give takes its value, each path in clear is emptied, and every
+> other field stays as it is. Send the conflict token of your last answer on the task. The task
+> stays a draft, and its conflict token moves on with every change.
 
 **`dispatch_delete`**
-> Deletes your draft outright and removes every trace of it. Call as the commissioner, with the
-> conflict token of your last read. Deleting applies to a draft; a sent task is withdrawn with
-> dispatch_withdraw.
->
-> The answer carries the address the draft had, and that alone.
+> Deletes your draft outright, with its criteria, texts and free fields. Send the conflict token of
+> your last answer on the task. Deleting applies to a draft. The answer carries the address the
+> draft had, and that alone.
 
 **`dispatch_read`**
-> Reads the head of one task: its state and attributes, whether you or another executor holds it,
-> its metadata, which texts it has, and the calls open to you with what each does, or what the task
-> waits for.
+> Reads the head of one task or one instance: its state and attributes, whether you or another
+> executor holds a task, which texts it has, and the calls open to you with what each does, or what
+> it waits for. A task adds its title, role, activity, due date, lapses, criteria, the open bundle
+> of questions and its delivery; an instance its trigger, references and values in force.
 >
-> The task's text comes from dispatch_read_text.
+> The texts come from dispatch_read_text, the free fields from dispatch_read_free_fields.
 
 **`dispatch_read_text`**
-> Reads one part of a task's text: "dispatch" (the commission), "return" (the valid answer),
-> "thread" (questions, answers, remarks and earlier answers, in order) or "addenda". One part per
-> call.
+> Reads one part of the texts of a task or an instance: "dispatch" (the commission), "return" (the
+> answer in force), "thread" (questions, answers, remarks and earlier answers, in order), "addenda"
+> or "input" (the input text of the instance). An instance carries "input" and "return". One part
+> per call; the answer says how many addenda the texts read have.
 >
-> The commissioner reads every part in every state; an executor reads the parts of a task it holds.
-> For "dispatch" and "return" the answer says how many addenda the text has.
+> dispatch_read_own_text reads the same parts of a task for its holder and its commissioner.
+
+**`dispatch_read_own_text`**
+> Reads one part of the texts of a task you hold or commissioned, as dispatch_read_text does:
+> "dispatch", "return", "thread", "addenda" or "input". Call as its holder while your hold stands,
+> or as the identity that sent its commission, naming the task by its address. One part per call;
+> the answer says how many addenda the texts read have.
+
+**`dispatch_read_free_fields`**
+> Reads the documents of free fields of one task or one instance, as they were given: of a task the
+> commission's and the return's in force, of an instance the start's and the return's. A document
+> the object carries stands under its name in fields; one it lacks is absent. One object per call.
+
+**`dispatch_read_trace`**
+> Reads the acts of one instance, a page at a time, in the order of their sequence: per act its
+> kind, its task, its time, the state it led to, the act it refers to, who acted and on whose
+> behalf, by what permission and path, and the control of its kind; a claim whose hold lapsed
+> carries lapsed_at. Texts and free fields come from their reads.
+>
+> While next_cursor is in the answer, pass it as after, with the same other arguments, for the next
+> page.
 
 **`dispatch_query`**
-> Lists the tasks of one bracket kind in a scope, each with its head: its state, attributes, tags
-> and the calls open to you. Narrow by state, apparatus, bracket or address, where comma-separated
-> values are alternatives, and by tag, one token; the declared filters combine.
->
-> One page per call, in address order or in the order sort names. While next_cursor is in the
-> answer, more follow: pass it as after, with the same other arguments, for the next page.
+> Lists the tasks of a selector or, with object instance, its instances, a page at a time, each as a
+> call on it answers it: a task with its tags and due date, an instance with its title. Narrow tasks
+> by state, apparatus, bracket, address, tag, activity, verdict, outcome, due_until and overdue;
+> instances by state, reference with reference_kind, and fields. Comma-separated values are
+> alternatives. Sort by id, created_at or, for instances, fields.<name>. Pass next_cursor as after
+> for the next page.
 
 **`dispatch_annotate`**
-> Adds an addendum to a text of a task whose work runs, active or on_hold: a supplement with its own
-> time and author that stays for good. Name the part it supplements. Call as the identity that wrote
-> that text; the task keeps its state.
->
-> Before the first take-up, change the commission through dispatch_recall; a delivered answer goes
-> back with dispatch_rework. Read addenda with dispatch_read_text, part "addenda".
+> Adds an addendum to a task whose work runs, active or on_hold: to the commission in force, to one
+> of its criteria, or to your own answer to a question, where an answer given by its options alone
+> takes the addendum on its question's text. Only the commissioner who sent the commission in force
+> adds one. Send the conflict token of your last answer on the task; the task keeps its state. Read
+> the addenda with dispatch_read_text, part "addenda".
 
 **`dispatch_relate`**
-> Records the object a closed task was curated into: another task you can see, in any scope and
-> bracket kind, other than the task itself. Call as the commissioner, with the conflict token of
-> your last read. The task stays closed.
->
-> Remove the relation with dispatch_unrelate.
+> Records the task a closed task was curated into: another task you can see, in any scope and
+> selector, named by its complete address. Call with the permission to commission tasks and the
+> conflict token of your last answer on the task. A relate to a new target ends the one before, so a
+> task carries one curation at most; the task stays closed, and dispatch_read shows the target as
+> curated_in. Remove it with dispatch_unrelate.
 
 **`dispatch_unrelate`**
-> Removes the record of the object a closed task was curated into. Call as the commissioner, with
-> the conflict token of your last read. The task stays closed.
+> Ends the curation of a closed task, the record of the task it was curated into. Call with the
+> permission to commission tasks and the conflict token of your last answer on the task. The ended
+> curation stays on record with its act, and the task stays closed; a task that carries a curation
+> takes the act, and any other is answered as it stands.
 
-### 3.2a Calls on the tags of a task (sprint/210, tag system v1)
+### 3.2a Calls on the tags of a task
 
 The vocabulary of tags is the platform's: a tag is declared in a scope there and read through
-`platform.tag_access`. The service holds which task carries which tag. A tag is no field of the
-task: attaching and detaching leave its state, its text and its conflict token as they are, in
-every state, and take no conflict token. Whoever may write in the scope attaches and detaches, in
-whatever part it takes in the task. The tag travels under `fields`, as `fields.tag`.
+`platform.tag_access`. The service holds which task carries which tag, as a reference of the task
+of kind `tag` whose act stays in the trail. A tag is no field of the task: attaching and detaching
+leave its state, its text and its conflict token as they are, in every state from the first send
+on, and take no conflict token; a draft takes no tag. Both calls check `dispatch.task.tag` and
+nothing else about the caller. The tag travels under `fields`, as `fields.tag`.
 
 **`dispatch_tag_attach`**
-> Attaches a tag of the task's scope to the task, in any state of the task. Call with the write
-> right in the scope, in whatever part you take in the task; a tag the task carries already stays
-> as it is. The platform declares the tags of a scope.
->
-> The task keeps its state, its text and its conflict token. The answer lists every tag the task
-> carries; remove one with dispatch_tag_detach.
+> Attaches a tag of the task's scope to a task, in any state from its first send on; name the tag by
+> its token, as the platform declares it in the scope. A tag the task carries already stays as it
+> is. The task keeps its state, its texts and its conflict token, and its trace records the act;
+> dispatch_read and dispatch_query list the tags a task carries.
 
 **`dispatch_tag_detach`**
-> Detaches a tag from the task, in any state of the task, a withdrawn tag included. Call with the
-> write right in the scope, in whatever part you take in the task; a tag already absent from the
-> task leaves it as it is.
->
-> The task keeps its state, its text and its conflict token. The answer lists every tag the task
-> carries afterwards.
+> Detaches a tag from a task, in any state from its first send on, a withdrawn tag included. A tag
+> absent from the task leaves it as it is. The task keeps its state, its texts and its conflict
+> token, and its trace records the act.
+
+### 3.2b Calls on the appendices of a task
+
+An appendix is a titled text the commissioner or the holder of a task appends to it while the work
+runs: a record, a measurement, an interim result. It is appended in `open`, `active`, `on_hold`
+and `delivered`, never changed and never deleted, and takes the next `ordinal` of its task, from
+`1` without an upper bound; a draft takes none, and a closed task no further one. Appending leaves
+the task's state and its conflict token as they are and takes no conflict token; it takes an
+optional `idempotency_key`. `dispatch_appendix_attach` checks `dispatch.task.appendix-attach` and,
+after it, that the caller sent the commission in force or holds the task; any other caller is
+refused as `ROLE_INSUFFICIENT`. `dispatch_read_appendices` checks `dispatch.instance.read-text` and
+is taken on every task from its first send on. The title and the body travel under `fields`.
+
+**`dispatch_appendix_attach`**
+> Appends an appendix to a task: a titled text in Markdown, such as a record, a measurement or an
+> interim result, accepted with the task. Call as the identity that sent the commission in force or
+> as the task's holder, while the task is open, active, on_hold or delivered. The answer carries the
+> task and the appendix's ordinal, the next of the task. An appendix stays as written; a correction
+> is a further one. The task keeps its state and its conflict token. Read them with
+> dispatch_read_appendices.
+
+**`dispatch_read_appendices`**
+> Reads the appendices of one task, a page at a time, in the order of their ordinal: per appendix
+> its ordinal, its title, its body with its media_type, the time it was appended and who appended
+> it. Taken on every task from its first send on. While next_cursor is in the answer, pass it as
+> after, with the same address, for the next page.
+
+### 3.3 The definition and the acts on an instance
+
+A version of a definition enters the store only as a seed, never by a call. The acts on an
+instance are made on the instance's address; `dispatch_conclude` and `dispatch_instance_withdraw`
+take its conflict token, and the act `dispatch_instance_withdraw` writes in the trail is
+`withdraw`.
+
+**`dispatch_read_definition`**
+> Reads one seeded version of the process a selector declares in a scope: its head with the outcome
+> labels of an instance, its schema of control fields, the enumerations of its choice fields with
+> their values in order, its activities with what a delivery of each needs and the fields of its
+> result contract, its start contract, and the enumerations of the platform's system fields in the
+> same form. Name the version by its number, or leave it out to read the active one.
+
+**`dispatch_start`**
+> Starts an instance of a selector in a scope, bound to the version of its definition in force:
+> with its title, an input text, a trigger reference, the worklist items and other objects it
+> serves, and under fields.values the field values its start contract names, each checked against
+> the contract and the schema the read of the definition answers. Answers the new instance with its
+> address dispatch://<scope>/<selector>/<number>, its conflict token and the calls open on it.
+
+**`dispatch_conclude`**
+> Closes a running instance as concluded, with its return: a text, and the verdict and the outcome
+> label the version asks for, each label with its translation basis. Send the conflict token of
+> your last answer on the instance. Where tasks of the instance are still open, the first call
+> answers CHILDREN_UNFINISHED with the tasks and a confirmation; the same call with that
+> confirmation withdraws them and closes the instance in one step.
+
+**`dispatch_instance_withdraw`**
+> Withdraws a running instance and closes it as withdrawn, with its return: a text, and the verdict
+> and the outcome label the version asks for, each label with its translation basis. Send the
+> conflict token of your last answer on the instance. Where tasks of the instance are still open,
+> the first call answers CHILDREN_UNFINISHED with the tasks and a confirmation; the same call with
+> that confirmation withdraws them and closes the instance in one step.
+
+**`dispatch_reference_attach`**
+> Sets a reference of a running instance to an object outside the service, by its kind and its
+> value: a worklist item as kind item, any other object as kind reference. The service keeps the
+> value as given. Setting a reference the instance already carries keeps the one it has and answers
+> the instance.
+
+**`dispatch_reference_detach`**
+> Ends a reference of a running instance, by its kind and its value. The ended reference stays on
+> record with the act that ended it. A reference ends once, and the trigger of an instance stays
+> for good.
 
 ## 4. Answers
 
 A writing call answers lean: `address`, `fields` with the state and its attributes (`hold_reason`,
-`outcome`, `self_accepted`, `not_before`) and, for the holder, `lease_expires_at`; `conflict_token`; `next`.
-`dispatch_claim` adds `receipt`. `dispatch_read` and `dispatch_query`
-answer the full head: in addition `title`, `apparatus`, `identity` (the technical address),
-`holder` (`self`, `other` or `nobody`), `lapse_count`, the pending question's options, both
-metadata, `curated_in`, `texts`, the texts that exist by type and suffix, never their content, and
-`tags`, the tokens of the tags the task carries, ascending, withdrawn ones included, an empty list
-where it carries none. `dispatch_tag_attach` and `dispatch_tag_detach` answer lean with `tags`
-besides. `dispatch_query` narrowed by `tag` lists the tasks that carry it; a token the scope does
-not declare lists none and is no refusal.
+`outcome`, `not_before`) and, for the holder, `lease_expires_at`; `conflict_token`; `next`.
+`dispatch_claim` adds `receipt`. `dispatch_read` answers the full head of a task (D39): in addition
+`title`, `apparatus`, `activity`, `due_date` (the calendar day `YYYY-MM-DD` its create or an update
+of its draft named, absent where none is set; D47), `holder` (`self`, `other` or `nobody`), `lapse_count`, `parked`,
+`criteria` (the identifiers of the criteria), on a task on hold for a question `bundle`, the
+control of the open bundle (`human_required`, and per question `id`, `selection`, `free_text`,
+`required` and `options` with `id` and `label`), the delivery waiting for its judgement or accepted
+as `delivery` (`verdict`, `outcome`, per criterion `criterion` and `status`, and the values by
+field name), and `texts`, the texts that exist by type and suffix, never their content. Of an
+instance it answers in addition `trigger`, `references` by `kind` and `value`, `values` in force
+with `field`, `value`, `written_at` and, where an acceptance put it in force, `accepted_at`, once
+closed the `outcome` of its return, and `texts` (`input`, `return`). No answer carries a uuid, an
+actor or a mark of self-acceptance; free fields come from `dispatch_read_free_fields` alone, in the
+same form under `fields` (`commission` and `return` of a task, `start` and `return` of an
+instance). `dispatch_read_trace` answers `{ "objects": [...], "next_cursor": "..." }`, one act per
+entry with `sequence`, `kind`, `task`, `at`, `to_state`, `refers_to`, `actor`, `owner`,
+`permission`, `path` and the control of its kind, and takes `page_size`, `after`, `sort` and
+`direction` as `dispatch_query` does; both sorts read the acts in the order of their sequence.
+`dispatch_read` of a task adds `tags`, the tokens of the tags the task carries in character order,
+withdrawn ones included, absent where it carries none, and `curated_in`, the complete address of
+the task it was curated into, only where the caller sees that task's scope. `dispatch_query` answers
+each task with the lean head a call on it answers, `tags` and `due_date`, and each instance with the lean head
+and its `title`; an entry carries no text, no free field and no curation. `dispatch_tag_attach`
+and `dispatch_tag_detach` answer lean. `dispatch_appendix_attach` answers lean and adds `ordinal`,
+the place of the appendix among the appendices of the task; `dispatch_read` of a task adds
+`appendices`, the number of its appendices, absent where it has none. `dispatch_read_appendices`
+answers `{ "objects": [...], "next_cursor": "..." }`, one appendix per entry with `ordinal`,
+`title`, `body`, `media_type`, `at` and `actor` as `dispatch_read_trace` names the actor of an
+act, in the order of `ordinal`, and takes `page_size` and `after` as `dispatch_read_trace` does. `dispatch_query` narrowed by `tag` lists the tasks that
+carry it; a token the scope does not declare lists none and is no refusal. Narrowed by `due_until`,
+a calendar day `YYYY-MM-DD`, it lists the tasks due on or before that day; by `overdue`, whose one
+value is `true`, the tasks not closed whose due date lies before the current day in UTC by the
+service's clock (D47). A value of a control field of the type `ref` is the complete address of a
+delivery, an item or a document (`dispatch://`, `worklist://`, `document://`), checked for its form
+and never resolved; `fields` of a listing of instances compares it for equality, and no sort takes it.
 `dispatch_query` answers `{ "objects": [...], "next_cursor": "..." }`, one page; `next_cursor` is
 absent on the last page. It takes `page_size` (50 if omitted, a whole number from 1 to 200; any
 other value is refused as `PAGE_SIZE_REJECTED`), `after` (the
-`next_cursor` of the previous page), `sort` (`id` or `created_at`, `id` if omitted) and `direction`
-(`asc` or `desc`, `asc` if omitted); `sort` and `direction` are closed sets of values, each value
-described in the declaration. `id` sorts by the address, number and sub numerically;
-`created_at` takes the address as its second key. A cursor continues only the listing that
-handed it out: the same scope, selector, filter, sort and direction. `dispatch_delete` answers the address
-and nothing else. No answer names the identity of an actor.
+`next_cursor` of the previous page), `sort` (`id` or `created_at`, `id` if omitted, and for
+instances `fields.<name>` of a control field the versions of the selector declare with one type of
+number, date, choice or boolean) and `direction` (`asc` or `desc`, `asc` if omitted); each value is
+described in the declaration, and `fields.<name>` travels as a pattern. `id` sorts by the address,
+number and sub numerically; `created_at` and `fields.<name>` take the address as their second key,
+a choice sorts by the order its enumeration declares, and the instances without a value for the
+field follow the others in either direction. A cursor continues only the listing that handed it
+out: the same scope, selector, object, filter, sort and direction. `dispatch_delete` answers the
+address and nothing else. No answer names the identity of an actor.
 
-Text comes only from `dispatch_read_text`, one part per call. No other call, no listing and no
-refusal carries a text of a task.
+Text comes only from `dispatch_read_text` and `dispatch_read_own_text`, one part per call, and the
+titles and bodies of the appendices of a task from `dispatch_read_appendices`. No other call, no
+listing and no refusal carries a text of a task.
 
 `next` lists the transitions open to the caller, each with one sentence. Right after a claim, its
-first entry for the holder is (concept section 3.5, word for word):
+first entry for the holder is (concept section 3.5, word for word, the name of the call the one the
+holder's permission admits: `dispatch_read_text` with the permission to read every text,
+`dispatch_read_own_text` else):
 
 ```
-{ "call": "dispatch_read_text",
+{ "call": "dispatch_read_own_text",
   "does": "Reads the commission: the task's text, the work this claim takes on. Call it next, before you start the work." }
 ```
 
-and for the commissioner of a delivered task, before `dispatch_accept`, it is `dispatch_read_text`
-as well. Where nothing is open to the caller, `waiting_for` says what the task waits for; a
+and for whoever may confirm a delivered task, before `dispatch_rework` and `dispatch_accept`, it
+is the read of the part "return", `dispatch_read_text` for the commissioner. Where nothing is open to the caller, `waiting_for` says what the task waits for; a
 deferred task waits for "the instant in fields.not_before, and then an executor to take it up".
-The step `dispatch_accept` is offered to the commissioner alone and says so: "Accepts, as the
-commissioner, the answer the holder delivered, and closes the task."; the holder's step
-`dispatch_deliver` says who takes it from there: "Delivers your answer and its metadata to the
-commissioner, who accepts it or sends it back."
+The step `dispatch_accept` is offered to whoever holds the permission to confirm tasks: "Accepts
+the answer the holder delivered, and closes the task."; the holder's step `dispatch_deliver` says
+what follows it: "Delivers your answer for review: it is accepted, or sent back to you with a
+remark."
 
 ## 5. Refusals
 
@@ -338,26 +435,27 @@ commissioner, who accepts it or sends it back."
 
 Every refusal names the call as the caller made it, the reason and the way out; a refusal about a
 task the caller may see carries its state in `data.state`. A refusal decided before the task is
-read -- an argument, a scope, a bracket kind -- names no state, so a caller learns no state of a
+read -- an argument, a scope, a selector -- names no state, so a caller learns no state of a
 task it may not see. Every member of `data` means one thing on every service. A refusal of a
 call's arguments names them in `data.offenders`: the paths of the arguments it concerns, one under
 `fields` with its path (`fields.title`), and the position of one value of several counted from
 zero (`apparatus[2]`, `fields.options[1]`). A refusal of a name the call does not declare carries
 no `offenders`: it lists the arguments the level accepts under `data.accepts`, with their paths,
 and a call this service does not have is answered with the calls there are under `data.accepts`
-and no `attempted`. `CHILDREN_UNFINISHED` names the unfinished children of the bracket root
-under `data.children`, each by its complete address, beside `data.confirmation`, the one handed
-out now. A child is created only under a root that was sent and is not closed: `ROOT_UNSENT` and
-`ROOT_CLOSED` carry `attempted` and nothing more. A draft root under which any task stands is not
-deleted: `CHILDREN_PRESENT` names each task under it by its complete address in `data.children`,
-and nothing is deleted. An addendum is added to a task whose work runs, `active` or `on_hold`:
-on any other task it is `TRANSITION_REFUSED`; on an open one the message names the recall that
-takes the commission back, on a delivered one the rework that sends the answer back. A recall of a
-task that was taken up, or of a bracket root under which any task stands, is `TRANSITION_REFUSED`
-with a message of its own, beside the state and the calls in `next`. `OPTION_UNOFFERED` names the field of the answer under `data.offenders` and points at the
-read for the options. `CONFLICT_TOKEN_STALE` carries the task as it stands -- `data.address`,
-`data.fields`, `data.conflict_token` and `data.service` (DEC-0041) -- and `UNEXPECTED_FAILURE` its
-reference in `data.reference`. `VERB_NOT_CARRIED` lists the calls the address carries under
+and no `attempted`. `CHILDREN_UNFINISHED` names the unfinished tasks of the instance a closing
+names under `data.children`, each by its complete address, beside `data.confirmation`, the one
+handed out now. `ROOT_UNSENT`, `ROOT_CLOSED`, `CHILDREN_PRESENT`, `SELECTOR_UNDECLARED` and
+`SELECTOR_WITHDRAWN` are raised by no call of the thirty-seven: their rules left with the old kernel,
+and a selector a scope does not hold is `NOT_FOUND`; each keeps its remedy and its one message below,
+since a code stays declared until the contract changes its set. An addendum is added to a task whose work runs, `active` or `on_hold`:
+on any other task it is `TRANSITION_REFUSED`; on a delivered one the message names the rework that
+sends the answer back. `OPTION_UNOFFERED` names the field of the answer under `data.offenders` and points at the
+read for the options. `CONFLICT_TOKEN_STALE` carries the object as it stands -- `data.address`,
+`data.fields`, `data.conflict_token` and `data.service` (DEC-0041), and `data.state`, `data.next`
+and `data.waiting_for` as the caller's own read answers them -- and `UNEXPECTED_FAILURE` its
+reference in `data.reference`. `ROLE_INSUFFICIENT` on a call that names an object carries the calls
+open to the caller on it in `data.next`, as its read names them; on a call that names none,
+`attempted` alone. `VERB_NOT_CARRIED` lists the calls the address carries under
 `data.accepts`; a method a route does not take is answered the same way, with the route's methods
 in `Allow` and no `attempted`, and a route the service does not have is `NOT_FOUND`. A body that
 does not parse is `PAYLOAD_MALFORMED` with `attempted` alone: it has one possible offender and
@@ -370,7 +468,7 @@ scope is resolved, as `CONFLICT_TOKEN_MISSING`.
 
 Neither the message nor a member of `data` repeats the caller's input or the tenant's vocabulary
 (DEC-0043 R18): no value the caller sent, no name a call does not declare, no scope, selector or
-address the caller named, no declared bracket kind of a scope, no conflict token in the message,
+address the caller named, no declared selector of a scope, no conflict token in the message,
 no instant of a deferral. Where a statement needs one of these, the message points at the member
 of `data` or the read that shows it. The message names the argument and the form it takes: each form an
 argument takes is a message of its own, `invalid<Form>`. Each reason has one remedy, an instruction
@@ -419,16 +517,10 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `stateDoesNotAllow` | `TRANSITION_REFUSED` | `{call} is not possible in the task's present state, which data.state shows. You can make: {#each calls}{it}{#if it_hasNext}, {/if}{/each}.` |
 | `stateNothingOpen` | `TRANSITION_REFUSED` | `{call} is not possible in the task's present state, which data.state shows, and no call is open to you on it now; data.waiting_for says what it waits for.` |
 | `stateClosed` | `TRANSITION_REFUSED` | `{call} is not possible on this task: it is closed and finished. Nothing further can be done with it.` |
-| `contentFrozen` | `TRANSITION_REFUSED` | `{call} returns a task to draft before its first take-up, and this one was taken up: the take-up froze its content. Give it up with {withdraw}, or supplement it with {annotate} while the work runs.` |
-| `bracketOccupied` | `TRANSITION_REFUSED` | `{call} returns a bracket root to draft while its bracket is empty, and tasks stand under this one. Withdraw it with its bracket through {withdraw}.` |
-| `addendumBeforeTakeUp` | `TRANSITION_REFUSED` | `{call} adds to a task while its work runs, active or on_hold, and this one is open: its commission comes back to draft through {recall} up to the first take-up, and {withdraw} gives it up.` |
 | `addendumAfterDelivery` | `TRANSITION_REFUSED` | `{call} adds to a task while its work runs, active or on_hold, and this one is delivered: {rework} sends the answer back with a remark.` |
-| `roleCommissioner` | `ROLE_INSUFFICIENT` | `{call} is the commissioner's call, and you take part in this task in another part.` |
-| `roleExecutor` | `ROLE_INSUFFICIENT` | `{call} is an executor's call, and you take part here in another part.` |
-| `roleHolder` | `ROLE_INSUFFICIENT` | `{call} is the holder's call, and you take part in this task in another part.` |
 | `roleAuthor` | `ROLE_INSUFFICIENT` | `{call} is the call of the identity that wrote the text it supplements.` |
-| `roleOtherThanTheDeliverer` | `ROLE_INSUFFICIENT` | `{call} is the commissioner's call, made by an identity other than the one that delivered the answer.` |
-| `roleCapacity` | `ROLE_INSUFFICIENT` | `{call} needs a caller holding the commissioning or the executing capacity, and exactly one of them.` |
+| `roleAppender` | `ROLE_INSUFFICIENT` | `{call} is the call of the identity that sent the commission in force, or of the task's holder.` |
+| `rolePermission` | `ROLE_INSUFFICIENT` | `{call} needs the permission the declaration names for it, and you do not hold it in this scope.` |
 | `holderOther` | `CLAIM_HELD` | `{call} is the holder's call, and another executor holds this task.` |
 | `holderNobody` | `CLAIM_ABSENT` | `{call} is the holder's call, and nobody holds this task.` |
 | `holderLapsed` | `CLAIM_ABSENT` | `{call} is the holder's call, and your lease on this task ended.` |
@@ -436,14 +528,12 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `textHolderNobody` | `CLAIM_ABSENT` | `{call} reads the text of a task its executor holds, and nobody holds this one.` |
 | `textHolderLapsed` | `CLAIM_ABSENT` | `{call} reads the text of a task its executor holds, and your lease on this one ended.` |
 | `receiptWrong` | `RECEIPT_WRONG` | `{call} needs the receipt your claim handed out for this task: the receipt given is a different one.` |
-| `childrenUnfinished` | `CHILDREN_UNFINISHED` | `{call} would close a bracket root while tasks of its bracket are unfinished; data.children lists them. Repeat the call with data.confirmation to withdraw them and close the root.` |
 | `rootUnsent` | `ROOT_UNSENT` | `{call} names a bracket root that is still a draft, and a child is created only under a root that was sent.` |
 | `rootClosed` | `ROOT_CLOSED` | `{call} names a bracket root that is closed, and a closed root takes no further child.` |
 | `childrenPresent` | `CHILDREN_PRESENT` | `{call} would delete a bracket root while tasks stand under it; data.children lists them, and nothing was deleted.` |
-| `childrenConfirmationStale` | `CHILDREN_UNFINISHED` | `{call} carries a confirmation that no longer holds: the unfinished tasks of the bracket changed since it was handed out, and data.children lists them now. Repeat the call with the one in data.confirmation.` |
 | `optionUnoffered` | `OPTION_UNOFFERED` | `{call} names an option the question does not offer; data.offenders names the field, and the read of the task lists the options.` |
 | `freeTextUnoffered` | `OPTION_UNOFFERED` | `{call} answers in free text, and the question admits none; data.offenders names the field, and the read of the task lists the options.` |
-| `deferralPending` | `DEFERRAL_PENDING` | `{call} is not possible yet: the task is deferred, and {read} shows until when, in fields.not_before.` |
+| `deferralPending` | `DEFERRAL_PENDING` | `{call} is not possible yet: the task is deferred until an instant that has not come, and from that instant on an executor can take it up.` |
 | `claimDurationInvalid` | `ARGUMENT_INVALID` | `duration is not valid for {call}: it is a positive ISO-8601 duration such as PT2H.` |
 | `pageSizeRejected` | `PAGE_SIZE_REJECTED` | `page_size is not valid for {call}: it is a whole number from 1 to {max}.` |
 | `cursorMalformed` | `CURSOR_MALFORMED` | `after is not a cursor {query} handed out: it is the next_cursor of the previous page.` |
@@ -454,33 +544,26 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `callUnknown` | `VERB_NOT_CARRIED` | `This service takes these calls: {#each accepts}{it}{#if it_hasNext}, {/if}{/each}.` |
 | `methodNotCarried` | `VERB_NOT_CARRIED` | `This route takes other methods: the Allow header names them, and data.accepts the calls at this address.` |
 | `argumentMissing` | `ARGUMENT_MISSING` | `{call} needs {path}.` |
-| `argumentMissingOptions` | `ARGUMENT_MISSING` | `{call} needs fields.options, or fields.free_text set to true.` |
-| `argumentMissingAnswer` | `ARGUMENT_MISSING` | `{call} needs fields.option or fields.text.` |
 | `conflictTokenMissing` | `CONFLICT_TOKEN_MISSING` | `{call} is fenced by the conflict token, and it arrived without one.` |
-| `argumentMissingChange` | `ARGUMENT_MISSING` | `{call} needs at least one of fields.title, fields.apparatus, fields.text and fields.metadata.` |
 | `invalidFieldsObject` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it carries the values this call writes, and is an object.` |
 | `invalidString` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a string.` |
 | `invalidOneOf` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one of the values the description of the argument lists.` |
 | `invalidListOfStrings` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a list of strings, even when it carries one value.` |
 | `invalidObject` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is an object.` |
 | `invalidBoolean` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is true or false.` |
-| `invalidWholeNumber` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a whole number.` |
+| `invalidWholeNumberFromOne` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a whole number from 1.` |
 | `invalidParentElsewhere` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names another scope or bracket kind than the call does, and a child is created in its root's bracket.` |
-| `invalidParentNotARoot` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a parent is a bracket root, the <number>.0 of its bracket.` |
-| `invalidApparatusPattern` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a pattern is one or more of A-Z, a-z, 0-9, '+', '-' and '*', and '*' is the only wildcard; the underscore and the percent sign carry a meaning of their own in the comparison and are excluded.` |
+| `invalidApparatusPattern` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a pattern is 1 to 128 of A-Z, a-z, 0-9, '.', '_', '-' and '*', and '*' is the only wildcard, standing for any run of characters.` |
 | `invalidStateFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more of draft, open, active, on_hold, delivered and closed, comma-separated.` |
 | `invalidBracketFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more bracket numbers, comma-separated.` |
 | `invalidAddressFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more complete task addresses, comma-separated.` |
 | `invalidAddressFilterElsewhere` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a listing filters the tasks of its own scope and bracket kind.` |
-| `invalidValueFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is one or more values, comma-separated.` |
 | `invalidLeaseEnd` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a lease ends before the year 294276.` |
 | `invalidInstant` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an instant is written in ISO-8601 with its offset, such as 2026-10-07T09:00:00Z.` |
 | `invalidInstantRange` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an instant lies from 0001-01-01T00:00:00Z up to +294276-01-01T00:00:00Z.` |
-| `invalidAnswerOneOfTwo` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an answer names an option or carries text, not both.` |
 | `invalidAddress` | `ADDRESS_MALFORMED` | `{path} is not valid for {call}: a task's address is written dispatch://<scope>/<selector>/<number>.<sub>.` |
 | `invalidScope` | `ADDRESS_MALFORMED` | `{path} is not valid for {call}: a scope's name is a DNS label: lower case, digits and inner hyphens.` |
 | `invalidSelector` | `ADDRESS_MALFORMED` | `{path} is not valid for {call}: a bracket kind's name is lower case, digits and inner hyphens.` |
-| `invalidMetadata` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: metadata carries your own keys, each value a string or a list of strings of at most 512 characters, and no URL carrying credentials.` |
 | `invalidCurationTarget` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names another task than this one.` |
 | `invalidAddendumTarget` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names a part the task carries a text of; the read of the task lists them under fields.texts.` |
 | `invalidAddendaExhausted` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: that text already carries addenda a to z, and a further letter would reissue one that exists.` |
@@ -493,7 +576,6 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `headerInvalid` | `HEADER_INVALID` | `The header Kumbuka-Surface takes the one value assistant, once, or is left out.` |
 | `scopeReserved` | `ADDRESS_MALFORMED` | `The names declaration and whoami are the REST surface's own paths and are no scope; a scope is named otherwise.` |
 | `invalidInRequest` | `ADDRESS_MALFORMED` | `{path} is not valid for this request: a task's address is written dispatch://<scope>/<selector>/<number>.<sub>.` |
-| `valueInvalid` | `ARGUMENT_INVALID` | `A value given is not valid for {call}: it is a value this call takes.` |
 | `valueGivenTwice` | `ARGUMENT_INVALID` | `A value given is not valid for {call}: it arrived twice, in the query or the body and in the path or a header, and a call takes each argument once.` |
 | `conflictTokenStale` | `CONFLICT_TOKEN_STALE` | `{call} carries a conflict token that is not the one the task holds: it was changed since you read it. Its current token is in data.conflict_token.` |
 | `selectorUnknown` | `SELECTOR_UNDECLARED` | `selector names a bracket kind this scope does not declare.` |
@@ -502,16 +584,64 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `scopeReadOnly` | `SCOPE_READ_ONLY` | `{call} writes, and you may read this scope without writing to it. Reading it is unaffected; the write right is granted with the membership.` |
 | `scopeLocked` | `SCOPE_LOCKED` | `This scope is locked, so it refuses every write whatever your role. Reading it is unaffected. The lock is lifted where it was set.` |
 | `idempotencyKeyReused` | `IDEMPOTENCY_KEY_REUSED` | `The idempotency key given was spent on a different call, or with different arguments, in this scope within the last 24 hours.` |
-| `routeCreate` | `VERB_NOT_CARRIED` | `{call} is a call on a bracket kind: POST /api/<scope>/<selector>.` |
-| `routeQuery` | `VERB_NOT_CARRIED` | `{call} is a call on a bracket kind: GET /api/<scope>/<selector>.` |
-| `routeOnABracketKind` | `VERB_NOT_CARRIED` | `{call} is a call on a bracket kind: POST /api/<scope>/<selector>:{call}.` |
-| `routeRead` | `VERB_NOT_CARRIED` | `{call} is a call on a task: GET /api/<scope>/<selector>/<number>.<sub>.` |
-| `routeReadCall` | `VERB_NOT_CARRIED` | `{call} is a call on a task: GET /api/<scope>/<selector>/<number>.<sub>:{call}.` |
-| `routeUpdate` | `VERB_NOT_CARRIED` | `{call} is a call on a task: PATCH /api/<scope>/<selector>/<number>.<sub>.` |
-| `routeDelete` | `VERB_NOT_CARRIED` | `{call} is a call on a task: DELETE /api/<scope>/<selector>/<number>.<sub>.` |
-| `routeOnATask` | `VERB_NOT_CARRIED` | `{call} is a call on a task: POST /api/<scope>/<selector>/<number>.<sub>:{call}.` |
 | `unexpectedFailure` | `UNEXPECTED_FAILURE` | `{call} failed unexpectedly. This is a defect, not a rule. Nothing was changed. Report the reference in data.reference.` |
 | `unexpectedFailureOfRequest` | `UNEXPECTED_FAILURE` | `The request failed unexpectedly. This is a defect, not a rule. Nothing was changed. Report the reference in data.reference.` |
+| `instanceClosed` | `TRANSITION_REFUSED` | `{call} is not possible on this instance: it is closed and finished. Nothing further can be done with it.` |
+| `tasksUnfinished` | `CHILDREN_UNFINISHED` | `{call} would close an instance while tasks of it are unfinished; data.children lists them. Repeat the call with data.confirmation to withdraw them and close the instance.` |
+| `tasksConfirmationStale` | `CHILDREN_UNFINISHED` | `{call} carries a confirmation that no longer holds: it was handed out for another set of unfinished tasks or for another call, and data.children lists the unfinished tasks now. Repeat the call with the one in data.confirmation.` |
+| `instanceTokenStale` | `CONFLICT_TOKEN_STALE` | `{call} carries a conflict token that is not the one the instance holds: an act changed it since you read it. Its current token is in data.conflict_token.` |
+| `contractFieldMissing` | `ARGUMENT_MISSING` | `{call} needs the field data.offenders names: the start contract of the version requires it.` |
+| `contractFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields.values a field the start contract of the version does not name; data.accepts lists the fields it names.` |
+| `contractFieldMistyped` | `ARGUMENT_INVALID` | `{call} carries a value of another type than its field's for the field data.offenders names; the read of the definition gives the type of each field.` |
+| `contractValueUnenumerated` | `ARGUMENT_INVALID` | `{call} carries a value outside the enumeration of the field data.offenders names; the read of the definition lists its values.` |
+| `returnPartMissing` | `ARGUMENT_MISSING` | `{call} needs the part of the return data.offenders names: the version requires it, or an outcome label requires its translation basis.` |
+| `returnOutcomeUndeclared` | `ARGUMENT_INVALID` | `{call} names an outcome label the version does not declare; the read of the definition lists its labels under outcome_labels.` |
+| `referenceAbsent` | `ARGUMENT_INVALID` | `{call} names a reference the instance does not carry, or carries no longer: a reference ends once.` |
+| `invalidInstanceAddress` | `ADDRESS_MALFORMED` | `{path} is not valid for {call}: an instance's address is written dispatch://<scope>/<selector>/<number>.` |
+| `invalidApparatus` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a role is 1 to 128 of A-Z, a-z, 0-9, '.', '_' and '-', the first of them a letter or a digit.` |
+| `invalidClear` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: clear lists the fields to empty, each one of fields.apparatus, fields.activity, fields.concerns, fields.criteria, fields.free_fields, fields.text and fields.due_date, once.` |
+| `invalidClearAndValue` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a field is given a value or cleared, and this one is both.` |
+| `invalidOnlyWithoutParent` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it belongs to the instance a create without parent starts, and a create with parent joins an instance that has it.` |
+| `invalidQuestions` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a list of {min} to {max} questions, each an object.` |
+| `invalidOptions` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a question with selection one or many offers a list of {min} to {max} options, each an object.` |
+| `invalidIdentifier` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an identifier is 1 to {max} of A-Z, a-z, 0-9, '.', '_' and '-', the first of them a letter or a digit.` |
+| `invalidQuestionText` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the text of a question has 1 to {max} characters.` |
+| `invalidOptionLabel` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the label of an option has 1 to {max} characters.` |
+| `invalidSelectionNone` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a question with selection none is answered in free text alone, so it carries no options, and free_text is allowed or left out.` |
+| `invalidRepeated` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an earlier entry of its list carries the same value; the identifiers of the questions of a bundle, and the identifiers and the labels of the options of a question, differ from each other.` |
+| `invalidAnswers` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a list of at most {max} answers, each an object.` |
+| `invalidAnswerText` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the text of an answer has at least one character.` |
+| `invalidAnswersDeclined` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a declined bundle carries no answers, not even an empty list; leave fields.answers out.` |
+| `invalidQuestionUnasked` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names a question of the youngest bundle of the task by the identifier its ask gave it.` |
+| `invalidAnswerRepeated` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an earlier entry of its list carries the same value; an answer answers each question once and names each option once.` |
+| `invalidAnswerOptions` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an answer names exactly one option for a question with selection one, one or more for selection many, and none for a question answered in free text alone.` |
+| `argumentMissingRequired` | `ARGUMENT_MISSING` | `{call} needs an entry under {path} for every question the bundle marks required, and the question its ask sent as {question} has none.` |
+| `activityMissing` | `ARGUMENT_MISSING` | `{call} needs fields.activity: the version of the instance declares more than one activity, and the read of the definition lists them.` |
+| `activityUndeclared` | `ARGUMENT_INVALID` | `{call} names under fields.activity an activity the version of the instance does not declare; the read of the definition lists its activities.` |
+| `concernsUnrelated` | `ARGUMENT_INVALID` | `{call} names under fields.concerns a task that is no other task of the same instance.` |
+| `draftIncomplete` | `TRANSITION_REFUSED` | `{call} sends a draft that names its activity, and this one names none: give it one with {update}, then send it.` |
+| `returnBasisUnlabelled` | `ARGUMENT_INVALID` | `{call} carries a translation basis without an outcome label: a basis translates the result into its label, so it stands with one; data.offenders names it.` |
+| `deliveryPartMissing` | `ARGUMENT_MISSING` | `{call} needs the part of the delivery data.offenders names: the activity of the task requires it, or an outcome label requires its translation basis.` |
+| `deliveryOutcomeUndeclared` | `ARGUMENT_INVALID` | `{call} names an outcome label the activity of the task does not declare; the read of the definition lists the labels of each activity.` |
+| `resultFieldMissing` | `ARGUMENT_MISSING` | `{call} needs the field data.offenders names: the result contract of the activity of the task requires it.` |
+| `resultFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields.values a field the result contract of the activity of the task does not name; data.accepts lists the fields it names.` |
+| `criterionUnreported` | `ARGUMENT_MISSING` | `{call} needs an entry under {path} for every criterion of the commission, as the activity of the task requires, and the criterion the commission holds at {criterion} has none.` |
+| `invalidCriteria` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a list of reports on criteria, each an object.` |
+| `invalidCriterionUnknown` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names a criterion of the commission in force by the identifier the service gave it, c1, c2 and so on.` |
+| `invalidCriterionRepeated` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an earlier entry of its list names the same criterion; a delivery reports on each criterion once.` |
+| `invalidTextEmpty` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a text of at least one character.` |
+| `invalidObjectAddress` | `ADDRESS_MALFORMED` | `{path} is not valid for {call}: a task's address is written dispatch://<scope>/<selector>/<number>.<sub>, an instance's dispatch://<scope>/<selector>/<number>.` |
+| `invalidAddressOfATask` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the call takes the address of an instance, dispatch://<scope>/<selector>/<number>, and this one names a task.` |
+| `invalidAddressOfAnInstance` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the call takes the address of a task, dispatch://<scope>/<selector>/<number>.<sub>, and this one names an instance.` |
+| `invalidPartOfAnInstance` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names a part a task carries, and an instance carries the parts input and return alone.` |
+| `invalidObjectFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it narrows the other object; object names the one the call lists, and the description of each filter names its object.` |
+| `invalidReferencePair` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: reference and reference_kind are given together.` |
+| `invalidFieldValue` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a value of the type a version of the selector declares for the field, and of a choice a value of its enumeration; the read of the definition lists them.` |
+| `invalidPartMember` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: criterion goes with the part dispatch, and question with the part answer.` |
+| `invalidTitle` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a title has 1 to {max} characters.` |
+| `invalidDate` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a date is a calendar day written YYYY-MM-DD, from 0001-01-01 to 9999-12-31.` |
+| `filterFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields a name no version of the selector declares as a control field; data.accepts lists the fields its versions declare.` |
+| `sortUndeclaredOfAListing` | `SORT_UNDECLARED` | `sort is not valid for {call}: it takes id, created_at, or of instances fields.<name> of a control field the versions of the selector declare with one type of number, date, choice or boolean.` |
 
 ## 6. The declaration
 
@@ -519,12 +649,14 @@ The service publishes its declaration on its REST surface at `GET /api/declarati
 else, for any caller with a valid token and no role (ADR-0039, service contract C5.1, C5.2). Per
 call it states the identity `dispatch_<verb>` and the REST name, the effect class by the router's
 name (`ITEM_TRANSITION`, `COLLECTION_COMPOUND`, `CREATE`, `FIELD_WRITE`, `ITEM_DELETE`,
-`ITEM_READ`, `ITEM_READ_CALL`, `COLLECTION_READ`), the role where the call is restricted, the
+`ITEM_READ`, `ITEM_READ_CALL`, `COLLECTION_READ`, `COLLECTION_READ_CALL`), the
 arguments with name, type, placement (`TOP` or `FIELDS`), requiredness, the default of an optional
 one in its own JSON type (absent where it sets nothing), the closed set of values with a
 description per value, the shape of the answer with its
-members, the reasons a refusal of the call may name, its description and, for a transition, the
-sentence of its step in `next`. Per reason it states the templates of its messages and its remedy.
+members, the reasons a refusal of the call may name, and its description. The permission each call
+checks is the catalogue's and is not a member of the declaration. Per reason it states the
+templates of its messages and its remedy. Beside the calls it carries `shape_version`, the version
+of the form of the declaration.
 The whole carries `version`, `sha256:` and the hex digest of the declaration's canonical text --
 every member but the version, object members ordered by name, no whitespace -- which the answer
 also carries as its `ETag`.

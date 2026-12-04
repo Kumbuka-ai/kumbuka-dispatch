@@ -7,480 +7,263 @@
  */
 package ai.kumbuka.dispatch.contract;
 
-import ai.kumbuka.dispatch.platform.PlatformFixture;
-import ai.kumbuka.dispatch.surface.Mcp;
+import ai.kumbuka.dispatch.contract.CatalogueRefusals.Case;
+import ai.kumbuka.dispatch.contract.CatalogueRefusals.Raised;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Answer;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Call;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Caller;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Stage;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Target;
 import ai.kumbuka.dispatch.surface.SurfaceFixture;
-import ai.kumbuka.dispatch.surface.Writes;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
-import io.restassured.http.ContentType;
-import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Every reason of the catalogue, raised on the wire, in the shape TAR-0004
- * section 7 fixes: the call as it was made, the state, the reason and the way
- * out.
+ * Every code a call of the catalogue raises, raised on the wire, in the shape
+ * TAR-0004 section 7 fixes: the call as it was made, the reason, the state of
+ * the object where the refusal concerns one the caller sees, and the way out.
  *
- * <p>The three refusals about a scope are raised in {@code ScopeIsolationIT};
- * {@code UNEXPECTED_FAILURE} has no rule a caller can break and is observed in
- * {@code UnexpectedFailureIT} and {@code CallBindingIT}.
+ * <p>The expectation comes from the test copy of the contract ({@code
+ * contract/assistant-surface.md}, section 5): each message is one of the
+ * patterns the copy declares for its reason; {@code data.attempted} names the
+ * call as the caller's surface names it; a refusal decided before the object
+ * is read -- an argument, a header, a route, a scope, a page -- names no
+ * state, and one about an object the caller sees ({@link #WITH_STATE}) carries
+ * its state in {@code data.state} and the calls open in {@code data.next}; no
+ * message names a complete address, where a message of the grammar gives its
+ * form with placeholders. Every code is raised by {@link
+ * CatalogueRefusals}; the codes no call raises stand in its written list with
+ * their reason. The three refusals every call raises for its form and its
+ * address -- an argument it does not declare, a required one missing, and an
+ * object nobody can see -- are raised here for each of the thirty-seven calls,
+ * on both surfaces where the surface can carry the fault.
  *
- * <p>Red probe, observed: with the current token left out of the refusal of a
- * stale conflict token, {@link #a_stale_conflict_token_is_refused_with_the_current_one}
- * turns red. With the unfinished children under {@code data.offenders}, as
- * before the amendment of 2026-10-13, {@link
- * #a_root_with_unfinished_children_closes_only_on_its_confirmation} turns red.
+ * <p>The methods of the old class are each a case of {@link CatalogueRefusals}
+ * now, but these, dropped with the old kernel: {@code
+ * a_recall_after_the_first_take_up_names_the_state_the_cause_and_the_way_out}
+ * and {@code a_recall_of_a_root_with_a_task_under_it_names_the_bracket}, whose
+ * call the catalogue no longer knows ({@code ToolNameTest#the_tool_list_is_the_catalogue});
+ * the half of {@code
+ * an_addendum_outside_the_work_names_recall_on_an_open_task_and_rework_after_delivery}
+ * that named {@code recall} (its other half is the case of an addendum after
+ * the delivery, and {@code
+ * AnnotateCallsIT#an_addendum_is_taken_while_the_work_runs_and_refused_in_open_delivered_and_closed}
+ * carries the open task); {@code
+ * a_root_with_unfinished_children_closes_only_on_its_confirmation}, whose
+ * bracket the store line does not have ({@code CHILDREN_UNFINISHED} is the
+ * closing of an instance with an unfinished task now, which closes only on its
+ * confirmation: carried by {@code
+ * TaskBracketIT#closing_an_instance_with_unfinished_tasks_needs_a_confirmation_and_then_withdraws_them},
+ * and refused as the case of {@link CatalogueRefusals} for it, made here by
+ * {@link #every_refusal_names_the_call_the_reason_the_state_and_the_way_out}
+ * and by {@code CodeTableIT#every_code_raised_answers_the_status_and_the_members_of_its_row});
+ * and {@code
+ * an_undeclared_bracket_kind_is_refused_naming_no_bracket_kind}, since no call
+ * raises {@code SELECTOR_UNDECLARED} (see the written list). The messages the
+ * old methods quoted are the patterns of the contract copy here, matched for
+ * every refusal.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class EveryRefusalIT {
 
+    private static final String ATTEMPTED = "attempted";
+    private static final String STATE = "state";
+    private static final String NEXT = "next";
+    private static final String NOT_FOUND = "NOT_FOUND";
+    private static final String UNKNOWN = "ARGUMENT_UNKNOWN";
+    private static final String MISSING = "ARGUMENT_MISSING";
+
+    /** The refusals about an object the caller sees: its state and the way out. */
+    static final Set<String> WITH_STATE = Set.of("TRANSITION_REFUSED", "CLAIM_HELD",
+        "CLAIM_ABSENT", "RECEIPT_WRONG", "DEFERRAL_PENDING", "CONFLICT_TOKEN_STALE");
+
+    /** The refusals decided before the object is read: no state. */
+    static final Set<String> BEFORE_THE_OBJECT = Set.of("PAYLOAD_MALFORMED",
+        "ADDRESS_MALFORMED", UNKNOWN, MISSING, "ARGUMENT_INVALID", "HEADER_INVALID",
+        "VERB_NOT_CARRIED", "CONFLICT_TOKEN_MISSING", "PAGE_SIZE_REJECTED", "CURSOR_FOREIGN",
+        "CURSOR_MALFORMED", "SORT_UNDECLARED", NOT_FOUND, "SCOPE_READ_ONLY", "SCOPE_LOCKED",
+        "SCOPE_KIND_UNSUPPORTED", "IDEMPOTENCY_KEY_REUSED");
+
+    /** A complete address of an object, as against the form of one ({@code dispatch://<scope>}). */
+    private static final Pattern AN_ADDRESS = Pattern.compile("dispatch://[a-z0-9]");
+
+    /** A placeholder of a pattern once its names are taken out: one value, or a list. */
+    private static final Pattern PLACEHOLDER = Pattern.compile("[\u0000\u0001]");
+
     @Inject TestIdentityAssociation identity;
+
+    private Stage stage;
 
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
-        SurfaceFixture.asConsole(identity);
+        stage = new Stage(identity);
     }
 
+    // =======================================================================
+    // Every code, in its shape
+    // =======================================================================
+
     @Test
-    void not_found_says_the_same_bytes_for_a_missing_task_and_an_unknown_scope() {
-        Response missing = Mcp.call("dispatch_read",
-            Map.of("address", SurfaceFixture.address("99999.0")));
-        Response unknownScope = Mcp.call("dispatch_read",
-            Map.of("address", "dispatch://no-such-scope/sprint/1.0"));
-        assertThat(Mcp.reason(missing)).isEqualTo("NOT_FOUND");
-        assertThat(Mcp.refusal(missing)).doesNotContainKey("data");
-        assertThat(missing.jsonPath().getString("result.structuredContent"))
-            .isEqualTo(unknownScope.jsonPath().getString("result.structuredContent"));
-        given().get(SurfaceFixture.item("99999.0")).then().statusCode(404);
-
-        Response collection = given().get("/api/no-such-scope/" + SurfaceFixture.SELECTOR);
-        Response item = given().get("/api/no-such-scope/" + SurfaceFixture.SELECTOR + "/1.0");
-        assertThat(List.of(collection.statusCode(), collection.asString()))
-            .as("a scope the caller cannot see answers on the collection as on the item")
-            .isEqualTo(List.of(item.statusCode(), item.asString()));
-        assertThat(Mcp.call("dispatch_query", Map.of("scope", "no-such-scope",
-                "selector", SurfaceFixture.SELECTOR))
-            .jsonPath().getString("result.structuredContent"))
-            .isEqualTo(unknownScope.jsonPath().getString("result.structuredContent"));
-    }
-
-    /**
-     * The four refusals of a listing's page: decided before any task is read,
-     * so they carry the call and no state.
-     */
-    @Test
-    void the_page_of_a_listing_refuses_its_size_its_cursor_and_its_sort_by_name() {
-        SurfaceFixture.open("one", "code");
-        SurfaceFixture.open("two", "code");
-        Map<String, Object> collection = Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR);
-
-        Map<String, Object> size = Mcp.refusal(Mcp.call("dispatch_query",
-            with(collection, "page_size", 0)));
-        assertThat(size.get("reason")).isEqualTo("PAGE_SIZE_REJECTED");
-        assertThat(size.get("message"))
-            .isEqualTo("page_size is not valid for dispatch_query: it is a whole number "
-                + "from 1 to 200.");
-
-        Map<String, Object> malformed = Mcp.refusal(Mcp.call("dispatch_query",
-            with(collection, "after", "x")));
-        assertThat(malformed.get("reason")).isEqualTo("CURSOR_MALFORMED");
-        assertThat(malformed.get("message"))
-            .isEqualTo("after is not a cursor dispatch_query handed out: it is the "
-                + "next_cursor of the previous page.");
-
-        String cursor = String.valueOf(Mcp.answer(Mcp.call("dispatch_query",
-            with(collection, "page_size", 1))).get("next_cursor"));
-        Map<String, Object> foreign = Mcp.refusal(Mcp.call("dispatch_query",
-            with(with(collection, "after", cursor), "sort", "created_at")));
-        assertThat(foreign.get("reason")).isEqualTo("CURSOR_FOREIGN");
-        assertThat(foreign.get("message"))
-            .isEqualTo("dispatch_query carries a cursor of another listing: it was handed out "
-                + "for other values of sort. A cursor continues only the listing that handed it "
-                + "out.");
-
-        Map<String, Object> sort = Mcp.refusal(Mcp.call("dispatch_query",
-            with(collection, "sort", "uuid")));
-        assertThat(sort.get("reason")).isEqualTo("SORT_UNDECLARED");
-        assertThat(sort.get("message"))
-            .isEqualTo("sort is not valid for dispatch_query: it takes id or created_at.");
-
-        for (Map<String, Object> refusal : List.of(size, malformed, foreign, sort)) {
-            assertThat(data(refusal)).as("the call, and no state: %s", refusal)
-                .containsEntry("attempted", "dispatch_query")
-                .doesNotContainKey("state");
+    void every_refusal_names_the_call_the_reason_the_state_and_the_way_out() {
+        List<Raised> raised = CatalogueRefusals.raiseAll(stage);
+        List<String> offences = new ArrayList<>();
+        for (Raised one : raised) {
+            offences.addAll(offences(one.of().code(), one.of().verb(), one.answer()));
         }
-    }
+        assertThat(offences)
+            .as("every refusal names its call, its reason in a message of the contract, the "
+                + "state where it concerns an object the caller sees and the way out, and no "
+                + "address")
+            .isEmpty();
 
-    private static Map<String, Object> with(Map<String, Object> arguments, String name,
-                                            Object value) {
-        Map<String, Object> more = new java.util.LinkedHashMap<>(arguments);
-        more.put(name, value);
-        return more;
-    }
-
-    @Test
-    void the_state_names_itself_and_the_way_out() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("sent already", "code"));
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_send", Map.of(
-            "address", address, "conflict_token", token(address))));
-
-        assertThat(refusal.get("reason")).isEqualTo("TRANSITION_REFUSED");
-        assertThat(String.valueOf(refusal.get("message")))
-            .as("the call, where its state stands, and the calls there are -- and neither the "
-                + "address the caller named nor the state, which data.state carries")
-            .isEqualTo("dispatch_send is not possible in the task's present state, which "
-                + "data.state shows. You can make: dispatch_recall, dispatch_withdraw.")
-            .doesNotContain(address);
-        Map<String, Object> data = data(refusal);
-        assertThat(data.get("attempted")).isEqualTo("dispatch_send");
-        assertThat(data.get("state")).isEqualTo("open");
-        assertThat(String.valueOf(data.get("next"))).contains("dispatch_withdraw");
-    }
-
-    @Test
-    void a_condition_on_the_hold_shares_the_state_s_code_and_its_text_names_both() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("asked", "code"));
-        SurfaceFixture.asExecutor(identity);
-        String receipt = receiptOf(Mcp.call("dispatch_claim", Map.of("address", address)));
-        Mcp.answer(Mcp.call("dispatch_ask", Map.of("address", address, "receipt", receipt,
-            "fields", Map.of("question", "which?", "free_text", true))));
-
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_resume",
-            Map.of("address", address, "receipt", receipt)));
-
-        assertThat(refusal.get("reason")).isEqualTo("TRANSITION_REFUSED");
-        assertThat(String.valueOf(refusal.get("message")))
-            .startsWith("dispatch_resume is not possible in the task's present state");
-        assertThat(data(refusal).get("state"))
-            .as("the hold reason stands in the state the refusal carries")
-            .isEqualTo("on_hold (question)");
-        assertThat(String.valueOf(data(refusal).get("next")))
-            .as("the holder can still fail the task while the question is pending")
-            .contains("dispatch_fail");
+        Raised refused = raised.stream()
+            .filter(one -> "TRANSITION_REFUSED".equals(one.of().code()) && !one.rest())
+            .findFirst().orElseThrow();
+        Map<String, Object> planted = new LinkedHashMap<>(refused.answer().envelope());
+        planted.put("message", "dispatch_withdraw failed at " + SurfaceFixture.address("1.1"));
+        planted.put("data", Map.of(ATTEMPTED, "withdraw"));
+        assertThat(offences("TRANSITION_REFUSED", "withdraw", new Answer(false, 200,
+                "TRANSITION_REFUSED", planted, planted.toString())))
+            .as("RED STATE, observed: a refusal with a message of no pattern that names an "
+                + "address, the call named as the other surface names it, and neither state "
+                + "nor way out, is reported for each")
+            .containsExactly(
+                "TRANSITION_REFUSED by withdraw over MCP: a message of no pattern of its reason: "
+                    + planted.get("message"),
+                "TRANSITION_REFUSED by withdraw over MCP: the message names an address",
+                "TRANSITION_REFUSED by withdraw over MCP: attempted is withdraw",
+                "TRANSITION_REFUSED by withdraw over MCP: carries no state",
+                "TRANSITION_REFUSED by withdraw over MCP: carries no next");
     }
 
     @Test
-    void a_closed_task_is_refused_as_finished() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("withdrawn", "code"));
-        Mcp.answer(Mcp.call("dispatch_withdraw", Map.of("address", address,
-            "conflict_token", token(address))));
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_send", Map.of(
-            "address", address, "conflict_token", token(address))));
-        assertThat(String.valueOf(refusal.get("message"))).contains("finished");
-        assertThat(data(refusal).get("state")).isEqualTo("closed (withdrawn)");
+    void every_call_of_the_catalogue_raises_its_form_refusals_and_not_found() {
+        Target nowhere = Target.nowhere("probe-scope-nowhere", stage.selector());
+        stage.as(Caller.BOTH);
+        List<String> offences = new ArrayList<>();
+        Map<String, Set<String>> raised = new LinkedHashMap<>();
+        for (String verb : CatalogueWire.CALLS) {
+            Call call = CatalogueWire.call(verb, nowhere);
+            for (boolean rest : new boolean[] {false, true}) {
+                offences.addAll(expect(NOT_FOUND, verb, CatalogueWire.made(call, rest), raised));
+                offences.addAll(expect(UNKNOWN, verb, CatalogueWire.made(
+                    call.with("zz_unknown", CatalogueWire.MARKER), rest), raised));
+            }
+            offences.addAll(expect(MISSING, verb, CatalogueWire.made(new Call(verb, Map.of()),
+                false), raised));
+        }
+        assertThat(offences)
+            .as("each call refuses an argument it does not declare and a required one missing, "
+                + "and answers an object nobody can see as not found, in the shape of its reason")
+            .isEmpty();
+        assertThat(raised).as("each of the thirty-seven calls raised the three").hasSize(37)
+            .allSatisfy((verb, codes) -> assertThat(codes).as(verb)
+                .containsExactlyInAnyOrder(NOT_FOUND, UNKNOWN, MISSING));
     }
 
     @Test
-    void a_recall_after_the_first_take_up_names_the_state_the_cause_and_the_way_out() {
-        String id = SurfaceFixture.open("taken once", "code");
-        String address = SurfaceFixture.address(id);
-        SurfaceFixture.asExecutor(identity);
-        String receipt = receiptOf(Mcp.call("dispatch_claim", Map.of("address", address)));
-        Mcp.answer(Mcp.call("dispatch_release", Map.of("address", address, "receipt", receipt)));
-        SurfaceFixture.asConsole(identity);
-
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_recall", Map.of(
-            "address", address, "conflict_token", token(address))));
-        assertThat(refusal.get("reason")).isEqualTo("TRANSITION_REFUSED");
-        assertThat(String.valueOf(refusal.get("message")))
-            .isEqualTo("dispatch_recall returns a task to draft before its first take-up, and "
-                + "this one was taken up: the take-up froze its content. Give it up with "
-                + "dispatch_withdraw, or supplement it with dispatch_annotate while the work "
-                + "runs.");
-        assertThat(data(refusal).get("state")).isEqualTo("open");
-        assertThat(String.valueOf(data(refusal).get("next"))).contains("dispatch_withdraw")
-            .doesNotContain("dispatch_recall");
-
-        Response rest = given().contentType(ContentType.JSON).header("If-Match", token(address))
-            .post(SurfaceFixture.item(id) + ":recall");
-        assertThat(rest.statusCode()).isEqualTo(409);
-        assertThat(rest.jsonPath().getString("message"))
-            .startsWith("recall returns a task to draft before its first take-up");
+    void every_reason_of_the_contract_is_raised_by_a_call_or_written_down_as_unraised() {
+        Set<String> raised = new TreeSet<>();
+        CatalogueRefusals.cases().stream().map(Case::code).forEach(raised::add);
+        assertThat(Contract.declaredReasons().stream()
+                .filter(reason -> !raised.contains(reason)
+                    && !CatalogueRefusals.UNRAISED.containsKey(reason)))
+            .as("every reason the contract copy declares is raised by a case, or stands in the "
+                + "written list of the codes no call raises, with its reason")
+            .isEmpty();
+        assertThat(CatalogueRefusals.UNRAISED.values()).as("each with its reason")
+            .allSatisfy(reason -> assertThat(reason).isNotBlank());
     }
 
-    @Test
-    void a_recall_of_a_root_with_a_task_under_it_names_the_bracket() {
-        String root = SurfaceFixture.address(SurfaceFixture.open("an occupied root", "code"));
-        Mcp.answer(Mcp.call("dispatch_create", Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR, "parent", root,
-            "fields", Map.of("title", "a draft child", "apparatus", "code"))));
+    // =======================================================================
+    // The checks
+    // =======================================================================
 
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_recall", Map.of(
-            "address", root, "conflict_token", token(root))));
-        assertThat(refusal.get("reason")).isEqualTo("TRANSITION_REFUSED");
-        assertThat(String.valueOf(refusal.get("message")))
-            .isEqualTo("dispatch_recall returns a bracket root to draft while its bracket is "
-                + "empty, and tasks stand under this one. Withdraw it with its bracket through "
-                + "dispatch_withdraw.");
-        assertThat(data(refusal).get("state")).isEqualTo("open");
+    /** One of the form refusals of a call, in its shape; records the code raised. */
+    private static List<String> expect(String code, String verb, Answer answer,
+                                       Map<String, Set<String>> raised) {
+        raised.computeIfAbsent(verb, v -> new TreeSet<>()).add(String.valueOf(answer.reason()));
+        List<String> found = new ArrayList<>(offences(code, verb, answer));
+        if (NOT_FOUND.equals(code) && answer.carriesData()) {
+            found.add(verb + ": NOT_FOUND carries data");
+        }
+        if (!NOT_FOUND.equals(code) && !answer.data().containsKey(ATTEMPTED)) {
+            found.add(verb + ": " + code + " carries no attempted");
+        }
+        return found;
     }
 
-    @Test
-    void an_addendum_outside_the_work_names_recall_on_an_open_task_and_rework_after_delivery() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("annotated early", "code"));
-        Map<String, Object> early = Mcp.refusal(Mcp.call("dispatch_annotate", Map.of(
-            "address", address, "fields", Map.of("part", "dispatch", "text", "more"))));
-        assertThat(early.get("reason")).isEqualTo("TRANSITION_REFUSED");
-        assertThat(String.valueOf(early.get("message")))
-            .isEqualTo("dispatch_annotate adds to a task while its work runs, active or "
-                + "on_hold, and this one is open: its commission comes back to draft through "
-                + "dispatch_recall up to the first take-up, and dispatch_withdraw gives it up.");
-        assertThat(data(early).get("state")).isEqualTo("open");
-
-        SurfaceFixture.asExecutor(identity);
-        String receipt = receiptOf(Mcp.call("dispatch_claim", Map.of("address", address)));
-        Mcp.answer(Mcp.call("dispatch_deliver", Map.of("address", address, "receipt", receipt,
-            "fields", Map.of("text", "the answer"))));
-        SurfaceFixture.asConsole(identity);
-        Map<String, Object> late = Mcp.refusal(Mcp.call("dispatch_annotate", Map.of(
-            "address", address, "fields", Map.of("part", "dispatch", "text", "more"))));
-        assertThat(String.valueOf(late.get("message")))
-            .isEqualTo("dispatch_annotate adds to a task while its work runs, active or "
-                + "on_hold, and this one is delivered: dispatch_rework sends the answer back "
-                + "with a remark.");
-        assertThat(data(late).get("state")).isEqualTo("delivered");
-        assertThat(String.valueOf(data(late).get("next"))).contains("dispatch_rework");
-    }
-
-    @Test
-    void a_call_of_the_other_part_is_refused_with_the_caller_s_part() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("not yours", "code"));
-        SurfaceFixture.asExecutor(identity);
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_withdraw", Map.of(
-            "address", address, "conflict_token", "any")));
-        assertThat(refusal.get("reason")).isEqualTo("ROLE_INSUFFICIENT");
-        assertThat(String.valueOf(refusal.get("message")))
-            .isEqualTo("dispatch_withdraw is the commissioner's call, and you take part in "
-                + "this task in another part.");
+    /** What one refusal says otherwise than the contract shapes it; empty where it does. */
+    static List<String> offences(String code, String verb, Answer answer) {
+        String at = code + " by " + verb + " over " + (answer.rest() ? "REST" : "MCP");
+        List<String> found = new ArrayList<>();
+        if (!code.equals(answer.reason())) {
+            found.add(at + ": raised " + answer.reason() + ": " + answer.describe());
+            return found;
+        }
+        if (patterns(code).stream().noneMatch(p -> p.matcher(answer.message()).matches())) {
+            found.add(at + ": a message of no pattern of its reason: " + answer.message());
+        }
+        if (AN_ADDRESS.matcher(answer.message()).find()) {
+            found.add(at + ": the message names an address");
+        }
+        Map<String, Object> data = answer.data();
+        Object attempted = data.get(ATTEMPTED);
+        if (attempted != null && !answer.named(verb).equals(attempted)) {
+            found.add(at + ": attempted is " + attempted);
+        }
+        if (WITH_STATE.contains(code)) {
+            for (String member : List.of(STATE, NEXT)) {
+                if (!data.containsKey(member)) {
+                    found.add(at + ": carries no " + member);
+                }
+            }
+        } else if (BEFORE_THE_OBJECT.contains(code) && data.containsKey(STATE)) {
+            found.add(at + ": carries a state, decided before the object");
+        }
+        return found;
     }
 
     /**
-     * A take-up by a caller without {@code task.execute} is refused by the
-     * permission its call names, before the call is made, and told as the
-     * caller's part: {@code ROLE_INSUFFICIENT} with the executor's part and
-     * the calls open to the caller, never {@code NOT_FOUND} on a task the
-     * caller sees.
+     * The patterns the contract copy declares for a reason, each as an
+     * expression: its text literally, each placeholder any text, and each
+     * list any text or none.
      */
-    @Test
-    void a_claim_by_a_commissioner_is_refused_for_the_part_and_not_as_not_found() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("claimable", "code"));
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_claim",
-            Map.of("address", address)));
-        assertThat(refusal.get("reason")).isEqualTo("ROLE_INSUFFICIENT");
-        assertThat(String.valueOf(refusal.get("message"))).isEqualTo(
-            "dispatch_claim is an executor's call, and you take part here in another part.");
-        assertThat(String.valueOf(data(refusal).get("next"))).contains("dispatch_withdraw");
-    }
-
-    @Test
-    void the_holder_s_call_by_another_is_refused_and_so_is_one_after_the_lease() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("held", "code"));
-        SurfaceFixture.asExecutor(identity);
-        String receipt = receiptOf(Mcp.call("dispatch_claim", Map.of("address", address)));
-
-        SurfaceFixture.asOtherExecutor(identity);
-        assertThat(Mcp.field(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", address))),
-                "holder"))
-            .as("the head says another holds it, and not who")
-            .isEqualTo("other");
-        Map<String, Object> other = Mcp.refusal(Mcp.call("dispatch_deliver", Map.of(
-            "address", address, "receipt", receipt, "fields", Map.of("text", "mine"))));
-        assertThat(other.get("reason")).isEqualTo("CLAIM_HELD");
-        assertThat(String.valueOf(other.get("message"))).contains("another executor holds");
-
-        SurfaceFixture.asExecutor(identity);
-        lapse(address);
-        Map<String, Object> lapsed = Mcp.refusal(Mcp.call("dispatch_renew", Map.of(
-            "address", address, "receipt", receipt)));
-        assertThat(lapsed.get("reason")).isEqualTo("CLAIM_ABSENT");
-        assertThat(String.valueOf(lapsed.get("message"))).contains("your lease on this task ended");
-    }
-
-    @Test
-    void a_wrong_receipt_is_refused() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("receipted", "code"));
-        SurfaceFixture.asExecutor(identity);
-        Mcp.answer(Mcp.call("dispatch_claim", Map.of("address", address)));
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_renew", Map.of(
-            "address", address, "receipt", "not-the-receipt")));
-        assertThat(refusal.get("reason")).isEqualTo("RECEIPT_WRONG");
-    }
-
-    @Test
-    void a_root_with_unfinished_children_closes_only_on_its_confirmation() {
-        String root = SurfaceFixture.address(SurfaceFixture.open("a root", "code"));
-        Response child = Mcp.call("dispatch_create", Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR, "parent", root,
-            "fields", Map.of("title", "a child", "apparatus", "code")));
-        String childAddress = String.valueOf(Mcp.answer(child).get("address"));
-        String sentChild = String.valueOf(Mcp.answer(Mcp.call("dispatch_create", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", SurfaceFixture.SELECTOR, "parent", root,
-            "fields", Map.of("title", "a sent child", "apparatus", "code")))).get("address"));
-        Mcp.answer(Mcp.call("dispatch_send", Map.of("address", sentChild,
-            "conflict_token", token(sentChild))));
-
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_withdraw", Map.of(
-            "address", root, "conflict_token", token(root))));
-        assertThat(refusal.get("reason")).isEqualTo("CHILDREN_UNFINISHED");
-        Map<String, Object> data = data(refusal);
-        assertThat(data.get("children")).as("each unfinished child by its complete address")
-            .asList().containsExactlyInAnyOrder(childAddress, sentChild);
-        assertThat(data).as("the refusal carries the call, the children and the confirmation, "
-                + "and nothing of the root's situation")
-            .containsOnlyKeys("attempted", "children", "confirmation");
-        assertThat(data).as("the children concern no argument, so no offenders are named "
-                + "(DEC-0042: every member of data means one thing on every service)")
-            .doesNotContainKey("offenders");
-        assertThat(refusal).as("the children stand under data and not beside it")
-            .doesNotContainKey("children");
-        String confirmation = String.valueOf(data.get("confirmation"));
-
-        Map<String, Object> closed = Mcp.answer(Mcp.call("dispatch_withdraw", Map.of(
-            "address", root, "conflict_token", token(root), "confirmation", confirmation)));
-        assertThat(Mcp.field(closed, "state")).isEqualTo("closed");
-        assertThat(Mcp.field(Mcp.answer(Mcp.call("dispatch_read",
-            Map.of("address", childAddress))), "outcome")).isEqualTo("withdrawn");
-    }
-
-    @Test
-    void a_claim_before_the_deferral_passed_is_deferral_pending() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("deferred", "code"));
-        SurfaceFixture.asExecutor(identity);
-        String receipt = receiptOf(Mcp.call("dispatch_claim", Map.of("address", address)));
-        String later = Instant.now().plus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.SECONDS)
-            .toString();
-        Mcp.answer(Mcp.call("dispatch_defer", Map.of("address", address, "receipt", receipt,
-            "fields", Map.of("not_before", later))));
-
-        SurfaceFixture.asOtherExecutor(identity);
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_claim",
-            Map.of("address", address)));
-        assertThat(refusal.get("reason")).isEqualTo("DEFERRAL_PENDING");
-        assertThat(String.valueOf(refusal.get("message")))
-            .as("the instant is the earlier input of another caller: the message points at "
-                + "the read that shows it (DEC-0043 R18)")
-            .contains("dispatch_read", "fields.not_before")
-            .doesNotContain(later);
-        assertThat(Mcp.field(Mcp.answer(Mcp.call("dispatch_read", Map.of("address", address))),
-            "not_before")).isEqualTo(later);
-    }
-
-    @Test
-    void a_duration_that_is_no_lease_is_refused() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("leased", "code"));
-        SurfaceFixture.asExecutor(identity);
-        String before = Writes.snapshot();
-        assertThat(Mcp.reason(Mcp.call("dispatch_claim", Map.of("address", address,
-            "duration", "soon")))).isEqualTo("ARGUMENT_INVALID");
-        assertThat(Mcp.reason(Mcp.call("dispatch_claim", Map.of("address", address,
-            "duration", "PT0S")))).isEqualTo("ARGUMENT_INVALID");
-        assertThat(Writes.snapshot()).isEqualTo(before);
-    }
-
-    @Test
-    void a_stale_conflict_token_is_refused_with_the_current_one() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("tokened", "code"));
-        String current = token(address);
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_withdraw", Map.of(
-            "address", address, "conflict_token", "2000-01-01T00:00:00Z")));
-        assertThat(refusal.get("reason")).isEqualTo("CONFLICT_TOKEN_STALE");
-        assertThat(data(refusal).get("conflict_token")).isEqualTo(current);
-        assertThat(String.valueOf(refusal.get("message"))).contains("data.conflict_token")
-            .doesNotContain(current);
-
-        Response rest = given().header("If-Match", "\"2000-01-01T00:00:00Z\"")
-            .post(SurfaceFixture.item(address.substring(address.lastIndexOf('/') + 1))
-                + ":withdraw");
-        assertThat(rest.statusCode()).isEqualTo(412);
-        assertThat(rest.jsonPath().getString("data.conflict_token")).isEqualTo(current);
-    }
-
-    @Test
-    void an_undeclared_bracket_kind_is_refused_naming_no_bracket_kind() {
-        Map<String, Object> refusal = Mcp.refusal(Mcp.call("dispatch_create", Map.of(
-            "scope", SurfaceFixture.SCOPE, "selector", "no-such-kind",
-            "fields", Map.of("title", "t", "apparatus", "code"))));
-        assertThat(refusal.get("reason")).isEqualTo("SELECTOR_UNDECLARED");
-        assertThat(String.valueOf(refusal.get("message")))
-            .as("the declared bracket kinds are the tenant's vocabulary, and the one sent the "
-                + "caller's input (DEC-0043 R18)")
-            .isEqualTo("selector names a bracket kind this scope does not declare.")
-            .doesNotContain(SurfaceFixture.SELECTOR).doesNotContain("no-such-kind");
-    }
-
-    @Test
-    void a_key_spent_on_other_arguments_is_refused() {
-        Map<String, Object> first = Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR, "idempotency_key", "every-refusal-key",
-            "fields", Map.of("title", "first", "apparatus", "code"));
-        Mcp.answer(Mcp.call("dispatch_create", first));
-        Map<String, Object> second = Map.of("scope", SurfaceFixture.SCOPE,
-            "selector", SurfaceFixture.SELECTOR, "idempotency_key", "every-refusal-key",
-            "fields", Map.of("title", "second", "apparatus", "code"));
-        assertThat(Mcp.reason(Mcp.call("dispatch_create", second)))
-            .isEqualTo("IDEMPOTENCY_KEY_REUSED");
-    }
-
-    @Test
-    void a_call_at_an_address_it_does_not_apply_to_is_refused_with_allow() {
-        Response refused = given().contentType(ContentType.JSON)
-            .post(SurfaceFixture.collection() + ":send");
-        assertThat(refused.statusCode()).isEqualTo(405);
-        assertThat(refused.jsonPath().getString("reason")).isEqualTo("VERB_NOT_CARRIED");
-        assertThat(refused.header("Allow")).isEqualTo("POST, GET");
-        assertThat(refused.jsonPath().getList("data.accepts", String.class))
-            .as("the verbs this address carries (C3.3)")
-            .containsExactly("create", "query");
-    }
-
-    @Test
-    void the_argument_refusals_name_the_argument() {
-        String address = SurfaceFixture.address(SurfaceFixture.open("argued", "code"));
-        assertThat(Mcp.reason(Mcp.call("dispatch_read", Map.of())))
-            .isEqualTo("ARGUMENT_MISSING");
-        assertThat(Mcp.reason(Mcp.call("dispatch_read", Map.of("address", "sprint/1.0"))))
-            .isEqualTo("ADDRESS_MALFORMED");
-        assertThat(Mcp.reason(Mcp.call("dispatch_read_text", Map.of("address", address,
-            "part", "everything")))).isEqualTo("ARGUMENT_INVALID");
-    }
-
-    // -----------------------------------------------------------------------
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> data(Map<String, Object> refusal) {
-        return (Map<String, Object>) refusal.get("data");
-    }
-
-    private static String token(String address) {
-        return String.valueOf(Mcp.answer(Mcp.call("dispatch_read",
-            Map.of("address", address))).get("conflict_token"));
-    }
-
-    private static String receiptOf(Response claim) {
-        return String.valueOf(Mcp.answer(claim).get("receipt"));
-    }
-
-    /** Lets the lease of a held task run out; writes nothing else. */
-    private static void lapse(String address) {
-        String identity = Mcp.field(Mcp.answer(Mcp.call("dispatch_read",
-            Map.of("address", address))), "identity").substring("dispatch://".length());
-        PlatformFixture.run("UPDATE dispatch.task SET lease_expires_at = now() - interval "
-            + "'1 minute' WHERE uuid = '" + identity + "'");
+    static List<Pattern> patterns(String reason) {
+        List<Pattern> patterns = new ArrayList<>();
+        Contract.messages().forEach((key, row) -> {
+            if (reason.equals(row[0])) {
+                String template = row[1].replaceAll("\\{#each[^}]*}.*?\\{/each}", "\u0001")
+                    .replaceAll("\\{[^}]+}", "\u0000");
+                StringBuilder expression = new StringBuilder();
+                Matcher placeholder = PLACEHOLDER.matcher(template);
+                int from = 0;
+                while (placeholder.find()) {
+                    expression.append(Pattern.quote(template.substring(from, placeholder.start())))
+                        .append(placeholder.group().equals("\u0001") ? ".*?" : ".+?");
+                    from = placeholder.end();
+                }
+                expression.append(Pattern.quote(template.substring(from)));
+                patterns.add(Pattern.compile(expression.toString(), Pattern.DOTALL));
+            }
+        });
+        return patterns;
     }
 }

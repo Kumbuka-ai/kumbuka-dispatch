@@ -17,6 +17,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,259 +26,371 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The REST surface over the wire: the same calls under the same names, the
- * HTTP expression of each, and the closure of every call.
+ * The REST surface over the wire: it carries every call of the catalogue of
+ * REA-0010 step 5 under its name, in the HTTP expression of each, and closes
+ * each against undeclared arguments.
  *
- * <p>Criterion 3 on REST: an invented argument in the body, under {@code
- * fields} or in the query is refused by name and writes nothing. Criterion 6
- * on REST: a call under an earlier name is refused as unknown.
+ * <p>Each of the thirty-seven calls, with an invented argument in the query
+ * and, where it carries a body, in the body, is refused as {@code
+ * ARGUMENT_UNKNOWN} for that very call -- its route reaches it -- and writes
+ * nothing, observed as an unchanged fingerprint of the content of every table
+ * of the schema. The course of a task from its draft to its acceptance runs
+ * over REST alone; a call under an earlier name is refused as a verb the
+ * address does not carry, with the verbs it does carry.
+ *
+ * <p>Every expectation is written here or in {@link WireCatalogue}: the
+ * thirty-seven calls, their forms and the calls an address of a task carries
+ * from the catalogue and ADR-0039, the arguments of {@code query} from D40 to
+ * D42 and the pagination frame of ADR-0049, those of {@code create} from the
+ * catalogue with D15 ({@code free_fields}, no {@code metadata}).
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class RestSurfaceIT {
 
+    private static final String MARK = "zz-rest-5521";
+    private static final String REASON = "reason";
+    private static final String MESSAGE = "message";
+    private static final String UNKNOWN = "ARGUMENT_UNKNOWN";
+    private static final String INVALID = "ARGUMENT_INVALID";
+    private static final String ETAG = "ETag";
+    private static final String IF_MATCH = "If-Match";
+    private static final String FIELDS = "fields";
+    private static final String TITLE = "title";
+    private static final String PARENT = "parent";
+    private static final String ACCEPTS = "data.accepts";
+    private static final String OFFENDERS = "data.offenders";
+    private static final String INVENTED = "invented";
+    private static final String PAGE_SIZE = "?page_size=";
+
+    private static final String ADDRESS = "address";
+    private static final String COLOUR = "colour";
+    private static final String TOKEN = "conflict_token";
+    private static final String STATE = "fields.state";
+    /** The methods whose request carries no body: a read, and a delete, which takes nothing else. */
+    private static final List<String> NO_BODY = List.of("GET", "DELETE");
+
+    /** The arguments of {@code query}, D40 to D42 and the pagination frame, in their order. */
+    private static final String QUERY_ARGUMENTS = "scope, selector, object, state, apparatus, "
+        + "bracket, address, tag, activity, verdict, outcome, due_until, overdue, reference, "
+        + "reference_kind, fields, "
+        + "page_size, after, sort, direction";
+
+    /** The arguments of {@code create} under {@code fields}: the catalogue with D15. */
+    private static final List<String> CREATE_FIELDS = List.of("fields.title",
+        "fields.apparatus", "fields.activity", "fields.concerns", "fields.criteria",
+        "fields.free_fields", "fields.text", "fields.trigger", "fields.references",
+        "fields.due_date");
+
     @Inject TestIdentityAssociation identity;
+
+    private WireStore.Staged staged;
 
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
-        SurfaceFixture.asConsole(identity);
+        staged = WireStore.stage(identity, "rest-surface");
     }
 
     @Test
-    void the_main_course_over_rest() {
-        Response created = SurfaceFixture.create(Map.of("title", "over rest",
-            "apparatus", "code", "text", "MARK-REST the commission"));
-        assertThat(created.statusCode()).isEqualTo(201);
-        String id = SurfaceFixture.idOf(created);
-        assertThat(created.header("Location")).endsWith(SurfaceFixture.item(id));
-        assertThat(created.header("ETag")).isNotBlank();
-        assertThat(created.header("ETag"))
+    void every_call_of_the_catalogue_reaches_its_route_and_refuses_an_invented_query_argument() {
+        List<String> open = new ArrayList<>();
+        for (WireCatalogue.Call call : WireCatalogue.CALLS) {
+            Map<String, Object> before = WireStore.fingerprint();
+            Response answer = WireRest.call(given().queryParam(INVENTED, 1), call,
+                staged.place(), WireCatalogue.complete(call, staged.place()));
+            if (!refusedAsUnknown(call, answer)) {
+                open.add(call.form() + " -> " + answer.statusCode() + " " + answer.asString());
+            }
+            if (!WireStore.fingerprint().equals(before)) {
+                open.add(call.form() + " wrote");
+            }
+        }
+        assertThat(open)
+            .as("each of the thirty-seven calls is carried by its route, refuses a name in the "
+                + "query it does not declare without repeating it, and writes nothing")
+            .isEmpty();
+    }
+
+    @Test
+    void every_call_of_the_catalogue_with_a_body_refuses_an_invented_argument_in_it() {
+        List<String> open = new ArrayList<>();
+        for (WireCatalogue.Call call : WireCatalogue.CALLS) {
+            if (NO_BODY.contains(call.method())) {
+                continue;
+            }
+            Map<String, Object> before = WireStore.fingerprint();
+            Map<String, Object> inBody = new LinkedHashMap<>(
+                WireCatalogue.complete(call, staged.place()));
+            inBody.put(INVENTED, 1);
+            Response answer = WireRest.call(given(), call, staged.place(), inBody);
+            if (!refusedAsUnknown(call, answer)) {
+                open.add(call.form() + " -> " + answer.statusCode() + " " + answer.asString());
+            }
+            if (!WireStore.fingerprint().equals(before)) {
+                open.add(call.form() + " wrote");
+            }
+        }
+        assertThat(open)
+            .as("each of the calls that carry a body refuses a name in it it does not declare, "
+                + "without repeating it, and writes nothing")
+            .isEmpty();
+    }
+
+    @Test
+    void the_course_of_a_task_runs_over_rest() {
+        Response created = given().contentType(ContentType.JSON)
+            .body(Map.of(PARENT, staged.instance(), FIELDS, Map.of(TITLE, "over rest",
+                "text", MARK + " the commission")))
+            .post(collection());
+        assertThat(created.statusCode()).as(created.asString()).isEqualTo(201);
+        String address = created.jsonPath().getString(ADDRESS);
+        assertThat(created.header("Location")).endsWith(InstanceWire.path(address));
+        assertThat(created.header(ETAG))
             .as("the conflict token in the body is the one in the ETag")
-            .isEqualTo("\"" + created.jsonPath().getString("conflict_token") + "\"");
-        assertThat(created.asString()).doesNotContain("MARK-REST");
+            .isEqualTo("\"" + created.jsonPath().getString(TOKEN) + "\"");
+        assertThat(created.asString()).doesNotContain(MARK);
 
         Response updated = given().contentType(ContentType.JSON)
-            .header("If-Match", created.header("ETag"))
-            .body(Map.of("fields", Map.of("title", "over rest, renamed")))
-            .patch(SurfaceFixture.item(id));
-        assertThat(updated.statusCode()).isEqualTo(200);
-        Response sent = given().header("If-Match", updated.header("ETag"))
-            .post(SurfaceFixture.item(id) + ":send");
-        assertThat(sent.jsonPath().getString("fields.state")).isEqualTo("open");
+            .header(IF_MATCH, created.header(ETAG))
+            .body(Map.of(FIELDS, Map.of(TITLE, "over rest, renamed")))
+            .patch(InstanceWire.path(address));
+        assertThat(updated.statusCode()).as(updated.asString()).isEqualTo(200);
+        Response sent = given().header(IF_MATCH, updated.header(ETAG))
+            .post(InstanceWire.path(address) + ":send");
+        assertThat(sent.jsonPath().getString(STATE)).as(sent.asString())
+            .isEqualTo("open");
 
-        SurfaceFixture.asExecutor(identity);
+        InstanceWire.as(identity, InstanceWire.EXECUTOR);
         Response claimed = given().contentType(ContentType.JSON)
-            .body(Map.of("duration", "PT1H")).post(SurfaceFixture.item(id) + ":claim");
-        assertThat(claimed.statusCode()).isEqualTo(200);
-        assertThat(claimed.jsonPath().getString("next[0].call")).isEqualTo("read_text");
+            .body(Map.of("duration", "PT1H")).post(InstanceWire.path(address) + ":claim");
+        assertThat(claimed.statusCode()).as(claimed.asString()).isEqualTo(200);
+        assertThat(claimed.jsonPath().getString("next[0].call"))
+            .as("on REST the calls of next carry their REST names").isEqualTo("read_own_text");
         String receipt = claimed.jsonPath().getString("receipt");
-        Response text = given().get(SurfaceFixture.item(id) + ":read_text?part=dispatch");
-        assertThat(text.jsonPath().getString("texts[0].text"))
-            .isEqualTo("MARK-REST the commission");
+        Response text = given().get(InstanceWire.path(address) + ":read_own_text?part=dispatch");
+        assertThat(text.jsonPath().getList("texts.text", String.class))
+            .containsExactly(MARK + " the commission");
         Response delivered = given().contentType(ContentType.JSON)
-            .body(Map.of("receipt", receipt, "fields", Map.of("text", "MARK-REST answer")))
-            .post(SurfaceFixture.item(id) + ":deliver");
-        assertThat(delivered.jsonPath().getString("fields.state")).isEqualTo("delivered");
-        assertThat(delivered.asString()).doesNotContain("MARK-REST");
+            .header(IF_MATCH, claimed.header(ETAG))
+            .body(Map.of("receipt", receipt, FIELDS, Map.of("text", MARK + " the return")))
+            .post(InstanceWire.path(address) + ":deliver");
+        assertThat(delivered.jsonPath().getString(STATE)).as(delivered.asString())
+            .isEqualTo("delivered");
+        assertThat(delivered.asString()).doesNotContain(MARK);
 
-        SurfaceFixture.asConsole(identity);
-        Response head = given().get(SurfaceFixture.item(id));
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        Response head = given().get(InstanceWire.path(address));
         assertThat(head.jsonPath().getString("fields.title")).isEqualTo("over rest, renamed");
-        assertThat(head.jsonPath().getList("next.call")).startsWith("read_text");
-        Response accepted = given().header("If-Match", head.header("ETag"))
-            .post(SurfaceFixture.item(id) + ":accept");
-        assertThat(accepted.jsonPath().getString("fields.outcome")).isEqualTo("accepted");
+        assertThat(head.jsonPath().getList("next.call", String.class))
+            .contains("rework", "accept");
+        Response accepted = given().header(IF_MATCH, head.header(ETAG))
+            .post(InstanceWire.path(address) + ":accept");
+        assertThat(accepted.jsonPath().getString(STATE)).as(accepted.asString())
+            .isEqualTo("closed");
+        assertThat(accepted.jsonPath().getString("fields.resolution")).isEqualTo("accepted");
     }
 
     @Test
     void a_draft_is_deleted_and_leaves_nothing() {
-        Response created = SurfaceFixture.create(Map.of("title", "to delete",
-            "apparatus", "code"));
-        String id = SurfaceFixture.idOf(created);
+        Response deleted = given().header(IF_MATCH,
+                "\"" + staged.drafted().get(InstanceWire.TOKEN) + "\"")
+            .delete(InstanceWire.path(staged.draft()));
 
-        Response deleted = given().header("If-Match", created.header("ETag"))
-            .delete(SurfaceFixture.item(id));
-
-        assertThat(deleted.statusCode()).isEqualTo(200);
-        assertThat(deleted.jsonPath().getMap("")).containsOnlyKeys("address");
-        given().get(SurfaceFixture.item(id)).then().statusCode(404);
+        assertThat(deleted.statusCode()).as(deleted.asString()).isEqualTo(200);
+        assertThat(deleted.jsonPath().getMap("")).containsOnlyKeys(ADDRESS);
+        given().get(InstanceWire.path(staged.draft())).then().statusCode(404);
     }
 
     @Test
     void an_invented_argument_is_refused_by_name_wherever_it_arrives_and_writes_nothing() {
-        String id = SurfaceFixture.open("closed calls", "code");
-        String before = Writes.snapshot();
+        Map<String, Object> before = WireStore.fingerprint();
 
         Response inBody = given().contentType(ContentType.JSON)
-            .body(Map.of("fields", Map.of("title", "t", "apparatus", "code"), "invented", 1))
-            .post(SurfaceFixture.collection());
+            .body(Map.of(PARENT, staged.instance(), FIELDS, Map.of(TITLE, "t"), INVENTED, 1))
+            .post(collection());
         Response inFields = given().contentType(ContentType.JSON)
-            .body(Map.of("fields", Map.of("title", "t", "apparatus", "code", "date", "x")))
-            .post(SurfaceFixture.collection());
-        Response inQuery = given().post(SurfaceFixture.item(id) + ":withdraw?invented=1");
+            .body(Map.of(PARENT, staged.instance(), FIELDS, Map.of(TITLE, "t", "deadline", "x")))
+            .post(collection());
+        Response inQuery = given().post(InstanceWire.path(staged.open()) + ":withdraw?invented=1");
         Response onAWrite = given().contentType(ContentType.JSON)
             .body(Map.of("remark", "a remark at the wrong level"))
-            .post(SurfaceFixture.item(id) + ":reject");
+            .post(InstanceWire.path(staged.open()) + ":reject");
         Response notJson = given().contentType(ContentType.JSON)
-            .body("{\"fields\": {\"title\": ").post(SurfaceFixture.collection());
-        assertThat(List.of(notJson.statusCode(), notJson.jsonPath().getString("reason")))
+            .body("{\"fields\": {\"title\": ").post(collection());
+        assertThat(List.of(notJson.statusCode(), notJson.jsonPath().getString(REASON)))
             .as("a body that is no JSON object is a malformed payload (C8.7)")
             .isEqualTo(List.of(400, "PAYLOAD_MALFORMED"));
 
         for (Response refused : List.of(inBody, inFields, inQuery, onAWrite)) {
-            assertThat(refused.statusCode()).isEqualTo(400);
-            assertThat(refused.jsonPath().getString("reason")).isEqualTo("ARGUMENT_UNKNOWN");
+            assertThat(refused.statusCode()).as(refused.asString()).isEqualTo(400);
+            assertThat(refused.jsonPath().getString(REASON)).isEqualTo(UNKNOWN);
         }
-        assertThat(inBody.asString()).doesNotContain("invented");
-        assertThat(inFields.asString()).doesNotContain("date");
-        assertThat(inQuery.asString()).doesNotContain("invented");
-        assertThat(onAWrite.jsonPath().getList("data.accepts", String.class))
+        assertThat(inBody.asString()).doesNotContain(INVENTED);
+        assertThat(inFields.asString()).doesNotContain("deadline");
+        assertThat(inQuery.asString()).doesNotContain(INVENTED);
+        assertThat(onAWrite.jsonPath().getList(ACCEPTS, String.class))
             .as("remark is written, so it belongs under fields, which reject declares")
-            .containsExactly("address", "fields");
-        assertThat(inFields.jsonPath().getList("data.accepts", String.class))
-            .containsExactly("fields.title", "fields.apparatus", "fields.text",
-                "fields.metadata");
-        assertThat(Writes.snapshot()).as("none of them wrote").isEqualTo(before);
+            .containsExactly(ADDRESS, TOKEN, FIELDS);
+        assertThat(inFields.jsonPath().getList(ACCEPTS, String.class))
+            .containsExactlyElementsOf(CREATE_FIELDS);
+        assertThat(WireStore.fingerprint()).as("none of them wrote").isEqualTo(before);
     }
 
     @Test
     void an_undeclared_filter_is_refused() {
-        Response refused = given().get(SurfaceFixture.collection() + "?holder=self");
+        Response refused = given().get(collection() + "?holder=self");
         assertThat(refused.statusCode()).isEqualTo(400);
-        assertThat(refused.jsonPath().getString("reason")).isEqualTo("ARGUMENT_UNKNOWN");
+        assertThat(refused.jsonPath().getString(REASON)).isEqualTo(UNKNOWN);
         assertThat(refused.asString()).doesNotContain("holder");
-        assertThat(refused.jsonPath().getList("data.accepts", String.class))
-            .contains("state", "apparatus", "bracket", "address");
+        assertThat(refused.jsonPath().getList(ACCEPTS, String.class))
+            .contains("state", "apparatus", "bracket", ADDRESS);
     }
 
     @Test
     void every_level_with_an_undeclared_argument_is_answered_with_what_it_accepts() {
-        Response atTop = given().get(SurfaceFixture.collection() + "?status=open&holder=self");
+        Response atTop = given().get(collection() + "?status=open&holder=self");
         assertThat(atTop.statusCode()).isEqualTo(400);
-        assertThat(atTop.jsonPath().getString("reason")).isEqualTo("ARGUMENT_UNKNOWN");
-        assertThat(atTop.jsonPath().getString("message"))
+        assertThat(atTop.jsonPath().getString(REASON)).isEqualTo(UNKNOWN);
+        assertThat(atTop.jsonPath().getString(MESSAGE))
             .as("the declared arguments, and neither of the names that arrived")
-            .isEqualTo("query takes these arguments: scope, selector, state, apparatus, "
-                + "bracket, address, tag, page_size, after, sort, direction.");
+            .isEqualTo("query takes these arguments: " + QUERY_ARGUMENTS + ".");
         assertThat(atTop.asString()).doesNotContain("status").doesNotContain("holder");
 
-        String before = Writes.snapshot();
+        Map<String, Object> before = WireStore.fingerprint();
         Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put("title", "two made-up fields");
-        fields.put("apparatus", "code");
-        fields.put("colour", "red");
+        fields.put(TITLE, "two made-up fields");
+        fields.put(COLOUR, "red");
         fields.put("weight", "1");
         Response below = given().contentType(ContentType.JSON)
-            .body(Map.of("fields", fields)).post(SurfaceFixture.collection());
+            .body(Map.of(PARENT, staged.instance(), FIELDS, fields)).post(collection());
         assertThat(below.statusCode()).isEqualTo(400);
-        assertThat(below.jsonPath().getString("reason")).isEqualTo("ARGUMENT_UNKNOWN");
-        assertThat(below.jsonPath().getString("message"))
-            .isEqualTo("create takes these arguments under fields: fields.title, "
-                + "fields.apparatus, fields.text, fields.metadata.");
-        assertThat(Writes.snapshot()).as("the create wrote nothing").isEqualTo(before);
+        assertThat(below.jsonPath().getString(REASON)).isEqualTo(UNKNOWN);
+        assertThat(below.jsonPath().getString(MESSAGE))
+            .isEqualTo("create takes these arguments under fields: "
+                + String.join(", ", CREATE_FIELDS) + ".");
+        assertThat(WireStore.fingerprint()).as("the create wrote nothing").isEqualTo(before);
 
         Response topFirst = given().contentType(ContentType.JSON)
-            .body(Map.of("fields", Map.of("title", "t", "apparatus", "code", "colour", "red")))
-            .post(SurfaceFixture.collection() + "?stray=x");
+            .body(Map.of(PARENT, staged.instance(), FIELDS, Map.of(TITLE, "t", COLOUR, "red")))
+            .post(collection() + "?stray=x");
         assertThat(topFirst.statusCode()).isEqualTo(400);
-        assertThat(topFirst.jsonPath().getString("reason")).isEqualTo("ARGUMENT_UNKNOWN");
-        assertThat(topFirst.jsonPath().getString("message"))
+        assertThat(topFirst.jsonPath().getString(REASON)).isEqualTo(UNKNOWN);
+        assertThat(topFirst.jsonPath().getString(MESSAGE))
             .as("the top level is refused first, and alone")
             .startsWith("create takes these arguments: ")
-            .doesNotContain("stray").doesNotContain("colour");
-        assertThat(Writes.snapshot()).as("nor did the one with both").isEqualTo(before);
+            .doesNotContain("stray").doesNotContain(COLOUR);
+        assertThat(WireStore.fingerprint()).as("nor did the one with both").isEqualTo(before);
     }
 
     @Test
     void a_page_size_outside_its_bounds_is_refused_by_name_and_the_bounds_are_taken() {
         for (String outside : List.of("0", "-1", "201", "4294967297", "-2147483649", "abc",
                 "7.5")) {
-            Response refused = given().get(SurfaceFixture.collection() + "?page_size=" + outside);
+            Response refused = given().get(collection() + PAGE_SIZE + outside);
             assertThat(refused.statusCode()).as(outside).isEqualTo(400);
-            assertThat(refused.jsonPath().getString("reason")).as(outside)
+            assertThat(refused.jsonPath().getString(REASON)).as(outside)
                 .isEqualTo("PAGE_SIZE_REJECTED");
-            assertThat(refused.jsonPath().getString("message")).as(outside)
-                .startsWith("page_size is not valid for ")
-                .endsWith("it is a whole number from 1 to 200.");
-            assertThat(refused.jsonPath().getList("data.offenders", String.class)).as(outside)
+            assertThat(refused.jsonPath().getString(MESSAGE)).as(outside)
+                .isEqualTo("page_size is not valid for query: it is a whole number from 1 "
+                    + "to 200.");
+            assertThat(refused.jsonPath().getList(OFFENDERS, String.class)).as(outside)
                 .containsExactly("page_size");
         }
         for (String bound : List.of("1", "200")) {
-            assertThat(given().get(SurfaceFixture.collection() + "?page_size=" + bound)
-                .statusCode()).as("%s is taken", bound).isEqualTo(200);
+            assertThat(given().get(collection() + PAGE_SIZE + bound).statusCode())
+                .as("%s is taken", bound).isEqualTo(200);
         }
-        Response earlier = given().get(SurfaceFixture.collection() + "?limit=10");
-        assertThat(earlier.jsonPath().getString("reason"))
+        Response earlier = given().get(collection() + "?limit=10");
+        assertThat(earlier.jsonPath().getString(REASON))
             .as("the earlier page bound is not an argument any more")
-            .isEqualTo("ARGUMENT_UNKNOWN");
+            .isEqualTo(UNKNOWN);
         assertThat(earlier.statusCode()).isEqualTo(400);
-        assertThat(earlier.jsonPath().getList("data.accepts", String.class))
+        assertThat(earlier.jsonPath().getList(ACCEPTS, String.class))
             .contains("page_size").doesNotContain("limit");
 
-        Response sideways = given().get(SurfaceFixture.collection() + "?direction=sideways");
+        Response sideways = given().get(collection() + "?direction=sideways");
         assertThat(sideways.statusCode()).isEqualTo(400);
-        assertThat(sideways.jsonPath().getString("reason")).isEqualTo("ARGUMENT_INVALID");
-        assertThat(sideways.jsonPath().getList("data.offenders", String.class))
+        assertThat(sideways.jsonPath().getString(REASON)).isEqualTo(INVALID);
+        assertThat(sideways.jsonPath().getList(OFFENDERS, String.class))
             .containsExactly("direction");
     }
 
     @Test
     void a_listing_pages_over_rest_by_its_cursor_and_refuses_a_sort_it_does_not_declare() {
         for (int i = 0; i < 3; i++) {
-            SurfaceFixture.open("paged " + i, "code");
+            WireStore.sent(staged.selector(), staged.instance(), "paged " + i);
         }
-        List<String> seen = new java.util.ArrayList<>();
+        List<String> seen = new ArrayList<>();
         String after = null;
         int pages = 0;
         do {
-            Response page = given().get(SurfaceFixture.collection() + "?page_size=1"
+            Response page = given().get(collection() + PAGE_SIZE + "1"
                 + (after == null ? "" : "&after=" + after));
-            assertThat(page.statusCode()).isEqualTo(200);
+            assertThat(page.statusCode()).as(page.asString()).isEqualTo(200);
             seen.addAll(page.jsonPath().getList("objects.address", String.class));
             after = page.jsonPath().getString("next_cursor");
             assertThat(++pages).as("the walk ends").isLessThan(1000);
         } while (after != null);
-        assertThat(seen).doesNotHaveDuplicates().hasSize(pages);
+        assertThat(seen).as("the open task, the draft and the three paged, once each")
+            .doesNotHaveDuplicates().hasSize(5).hasSize(pages);
 
-        Response sorted = given().get(SurfaceFixture.collection() + "?sort=title");
+        Response sorted = given().get(collection() + "?sort=title");
         assertThat(sorted.statusCode()).isEqualTo(400);
-        assertThat(sorted.jsonPath().getString("reason")).isEqualTo("SORT_UNDECLARED");
-        assertThat(sorted.jsonPath().getString("message")).doesNotContain("title")
-            .contains("id or created_at");
-        assertThat(sorted.jsonPath().getList("data.offenders", String.class))
+        assertThat(sorted.jsonPath().getString(REASON)).isEqualTo("SORT_UNDECLARED");
+        assertThat(sorted.jsonPath().getString(MESSAGE)).doesNotContain(TITLE)
+            .contains("id, created_at");
+        assertThat(sorted.jsonPath().getList(OFFENDERS, String.class))
             .containsExactly("sort");
     }
 
     @Test
     void a_call_under_an_earlier_name_is_refused_as_unknown() {
-        String id = SurfaceFixture.open("old names", "code");
-        String before = Writes.snapshot();
+        Map<String, Object> before = WireStore.fingerprint();
         for (String earlier : List.of("abandon", "block", "close", "consume", "takeup",
-                "ratify", "revert")) {
+                "ratify", "revert", "claim_next")) {
             Response refused = given().contentType(ContentType.JSON)
-                .post(SurfaceFixture.item(id) + ":" + earlier);
+                .post(InstanceWire.path(staged.open()) + ":" + earlier);
             assertThat(refused.statusCode()).as(earlier).isEqualTo(405);
-            assertThat(refused.jsonPath().getString("reason")).as(earlier)
+            assertThat(refused.jsonPath().getString(REASON)).as(earlier)
                 .isEqualTo("VERB_NOT_CARRIED");
             assertThat(refused.asString()).as(earlier).doesNotContain(":" + earlier)
                 .doesNotContain("\"" + earlier + "\"");
-            assertThat(refused.jsonPath().getList("data.accepts", String.class)).as(earlier)
-                .as("the verbs a task's address carries (C3.3)")
-                .hasSize(25).contains("send", "recall", "accept", "tag_attach", "tag_detach")
-                .doesNotContain("create", "query");
+            assertThat(refused.jsonPath().getList(ACCEPTS, String.class))
+                .as("the verbs the address of an object carries (C3.3): the thirty-one of "
+                    + "the catalogue on a task or an instance, none on a selector")
+                .containsExactlyInAnyOrderElementsOf(WireCatalogue.itemVerbs());
         }
-        assertThat(Writes.snapshot()).isEqualTo(before);
+        assertThat(WireStore.fingerprint()).isEqualTo(before);
     }
 
     @Test
     void a_conflict_token_given_twice_is_refused() {
-        String id = SurfaceFixture.open("twice", "code");
+        Map<String, Object> before = WireStore.fingerprint();
         Response refused = given().contentType(ContentType.JSON)
-            .header("If-Match", "\"a\"")
-            .body(Map.of("conflict_token", "b"))
-            .post(SurfaceFixture.item(id) + ":withdraw");
+            .header(IF_MATCH, "\"a\"")
+            .body(Map.of(TOKEN, "b"))
+            .post(InstanceWire.path(staged.open()) + ":withdraw");
         assertThat(refused.statusCode()).isEqualTo(400);
-        assertThat(refused.jsonPath().getString("reason")).isEqualTo("ARGUMENT_INVALID");
+        assertThat(refused.jsonPath().getString(REASON)).isEqualTo(INVALID);
+        assertThat(WireStore.fingerprint()).isEqualTo(before);
+    }
+
+    // -----------------------------------------------------------------------
+
+    /**
+     * Whether the answer is the refusal of the call itself for an argument it
+     * does not declare: 400, {@code ARGUMENT_UNKNOWN}, the call's REST name as
+     * the one attempted, and the invented name nowhere in it.
+     */
+    private static boolean refusedAsUnknown(WireCatalogue.Call call, Response answer) {
+        return answer.statusCode() == 400
+            && UNKNOWN.equals(answer.jsonPath().getString(REASON))
+            && call.verb().equals(answer.jsonPath().getString("data.attempted"))
+            && !answer.asString().contains(INVENTED);
+    }
+
+    /** The collection of the planted selector. */
+    private String collection() {
+        return "/api/" + staged.place().scope() + "/" + staged.selector();
     }
 }

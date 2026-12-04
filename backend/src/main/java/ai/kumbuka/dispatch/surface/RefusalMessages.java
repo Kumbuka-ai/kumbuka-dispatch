@@ -36,34 +36,16 @@ public interface RefusalMessages {
     String stateClosed(VerbName call);
 
     @Message
-    String contentFrozen(VerbName call, VerbName withdraw, VerbName annotate);
-
-    @Message
-    String bracketOccupied(VerbName call, VerbName withdraw);
-
-    @Message
-    String addendumBeforeTakeUp(VerbName call, VerbName recall, VerbName withdraw);
-
-    @Message
     String addendumAfterDelivery(VerbName call, VerbName rework);
-
-    @Message
-    String roleCommissioner(VerbName call);
-
-    @Message
-    String roleExecutor(VerbName call);
-
-    @Message
-    String roleHolder(VerbName call);
 
     @Message
     String roleAuthor(VerbName call);
 
     @Message
-    String roleOtherThanTheDeliverer(VerbName call);
+    String roleAppender(VerbName call);
 
     @Message
-    String roleCapacity(VerbName call);
+    String rolePermission(VerbName call);
 
     @Message
     String holderOther(VerbName call);
@@ -87,12 +69,6 @@ public interface RefusalMessages {
     String receiptWrong(VerbName call);
 
     @Message
-    String childrenUnfinished(VerbName call);
-
-    @Message
-    String childrenConfirmationStale(VerbName call);
-
-    @Message
     String rootUnsent(VerbName call);
 
     @Message
@@ -102,7 +78,7 @@ public interface RefusalMessages {
     String childrenPresent(VerbName call);
 
     @Message
-    String deferralPending(VerbName call, VerbName read);
+    String deferralPending(VerbName call);
 
     @Message
     String claimDurationInvalid(VerbName call);
@@ -135,15 +111,6 @@ public interface RefusalMessages {
     String argumentMissing(VerbName call, ArgumentPath path);
 
     @Message
-    String argumentMissingOptions(VerbName call);
-
-    @Message
-    String argumentMissingAnswer(VerbName call);
-
-    @Message
-    String argumentMissingChange(VerbName call);
-
-    @Message
     String invalidFieldsObject(VerbName call, ArgumentPath path);
 
     @Message
@@ -162,13 +129,10 @@ public interface RefusalMessages {
     String invalidBoolean(VerbName call, ArgumentPath path);
 
     @Message
-    String invalidWholeNumber(VerbName call, ArgumentPath path);
+    String invalidWholeNumberFromOne(VerbName call, ArgumentPath path);
 
     @Message
     String invalidParentElsewhere(VerbName call, ArgumentPath path);
-
-    @Message
-    String invalidParentNotARoot(VerbName call, ArgumentPath path);
 
     @Message
     String invalidApparatusPattern(VerbName call, ArgumentPath path);
@@ -186,9 +150,6 @@ public interface RefusalMessages {
     String invalidAddressFilterElsewhere(VerbName call, ArgumentPath path);
 
     @Message
-    String invalidValueFilter(VerbName call, ArgumentPath path);
-
-    @Message
     String invalidLeaseEnd(VerbName call, ArgumentPath path);
 
     @Message
@@ -198,9 +159,6 @@ public interface RefusalMessages {
     String invalidInstantRange(VerbName call, ArgumentPath path);
 
     @Message
-    String invalidAnswerOneOfTwo(VerbName call, ArgumentPath path);
-
-    @Message
     String invalidAddress(VerbName call, ArgumentPath path);
 
     @Message
@@ -208,9 +166,6 @@ public interface RefusalMessages {
 
     @Message
     String invalidSelector(VerbName call, ArgumentPath path);
-
-    @Message
-    String invalidMetadata(VerbName call, ArgumentPath path);
 
     @Message
     String invalidCurationTarget(VerbName call, ArgumentPath path);
@@ -253,9 +208,6 @@ public interface RefusalMessages {
     String scopeReserved();
 
     @Message
-    String valueInvalid(VerbName call);
-
-    @Message
     String valueGivenTwice(VerbName call);
 
     @Message
@@ -283,32 +235,176 @@ public interface RefusalMessages {
     String idempotencyKeyReused();
 
     @Message
-    String routeCreate(VerbName call);
-
-    @Message
-    String routeQuery(VerbName call);
-
-    @Message
-    String routeOnABracketKind(VerbName call);
-
-    @Message
-    String routeRead(VerbName call);
-
-    @Message
-    String routeReadCall(VerbName call);
-
-    @Message
-    String routeUpdate(VerbName call);
-
-    @Message
-    String routeDelete(VerbName call);
-
-    @Message
-    String routeOnATask(VerbName call);
-
-    @Message
     String unexpectedFailure(VerbName call);
 
     @Message
     String unexpectedFailureOfRequest();
+
+    @Message
+    String instanceClosed(VerbName call);
+
+    @Message
+    String tasksUnfinished(VerbName call);
+
+    @Message
+    String tasksConfirmationStale(VerbName call);
+
+    @Message
+    String instanceTokenStale(VerbName call);
+
+    @Message
+    String contractFieldMissing(VerbName call);
+
+    @Message
+    String contractFieldUndeclared(VerbName call);
+
+    @Message
+    String contractFieldMistyped(VerbName call);
+
+    @Message
+    String contractValueUnenumerated(VerbName call);
+
+    @Message
+    String returnPartMissing(VerbName call);
+
+    @Message
+    String returnOutcomeUndeclared(VerbName call);
+
+    @Message
+    String referenceAbsent(VerbName call);
+
+    @Message
+    String invalidInstanceAddress(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidApparatus(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidClear(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidClearAndValue(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidOnlyWithoutParent(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidQuestions(VerbName call, ArgumentPath path, Bound min, Bound max);
+
+    @Message
+    String invalidOptions(VerbName call, ArgumentPath path, Bound min, Bound max);
+
+    @Message
+    String invalidIdentifier(VerbName call, ArgumentPath path, Bound max);
+
+    @Message
+    String invalidQuestionText(VerbName call, ArgumentPath path, Bound max);
+
+    @Message
+    String invalidOptionLabel(VerbName call, ArgumentPath path, Bound max);
+
+    @Message
+    String invalidSelectionNone(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidRepeated(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAnswers(VerbName call, ArgumentPath path, Bound max);
+
+    @Message
+    String invalidAnswerText(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAnswersDeclined(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidQuestionUnasked(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAnswerRepeated(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAnswerOptions(VerbName call, ArgumentPath path);
+
+    @Message
+    String argumentMissingRequired(VerbName call, ArgumentPath path, ArgumentPath question);
+
+    @Message
+    String activityMissing(VerbName call);
+
+    @Message
+    String activityUndeclared(VerbName call);
+
+    @Message
+    String concernsUnrelated(VerbName call);
+
+    @Message
+    String draftIncomplete(VerbName call, VerbName update);
+
+    @Message
+    String returnBasisUnlabelled(VerbName call);
+
+    @Message
+    String deliveryPartMissing(VerbName call);
+
+    @Message
+    String deliveryOutcomeUndeclared(VerbName call);
+
+    @Message
+    String resultFieldMissing(VerbName call);
+
+    @Message
+    String resultFieldUndeclared(VerbName call);
+
+    @Message
+    String criterionUnreported(VerbName call, ArgumentPath path, ArgumentPath criterion);
+
+    @Message
+    String invalidCriteria(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidCriterionUnknown(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidCriterionRepeated(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidTextEmpty(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidObjectAddress(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAddressOfATask(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidAddressOfAnInstance(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidPartOfAnInstance(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidObjectFilter(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidReferencePair(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidFieldValue(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidPartMember(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidTitle(VerbName call, ArgumentPath path, Bound max);
+
+    @Message
+    String invalidDate(VerbName call, ArgumentPath path);
+
+    @Message
+    String filterFieldUndeclared(VerbName call);
+
+    @Message
+    String sortUndeclaredOfAListing(VerbName call);
 }

@@ -21,9 +21,6 @@ public interface NextStepTexts {
     String send();
 
     @Message
-    String recall();
-
-    @Message
     String claim();
 
     @Message
@@ -70,4 +67,37 @@ public interface NextStepTexts {
 
     @Message
     String readTheAnswer();
+
+    @Message
+    String conclude();
+
+    @Message
+    String instanceWithdraw();
+
+    @Message
+    String referenceAttach();
+
+    @Message
+    String referenceDetach();
+
+    @Message
+    String update();
+
+    @Message
+    String delete();
+
+    @Message
+    String annotate();
+
+    @Message
+    String relate();
+
+    @Message
+    String unrelate();
+
+    @Message
+    String tagAttach();
+
+    @Message
+    String appendixAttach();
 }

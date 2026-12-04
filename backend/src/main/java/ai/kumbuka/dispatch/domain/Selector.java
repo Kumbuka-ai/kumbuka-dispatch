@@ -7,68 +7,38 @@
  */
 package ai.kumbuka.dispatch.domain;
 
-import ai.kumbuka.dispatch.tenancy.StringUuidConverter;
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.TenantId;
-
-import java.time.Instant;
-import java.util.UUID;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
- * A bracket name, declared before use.
+ * A selector of a scope: a row of {@code dispatch.selector} of the store line,
+ * read so that a definition is found by the name a caller gives, and the
+ * counter its instances are numbered from.
  *
- * <p>Never created by first use and never by a verb. A typo must not silently
- * open a namespace, and a selector later carries things a string cannot — an
- * aspect, a script, configuration that steers an agent. It can never be
- * renamed either, because every address ever issued depends on it; withdrawal
- * is a status, and only a never-used selector may be withdrawn.
- *
- * <p><strong>The identifier is internal.</strong> The row's {@code id} is a
- * BIGINT allocated by the database; it never leaves the service. The name is
- * what the address grammar carries, and the name is what other tables in this
- * schema resolve against by joining on the {@code id}.
+ * <p>No call writes a selector, a migration of the installation declares it.
+ * Its counter is the one column a call changes: {@code start} takes the next
+ * number under a lock of the selector's row and moves the counter on, so two
+ * starts under one selector never take one number and leave no gap. The
+ * update names that column alone, the only one the runtime role may change.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "selector", schema = "dispatch")
-public class Selector {
-
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "id", nullable = false, updatable = false, insertable = false)
-    public Long id;
-
-    @TenantId
-    @Convert(converter = StringUuidConverter.class)
-    @Column(name = "tenant_id", nullable = false)
-    public String tenantId;
-
-    @Column(name = "scope_id", nullable = false)
-    public UUID scopeId;
+public class Selector extends DefinitionRow {
 
     @Column(name = "name", nullable = false, updatable = false)
-    public String name;
+    private String name;
 
-    @Column(name = "withdrawn", nullable = false)
-    public Boolean withdrawn = Boolean.FALSE;
+    @Column(name = "next_number", nullable = false)
+    private long nextNumber;
 
     /**
-     * The next unused bracket number for this selector.
-     *
-     * <p>Advanced under the row lock the numbering path acquires on this
-     * entity, so two concurrent creations serialise rather than collide, and
-     * a rolled-back creation gives its number back. The column carries a
-     * NOT NULL default at the table so an inserted selector adopts a legal
-     * starting value without the caller stating one.
+     * The number the next instance of this selector takes, handed out once:
+     * the counter moves on. Called only on the row as it stands under its lock.
      */
-    @Column(name = "next_number", nullable = false)
-    public Integer nextNumber;
-
-    @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
-    public Instant createdAt;
+    long takeNumber() {
+        return nextNumber++;
+    }
 }

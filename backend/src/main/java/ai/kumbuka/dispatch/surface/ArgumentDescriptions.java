@@ -28,16 +28,10 @@ public interface ArgumentDescriptions {
     String address();
 
     @Message
-    String conflictToken();
-
-    @Message
     String receipt();
 
     @Message
     String duration();
-
-    @Message
-    String confirmation();
 
     @Message
     String remarkRequired();
@@ -61,16 +55,43 @@ public interface ArgumentDescriptions {
     String deferNotBefore();
 
     @Message
-    String askQuestion();
+    String askQuestions(Bound min, Bound max);
 
     @Message
-    String askOptions();
+    String askIdentifier(Bound max);
+
+    @Message
+    String askText(Bound max);
+
+    @Message
+    String askSelection();
+
+    @Message
+    String askRequired();
+
+    @Message
+    String askOptions(Bound min, Bound max);
+
+    @Message
+    String askLabel(Bound max);
 
     @Message
     String askFreeText();
 
     @Message
-    String answerOption();
+    String askHumanRequired();
+
+    @Message
+    String answerOutcome();
+
+    @Message
+    String answerAnswers(Bound max);
+
+    @Message
+    String answerQuestion();
+
+    @Message
+    String answerOptions();
 
     @Message
     String answerText();
@@ -82,7 +103,31 @@ public interface ArgumentDescriptions {
     String deliverText();
 
     @Message
-    String deliverMetadata();
+    String deliverVerdict();
+
+    @Message
+    String deliverOutcome();
+
+    @Message
+    String deliverTranslationBasis();
+
+    @Message
+    String deliverCriteria();
+
+    @Message
+    String deliverCriterion();
+
+    @Message
+    String deliverStatus();
+
+    @Message
+    String deliverEvidence();
+
+    @Message
+    String deliverValues();
+
+    @Message
+    String deliverFreeFields();
 
     @Message
     String createParent();
@@ -97,9 +142,6 @@ public interface ArgumentDescriptions {
     String createText();
 
     @Message
-    String createMetadata();
-
-    @Message
     String updateTitle();
 
     @Message
@@ -109,7 +151,10 @@ public interface ArgumentDescriptions {
     String updateText();
 
     @Message
-    String updateMetadata();
+    String createDueDate();
+
+    @Message
+    String updateDueDate();
 
     @Message
     String readTextPart();
@@ -155,4 +200,154 @@ public interface ArgumentDescriptions {
 
     @Message
     String tagDetachTag();
+
+    @Message
+    String appendixAttachIdempotencyKey();
+
+    @Message
+    String appendixAttachTitle(Bound max);
+
+    @Message
+    String appendixAttachBody();
+
+    @Message
+    String appendicesPageSize();
+
+    @Message
+    String appendicesAfter();
+
+    @Message
+    String readDefinitionVersion();
+
+    @Message
+    String startTitle();
+
+    @Message
+    String startInput();
+
+    @Message
+    String startTrigger();
+
+    @Message
+    String startItems();
+
+    @Message
+    String startReferences();
+
+    @Message
+    String startValues();
+
+    @Message
+    String instanceAddress();
+
+    @Message
+    String instanceConflictToken();
+
+    @Message
+    String instanceConfirmation();
+
+    @Message
+    String returnText();
+
+    @Message
+    String returnVerdict();
+
+    @Message
+    String returnOutcome();
+
+    @Message
+    String returnTranslationBasis();
+
+    @Message
+    String referenceKind();
+
+    @Message
+    String attachValue();
+
+    @Message
+    String detachValue();
+
+    @Message
+    String createActivity();
+
+    @Message
+    String createConcerns();
+
+    @Message
+    String createCriteria();
+
+    @Message
+    String createFreeFields();
+
+    @Message
+    String createTrigger();
+
+    @Message
+    String createReferences();
+
+    @Message
+    String updateActivity();
+
+    @Message
+    String updateConcerns();
+
+    @Message
+    String updateCriteria();
+
+    @Message
+    String updateFreeFields();
+
+    @Message
+    String updateClear();
+
+    @Message
+    String draftConflictToken();
+
+    @Message
+    String readAddress();
+
+    @Message
+    String tracePageSize();
+
+    @Message
+    String traceAfter();
+
+    @Message
+    String traceSort();
+
+    @Message
+    String traceDirection();
+
+    @Message
+    String queryObject();
+
+    @Message
+    String queryActivity();
+
+    @Message
+    String queryVerdict();
+
+    @Message
+    String queryOutcome();
+
+    @Message
+    String queryDueUntil();
+
+    @Message
+    String queryOverdue();
+
+    @Message
+    String queryReference();
+
+    @Message
+    String queryReferenceKind();
+
+    @Message
+    String queryFields();
+
+    @Message
+    String annotateCriterion();
+
+    @Message
+    String annotateQuestion();
 }

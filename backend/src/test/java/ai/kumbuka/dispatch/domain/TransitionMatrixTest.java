@@ -7,276 +7,271 @@
  */
 package ai.kumbuka.dispatch.domain;
 
-import ai.kumbuka.dispatch.domain.DispatchException.Reason;
 import org.junit.jupiter.api.Test;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
+import static ai.kumbuka.dispatch.domain.MatrixSituations.C;
+import static ai.kumbuka.dispatch.domain.MatrixSituations.D;
+import static ai.kumbuka.dispatch.domain.MatrixSituations.H;
+import static ai.kumbuka.dispatch.domain.MatrixSituations.K;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Acceptance criterion 1: for every row of the transition table and every
- * relation of a caller to a task, the decision the target prescribes.
+ * Every row of the transition table, for every situation of a task and every
+ * relation of a caller to it: whether the kernel offers the call to that
+ * caller there, as the catalogue prescribes.
  *
  * <h2>Where the expectation comes from</h2>
  *
- * {@link #MATRIX} is written out, cell by cell, from TAR-0004 section 3 (the
- * table of transitions and the paragraphs under it) and section 5 (holding).
- * It is NOT read from {@link TaskVerb} or computed from any rule: a test that
- * derives its expectation with the same case distinction as the code stays
- * green under a misreading the two share. Every cell is a literal.
+ * {@link #MATRIX} is written out, cell by cell, from the catalogue
+ * "Transitions of a task" of REA-0010 -- its fifteen transitions, the states
+ * {@code draft}, {@code open}, {@code active}, {@code on_hold} (for a
+ * dependency, something external or a question, and parked after the third
+ * lapse), {@code delivered} and {@code closed}, and the one permission each
+ * transition needs -- and from the holding (TAR-0004 2.5, D27): the holder's
+ * calls ({@code release}, {@code defer}, {@code renew}, {@code ask}, {@code
+ * hold}, {@code resume}, {@code deliver}, {@code fail}) need, beside {@code
+ * task.execute}, the caller to hold the task. It is NOT read from {@link
+ * TaskCall} or computed from any rule: a test that derives its expectation
+ * with the same case distinction as the code stays green under a misreading
+ * the two share. Every cell is a literal.
  *
  * <h2>The situations</h2>
  *
- * Eleven, covering every effective state and every attribute a row's
- * condition reads: {@code draft}; {@code open}; {@code deferred} (open, before
- * the instant a {@code defer} named); {@code active}; {@code lapsed} (the row
- * says active, the lease ended -- effectively open, H is the former holder);
- * {@code asked}, {@code waiting}, {@code blocked} (on_hold with question,
- * dependency, external; H holds); {@code parked} (the third lapse: on_hold
- * external without a holder, H the former holder); {@code delivered} (H
- * delivered and is kept as holder); {@code closed}. Each was taken up where an
- * executor held it or holds it -- every one but {@code draft}, {@code open} and
- * {@code closed}, which was withdrawn from open -- and none is a root with a
- * task under it; that case is {@link CheckOrderTest}'s.
+ * Eleven, covering every state a reader is told and every attribute a
+ * transition's condition reads, each built from the rows the store holds and
+ * derived by {@link EffectiveState} ({@link MatrixSituations}): {@code draft};
+ * {@code open}; {@code deferred} (open, before the instant a {@code defer}
+ * named); {@code active} (H's lease runs); {@code lapsed} (stored active, H's
+ * lease ended -- open, without a holder); {@code asked}, {@code waiting},
+ * {@code blocked} (on hold for a question, a dependency, something external;
+ * H holds); {@code parked} (stored active, the third lapse -- on hold for
+ * something external, parked, without a holder); {@code delivered} (H
+ * delivered and holds on, D27); {@code closed}. {@link #READS_AS} writes what
+ * each reads as, so that a situation the derivation does not make is seen
+ * before a cell is judged on it.
  *
  * <h2>The callers</h2>
  *
- * C, the commissioner (the console's permissions). H, the executor that holds
- * or held the task; where nobody has held it, an executor like any other. K,
- * another executor, a candidate that never held it. D, the identity of H
- * holding both sets of permissions (TAR-0004 section 3): the person who works alone. It
- * takes whichever part a call asks for, so its column is C's in the rows of
- * the commissioner and H's in every other, and in particular it accepts the
- * answer it delivered.
+ * C, the commissioner (the console's permissions of the calls on a task:
+ * {@code task.commission}, {@code task.decide}, {@code task.confirm}, {@code
+ * task.withdraw}). H, the executor that holds or held the task ({@code
+ * task.execute}). K, another executor, that never held it. D, H's identity
+ * holding both sets of permissions: the person who works alone, who holds the
+ * task where H does and delivers and accepts as any other does (D13).
  *
  * <h2>The cells</h2>
  *
- * {@code ok} permitted. {@code =} succeeds without a write: the task is
- * already closed with the outcome the verb closes with (the closed situation
- * here is withdrawn), the rule of the running service the target is silent
- * on. {@code S} refused at the state, {@code
- * TRANSITION_NOT_PERMITTED}. {@code SL} refused at the state, {@code
- * LEASE_LAPSED}: a former holder calling the holder's verb. {@code CD} refused
- * at the condition, the deferral ({@code DEFERRAL_PENDING}). {@code CT}
- * refused at the condition, the hold reason ({@code TRANSITION_NOT_PERMITTED}).
- * {@code CF} refused at the condition, the first take-up froze the content
- * ({@code CONTENT_FROZEN}).
- * {@code RA} refused at the relation, the row's permission ({@code ACTOR_UNKNOWN}).
- * {@code RC} refused at the relation, not the holder ({@code CLAIM_REQUIRED}).
- * {@code RL} refused at the relation, the former holder ({@code LEASE_LAPSED}).
- *
- * <p>Every call presents what checks 5 to 7 ask -- H's receipt, the current
- * conflict token, a valid payload -- and the task is a root without children,
- * so a cell is decided by checks 1 to 3 (4 is a stamp) and a permitted cell is permitted
- * whole. Each row is permitted for its relation in at least one situation and
- * refused for each relation in at least one; a row is never permitted for a
- * relation the target does not name, and that refusal is in the matrix too.
+ * {@code ok}: the kernel offers the call to the caller in {@code next}. {@code
+ * -}: it does not. Whether an offered call succeeds and an unoffered one is
+ * refused, for the state or the caller's entitlement, against the running
+ * database, is {@link TaskLifecycleIT}'s. Each row is offered to some caller in
+ * at least one situation and withheld from each caller in at least one.
  */
 class TransitionMatrixTest {
 
-    static final Actor C = new Actor("commissioner", PermissionFixture.CONSOLE);
-    static final Actor H = new Actor("executor-h", PermissionFixture.EXECUTOR);
-    static final Actor K = new Actor("executor-k", PermissionFixture.EXECUTOR);
-    static final Actor D = new Actor("executor-h", PermissionFixture.BOTH);
-
-    static final String RECEIPT = "receipt-of-h";
-    static final String TOKEN = "2026-10-06T08:00:00.000001Z";
-    static final Instant NOW = Instant.parse("2026-10-06T08:00:00Z");
-
-    /** The expected decision per verb, situation and caller. Literal; see the class note. */
+    /** The expected offer per transition, situation and caller. Literal; see the class note. */
     static final String MATRIX = """
-            send       | draft     | ok | RA | RA | ok
-            send       | open      | S  | S  | S  | S
-            send       | deferred  | S  | S  | S  | S
-            send       | active    | S  | S  | S  | S
-            send       | lapsed    | S  | S  | S  | S
-            send       | asked     | S  | S  | S  | S
-            send       | waiting   | S  | S  | S  | S
-            send       | blocked   | S  | S  | S  | S
-            send       | parked    | S  | S  | S  | S
-            send       | delivered | S  | S  | S  | S
-            send       | closed    | S  | S  | S  | S
-            recall     | draft     | S  | S  | S  | S
-            recall     | open      | ok | RA | RA | ok
-            recall     | deferred  | CF | CF | CF | CF
-            recall     | active    | S  | S  | S  | S
-            recall     | lapsed    | CF | CF | CF | CF
-            recall     | asked     | S  | S  | S  | S
-            recall     | waiting   | S  | S  | S  | S
-            recall     | blocked   | S  | S  | S  | S
-            recall     | parked    | S  | S  | S  | S
-            recall     | delivered | S  | S  | S  | S
-            recall     | closed    | S  | S  | S  | S
-            claim      | draft     | S  | S  | S  | S
-            claim      | open      | RA | ok | ok | ok
-            claim      | deferred  | CD | CD | CD | CD
-            claim      | active    | S  | S  | S  | S
-            claim      | lapsed    | RA | ok | ok | ok
-            claim      | asked     | S  | S  | S  | S
-            claim      | waiting   | S  | S  | S  | S
-            claim      | blocked   | S  | S  | S  | S
-            claim      | parked    | S  | S  | S  | S
-            claim      | delivered | S  | S  | S  | S
-            claim      | closed    | S  | S  | S  | S
-            release    | draft     | S  | S  | S  | S
-            release    | open      | S  | S  | S  | S
-            release    | deferred  | S  | S  | S  | S
-            release    | active    | RC | ok | RC | ok
-            release    | lapsed    | S  | SL | S  | SL
-            release    | asked     | S  | S  | S  | S
-            release    | waiting   | S  | S  | S  | S
-            release    | blocked   | S  | S  | S  | S
-            release    | parked    | S  | SL | S  | SL
-            release    | delivered | S  | S  | S  | S
-            release    | closed    | S  | S  | S  | S
-            defer      | draft     | S  | S  | S  | S
-            defer      | open      | S  | S  | S  | S
-            defer      | deferred  | S  | S  | S  | S
-            defer      | active    | RC | ok | RC | ok
-            defer      | lapsed    | S  | SL | S  | SL
-            defer      | asked     | S  | S  | S  | S
-            defer      | waiting   | S  | S  | S  | S
-            defer      | blocked   | S  | S  | S  | S
-            defer      | parked    | S  | SL | S  | SL
-            defer      | delivered | S  | S  | S  | S
-            defer      | closed    | S  | S  | S  | S
-            renew      | draft     | S  | S  | S  | S
-            renew      | open      | S  | S  | S  | S
-            renew      | deferred  | S  | S  | S  | S
-            renew      | active    | RC | ok | RC | ok
-            renew      | lapsed    | S  | SL | S  | SL
-            renew      | asked     | S  | S  | S  | S
-            renew      | waiting   | S  | S  | S  | S
-            renew      | blocked   | S  | S  | S  | S
-            renew      | parked    | S  | SL | S  | SL
-            renew      | delivered | S  | S  | S  | S
-            renew      | closed    | S  | S  | S  | S
-            ask        | draft     | S  | S  | S  | S
-            ask        | open      | S  | S  | S  | S
-            ask        | deferred  | S  | S  | S  | S
-            ask        | active    | RC | ok | RC | ok
-            ask        | lapsed    | S  | SL | S  | SL
-            ask        | asked     | S  | S  | S  | S
-            ask        | waiting   | S  | S  | S  | S
-            ask        | blocked   | S  | S  | S  | S
-            ask        | parked    | S  | SL | S  | SL
-            ask        | delivered | S  | S  | S  | S
-            ask        | closed    | S  | S  | S  | S
-            answer     | draft     | S  | S  | S  | S
-            answer     | open      | S  | S  | S  | S
-            answer     | deferred  | S  | S  | S  | S
-            answer     | active    | S  | S  | S  | S
-            answer     | lapsed    | S  | S  | S  | S
-            answer     | asked     | ok | RA | RA | ok
-            answer     | waiting   | CT | CT | CT | CT
-            answer     | blocked   | CT | CT | CT | CT
-            answer     | parked    | CT | CT | CT | CT
-            answer     | delivered | S  | S  | S  | S
-            answer     | closed    | S  | S  | S  | S
-            hold       | draft     | S  | S  | S  | S
-            hold       | open      | S  | S  | S  | S
-            hold       | deferred  | S  | S  | S  | S
-            hold       | active    | RC | ok | RC | ok
-            hold       | lapsed    | S  | SL | S  | SL
-            hold       | asked     | S  | S  | S  | S
-            hold       | waiting   | S  | S  | S  | S
-            hold       | blocked   | S  | S  | S  | S
-            hold       | parked    | S  | SL | S  | SL
-            hold       | delivered | S  | S  | S  | S
-            hold       | closed    | S  | S  | S  | S
-            resume     | draft     | S  | S  | S  | S
-            resume     | open      | S  | S  | S  | S
-            resume     | deferred  | S  | S  | S  | S
-            resume     | active    | S  | S  | S  | S
-            resume     | lapsed    | S  | SL | S  | SL
-            resume     | asked     | CT | CT | CT | CT
-            resume     | waiting   | RC | ok | RC | ok
-            resume     | blocked   | RC | ok | RC | ok
-            resume     | parked    | RC | RL | RC | RL
-            resume     | delivered | S  | S  | S  | S
-            resume     | closed    | S  | S  | S  | S
-            deliver    | draft     | S  | S  | S  | S
-            deliver    | open      | S  | S  | S  | S
-            deliver    | deferred  | S  | S  | S  | S
-            deliver    | active    | RC | ok | RC | ok
-            deliver    | lapsed    | S  | SL | S  | SL
-            deliver    | asked     | S  | S  | S  | S
-            deliver    | waiting   | S  | S  | S  | S
-            deliver    | blocked   | S  | S  | S  | S
-            deliver    | parked    | S  | SL | S  | SL
-            deliver    | delivered | S  | S  | S  | S
-            deliver    | closed    | S  | S  | S  | S
-            rework     | draft     | S  | S  | S  | S
-            rework     | open      | S  | S  | S  | S
-            rework     | deferred  | S  | S  | S  | S
-            rework     | active    | S  | S  | S  | S
-            rework     | lapsed    | S  | S  | S  | S
-            rework     | asked     | S  | S  | S  | S
-            rework     | waiting   | S  | S  | S  | S
-            rework     | blocked   | S  | S  | S  | S
-            rework     | parked    | S  | S  | S  | S
-            rework     | delivered | ok | RA | RA | ok
-            rework     | closed    | S  | S  | S  | S
-            accept     | draft     | S  | S  | S  | S
-            accept     | open      | S  | S  | S  | S
-            accept     | deferred  | S  | S  | S  | S
-            accept     | active    | S  | S  | S  | S
-            accept     | lapsed    | S  | S  | S  | S
-            accept     | asked     | S  | S  | S  | S
-            accept     | waiting   | S  | S  | S  | S
-            accept     | blocked   | S  | S  | S  | S
-            accept     | parked    | S  | S  | S  | S
-            accept     | delivered | ok | RA | RA | ok
-            accept     | closed    | S  | S  | S  | S
-            reject     | draft     | S  | S  | S  | S
-            reject     | open      | RA | ok | ok | ok
-            reject     | deferred  | RA | ok | ok | ok
-            reject     | active    | S  | S  | S  | S
-            reject     | lapsed    | RA | ok | ok | ok
-            reject     | asked     | S  | S  | S  | S
-            reject     | waiting   | S  | S  | S  | S
-            reject     | blocked   | S  | S  | S  | S
-            reject     | parked    | S  | S  | S  | S
-            reject     | delivered | S  | S  | S  | S
-            reject     | closed    | S  | S  | S  | S
-            fail       | draft     | S  | S  | S  | S
-            fail       | open      | S  | S  | S  | S
-            fail       | deferred  | S  | S  | S  | S
-            fail       | active    | RC | ok | RC | ok
-            fail       | lapsed    | S  | SL | S  | SL
-            fail       | asked     | RC | ok | RC | ok
-            fail       | waiting   | RC | ok | RC | ok
-            fail       | blocked   | RC | ok | RC | ok
-            fail       | parked    | RC | RL | RC | RL
-            fail       | delivered | S  | S  | S  | S
-            fail       | closed    | S  | S  | S  | S
-            withdraw   | draft     | S  | S  | S  | S
-            withdraw   | open      | ok | RA | RA | ok
-            withdraw   | deferred  | ok | RA | RA | ok
-            withdraw   | active    | ok | RA | RA | ok
-            withdraw   | lapsed    | ok | RA | RA | ok
-            withdraw   | asked     | ok | RA | RA | ok
-            withdraw   | waiting   | ok | RA | RA | ok
-            withdraw   | blocked   | ok | RA | RA | ok
-            withdraw   | parked    | ok | RA | RA | ok
-            withdraw   | delivered | ok | RA | RA | ok
-            withdraw   | closed    | =  | =  | =  | =
-            """;
+        send     | draft     | ok | -  | -  | ok
+        send     | open      | -  | -  | -  | -
+        send     | deferred  | -  | -  | -  | -
+        send     | active    | -  | -  | -  | -
+        send     | lapsed    | -  | -  | -  | -
+        send     | asked     | -  | -  | -  | -
+        send     | waiting   | -  | -  | -  | -
+        send     | blocked   | -  | -  | -  | -
+        send     | parked    | -  | -  | -  | -
+        send     | delivered | -  | -  | -  | -
+        send     | closed    | -  | -  | -  | -
+        claim    | draft     | -  | -  | -  | -
+        claim    | open      | -  | ok | ok | ok
+        claim    | deferred  | -  | -  | -  | -
+        claim    | active    | -  | -  | -  | -
+        claim    | lapsed    | -  | ok | ok | ok
+        claim    | asked     | -  | -  | -  | -
+        claim    | waiting   | -  | -  | -  | -
+        claim    | blocked   | -  | -  | -  | -
+        claim    | parked    | -  | -  | -  | -
+        claim    | delivered | -  | -  | -  | -
+        claim    | closed    | -  | -  | -  | -
+        release  | draft     | -  | -  | -  | -
+        release  | open      | -  | -  | -  | -
+        release  | deferred  | -  | -  | -  | -
+        release  | active    | -  | ok | -  | ok
+        release  | lapsed    | -  | -  | -  | -
+        release  | asked     | -  | -  | -  | -
+        release  | waiting   | -  | -  | -  | -
+        release  | blocked   | -  | -  | -  | -
+        release  | parked    | -  | -  | -  | -
+        release  | delivered | -  | -  | -  | -
+        release  | closed    | -  | -  | -  | -
+        defer    | draft     | -  | -  | -  | -
+        defer    | open      | -  | -  | -  | -
+        defer    | deferred  | -  | -  | -  | -
+        defer    | active    | -  | ok | -  | ok
+        defer    | lapsed    | -  | -  | -  | -
+        defer    | asked     | -  | -  | -  | -
+        defer    | waiting   | -  | -  | -  | -
+        defer    | blocked   | -  | -  | -  | -
+        defer    | parked    | -  | -  | -  | -
+        defer    | delivered | -  | -  | -  | -
+        defer    | closed    | -  | -  | -  | -
+        renew    | draft     | -  | -  | -  | -
+        renew    | open      | -  | -  | -  | -
+        renew    | deferred  | -  | -  | -  | -
+        renew    | active    | -  | ok | -  | ok
+        renew    | lapsed    | -  | -  | -  | -
+        renew    | asked     | -  | -  | -  | -
+        renew    | waiting   | -  | -  | -  | -
+        renew    | blocked   | -  | -  | -  | -
+        renew    | parked    | -  | -  | -  | -
+        renew    | delivered | -  | -  | -  | -
+        renew    | closed    | -  | -  | -  | -
+        ask      | draft     | -  | -  | -  | -
+        ask      | open      | -  | -  | -  | -
+        ask      | deferred  | -  | -  | -  | -
+        ask      | active    | -  | ok | -  | ok
+        ask      | lapsed    | -  | -  | -  | -
+        ask      | asked     | -  | -  | -  | -
+        ask      | waiting   | -  | -  | -  | -
+        ask      | blocked   | -  | -  | -  | -
+        ask      | parked    | -  | -  | -  | -
+        ask      | delivered | -  | -  | -  | -
+        ask      | closed    | -  | -  | -  | -
+        answer   | draft     | -  | -  | -  | -
+        answer   | open      | -  | -  | -  | -
+        answer   | deferred  | -  | -  | -  | -
+        answer   | active    | -  | -  | -  | -
+        answer   | lapsed    | -  | -  | -  | -
+        answer   | asked     | ok | -  | -  | ok
+        answer   | waiting   | -  | -  | -  | -
+        answer   | blocked   | -  | -  | -  | -
+        answer   | parked    | -  | -  | -  | -
+        answer   | delivered | -  | -  | -  | -
+        answer   | closed    | -  | -  | -  | -
+        hold     | draft     | -  | -  | -  | -
+        hold     | open      | -  | -  | -  | -
+        hold     | deferred  | -  | -  | -  | -
+        hold     | active    | -  | ok | -  | ok
+        hold     | lapsed    | -  | -  | -  | -
+        hold     | asked     | -  | -  | -  | -
+        hold     | waiting   | -  | -  | -  | -
+        hold     | blocked   | -  | -  | -  | -
+        hold     | parked    | -  | -  | -  | -
+        hold     | delivered | -  | -  | -  | -
+        hold     | closed    | -  | -  | -  | -
+        resume   | draft     | -  | -  | -  | -
+        resume   | open      | -  | -  | -  | -
+        resume   | deferred  | -  | -  | -  | -
+        resume   | active    | -  | -  | -  | -
+        resume   | lapsed    | -  | -  | -  | -
+        resume   | asked     | -  | -  | -  | -
+        resume   | waiting   | -  | ok | -  | ok
+        resume   | blocked   | -  | ok | -  | ok
+        resume   | parked    | -  | -  | -  | -
+        resume   | delivered | -  | -  | -  | -
+        resume   | closed    | -  | -  | -  | -
+        deliver  | draft     | -  | -  | -  | -
+        deliver  | open      | -  | -  | -  | -
+        deliver  | deferred  | -  | -  | -  | -
+        deliver  | active    | -  | ok | -  | ok
+        deliver  | lapsed    | -  | -  | -  | -
+        deliver  | asked     | -  | -  | -  | -
+        deliver  | waiting   | -  | -  | -  | -
+        deliver  | blocked   | -  | -  | -  | -
+        deliver  | parked    | -  | -  | -  | -
+        deliver  | delivered | -  | -  | -  | -
+        deliver  | closed    | -  | -  | -  | -
+        rework   | draft     | -  | -  | -  | -
+        rework   | open      | -  | -  | -  | -
+        rework   | deferred  | -  | -  | -  | -
+        rework   | active    | -  | -  | -  | -
+        rework   | lapsed    | -  | -  | -  | -
+        rework   | asked     | -  | -  | -  | -
+        rework   | waiting   | -  | -  | -  | -
+        rework   | blocked   | -  | -  | -  | -
+        rework   | parked    | -  | -  | -  | -
+        rework   | delivered | ok | -  | -  | ok
+        rework   | closed    | -  | -  | -  | -
+        accept   | draft     | -  | -  | -  | -
+        accept   | open      | -  | -  | -  | -
+        accept   | deferred  | -  | -  | -  | -
+        accept   | active    | -  | -  | -  | -
+        accept   | lapsed    | -  | -  | -  | -
+        accept   | asked     | -  | -  | -  | -
+        accept   | waiting   | -  | -  | -  | -
+        accept   | blocked   | -  | -  | -  | -
+        accept   | parked    | -  | -  | -  | -
+        accept   | delivered | ok | -  | -  | ok
+        accept   | closed    | -  | -  | -  | -
+        reject   | draft     | -  | -  | -  | -
+        reject   | open      | -  | ok | ok | ok
+        reject   | deferred  | -  | ok | ok | ok
+        reject   | active    | -  | -  | -  | -
+        reject   | lapsed    | -  | ok | ok | ok
+        reject   | asked     | -  | -  | -  | -
+        reject   | waiting   | -  | -  | -  | -
+        reject   | blocked   | -  | -  | -  | -
+        reject   | parked    | -  | -  | -  | -
+        reject   | delivered | -  | -  | -  | -
+        reject   | closed    | -  | -  | -  | -
+        fail     | draft     | -  | -  | -  | -
+        fail     | open      | -  | -  | -  | -
+        fail     | deferred  | -  | -  | -  | -
+        fail     | active    | -  | ok | -  | ok
+        fail     | lapsed    | -  | -  | -  | -
+        fail     | asked     | -  | ok | -  | ok
+        fail     | waiting   | -  | ok | -  | ok
+        fail     | blocked   | -  | ok | -  | ok
+        fail     | parked    | -  | -  | -  | -
+        fail     | delivered | -  | -  | -  | -
+        fail     | closed    | -  | -  | -  | -
+        withdraw | draft     | -  | -  | -  | -
+        withdraw | open      | ok | -  | -  | ok
+        withdraw | deferred  | ok | -  | -  | ok
+        withdraw | active    | ok | -  | -  | ok
+        withdraw | lapsed    | ok | -  | -  | ok
+        withdraw | asked     | ok | -  | -  | ok
+        withdraw | waiting   | ok | -  | -  | ok
+        withdraw | blocked   | ok | -  | -  | ok
+        withdraw | parked    | ok | -  | -  | ok
+        withdraw | delivered | ok | -  | -  | ok
+        withdraw | closed    | -  | -  | -  | -
+        """;
+
+    /** The state each situation reads as, at the instant of the check. Literal. */
+    static final Map<String, String> READS_AS = Map.ofEntries(
+        Map.entry("draft", "draft"), Map.entry("open", "open"), Map.entry("deferred", "open"),
+        Map.entry("active", "active"), Map.entry("lapsed", "open"),
+        Map.entry("asked", "on_hold question"), Map.entry("waiting", "on_hold dependency"),
+        Map.entry("blocked", "on_hold external"), Map.entry("parked", "on_hold external parked"),
+        Map.entry("delivered", "delivered"), Map.entry("closed", "closed"));
+
+    private static final String CELL = "\\|";
+    private static final String OFFERED = "ok";
 
     @Test
-    void every_row_decides_as_the_target_prescribes_for_every_relation() {
+    void every_situation_reads_as_the_state_it_stands_for() {
+        for (String situation : MatrixSituations.SITUATIONS) {
+            EffectiveState state = MatrixSituations.state(situation);
+            String read = state.state() + (state.holdReason() == null ? "" : " "
+                + state.holdReason()) + (state.parked() ? " parked" : "");
+            assertThat(read).as(situation).isEqualTo(READS_AS.get(situation));
+        }
+    }
+
+    @Test
+    void every_row_decides_as_the_catalogue_prescribes_for_every_relation() {
         List<String> wrong = new ArrayList<>();
         int cells = 0;
         for (String line : MATRIX.strip().split("\n")) {
-            String[] cell = line.split("\\|");
-            TaskVerb verb = verb(cell[0].strip());
-            TaskSituation situation = situation(cell[1].strip());
+            String[] cell = line.split(CELL);
+            String transition = cell[0].strip();
+            String situation = cell[1].strip();
             Map<Actor, String> expected = new LinkedHashMap<>();
             expected.put(C, cell[2].strip());
             expected.put(H, cell[3].strip());
@@ -284,130 +279,48 @@ class TransitionMatrixTest {
             expected.put(D, cell[5].strip());
             for (Map.Entry<Actor, String> e : expected.entrySet()) {
                 cells++;
-                String got = code(Decision.of(verb, situation, validCall(verb, e.getKey())));
-                if (!got.equals(e.getValue())) {
-                    wrong.add(verb.wireName() + " in " + cell[1].strip() + " by "
-                        + e.getKey().subject() + ": expected " + e.getValue() + ", got " + got);
-                }
-                boolean open = Decision.open(verb, situation, e.getKey());
-                if (open != "ok".equals(e.getValue())) {
-                    wrong.add(verb.wireName() + " in " + cell[1].strip() + " by "
-                        + e.getKey().subject() + ": listed as open = " + open);
+                boolean offered = MatrixSituations.offered(situation, e.getKey())
+                    .contains(transition);
+                if (offered != OFFERED.equals(e.getValue())) {
+                    wrong.add(transition + " in " + situation + " to " + name(e.getKey())
+                        + ": expected " + e.getValue() + ", offered " + offered);
                 }
             }
         }
         assertThat(cells)
-            .as("sixteen verbs, eleven situations, four callers")
-            .isEqualTo(16 * 11 * 4);
+            .as("fifteen transitions, eleven situations, four callers")
+            .isEqualTo(15 * 11 * 4);
         assertThat(wrong)
-            .as("a cell where the kernel decides other than TAR-0004 sections 3 and 5 "
-                + "prescribe, or where the list of open calls disagrees with the decision")
+            .as("a cell where the kernel offers other than the catalogue and the holding "
+                + "prescribe")
             .isEmpty();
     }
 
     @Test
     void every_row_is_permitted_somewhere_and_refused_somewhere() {
-        for (TaskVerb verb : TaskVerb.values()) {
+        for (String transition : MatrixSituations.TRANSITIONS) {
             List<String> lines = MATRIX.strip().lines()
-                .filter(l -> l.split("\\|")[0].strip().equals(verb.wireName()))
+                .filter(l -> l.split(CELL)[0].strip().equals(transition))
                 .toList();
-            assertThat(lines).as("the matrix has a block for %s", verb).hasSize(11);
-            assertThat(lines).as("%s is permitted in some situation", verb)
-                .anyMatch(l -> l.contains("ok"));
+            assertThat(lines).as("the matrix has a block for %s", transition).hasSize(11);
+            assertThat(lines).as("%s is offered in some situation", transition)
+                .anyMatch(l -> l.contains(OFFERED));
             for (int column = 2; column <= 5; column++) {
                 int c = column;
-                assertThat(lines).as("%s is refused to caller column %d somewhere", verb, c)
-                    .anyMatch(l -> !l.split("\\|")[c].strip().equals("ok"));
+                assertThat(lines).as("%s is withheld from caller column %d somewhere",
+                        transition, c)
+                    .anyMatch(l -> !l.split(CELL)[c].strip().equals(OFFERED));
             }
         }
     }
 
-    // -----------------------------------------------------------------------
-
-    /** The decision as a matrix code. */
-    static String code(Decision decision) {
-        if (decision instanceof Decision.Permitted) {
-            return "ok";
+    private static String name(Actor caller) {
+        if (caller == C) {
+            return "C";
         }
-        if (decision instanceof Decision.AlreadyThere) {
-            return "=";
+        if (caller == H) {
+            return "H";
         }
-        Decision.Refused r = (Decision.Refused) decision;
-        return switch (r.check()) {
-            case STATE -> r.reason() == Reason.LEASE_LAPSED ? "SL"
-                : r.reason() == Reason.TRANSITION_NOT_PERMITTED ? "S" : "S?" + r.reason();
-            case CONDITION -> r.reason() == Reason.DEFERRAL_PENDING ? "CD"
-                : r.reason() == Reason.CONTENT_FROZEN ? "CF"
-                : r.reason() == Reason.TRANSITION_NOT_PERMITTED ? "CT" : "C?" + r.reason();
-            case RELATION -> switch (r.reason()) {
-                case ACTOR_UNKNOWN -> "RA";
-                case CLAIM_REQUIRED -> "RC";
-                case LEASE_LAPSED -> "RL";
-                default -> "R?" + r.reason();
-            };
-            case PROOF, CONFIRMATION, PAYLOAD -> r.check() + ":" + r.reason();
-        };
-    }
-
-    static TaskVerb verb(String wireName) {
-        for (TaskVerb v : TaskVerb.values()) {
-            if (v.wireName().equals(wireName)) {
-                return v;
-            }
-        }
-        throw new IllegalArgumentException(wireName);
-    }
-
-    /** A call presenting everything checks 5 to 7 ask for. */
-    static TaskCall validCall(TaskVerb verb, Actor caller) {
-        return TaskCall.by(caller).withReceipt(RECEIPT).withConflictToken(TOKEN)
-            .with(validPayload(verb));
-    }
-
-    static TaskInput validPayload(TaskVerb verb) {
-        return switch (verb) {
-            case SEND, RECALL, CLAIM, RELEASE, RENEW, RESUME, ACCEPT, WITHDRAW ->
-                TaskInput.NONE;
-            case DEFER -> new TaskInput.Deferral(NOW.plusSeconds(3600), null);
-            case ASK -> new TaskInput.Question("which one?", List.of("yes", "no"), true);
-            case ANSWER -> new TaskInput.Reply("yes", null);
-            case HOLD -> new TaskInput.Pause(HoldReason.DEPENDENCY, null);
-            case DELIVER -> new TaskInput.Delivery("the answer", null);
-            case REWORK -> new TaskInput.RequiredRemark("once more");
-            case REJECT -> new TaskInput.RequiredRemark("not ours");
-            case FAIL -> new TaskInput.RequiredRemark("it broke");
-        };
-    }
-
-    /** One of the eleven situations, built directly: what the decision reads. */
-    static TaskSituation situation(String name) {
-        return switch (name) {
-            case "draft" -> of(TaskState.DRAFT, null, null, null, false, null);
-            case "open" -> of(TaskState.OPEN, null, null, null, false, null);
-            case "deferred" -> of(TaskState.OPEN, null, null, null, false, NOW.plusSeconds(600));
-            case "active" -> of(TaskState.ACTIVE, null, H, H, false, null);
-            case "lapsed" -> of(TaskState.OPEN, null, null, H, true, null);
-            case "asked" -> of(TaskState.ON_HOLD, HoldReason.QUESTION, H, H, false, null);
-            case "waiting" -> of(TaskState.ON_HOLD, HoldReason.DEPENDENCY, H, H, false, null);
-            case "blocked" -> of(TaskState.ON_HOLD, HoldReason.EXTERNAL, H, H, false, null);
-            case "parked" -> of(TaskState.ON_HOLD, HoldReason.EXTERNAL, null, H, true, null);
-            case "delivered" -> of(TaskState.DELIVERED, null, H, H, false, null);
-            case "closed" -> of(TaskState.CLOSED, null, null, null, false, null);  // withdrawn
-            default -> throw new IllegalArgumentException(name);
-        };
-    }
-
-    static TaskSituation of(TaskState state, HoldReason reason, Actor holder, Actor stored,
-                        boolean lapsed, Instant notBefore) {
-        return new TaskSituation(UUID.fromString("00000000-0000-0000-0000-0000000000aa"),
-            ExchangeAddress.bracket("sprint", 1), state, reason,
-            state == TaskState.CLOSED ? Outcome.WITHDRAWN : null,
-            holder == null ? null : holder.subject(),
-            stored == null ? null : stored.subject(), lapsed,
-            stored == null ? null : Receipt.hash(RECEIPT), TOKEN, notBefore,
-            reason == HoldReason.QUESTION
-                ? Map.of("options", List.of("yes", "no"), "free_text", false)
-                : null,
-            true, List.of(), stored != null || notBefore != null, false, NOW);
+        return caller == K ? "K" : "D";
     }
 }

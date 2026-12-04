@@ -7,6 +7,11 @@
  */
 package ai.kumbuka.dispatch.contract;
 
+import ai.kumbuka.dispatch.contract.CatalogueWire.Answer;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Call;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Caller;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Stage;
+import ai.kumbuka.dispatch.contract.CatalogueWire.Target;
 import ai.kumbuka.dispatch.surface.Mcp;
 import ai.kumbuka.dispatch.surface.SurfaceFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
@@ -19,6 +24,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,16 +35,33 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The check order: grammar, then the scope's visibility, then the vocabulary,
  * then the object (C1.3, DEC-0042). A scope the caller cannot see answers
- * {@code NOT_FOUND} whatever else is wrong with the call, grammar excepted.
+ * {@code NOT_FOUND} whatever else is wrong with the call, grammar and form
+ * excepted.
  *
- * <p>Each case is a call on a scope of another tenant that carries one further
- * defect, of every kind that is decided after the scope: a bracket kind the
- * scope does not declare, a stale conflict token, a missing one, the call of
- * another part, a receipt that is not the holder's, a cursor the service did
- * not hand out. Each answers {@code NOT_FOUND}, on both surfaces: answering the
- * defect instead would tell the caller the scope is there. The grammar case
- * stands beside them: an address out of the grammar is refused as such, which
- * says nothing about any scope.
+ * <p>Each of the thirty-seven calls of the catalogue is made on a scope of
+ * another tenant, with every further defect that is decided after the scope:
+ * a stale conflict token or none where the call is fenced, a receipt that is
+ * not the holder's where the call is a holder's, a selector the scope does not
+ * declare where the call names a collection, and each by the console and by
+ * an executor, so that each call
+ * is made by the part whose right it does not hold as well. Each answers
+ * {@code NOT_FOUND} without {@code data}, on both surfaces: answering the
+ * defect instead would tell the caller the scope is there. The expectation is
+ * this order of the contract, written here; the calls are made in the form
+ * the catalogue gives them ({@link CatalogueWire}). The grammar case and the
+ * form cases stand beside them: an address out of the grammar, an argument
+ * the call does not declare and a cursor out of its form are refused as such,
+ * in the same bytes whether the scope is visible or not, which says nothing
+ * about any scope. The old class counted a cursor the service did not hand
+ * out among the defects decided after the scope; the service decides it with
+ * the form, before the scope, and {@link
+ * #a_cursor_out_of_its_form_is_refused_alike_whether_the_scope_is_there_or_not}
+ * holds that this tells the caller nothing about the scope.
+ *
+ * <p>The old {@code an_invisible_scope_answers_not_found_whatever_else_the_call_gets_wrong}
+ * made seven calls of the old kernel on a bracket address; it is rebuilt as
+ * {@link #every_call_on_an_invisible_scope_answers_not_found_whatever_else_it_gets_wrong}
+ * over the thirty-seven. No method was dropped.
  *
  * <p>RED STATE, observed 2026-10-16 against the tree of the guards' commit, with
  * this class copied in: a call without its conflict token on an invisible scope
@@ -49,47 +72,109 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class CheckOrderConformanceIT {
 
-    private static final String INVISIBLE = NotFoundIdentityIT.INVISIBLE_SCOPE;
-    private static final String ADDRESS = "dispatch://" + INVISIBLE + "/"
-        + SurfaceFixture.SELECTOR + "/1.0";
+    private static final String INVISIBLE = CatalogueWire.INVISIBLE_SCOPE;
+    private static final String NOT_FOUND = "NOT_FOUND";
+    private static final String REASON = "reason";
+    private static final String PARENT = "parent";
+    private static final String UNDECLARED = "undeclared-kind";
 
     @Inject TestIdentityAssociation identity;
 
+    private Stage stage;
+
     @BeforeEach
     void stage() {
-        SurfaceFixture.stage();
-        NotFoundIdentityIT.stageInvisibleScope();
+        stage = new Stage(identity);
+        CatalogueWire.stageInvisibleScope();
         SurfaceFixture.asConsole(identity);
     }
 
     @Test
-    void an_invisible_scope_answers_not_found_whatever_else_the_call_gets_wrong() {
-        Map<String, Map<String, Object>> asConsole = new LinkedHashMap<>();
-        asConsole.put("dispatch_create", Map.of("scope", INVISIBLE, "selector", "undeclared-kind",
-            "fields", Map.of("title", "t", "apparatus", "code")));
-        asConsole.put("dispatch_query", Map.of("scope", INVISIBLE,
-            "selector", SurfaceFixture.SELECTOR, "after", "no-cursor"));
-        asConsole.put("dispatch_withdraw", Map.of("address", ADDRESS, "conflict_token", "stale"));
-        asConsole.put("dispatch_send", Map.of("address", ADDRESS));
-        asConsole.put("dispatch_reject", Map.of("address", ADDRESS,
-            "fields", Map.of("remark", "the executor's call")));
-        assertNotFound(asConsole);
+    void every_call_on_an_invisible_scope_answers_not_found_whatever_else_it_gets_wrong() {
+        Target invisible = Target.nowhere(INVISIBLE, stage.selector());
+        List<String> offences = new ArrayList<>();
+        int made = 0;
+        for (Caller caller : List.of(Caller.CONSOLE, Caller.EXECUTOR)) {
+            stage.as(caller);
+            for (String verb : CatalogueWire.CALLS) {
+                for (Call call : defective(CatalogueWire.call(verb, invisible))) {
+                    for (boolean rest : new boolean[] {false, true}) {
+                        Answer answer = CatalogueWire.made(call, rest);
+                        made++;
+                        if (!NOT_FOUND.equals(answer.reason()) || answer.carriesData()
+                                || rest && answer.status() != 404) {
+                            offences.add(caller + " " + call + ": " + answer.describe());
+                        }
+                    }
+                }
+            }
+        }
+        assertThat(offences)
+            .as("every call on a scope the caller cannot see answers NOT_FOUND 404 without "
+                + "data, whatever else it gets wrong and whoever makes it")
+            .isEmpty();
+        assertThat(made).as("each of the thirty-seven calls, by both parts, on both surfaces")
+            .isGreaterThanOrEqualTo(37 * 2 * 2);
 
-        SurfaceFixture.asExecutor(identity);
-        Map<String, Map<String, Object>> asExecutor = new LinkedHashMap<>();
-        asExecutor.put("dispatch_renew", Map.of("address", ADDRESS, "receipt", "not-the-holder"));
-        asExecutor.put("dispatch_accept", Map.of("address", ADDRESS, "conflict_token", "t"));
-        assertNotFound(asExecutor);
+        stage.as(Caller.CONSOLE);
+        Answer visible = CatalogueWire.made(CatalogueWire.call("withdraw", stage.nowhere())
+            .without(CatalogueWire.TOKEN).with(CatalogueWire.ADDRESS,
+                stage.target("withdraw", Caller.CONSOLE).task()), true);
+        assertThat(visible.reason())
+            .as("RED STATE, observed: the same defect on a scope the caller sees is answered "
+                + "as the defect, so the answers above are the scope's")
+            .isEqualTo("CONFLICT_TOKEN_MISSING");
+    }
+
+    /**
+     * The call with each defect decided after the scope that its form can
+     * carry: as it is, with a stale token and a receipt not the holder's;
+     * without its token where it is fenced; and on a collection with a
+     * selector the scope does not declare, and of a listing a cursor of none.
+     */
+    private static List<Call> defective(Call call) {
+        List<Call> calls = new ArrayList<>(List.of(call));
+        if (call.arguments().containsKey(CatalogueWire.TOKEN)) {
+            calls.add(call.without(CatalogueWire.TOKEN));
+        }
+        if (call.arguments().containsKey(CatalogueWire.SELECTOR)) {
+            Call undeclared = call.with(CatalogueWire.SELECTOR, UNDECLARED);
+            calls.add(call.arguments().containsKey(PARENT) ? undeclared.with(PARENT,
+                "dispatch://" + INVISIBLE + "/" + UNDECLARED + "/1") : undeclared);
+        }
+        return calls;
+    }
+
+    /**
+     * A cursor the service did not hand out is refused for its form before
+     * the scope is resolved, as an argument the call does not declare is: the
+     * same bytes on a scope the caller cannot see and on one it sees, so the
+     * refusal says nothing about the scope.
+     */
+    @Test
+    void a_cursor_out_of_its_form_is_refused_alike_whether_the_scope_is_there_or_not() {
+        for (String verb : List.of("query", "read_trace", "read_appendices")) {
+            Call hidden = CatalogueWire.call(verb, Target.nowhere(INVISIBLE, stage.selector()))
+                .with("after", "no-cursor");
+            Call seen = CatalogueWire.call(verb, stage.nowhere()).with("after", "no-cursor");
+            for (boolean rest : new boolean[] {false, true}) {
+                Answer onTheHidden = CatalogueWire.made(hidden, rest);
+                assertThat(onTheHidden.reason()).as("%s, rest=%s", verb, rest)
+                    .isEqualTo("CURSOR_MALFORMED");
+                assertThat(onTheHidden.body()).as("%s, rest=%s: the same bytes", verb, rest)
+                    .isEqualTo(CatalogueWire.made(seen, rest).body());
+            }
+        }
     }
 
     @Test
     void grammar_is_decided_before_the_scope_and_says_nothing_about_it() {
         Response overMcp = Mcp.call("dispatch_read",
-            Map.of("address", "dispatch://" + INVISIBLE + "/" + SurfaceFixture.SELECTOR + "/1"));
+            Map.of("address", "dispatch://" + INVISIBLE + "/" + stage.selector() + "/1x"));
         assertThat(Mcp.reason(overMcp)).isEqualTo("ADDRESS_MALFORMED");
 
         Response visible = Mcp.call("dispatch_read", Map.of("address",
-            "dispatch://" + SurfaceFixture.SCOPE + "/" + SurfaceFixture.SELECTOR + "/1"));
+            "dispatch://" + SurfaceFixture.SCOPE + "/" + stage.selector() + "/1x"));
         assertThat(Mcp.refusal(overMcp))
             .as("the same refusal whether the scope is visible or not")
             .isEqualTo(Mcp.refusal(visible));
@@ -109,7 +194,7 @@ class CheckOrderConformanceIT {
             refused.forEach((what, answer) -> {
                 assertThat(answer.statusCode()).as("%s under %s: %s", what, reserved,
                     answer.asString()).isEqualTo(400);
-                assertThat(answer.jsonPath().getString("reason")).as("%s under %s", what, reserved)
+                assertThat(answer.jsonPath().getString(REASON)).as("%s under %s", what, reserved)
                     .isEqualTo("ADDRESS_MALFORMED");
                 assertThat(answer.jsonPath().getMap("$")).as("%s under %s: no data", what,
                     reserved).doesNotContainKey("data");
@@ -137,7 +222,7 @@ class CheckOrderConformanceIT {
             .body(Map.of("bogus", "x", "fields", fields))
             .post("/api/" + INVISIBLE + "/" + SurfaceFixture.SELECTOR);
         assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(400);
-        assertThat(overRest.jsonPath().getString("reason")).isEqualTo("ARGUMENT_UNKNOWN");
+        assertThat(overRest.jsonPath().getString(REASON)).isEqualTo("ARGUMENT_UNKNOWN");
         assertThat(overRest.jsonPath().getList("data.accepts", String.class)).isNotEmpty();
 
         Response overMcp = Mcp.call("dispatch_create", Map.of("scope", INVISIBLE,
@@ -173,7 +258,7 @@ class CheckOrderConformanceIT {
             Response slashed = given().get("/api/" + literal + "/");
             assertThat(slashed.statusCode()).as("/api/%s/: %s", literal, slashed.asString())
                 .isEqualTo(400);
-            assertThat(slashed.jsonPath().getString("reason")).isEqualTo("ADDRESS_MALFORMED");
+            assertThat(slashed.jsonPath().getString(REASON)).isEqualTo("ADDRESS_MALFORMED");
             assertThat(slashed.jsonPath().getMap("$")).as("no data").doesNotContainKey("data");
             assertThat(slashed.jsonPath().getString("message"))
                 .as("the message of a reserved name")
@@ -196,13 +281,13 @@ class CheckOrderConformanceIT {
     void a_route_the_framework_does_not_carry_answers_in_the_envelope() {
         Response nothing = given().get("/api/nothing");
         assertThat(nothing.statusCode()).as(nothing.asString()).isEqualTo(404);
-        assertThat(nothing.jsonPath().getString("reason")).isEqualTo("NOT_FOUND");
+        assertThat(nothing.jsonPath().getString(REASON)).isEqualTo("NOT_FOUND");
         assertThat(nothing.jsonPath().getMap("$")).as("no data").doesNotContainKey("data");
 
         Response put = given().contentType(ContentType.JSON).body(Map.of())
             .put("/api/" + SurfaceFixture.SCOPE + "/" + SurfaceFixture.SELECTOR + "/200");
         assertThat(put.statusCode()).as(put.asString()).isEqualTo(405);
-        assertThat(put.jsonPath().getString("reason")).isEqualTo("VERB_NOT_CARRIED");
+        assertThat(put.jsonPath().getString(REASON)).isEqualTo("VERB_NOT_CARRIED");
         assertThat(put.header("Allow")).as("the methods the route carries").isNotBlank();
         assertThat(put.jsonPath().getList("data.accepts", String.class))
             .as("the verbs carried at the address").isNotEmpty();
@@ -212,43 +297,5 @@ class CheckOrderConformanceIT {
         assertThat(unauthenticated.statusCode()).isEqualTo(401);
         assertThat(unauthenticated.asString()).as("the challenge, not the envelope")
             .doesNotContain("\"reason\"");
-    }
-
-    /** Each call on both surfaces: NOT_FOUND, and on REST 404. */
-    private static void assertNotFound(Map<String, Map<String, Object>> calls) {
-        calls.forEach((tool, arguments) -> {
-            assertThat(Mcp.reason(Mcp.call(tool, arguments))).as("%s over MCP", tool)
-                .isEqualTo("NOT_FOUND");
-            Response overRest = overRest(tool, arguments);
-            assertThat(List.of(overRest.statusCode(), overRest.jsonPath().getString("reason")))
-                .as("%s over REST: %s", tool, overRest.asString())
-                .isEqualTo(List.of(404, "NOT_FOUND"));
-        });
-    }
-
-    /** The same call on the REST surface: the route, the token as If-Match, the rest as body. */
-    @SuppressWarnings("unchecked")
-    private static Response overRest(String tool, Map<String, Object> arguments) {
-        String verb = tool.substring("dispatch_".length());
-        Map<String, Object> body = new LinkedHashMap<>(arguments);
-        Object address = body.remove("address");
-        Object scope = body.remove("scope");
-        Object selector = body.remove("selector");
-        Object token = body.remove("conflict_token");
-        var request = given().contentType(ContentType.JSON);
-        if (token != null) {
-            request = request.header("If-Match", "\"" + token + "\"");
-        }
-        if (verb.equals("query")) {
-            return request.queryParams(body).get("/api/" + scope + "/" + selector);
-        }
-        if (!body.isEmpty()) {
-            request = request.body(body);
-        }
-        if (address == null) {
-            String collection = "/api/" + scope + "/" + selector;
-            return request.post(verb.equals("create") ? collection : collection + ":" + verb);
-        }
-        return request.post(NotFoundIdentityIT.path(String.valueOf(address)) + ":" + verb);
     }
 }

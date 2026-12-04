@@ -14,57 +14,30 @@ import io.quarkus.qute.i18n.MessageBundle;
  * The description of every call on the assistant surface, at most {@link
  * SurfaceDeclaration#DESCRIPTION_BUDGET} characters each, worded as the act
  * (DEC-0043 R3, R21).
+ *
+ * <p>One per declared call, and none for a call the service does not offer: a
+ * call's description comes back with the change that declares it.
  */
 @MessageBundle("tool")
 public interface ToolDescriptions {
 
     @Message
-    String send();
+    String readDefinition();
 
     @Message
-    String recall();
+    String start();
 
     @Message
-    String claim();
+    String conclude();
 
     @Message
-    String release();
+    String instanceWithdraw();
 
     @Message
-    String defer();
+    String referenceAttach();
 
     @Message
-    String renew();
-
-    @Message
-    String ask();
-
-    @Message
-    String answer();
-
-    @Message
-    String hold();
-
-    @Message
-    String resume();
-
-    @Message
-    String deliver();
-
-    @Message
-    String rework();
-
-    @Message
-    String accept();
-
-    @Message
-    String reject();
-
-    @Message
-    String fail();
-
-    @Message
-    String withdraw();
+    String referenceDetach();
 
     @Message
     String create();
@@ -76,10 +49,64 @@ public interface ToolDescriptions {
     String delete();
 
     @Message
+    String send();
+
+    @Message
+    String claim();
+
+    @Message
+    String renew();
+
+    @Message
+    String release();
+
+    @Message
+    String defer();
+
+    @Message
+    String hold();
+
+    @Message
+    String resume();
+
+    @Message
+    String fail();
+
+    @Message
+    String reject();
+
+    @Message
+    String withdraw();
+
+    @Message
+    String ask();
+
+    @Message
+    String answer();
+
+    @Message
+    String deliver();
+
+    @Message
+    String rework();
+
+    @Message
+    String accept();
+
+    @Message
     String read();
 
     @Message
     String readText();
+
+    @Message
+    String readOwnText();
+
+    @Message
+    String readFreeFields();
+
+    @Message
+    String readTrace();
 
     @Message
     String query();
@@ -98,4 +125,10 @@ public interface ToolDescriptions {
 
     @Message
     String tagDetach();
+
+    @Message
+    String appendixAttach();
+
+    @Message
+    String readAppendices();
 }

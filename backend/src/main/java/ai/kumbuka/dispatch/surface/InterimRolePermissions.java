@@ -53,20 +53,23 @@ public class InterimRolePermissions implements SecurityIdentityAugmentor {
             DispatchPermission.INSTANCE_START,
             DispatchPermission.INSTANCE_CONCLUDE,
             DispatchPermission.INSTANCE_WITHDRAW,
+            DispatchPermission.INSTANCE_REFER,
             DispatchPermission.TASK_COMMISSION,
             DispatchPermission.TASK_DECIDE,
             DispatchPermission.TASK_CONFIRM,
             DispatchPermission.TASK_WITHDRAW,
             DispatchPermission.TASK_TAG,
+            DispatchPermission.TASK_APPENDIX_ATTACH,
             DispatchPermission.INSTANCE_READ,
-            DispatchPermission.INSTANCE_READ_METADATA,
+            DispatchPermission.INSTANCE_READ_FREE_FIELDS,
             DispatchPermission.INSTANCE_READ_TEXT),
         EXECUTOR_ROLE, EnumSet.of(
             DispatchPermission.TASK_EXECUTE,
             DispatchPermission.TASK_TAG,
+            DispatchPermission.TASK_APPENDIX_ATTACH,
             DispatchPermission.INSTANCE_READ,
-            DispatchPermission.INSTANCE_READ_METADATA,
-            DispatchPermission.INSTANCE_READ_TEXT_AS_HOLDER));
+            DispatchPermission.INSTANCE_READ_FREE_FIELDS,
+            DispatchPermission.INSTANCE_READ_TEXT_OWN));
 
     @Override
     public Uni<SecurityIdentity> augment(SecurityIdentity identity,

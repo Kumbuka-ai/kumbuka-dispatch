@@ -7,14 +7,17 @@
  */
 package ai.kumbuka.dispatch.adapter.mcp;
 
-import ai.kumbuka.dispatch.adapter.payload.CallBinding;
-import ai.kumbuka.dispatch.adapter.payload.CallPayload;
+import ai.kumbuka.dispatch.adapter.payload.AppendixCallForm;
+import ai.kumbuka.dispatch.adapter.payload.CallForm;
+import ai.kumbuka.dispatch.adapter.payload.CallRefusals;
 import ai.kumbuka.dispatch.adapter.payload.CapabilitiesPayload;
 import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
-import ai.kumbuka.dispatch.adapter.payload.DomainRefusals;
+import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.EmptyPayload;
 import ai.kumbuka.dispatch.adapter.payload.InitializePayload;
 import ai.kumbuka.dispatch.adapter.payload.Payloads;
+import ai.kumbuka.dispatch.adapter.payload.QueryCallForm;
+import ai.kumbuka.dispatch.adapter.payload.ReadCallForm;
 import ai.kumbuka.dispatch.adapter.payload.RpcErrorBodyPayload;
 import ai.kumbuka.dispatch.adapter.payload.RpcErrorDataPayload;
 import ai.kumbuka.dispatch.adapter.payload.RpcErrorPayload;
@@ -25,11 +28,11 @@ import ai.kumbuka.dispatch.adapter.payload.ToolListPayload;
 import ai.kumbuka.dispatch.adapter.payload.ToolResultPayload;
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchException;
-import ai.kumbuka.dispatch.surface.AddressParser;
 import ai.kumbuka.dispatch.surface.CallerActor;
 import ai.kumbuka.dispatch.surface.PlatformLog;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Refusal;
+import ai.kumbuka.dispatch.surface.RefusalCode;
 import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.SurfaceException;
 import ai.kumbuka.dispatch.surface.Texts;
@@ -53,24 +56,23 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jspecify.annotations.Nullable;
 
-import java.time.Clock;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The assistant surface: the twenty-five calls of TAR-0004 section 3 and the
- * two calls on the tags of a task as MCP
- * tools, over JSON-RPC 2.0 at {@code POST /mcp}, written by hand (C4.1).
+ * The assistant surface: the declared calls as MCP tools, over JSON-RPC 2.0 at
+ * {@code POST /mcp}, written by hand (C4.1).
  *
  * <p>The methods are {@code initialize}, {@code ping}, {@code tools/list} and
  * {@code tools/call}; a notification takes no answer and is acknowledged with
  * 202. {@code tools/list} is the declaration's projection ({@link McpTools});
- * {@code tools/call} reads the tool's arguments into a {@link CallPayload},
- * reads the call through {@link CallBinding} and makes it through {@link
- * DeclaredCalls}, which checks the one permission the call names: one call of the
- * verb surface, as the REST surface makes it.
+ * {@code tools/call} checks the form of the tool's arguments with {@link
+ * CallForm}, resolves the scope the call names through {@link VerbSurface},
+ * and makes the call through {@link DeclaredCalls}, which checks the one
+ * permission the call names: one call of the verb surface, as the REST surface
+ * makes it.
  *
  * <h2>Two kinds of error, kept apart</h2>
  *
@@ -105,32 +107,24 @@ public class McpAdapter {
     private static final String JSONRPC = "2.0";
     private static final String KEY_JSONRPC = "jsonrpc";
     private static final String KEY_ID = "id";
-    private static final String KEY_NAME = "name";
     private static final String KEY_PARAMS = "params";
+    private static final String KEY_NAME = "name";
     private static final String KEY_ARGUMENTS = "arguments";
+    private static final String ADDRESS = "address";
 
     /** JSON-RPC's own codes. Protocol faults only — a refused call is not one. */
     private static final int METHOD_NOT_FOUND = -32601;
     private static final int INVALID_PARAMS = -32602;
 
-    @Inject VerbSurface verbs;
     @Inject DeclaredCalls calls;
+    @Inject VerbSurface verbs;
     @Inject CallerActor caller;
     @Inject ObjectMapper json;
-    @Inject Clock clock;
 
     /** The service's version, from the build: the POM's version, never a literal (C4.5). */
     @Inject
     @ConfigProperty(name = "quarkus.application.version")
     String version;
-
-    /**
-     * One tool call's name and arguments, as the envelope carries them.
-     *
-     * @param name the tool's name; absent where the envelope carried none
-     */
-    private record Params(@Nullable String name, Map<String, Object> arguments) {
-    }
 
     @POST
     public Response rpc(@Nullable Map<String, Object> request) {
@@ -151,7 +145,7 @@ public class McpAdapter {
                 new ServerInfoPayload(SERVER_NAME, version)));
             case "ping" -> result(id, new EmptyPayload());
             case "tools/list" -> result(id, new ToolListPayload(McpTools.declared()));
-            case "tools/call" -> call(id, params(request.get(KEY_PARAMS)));
+            case "tools/call" -> call(id, request.get(KEY_PARAMS));
             // The method that arrived is the caller's and stays with it (DEC-0043 R19).
             default -> error(id, METHOD_NOT_FOUND, Texts.protocol().methodUnknown(), null);
         };
@@ -162,26 +156,28 @@ public class McpAdapter {
      * protocol and answers as one; every other outcome is the call's, made and
      * answered, refused or not.
      */
-    private Response call(Object id, Params params) {
-        String name = params.name();
+    private Response call(Object id, @Nullable Object rawParams) {
+        Map<?, ?> params = rawParams instanceof Map<?, ?> map ? map : Map.of();
+        Object name = params.get(KEY_NAME);
         Optional<ProcessVerb> named = name == null ? Optional.empty()
-            : ProcessVerb.byName(Surface.MCP, name);
+            : ProcessVerb.byName(Surface.MCP, name.toString());
         if (named.isEmpty()) {
             // The name that arrived is the caller's and stays with it (DEC-0043 R19).
             return error(id, INVALID_PARAMS, Texts.protocol().toolUnknown(),
                 new RpcErrorDataPayload(McpTools.names()));
         }
         ProcessVerb verb = named.get();
-        @Nullable Actor actor = null;
-        CallBinding.@Nullable Prepared prepared = null;
+        VerbName call = VerbName.of(verb, Surface.MCP);
+        Map<String, Object> arguments = arguments(params.get(KEY_ARGUMENTS));
         try {
-            CallPayload in = new CallPayload(verb, Surface.MCP, params.arguments());
-            actor = caller.current();
-            prepared = CallBinding.prepare(Surface.MCP, actor, in, clock);
-            return result(id, content(Payloads.of(CallBinding.through(calls, prepared)), false));
+            return result(id, content(make(verb, arguments), false));
         } catch (ForbiddenException notPermitted) {
-            return refusal(id, notPermitted(Objects.requireNonNull(actor),
-                Objects.requireNonNull(prepared), verb, params.arguments()));
+            // The scope was resolved before the call was made under its
+            // permission, so the caller sees it (C1.3); the form was checked,
+            // so an address the call names is in the grammar.
+            PlatformLog.refused(PlatformLog.Reason.of(RefusalCode.ROLE_INSUFFICIENT));
+            return refusal(id, CallRefusals.ofPermission(verbs, caller.current(), verb,
+                Surface.MCP, arguments.get(ADDRESS)));
         } catch (SurfaceException refused) {
             PlatformLog.refused(PlatformLog.Reason.of(refused.refusal().code()));
             return refusal(id, refused.refusal());
@@ -189,70 +185,262 @@ public class McpAdapter {
             // DEBUG by its code, and WARN where the scope refused (C13.3): the
             // directory below logs nothing, so its line is written here.
             PlatformLog.domainRefused(refused.reason());
-            @Nullable Actor who = actor;
-            return refusal(id, DomainRefusals.of(refused, Surface.MCP, who, verb,
-                params.arguments(), complete -> readQuietly(who, complete), clock));
+            return refusal(id, CallRefusals.of(refused, call, Surface.MCP));
         } catch (WebApplicationException framework) {
             throw framework;
         } catch (RuntimeException failure) {
-            return refusal(id, UnexpectedFailures.refuse(VerbName.of(verb, Surface.MCP), failure));
+            return refusal(id, UnexpectedFailures.refuse(call, failure));
         }
     }
 
     /**
-     * A tool call the caller's permission does not reach, refused by the
-     * check at {@link DeclaredCalls} before the call was made: {@code
-     * ROLE_INSUFFICIENT}, answered after the call's scopes as every refusal
-     * of the caller's part (C1.3), so a scope the caller may not see answers
-     * {@code NOT_FOUND} and a task it cannot read likewise.
+     * Makes one declared call: its form checked, the scope it names resolved
+     * for the check order, and the call made under its permission.
      */
-    private Refusal notPermitted(Actor actor, CallBinding.Prepared prepared, ProcessVerb verb,
-                                 Map<String, Object> given) {
-        try {
-            prepared.resolveScopes(verbs);
-        } catch (SurfaceException refused) {
-            PlatformLog.refused(PlatformLog.Reason.of(refused.refusal().code()));
-            return refused.refusal();
-        } catch (DispatchException refused) {
-            PlatformLog.domainRefused(refused.reason());
-            return DomainRefusals.of(refused, Surface.MCP, actor, verb, given,
-                complete -> readQuietly(actor, complete), clock);
-        }
-        PlatformLog.domainRefused(DispatchException.Reason.ACTOR_UNKNOWN);
-        return DomainRefusals.ofPermission(Surface.MCP, actor, verb, given,
-            complete -> readQuietly(actor, complete), clock);
+    private Object make(ProcessVerb verb, Map<String, Object> arguments) {
+        return switch (verb) {
+            case READ_DEFINITION -> {
+                CallForm.ReadDefinition read = CallForm.readDefinition(Surface.MCP, arguments);
+                Actor actor = caller.current();
+                verbs.resolveScope(actor, read.scope());
+                yield calls.readDefinition(actor, read);
+            }
+            case START -> {
+                CallForm.Start start = CallForm.start(Surface.MCP, arguments);
+                Actor actor = caller.current();
+                verbs.resolveScopeToWrite(actor, start.scope());
+                yield calls.start(actor, start, Surface.MCP);
+            }
+            case CONCLUDE, INSTANCE_WITHDRAW -> {
+                CallForm.Close close = CallForm.close(verb, Surface.MCP, arguments);
+                Actor actor = caller.current();
+                verbs.resolveScopeToWrite(actor, close.address().scope());
+                yield verb == ProcessVerb.CONCLUDE ? calls.conclude(actor, close, Surface.MCP)
+                    : calls.instanceWithdraw(actor, close, Surface.MCP);
+            }
+            case REFERENCE_ATTACH, REFERENCE_DETACH -> {
+                CallForm.Refer refer = CallForm.refer(verb, Surface.MCP, arguments);
+                Actor actor = caller.current();
+                verbs.resolveScopeToWrite(actor, refer.address().scope());
+                yield verb == ProcessVerb.REFERENCE_ATTACH
+                    ? calls.referenceAttach(actor, refer, Surface.MCP)
+                    : calls.referenceDetach(actor, refer, Surface.MCP);
+            }
+            case CREATE -> {
+                CallForm.Create create = CallForm.create(Surface.MCP, arguments);
+                Actor actor = caller.current();
+                verbs.resolveScopeToWrite(actor, create.scope());
+                yield calls.create(actor, create, Surface.MCP);
+            }
+            case UPDATE -> {
+                CallForm.Update update = CallForm.update(Surface.MCP, arguments);
+                Actor actor = caller.current();
+                verbs.resolveScopeToWrite(actor, update.address().instance().scope());
+                yield calls.update(actor, update, Surface.MCP);
+            }
+            case DELETE, SEND -> {
+                CallForm.OnADraft onADraft = CallForm.onADraft(verb, Surface.MCP, arguments);
+                Actor actor = caller.current();
+                verbs.resolveScopeToWrite(actor, onADraft.address().instance().scope());
+                yield verb == ProcessVerb.DELETE ? calls.delete(actor, onADraft)
+                    : calls.send(actor, onADraft, Surface.MCP);
+            }
+            case CLAIM, RENEW, RELEASE, DEFER -> hold(verb, arguments);
+            case HOLD, RESUME, FAIL, REJECT, WITHDRAW, ASK, ANSWER -> interrupt(verb, arguments);
+            case DELIVER, REWORK, ACCEPT -> deliver(verb, arguments);
+            case READ, READ_TEXT, READ_OWN_TEXT, READ_FREE_FIELDS, READ_TRACE, READ_APPENDICES ->
+                read(verb, arguments);
+            case QUERY -> {
+                QueryCallForm.Query query = QueryCallForm.query(Surface.MCP, arguments);
+                yield calls.query(reader(query.scope()), query, Surface.MCP);
+            }
+            case ANNOTATE, RELATE, UNRELATE, TAG_ATTACH, TAG_DETACH, APPENDIX_ATTACH ->
+                besideTheWork(verb, arguments);
+        };
     }
 
     /**
-     * The task at a complete address, read in a transaction of its own after
-     * the refused one rolled back; empty where the caller may not read it,
-     * which is itself a refusal and the reason this read lives at the edge.
+     * Makes one of the calls on a sent task beside the work -- an addendum, an
+     * appendix, a curation, a tag -- as {@link #make} makes every call.
      */
-    private Optional<VerbSurface.Result> readQuietly(@Nullable Actor actor, String complete) {
-        if (actor == null) {
-            return Optional.empty();
-        }
-        try {
-            AddressParser.Parts parts = AddressParser.uri(complete);
-            return Optional.of(verbs.read(actor, new VerbSurface.Item(parts.scope(),
-                AddressParser.item(parts.selector(), parts.id()))));
-        } catch (DispatchException | SurfaceException unreadable) {
-            return Optional.empty();
-        }
+    private Object besideTheWork(ProcessVerb verb, Map<String, Object> arguments) {
+        return switch (verb) {
+            case ANNOTATE -> {
+                CallForm.Annotate annotate = CallForm.annotate(Surface.MCP, arguments);
+                yield calls.annotate(writer(annotate.address().instance().scope()), annotate,
+                    Surface.MCP);
+            }
+            case RELATE -> {
+                CallForm.Relate relate = CallForm.relate(Surface.MCP, arguments);
+                yield calls.relate(writer(relate.address().instance().scope()), relate,
+                    Surface.MCP);
+            }
+            case UNRELATE -> {
+                CallForm.OnADraft unrelate = CallForm.onADraft(verb, Surface.MCP, arguments);
+                yield calls.unrelate(writer(unrelate.address().instance().scope()), unrelate,
+                    Surface.MCP);
+            }
+            case TAG_ATTACH, TAG_DETACH -> {
+                CallForm.Tag tag = CallForm.tag(verb, Surface.MCP, arguments);
+                Actor actor = writer(tag.address().instance().scope());
+                yield verb == ProcessVerb.TAG_ATTACH ? calls.tagAttach(actor, tag, Surface.MCP)
+                    : calls.tagDetach(actor, tag, Surface.MCP);
+            }
+            case APPENDIX_ATTACH -> {
+                AppendixCallForm.AppendixAttach attach =
+                    AppendixCallForm.appendixAttach(Surface.MCP, arguments);
+                yield calls.appendixAttach(writer(attach.address().instance().scope()), attach,
+                    Surface.MCP);
+            }
+            default -> throw new IllegalArgumentException(verb.call() + " stands in the work");
+        };
     }
 
-    @SuppressWarnings("unchecked")
-    private static Params params(@Nullable Object raw) {
-        Map<String, Object> params = raw instanceof Map ? (Map<String, Object>) raw : Map.of();
-        Object name = params.get(KEY_NAME);
-        Object arguments = params.get(KEY_ARGUMENTS);
-        return new Params(name == null ? null : name.toString(),
-            arguments instanceof Map ? (Map<String, Object>) arguments : Map.of());
+    /**
+     * Makes one of the reads, as {@link #make} makes every call: the
+     * scope it names resolved for reading, which neither a lock nor a missing
+     * write right refuses.
+     */
+    private Object read(ProcessVerb verb, Map<String, Object> arguments) {
+        return switch (verb) {
+            case READ -> {
+                ReadCallForm.Read read = ReadCallForm.read(verb, Surface.MCP, arguments);
+                yield calls.read(reader(read.target().scope()), read, Surface.MCP);
+            }
+            case READ_TEXT -> {
+                ReadCallForm.ReadText read = ReadCallForm.readText(Surface.MCP, arguments);
+                yield calls.readText(reader(read.target().scope()), read);
+            }
+            case READ_OWN_TEXT -> {
+                ReadCallForm.ReadOwnText read = ReadCallForm.readOwnText(Surface.MCP, arguments);
+                yield calls.readOwnText(reader(read.address().instance().scope()), read);
+            }
+            case READ_FREE_FIELDS -> {
+                ReadCallForm.Read read = ReadCallForm.read(verb, Surface.MCP, arguments);
+                yield calls.readFreeFields(reader(read.target().scope()), read, Surface.MCP);
+            }
+            case READ_TRACE -> {
+                ReadCallForm.ReadTrace read = ReadCallForm.readTrace(Surface.MCP, arguments);
+                yield calls.readTrace(reader(read.address().scope()), read);
+            }
+            case READ_APPENDICES -> {
+                ReadCallForm.ReadAppendices read = ReadCallForm.readAppendices(Surface.MCP,
+                    arguments);
+                yield calls.readAppendices(reader(read.address().instance().scope()), read);
+            }
+            default -> throw new IllegalArgumentException(verb.call() + " reads no object");
+        };
     }
 
-    // ======================================================================
-    // The JSON-RPC envelope
-    // ======================================================================
+    /** The caller, once the scope a read names is resolved for it. */
+    private Actor reader(String scope) {
+        Actor actor = caller.current();
+        verbs.resolveScope(actor, scope);
+        return actor;
+    }
+
+    /** Makes one of the calls that deliver a task and judge it, as {@link #make} makes every call. */
+    private Object deliver(ProcessVerb verb, Map<String, Object> arguments) {
+        return switch (verb) {
+            case DELIVER -> {
+                DeliveryCallForm.Deliver deliver = DeliveryCallForm.deliver(Surface.MCP,
+                    arguments);
+                yield calls.deliver(writer(deliver.address().instance().scope()), deliver,
+                    Surface.MCP);
+            }
+            case REWORK -> {
+                DeliveryCallForm.Rework rework = DeliveryCallForm.rework(Surface.MCP, arguments);
+                yield calls.rework(writer(rework.address().instance().scope()), rework,
+                    Surface.MCP);
+            }
+            case ACCEPT -> {
+                DeliveryCallForm.Accept accept = DeliveryCallForm.accept(Surface.MCP, arguments);
+                yield calls.accept(writer(accept.address().instance().scope()), accept,
+                    Surface.MCP);
+            }
+            default -> throw new IllegalArgumentException(verb.call() + " delivers no task");
+        };
+    }
+
+    /** Makes one of the calls that interrupt or close a task, as {@link #make} makes every call. */
+    private Object interrupt(ProcessVerb verb, Map<String, Object> arguments) {
+        return switch (verb) {
+            case HOLD -> {
+                CallForm.Hold hold = CallForm.hold(Surface.MCP, arguments);
+                yield calls.hold(writer(hold.address().instance().scope()), hold, Surface.MCP);
+            }
+            case RESUME -> {
+                CallForm.Resume resume = CallForm.resume(Surface.MCP, arguments);
+                yield calls.resume(writer(resume.address().instance().scope()), resume,
+                    Surface.MCP);
+            }
+            case FAIL -> {
+                CallForm.Fail fail = CallForm.fail(Surface.MCP, arguments);
+                yield calls.fail(writer(fail.address().instance().scope()), fail, Surface.MCP);
+            }
+            case REJECT -> {
+                CallForm.Reject reject = CallForm.reject(Surface.MCP, arguments);
+                yield calls.reject(writer(reject.address().instance().scope()), reject,
+                    Surface.MCP);
+            }
+            case WITHDRAW -> {
+                CallForm.Withdraw withdraw = CallForm.withdraw(Surface.MCP, arguments);
+                yield calls.withdraw(writer(withdraw.address().instance().scope()), withdraw,
+                    Surface.MCP);
+            }
+            case ASK -> {
+                CallForm.Ask ask = CallForm.ask(Surface.MCP, arguments);
+                yield calls.ask(writer(ask.address().instance().scope()), ask, Surface.MCP);
+            }
+            case ANSWER -> {
+                CallForm.Answer answer = CallForm.answer(Surface.MCP, arguments);
+                yield calls.answer(writer(answer.address().instance().scope()), answer,
+                    Surface.MCP);
+            }
+            default -> throw new IllegalArgumentException(verb.call()
+                + " interrupts or closes no task");
+        };
+    }
+
+    /** Makes one of the calls that hold a task, as {@link #make} makes every call. */
+    private Object hold(ProcessVerb verb, Map<String, Object> arguments) {
+        return switch (verb) {
+            case CLAIM -> {
+                CallForm.Claim claim = CallForm.claim(Surface.MCP, arguments);
+                yield calls.claim(writer(claim.address().instance().scope()), claim, Surface.MCP);
+            }
+            case RENEW -> {
+                CallForm.Renew renew = CallForm.renew(Surface.MCP, arguments);
+                yield calls.renew(writer(renew.address().instance().scope()), renew, Surface.MCP);
+            }
+            case RELEASE -> {
+                CallForm.Release release = CallForm.release(Surface.MCP, arguments);
+                yield calls.release(writer(release.address().instance().scope()), release,
+                    Surface.MCP);
+            }
+            case DEFER -> {
+                CallForm.Defer defer = CallForm.defer(Surface.MCP, arguments);
+                yield calls.defer(writer(defer.address().instance().scope()), defer, Surface.MCP);
+            }
+            default -> throw new IllegalArgumentException(verb.call() + " holds no task");
+        };
+    }
+
+    /** The caller, once the scope a writing call names is resolved for it. */
+    private Actor writer(String scope) {
+        Actor actor = caller.current();
+        verbs.resolveScopeToWrite(actor, scope);
+        return actor;
+    }
+
+    /** The arguments of a tool call; none where the envelope carries no object. */
+    private static Map<String, Object> arguments(@Nullable Object raw) {
+        Map<String, Object> arguments = new LinkedHashMap<>();
+        if (raw instanceof Map<?, ?> map) {
+            map.forEach((key, value) -> arguments.put(String.valueOf(key), value));
+        }
+        return arguments;
+    }
 
     private Response refusal(Object id, Refusal refusal) {
         return result(id, content(Payloads.refusal(refusal), true));
@@ -271,6 +459,10 @@ public class McpAdapter {
             throw new IllegalStateException("an answer could not be written as JSON", e);
         }
     }
+
+    // ======================================================================
+    // The JSON-RPC envelope
+    // ======================================================================
 
     private static Response result(Object id, Object payload) {
         return Response.ok(new RpcResultPayload(JSONRPC, id, payload)).build();

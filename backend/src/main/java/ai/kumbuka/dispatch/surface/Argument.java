@@ -31,7 +31,9 @@ import java.util.function.Supplier;
  *                    messages/argument.properties}, read when the text is
  *                    needed and never when the declaration is built
  * @param itemPattern for an {@link #ARRAY} argument, the regular expression
- *                    every element obeys; absent for every other argument. It travels into the
+ *                    every element obeys, and for a {@link #STRING} argument
+ *                    whose values are open beyond those it names, the one its
+ *                    value obeys; absent for every other argument. It travels into the
  *                    published schema so a conforming client can refuse a
  *                    malformed element before sending it; the surface enforces
  *                    the same rule
@@ -42,10 +44,37 @@ import java.util.function.Supplier;
  * @param fallback    the value an optional argument takes when it is left out
  *                    or sent as {@code null} (DEC-0043 R17), as the
  *                    declaration publishes it; absent for a required argument
+ * @param elements    for an {@link #ARRAY} argument whose elements are objects,
+ *                    the members of an element (REA-0010 D35, C5.4), published
+ *                    as {@code items}; absent for every other argument
  */
 public record Argument(String name, String type, boolean required, Placement placement,
                        Supplier<String> text, @Nullable String itemPattern, List<Value> values,
-                       @Nullable String fallback) {
+                       @Nullable String fallback, @Nullable Elements elements) {
+
+    /**
+     * The members of each element of a list of objects, and the fewest
+     * elements the list holds where it is bounded below (D35). A member has
+     * the form of an argument without a placement of its own: it stands where
+     * its list stands. A member that is itself a list of objects carries its
+     * elements again.
+     *
+     * @param members  the members of an element, in their declared order
+     * @param minItems the fewest elements the list holds; absent where the
+     *                 declaration names no such bound as a member
+     */
+    public record Elements(List<Argument> members, @Nullable Integer minItems) {
+
+        public Elements {
+            members = List.copyOf(members);
+        }
+
+        /** The declared member of this name; a defect where there is none. */
+        public Argument member(String name) {
+            return members.stream().filter(m -> m.name().equals(name)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("no member " + name));
+        }
+    }
 
     /**
      * One value of a closed set, and what choosing it means.
@@ -73,13 +102,13 @@ public record Argument(String name, String type, boolean required, Placement pla
      */
     public static final String STRING = "string";
 
-    /** A list of strings: the apparatus patterns of a draw, the options of a question. */
+    /** A list: of strings, the references of a start, or of objects, the questions of an ask. */
     public static final String ARRAY = "array";
 
-    /** The caller's own keys: metadata. */
+    /** An object of the caller's own keys: free fields, or the values of a start. */
     public static final String OBJECT = "object";
 
-    /** A yes or no: whether a question admits free text. */
+    /** A yes or no: whether the bundle of an ask needs a person's answer. */
     public static final String BOOLEAN = "boolean";
 
     /** A whole number: the page bound of a listing. */
@@ -130,41 +159,142 @@ public record Argument(String name, String type, boolean required, Placement pla
     /** A required top-level argument. */
     public static Argument top(String name, String type, Supplier<String> description) {
         return new Argument(name, type, true, Placement.TOP, description, null, List.of(),
-            null);
+            null, null);
     }
 
     /** An optional top-level argument and the value it takes when left out or null. */
     public static Argument top(String name, String type, String fallback,
                                Supplier<String> description) {
         return new Argument(name, type, false, Placement.TOP, description, null, List.of(),
-            fallback);
+            fallback, null);
     }
 
     /** A required argument under {@code fields}. */
     public static Argument field(String name, String type, Supplier<String> description) {
         return new Argument(name, type, true, Placement.FIELDS, description, null, List.of(),
-            null);
+            null, null);
     }
 
     /** An optional argument under {@code fields} and the value it takes when left out or null. */
     public static Argument field(String name, String type, String fallback,
                                  Supplier<String> description) {
         return new Argument(name, type, false, Placement.FIELDS, description, null, List.of(),
-            fallback);
+            fallback, null);
+    }
+
+    /**
+     * A required list of objects under {@code fields}, each element with the
+     * members given: the questions of an ask (D35).
+     */
+    public static Argument fieldObjects(String name, List<Argument> members,
+                                        Supplier<String> description) {
+        return new Argument(name, ARRAY, true, Placement.FIELDS, description, null, List.of(),
+            null, new Elements(members, null));
+    }
+
+    /**
+     * An optional list of objects under {@code fields}, each element with the
+     * members given, and without a value it takes when left out, which its
+     * description names: the entries of an answer (D35, D36).
+     */
+    public static Argument optionalFieldObjects(String name, List<Argument> members,
+                                                Supplier<String> description) {
+        return new Argument(name, ARRAY, false, Placement.FIELDS, description, null, List.of(),
+            UNSET, new Elements(members, null));
+    }
+
+    /**
+     * A member of the elements of a list of objects; required, or optional
+     * without a value it takes when left out, which its description names.
+     */
+    public static Argument member(String name, String type, boolean required,
+                                  Supplier<String> description) {
+        return new Argument(name, type, required, Placement.FIELDS, description, null,
+            List.of(), required ? null : UNSET, null);
+    }
+
+    /** A member that takes one of a closed set of values; required, or optional as above. */
+    public static Argument memberOneOf(String name, boolean required, List<Value> values,
+                                       Supplier<String> description) {
+        return new Argument(name, STRING, required, Placement.FIELDS, description, null, values,
+            required ? null : UNSET, null);
+    }
+
+    /**
+     * An optional member that is a list of objects again, with its own
+     * members and the fewest elements it holds: the options of a question.
+     */
+    public static Argument memberObjects(String name, int minItems, List<Argument> members,
+                                         Supplier<String> description) {
+        return new Argument(name, ARRAY, false, Placement.FIELDS, description, null, List.of(),
+            UNSET, new Elements(members, minItems));
     }
 
     /** A required top-level list of strings, every element of which obeys one pattern. */
     public static Argument topList(String name, String itemPattern, Supplier<String> description) {
         return new Argument(name, ARRAY, true, Placement.TOP, description, itemPattern,
-            List.of(), null);
+            List.of(), null, null);
     }
+
+    /**
+     * An optional top-level list of strings, every element of which obeys one
+     * pattern, and the value it takes when left out or null.
+     */
+    public static Argument topList(String name, String itemPattern, String fallback,
+                                   Supplier<String> description) {
+        return new Argument(name, ARRAY, false, Placement.TOP, description, itemPattern,
+            List.of(), fallback, null);
+    }
+
+    /**
+     * The pattern of a path in {@code clear} (C7.7): one of the fields of a
+     * draft an update may empty. The title of a task stays.
+     */
+    public static final String CLEAR_PATTERN =
+        "^fields\\.(apparatus|activity|concerns|criteria|free_fields|text|due_date)$";
+
+    /**
+     * An optional list of strings under {@code fields}, every element of which
+     * obeys one pattern; left out or null, the list is empty.
+     */
+    public static Argument fieldList(String name, String itemPattern,
+                                     Supplier<String> description) {
+        return new Argument(name, ARRAY, false, Placement.FIELDS, description, itemPattern,
+            List.of(), UNSET, null);
+    }
+
+    /**
+     * The pattern of a reference to an object outside the service: any text
+     * with a character that is no white space. The service stores it and never
+     * resolves it (D4, D12), so its form is the caller's.
+     */
+    public static final String REFERENCE_PATTERN = "\\S";
 
     /** A string that takes one of a closed set of values; fallback null where it is required. */
     public static Argument oneOf(String name, Placement placement, @Nullable String fallback,
                                  List<Value> values, Supplier<String> description) {
         return new Argument(name, STRING, fallback == null, placement, description, null,
-            values, fallback);
+            values, fallback, null);
     }
+
+    /**
+     * An optional top-level string that takes one of its named values or a
+     * value of a form one of them names, such as {@code fields.<name>}: the
+     * pattern every value obeys travels as its {@code item_pattern}, and the
+     * tool schema carries the pattern and leaves the values open (C4.7); the
+     * surface decides the rest in its check order.
+     */
+    public static Argument openOneOf(String name, String fallback, List<Value> values,
+                                     String pattern, Supplier<String> description) {
+        return new Argument(name, STRING, false, Placement.TOP, description, pattern, values,
+            fallback, null);
+    }
+
+    /**
+     * The pattern of the sort of a listing: the address, the instant of
+     * creation, or a control field by its name (D41, D42).
+     */
+    public static final String SORT_PATTERN = "^(id|created_at|fields\\.[a-z][a-z0-9_]{0,62})$";
 
     /** One value of a closed set. */
     public static Value value(String name, Supplier<String> description) {

@@ -7,7 +7,10 @@
  */
 package ai.kumbuka.dispatch.adapter.payload;
 
+import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchPermission;
+import ai.kumbuka.dispatch.surface.ProcessVerb;
+import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.VerbSurface;
 import io.quarkus.security.PermissionsAllowed;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -15,158 +18,282 @@ import jakarta.inject.Inject;
 
 /**
  * The declared calls, one method each, and the one permission each checks
- * about its caller (DEC-0052): the method makes its call only for a caller
- * holding it, and checks nothing else about the caller. Where a method names
- * two, the caller holds either: {@code read_text} and {@code annotate}
- * ({@code ProcessVerb#permissions}).
+ * about its caller (DEC-0052, ADR-0053/C10): the method makes its call only
+ * for a caller holding it, and checks nothing else about the caller.
  *
  * <p>One method per call rather than one for all, because the permission is
  * the call's: a single method would check one for every call or none. Both
- * adapters make every call here, through {@link CallBinding#through}, once
- * they have read it into a prepared call; it is the part of the adapter both
- * surfaces share, as the form check is (C1.2, C27.1). A caller without the
- * permission is refused before the call is made, and the adapter's edge
- * answers it after the call's scopes, as every refusal of the caller's part.
+ * adapters make every call here, once they have checked its form and resolved
+ * the scope it names; it is the part of the adapter both surfaces share, as
+ * the form check is (C1.2, C27.1). A caller without the permission is refused
+ * before the call is made, with the security layer's exception, which the
+ * adapter's edge answers as {@code ROLE_INSUFFICIENT}: the scope is resolved
+ * by then, so a scope the caller may not see has already answered {@code
+ * NOT_FOUND} (C1.3).
+ *
+ * <p>An act on an instance answers the instance, and a call on a task the
+ * task, each with the calls open on it named on the surface the caller came
+ * through (C6.2); {@code delete} answers the address the draft had. A read
+ * answers what it reads, of a task or of an instance as its address names.
  */
 @ApplicationScoped
 public class DeclaredCalls {
 
     @Inject VerbSurface verbs;
 
+    /** {@code read_definition}, under {@code dispatch.instance.read}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ)
+    public DefinitionPayload readDefinition(Actor actor, CallForm.ReadDefinition call) {
+        return Payloads.definition(
+            verbs.readDefinition(actor, call.scope(), call.selector(), call.version()));
+    }
+
+    /** {@code start}, under {@code dispatch.instance.start}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_START)
+    public InstancePayload start(Actor actor, CallForm.Start call, Surface surface) {
+        return Payloads.instance(
+            verbs.start(actor, call.scope(), call.selector(), call.start()), surface);
+    }
+
+    /** {@code conclude}, under {@code dispatch.instance.conclude}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_CONCLUDE)
+    public InstancePayload conclude(Actor actor, CallForm.Close call, Surface surface) {
+        return Payloads.instance(
+            verbs.close(actor, ProcessVerb.CONCLUDE, call.address(), call.closing()), surface);
+    }
+
+    /** {@code instance_withdraw}, under {@code dispatch.instance.withdraw}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_WITHDRAW)
+    public InstancePayload instanceWithdraw(Actor actor, CallForm.Close call, Surface surface) {
+        return Payloads.instance(verbs.close(actor, ProcessVerb.INSTANCE_WITHDRAW,
+            call.address(), call.closing()), surface);
+    }
+
+    /** {@code reference_attach}, under {@code dispatch.instance.refer}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_REFER)
+    public InstancePayload referenceAttach(Actor actor, CallForm.Refer call, Surface surface) {
+        return Payloads.instance(
+            verbs.attach(actor, call.address(), call.kind(), call.value()), surface);
+    }
+
+    /** {@code reference_detach}, under {@code dispatch.instance.refer}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_REFER)
+    public InstancePayload referenceDetach(Actor actor, CallForm.Refer call, Surface surface) {
+        return Payloads.instance(
+            verbs.detach(actor, call.address(), call.kind(), call.value()), surface);
+    }
+
+    /** {@code create}, with and without a parent, under {@code dispatch.task.commission}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
-    public CallBinding.Outcome send(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload create(Actor actor, CallForm.Create call, Surface surface) {
+        return Payloads.task(verbs.create(actor, call.scope(), call.selector(), call.create()),
+            surface);
     }
 
+    /** {@code update}, under {@code dispatch.task.commission}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
-    public CallBinding.Outcome recall(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload update(Actor actor, CallForm.Update call, Surface surface) {
+        return Payloads.task(verbs.update(actor, call.address(), call.update()), surface);
     }
 
+    /** {@code delete}, under {@code dispatch.task.commission}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
+    public AddressPayload delete(Actor actor, CallForm.OnADraft call) {
+        return Payloads.deleted(verbs.delete(actor, call.address(), call.conflictToken()));
+    }
+
+    /** {@code send}, under {@code dispatch.task.commission}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
+    public TaskPayload send(Actor actor, CallForm.OnADraft call, Surface surface) {
+        return Payloads.task(verbs.send(actor, call.address(), call.conflictToken()), surface);
+    }
+
+    /** {@code claim}, under {@code dispatch.task.execute}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public CallBinding.Outcome claim(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload claim(Actor actor, CallForm.Claim call, Surface surface) {
+        return Payloads.task(verbs.claim(actor, call.address(), call.claim()), surface);
     }
 
+    /** {@code renew}, under {@code dispatch.task.execute}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public CallBinding.Outcome release(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload renew(Actor actor, CallForm.Renew call, Surface surface) {
+        return Payloads.task(verbs.renew(actor, call.address(), call.renew()), surface);
     }
 
+    /** {@code release}, under {@code dispatch.task.execute}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public CallBinding.Outcome defer(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload release(Actor actor, CallForm.Release call, Surface surface) {
+        return Payloads.task(verbs.release(actor, call.address(), call.release()), surface);
     }
 
+    /** {@code defer}, under {@code dispatch.task.execute}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public CallBinding.Outcome renew(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload defer(Actor actor, CallForm.Defer call, Surface surface) {
+        return Payloads.task(verbs.defer(actor, call.address(), call.defer()), surface);
     }
 
+    /** {@code hold}, under {@code dispatch.task.execute}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public CallBinding.Outcome ask(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload hold(Actor actor, CallForm.Hold call, Surface surface) {
+        return Payloads.task(verbs.hold(actor, call.address(), call.hold()), surface);
     }
 
+    /** {@code resume}, under {@code dispatch.task.execute}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
+    public TaskPayload resume(Actor actor, CallForm.Resume call, Surface surface) {
+        return Payloads.task(verbs.resume(actor, call.address(), call.resume()), surface);
+    }
+
+    /** {@code fail}, under {@code dispatch.task.execute}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
+    public TaskPayload fail(Actor actor, CallForm.Fail call, Surface surface) {
+        return Payloads.task(verbs.fail(actor, call.address(), call.fail()), surface);
+    }
+
+    /** {@code reject}, under {@code dispatch.task.execute}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
+    public TaskPayload reject(Actor actor, CallForm.Reject call, Surface surface) {
+        return Payloads.task(verbs.reject(actor, call.address(), call.reject()), surface);
+    }
+
+    /** {@code ask}, under {@code dispatch.task.execute}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
+    public TaskPayload ask(Actor actor, CallForm.Ask call, Surface surface) {
+        return Payloads.task(verbs.ask(actor, call.address(), call.ask()), surface);
+    }
+
+    /** {@code answer}, under {@code dispatch.task.decide}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_DECIDE)
-    public CallBinding.Outcome answer(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload answer(Actor actor, CallForm.Answer call, Surface surface) {
+        return Payloads.task(verbs.answer(actor, call.address(), call.answer()), surface);
     }
 
+    /** {@code deliver}, under {@code dispatch.task.execute}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public CallBinding.Outcome hold(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload deliver(Actor actor, DeliveryCallForm.Deliver call, Surface surface) {
+        return Payloads.task(verbs.deliver(actor, call.address(), call.deliver()), surface);
     }
 
-    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public CallBinding.Outcome resume(CallBinding.Prepared call) {
-        return call.make(verbs);
-    }
-
-    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public CallBinding.Outcome deliver(CallBinding.Prepared call) {
-        return call.make(verbs);
-    }
-
+    /** {@code rework}, under {@code dispatch.task.confirm}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_CONFIRM)
-    public CallBinding.Outcome rework(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload rework(Actor actor, DeliveryCallForm.Rework call, Surface surface) {
+        return Payloads.task(verbs.rework(actor, call.address(), call.rework()), surface);
     }
 
+    /** {@code accept}, under {@code dispatch.task.confirm}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_CONFIRM)
-    public CallBinding.Outcome accept(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload accept(Actor actor, DeliveryCallForm.Accept call, Surface surface) {
+        return Payloads.task(verbs.accept(actor, call.address(), call.accept()), surface);
     }
 
-    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public CallBinding.Outcome reject(CallBinding.Prepared call) {
-        return call.make(verbs);
-    }
-
-    @PermissionsAllowed(DispatchPermission.Name.TASK_EXECUTE)
-    public CallBinding.Outcome fail(CallBinding.Prepared call) {
-        return call.make(verbs);
-    }
-
+    /** {@code withdraw} of a task, under {@code dispatch.task.withdraw}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_WITHDRAW)
-    public CallBinding.Outcome withdraw(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload withdraw(Actor actor, CallForm.Withdraw call, Surface surface) {
+        return Payloads.task(verbs.withdraw(actor, call.address(), call.withdraw()), surface);
     }
 
-    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
-    public CallBinding.Outcome create(CallBinding.Prepared call) {
-        return call.make(verbs);
-    }
-
-    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
-    public CallBinding.Outcome update(CallBinding.Prepared call) {
-        return call.make(verbs);
-    }
-
-    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
-    public CallBinding.Outcome delete(CallBinding.Prepared call) {
-        return call.make(verbs);
-    }
-
+    /** {@code read} of a task or an instance, under {@code dispatch.instance.read}. */
     @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ)
-    public CallBinding.Outcome read(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public HeadPayload read(Actor actor, ReadCallForm.Read call, Surface surface) {
+        return switch (call.target()) {
+            case ReadCallForm.OnATask task ->
+                Payloads.head(verbs.readTask(actor, task.address()), surface);
+            case ReadCallForm.OnAnInstance instance ->
+                Payloads.head(verbs.readInstance(actor, instance.address()), surface);
+        };
     }
 
-    @PermissionsAllowed({DispatchPermission.Name.INSTANCE_READ_TEXT,
-        DispatchPermission.Name.INSTANCE_READ_TEXT_AS_HOLDER})
-    public CallBinding.Outcome readText(CallBinding.Prepared call) {
-        return call.make(verbs);
+    /** {@code read_text} of a task or an instance, under {@code dispatch.instance.read-text}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ_TEXT)
+    public TextPayload readText(Actor actor, ReadCallForm.ReadText call) {
+        return Payloads.text(switch (call.target()) {
+            case ReadCallForm.OnATask task -> verbs.readTaskText(actor, task.address(),
+                call.part());
+            case ReadCallForm.OnAnInstance instance -> verbs.readInstanceText(actor,
+                instance.address(), call.part());
+        });
     }
 
+    /** {@code read_own_text} of a task, under {@code dispatch.instance.read-text-own}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ_TEXT_OWN)
+    public TextPayload readOwnText(Actor actor, ReadCallForm.ReadOwnText call) {
+        return Payloads.text(verbs.readOwnText(actor, call.address(), call.part()));
+    }
+
+    /**
+     * {@code read_free_fields} of a task or an instance, under {@code
+     * dispatch.instance.read-free-fields}.
+     */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ_FREE_FIELDS)
+    public HeadPayload readFreeFields(Actor actor, ReadCallForm.Read call, Surface surface) {
+        return switch (call.target()) {
+            case ReadCallForm.OnATask task ->
+                Payloads.taskFreeFields(verbs.readTaskFreeFields(actor, task.address()), surface);
+            case ReadCallForm.OnAnInstance instance -> Payloads.instanceFreeFields(
+                verbs.readInstanceFreeFields(actor, instance.address()), surface);
+        };
+    }
+
+    /** {@code read_trace} of an instance, under {@code dispatch.instance.read}. */
     @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ)
-    public CallBinding.Outcome query(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TracePayload readTrace(Actor actor, ReadCallForm.ReadTrace call) {
+        return Payloads.trace(verbs.readTrace(actor, call.address(), call.page()));
     }
 
-    @PermissionsAllowed({DispatchPermission.Name.TASK_COMMISSION,
-        DispatchPermission.Name.TASK_EXECUTE})
-    public CallBinding.Outcome annotate(CallBinding.Prepared call) {
-        return call.make(verbs);
+    /**
+     * {@code query}, under {@code dispatch.instance.read}: the listing itself
+     * holds the control of the instances it answers, so a filter or a sort
+     * by a control field asks for nothing more (DEC-0056/C23 in this wave).
+     */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ)
+    public ListingPayload query(Actor actor, QueryCallForm.Query call, Surface surface) {
+        return Payloads.listing(verbs.query(actor, call.scope(), call.selector(), call.query()),
+            surface);
     }
 
-    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
-    public CallBinding.Outcome relate(CallBinding.Prepared call) {
-        return call.make(verbs);
-    }
-
-    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
-    public CallBinding.Outcome unrelate(CallBinding.Prepared call) {
-        return call.make(verbs);
-    }
-
+    /** {@code tag_attach}, under {@code dispatch.task.tag}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_TAG)
-    public CallBinding.Outcome tagAttach(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload tagAttach(Actor actor, CallForm.Tag call, Surface surface) {
+        return Payloads.task(verbs.tagAttach(actor, call.address(), call.token()), surface);
     }
 
+    /** {@code tag_detach}, under {@code dispatch.task.tag}. */
     @PermissionsAllowed(DispatchPermission.Name.TASK_TAG)
-    public CallBinding.Outcome tagDetach(CallBinding.Prepared call) {
-        return call.make(verbs);
+    public TaskPayload tagDetach(Actor actor, CallForm.Tag call, Surface surface) {
+        return Payloads.task(verbs.tagDetach(actor, call.address(), call.token()), surface);
+    }
+
+    /** {@code appendix_attach}, under {@code dispatch.task.appendix-attach}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_APPENDIX_ATTACH)
+    public TaskPayload appendixAttach(Actor actor, AppendixCallForm.AppendixAttach call,
+                                      Surface surface) {
+        return Payloads.appended(verbs.appendixAttach(actor, call.address(), call.attach()),
+            surface);
+    }
+
+    /** {@code read_appendices} of a task, under {@code dispatch.instance.read-text}. */
+    @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ_TEXT)
+    public AppendicesPayload readAppendices(Actor actor, ReadCallForm.ReadAppendices call) {
+        return Payloads.appendices(verbs.readAppendices(actor, call.address(), call.page()));
+    }
+
+    /** {@code annotate}, under {@code dispatch.task.commission}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
+    public TaskPayload annotate(Actor actor, CallForm.Annotate call, Surface surface) {
+        return Payloads.task(verbs.annotate(actor, call.address(), call.annotate()), surface);
+    }
+
+    /** {@code relate}, under {@code dispatch.task.commission}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
+    public TaskPayload relate(Actor actor, CallForm.Relate call, Surface surface) {
+        return Payloads.task(verbs.relate(actor, call.address(), call.conflictToken(),
+            call.curatedIn()), surface);
+    }
+
+    /** {@code unrelate}, under {@code dispatch.task.commission}. */
+    @PermissionsAllowed(DispatchPermission.Name.TASK_COMMISSION)
+    public TaskPayload unrelate(Actor actor, CallForm.OnADraft call, Surface surface) {
+        return Payloads.task(verbs.unrelate(actor, call.address(), call.conflictToken()),
+            surface);
     }
 }

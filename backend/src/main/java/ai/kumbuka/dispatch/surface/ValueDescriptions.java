@@ -35,19 +35,19 @@ public interface ValueDescriptions {
     String readTextPartAddenda();
 
     @Message
+    String readTextPartInput();
+
+    @Message
+    String traceSortId();
+
+    @Message
+    String traceSortCreatedAt();
+
+    @Message
     String annotatePartDispatch();
 
     @Message
-    String annotatePartReturn();
-
-    @Message
-    String annotatePartQuestion();
-
-    @Message
     String annotatePartAnswer();
-
-    @Message
-    String annotatePartRemark();
 
     @Message
     String sortId();
@@ -60,4 +60,61 @@ public interface ValueDescriptions {
 
     @Message
     String directionDesc();
+
+    @Message
+    String verdictGreen();
+
+    @Message
+    String verdictRed();
+
+    @Message
+    String verdictQuestion();
+
+    @Message
+    String criterionMet();
+
+    @Message
+    String criterionNotMet();
+
+    @Message
+    String criterionNotApplicable();
+
+    @Message
+    String referenceKindItem();
+
+    @Message
+    String referenceKindReference();
+
+    @Message
+    String selectionNone();
+
+    @Message
+    String selectionOne();
+
+    @Message
+    String selectionMany();
+
+    @Message
+    String freeTextAllowed();
+
+    @Message
+    String freeTextNotAllowed();
+
+    @Message
+    String answerOutcomeAnswered();
+
+    @Message
+    String answerOutcomeDeclined();
+
+    @Message
+    String overdueTrue();
+
+    @Message
+    String objectTask();
+
+    @Message
+    String objectInstance();
+
+    @Message
+    String sortField();
 }
