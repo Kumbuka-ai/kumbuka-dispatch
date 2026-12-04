@@ -76,22 +76,21 @@ public enum AnswerShape {
     /**
      * A task or an instance as {@code read} answers it (C6.1, D39): as a
      * transition answers it, and besides the members of its control. A task
-     * adds its title, its role, its activity, how the caller stands to its
-     * holder, its lapses, whether it is parked, the identifiers of its
-     * criteria, the control of the open bundle while it waits for a question,
-     * the delivery that waits or holds, the tokens of its tags, the task it
-     * was curated into and the number of its appendices, and its texts by
-     * type and suffix; an
-     * instance its trigger, its references, its values in force with when
+     * adds its title, its role, its activity, its due date (D47), how the
+     * caller stands to its holder, its lapses, whether it is parked, the
+     * identifiers of its criteria, the control of the open bundle while it
+     * waits for a question, the delivery that waits or holds, the tokens of
+     * its tags, the task it was curated into and the number of its
+     * appendices, and its texts by type and suffix; an instance its trigger, its references, its values in force with when
      * each was written and accepted, the outcome of its return once closed,
      * and its texts by type. No text, no free field, no uuid and no actor.
      */
     HEAD(List.of(Member.ADDRESS, Member.FIELDS, Member.CONFLICT_TOKEN, Member.NEXT,
         Member.WAITING_FOR), List.of(Member.SELECTOR, Member.NUMBER, "sub", Member.VERSION,
             "title", Member.STATE, "hold_reason", "not_before", "lease_expires_at",
-            Member.RESOLUTION, "apparatus", "activity", "holder", "lapse_count", "parked",
-            "criteria", "bundle", "delivery", "tags", "curated_in", "appendices", "trigger",
-            "references", "values", "outcome", "texts")),
+            Member.RESOLUTION, "apparatus", "activity", "due_date", "holder", "lapse_count",
+            "parked", "criteria", "bundle", "delivery", "tags", "curated_in", "appendices",
+            "trigger", "references", "values", "outcome", "texts")),
 
     /**
      * One named part of the texts of a task or an instance, the one answer
@@ -121,7 +120,8 @@ public enum AnswerShape {
     /**
      * One page of a listing (ADR-0049, C9.2): the objects and the next
      * cursor. Each object is an entry of C6.1 with the head a call on it
-     * answers -- a task with its tags, an instance with its title -- and no
+     * answers -- a task with its tags and its due date (D47), an instance
+     * with its title -- and no
      * text, free field, uuid or actor (D40).
      */
     LISTING(List.of(Member.OBJECTS, Member.NEXT_CURSOR), List.of());
