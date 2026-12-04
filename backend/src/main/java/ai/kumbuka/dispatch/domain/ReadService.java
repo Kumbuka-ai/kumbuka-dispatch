@@ -151,7 +151,8 @@ public class ReadService {
             return new TaskHeadView(read.view(), draft.title(),
                 draft.addressedRole().orElse(null),
                 activityName(declared, draft.activityId().orElse(null)),
-                task.dueDate().orElse(null), holder, state.lapses(), state.parked(), tasks.criteria(scopeId, draft.id()).stream()
+                task.dueDate().orElse(null), holder, state.lapses(), state.parked(),
+                tasks.criteria(scopeId, draft.id()).stream()
                     .map(DraftCriterion::identifier).toList(),
                 null, null, draftTexts(scopeId, draft).stream()
                     .map(entry -> new TaskHeadView.TextHead(entry.type(), null)).toList(),
