@@ -64,9 +64,10 @@ class ForeignKeyTenantGuardIT {
                     + "tenant, because the key is checked with row-level security bypassed")
                 .isEmpty();
             assertThat(foreignKeyCount(c))
-                .as("the schema declares the eighty-two keys of the store line, V1 to V8; finding "
-                    + "none would mean the check reads the wrong schema and passes because of it")
-                .isEqualTo(82);
+                .as("the schema declares the ninety-three keys of the store line, V1 to V10; "
+                    + "finding none would mean the check reads the wrong schema and passes "
+                    + "because of it")
+                .isEqualTo(93);
         }
     }
 

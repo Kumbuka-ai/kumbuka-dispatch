@@ -58,10 +58,10 @@ class StoreLineIT {
     private static final String HISTORY = "flyway_schema_history";
 
     /**
-     * The thirty-seven tables the line builds, as the orders name them: 24 in V1, 6 in V2, 5 in
+     * The forty tables the line builds, as the orders name them: 24 in V1, 6 in V2, 5 in
      * V3, V4 drops hold, deferral and question and adds instance_field_value, V5 drops
-     * question_option and answer and adds the five tables of the elicitation complex, and V8
-     * adds appendix.
+     * question_option and answer and adds the five tables of the elicitation complex, V8
+     * adds appendix, and V10 adds field_list, field_list_element and instance_field_member.
      */
     private static final Set<String> TABLES = new TreeSet<>(List.of(
         "selector", "definition_version", "definition_act", "definition_tag", "activity",
@@ -75,7 +75,8 @@ class StoreLineIT {
         "enumeration", "enumeration_value", "control_field", "contract_field", "field_value",
         "instance_field_value",
         "elicitation_question", "elicitation_option", "elicitation_answer",
-        "elicitation_answer_option", "elicitation_content", "appendix"));
+        "elicitation_answer_option", "elicitation_content", "appendix",
+        "field_list", "field_list_element", "instance_field_member"));
 
     /** The tables V4 drops, whose payloads became columns of act. */
     private static final List<String> DROPPED = List.of("hold", "deferral", "question");
@@ -99,9 +100,12 @@ class StoreLineIT {
      * 71 + 1 - 3 + 5 = 74. V5 drops the 1 key of question_option and the 3 of answer, and adds
      * 1 on elicitation_question, 1 on elicitation_option, 2 on elicitation_answer, 2 on
      * elicitation_answer_option and 4 on elicitation_content: 74 - 4 + 10 = 80. V8 adds 2 on
-     * appendix, to its task and to its act: 82.
+     * appendix, to its task and to its act: 82. V10 adds 2 on field_list, to its act and to its
+     * field by type, 5 on field_list_element, to its list, to its parent, to its field by type
+     * and by enumeration and to its choice, and 4 on instance_field_member, to its instance,
+     * to its list, to its field by type and to its choice: 93.
      */
-    private static final int FOREIGN_KEYS = 82;
+    private static final int FOREIGN_KEYS = 93;
 
     /** The only JSON columns of the schema, both JSONB, as the order names them. */
     private static final List<String> JSON_DOCUMENTS =
@@ -170,7 +174,8 @@ class StoreLineIT {
     /** The columns the runtime role may update, per table; every other table has none. */
     private static final Map<String, Set<String>> PROJECTION = Map.ofEntries(
         Map.entry("selector", Set.of("next_number")),
-        Map.entry("definition_version", Set.of("state")),
+        // V10 adds the two marks of activation, which S4 sets (REA-0026 D17).
+        Map.entry("definition_version", Set.of("state", "activated_at", "left_force_at")),
         Map.entry("instance", Set.of("next_sub", "definition_version_id", "state", "resolution")),
         // V9 adds due_date, which an update of a draft changes.
         Map.entry("task", Set.of("title", "activity_id", "concerns_task_id", "state",
@@ -221,20 +226,20 @@ class StoreLineIT {
     // -----------------------------------------------------------------------
 
     @Test
-    void the_line_builds_the_thirty_seven_tables_on_an_empty_database_and_writes_no_row()
+    void the_line_builds_the_forty_tables_on_an_empty_database_and_writes_no_row()
             throws SQLException {
         try (Connection c = harness.adminConnection(url)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "
                     + "dispatch." + HISTORY + " WHERE success AND version IS NOT NULL"))
-                .as("the line's nine migrations are recorded as applied, V1 to V9 in order")
-                .isEqualTo("1,2,3,4,5,6,7,8,9");
+                .as("the line's ten migrations are recorded as applied, V1 to V10 in order")
+                .isEqualTo("1,2,3,4,5,6,7,8,9,10");
         }
         Map<String, Long> expected = new TreeMap<>();
         TABLES.forEach(table -> expected.put(table, 0L));
         Map<String, Long> withoutHistory = new TreeMap<>(ROWS_AFTER_MIGRATION);
         withoutHistory.remove(HISTORY);
         assertThat(withoutHistory)
-            .as("the schema holds exactly the thirty-seven tables of the orders, and none of them "
+            .as("the schema holds exactly the forty tables of the orders, and none of them "
                 + "a row: selectors are declared later by a migration of the installation")
             .isEqualTo(expected);
         assertThat(ROWS_AFTER_MIGRATION.keySet())
@@ -283,7 +288,7 @@ class StoreLineIT {
                     JOIN pg_namespace n ON n.oid = k.connamespace
                     WHERE n.nspname = 'dispatch' AND k.contype = 'f'
                     """))
-                .as("the orders name eighty-two keys; a different count is a key missing or one the "
+                .as("the orders name ninety-three keys; a different count is a key missing or one the "
                     + "orders do not name")
                 .isEqualTo(String.valueOf(FOREIGN_KEYS));
         }
@@ -529,9 +534,11 @@ class StoreLineIT {
         DRAFT_WORKSPACE.forEach(t -> expectedTables.get(t).add("DELETE"));
         // V6: the expired keys of a caller are deleted when it next writes one (D30).
         expectedTables.get("idempotency_key").add("DELETE");
+        // V10: the members of a list in force are replaced as a set (REA-0026 D4).
+        expectedTables.get("instance_field_member").add("DELETE");
         assertThat(tablePrivileges)
             .as("SELECT and INSERT on every table, DELETE on task, the four tables of the "
-                + "draft workspace and the ledger of keys alone, nothing on the history of the "
+                + "draft workspace, the ledger of keys and the members of a list alone, nothing on the history of the "
                 + "migration tool, and never UPDATE, TRUNCATE, REFERENCES or TRIGGER on a whole "
                 + "table")
             .isEqualTo(expectedTables);

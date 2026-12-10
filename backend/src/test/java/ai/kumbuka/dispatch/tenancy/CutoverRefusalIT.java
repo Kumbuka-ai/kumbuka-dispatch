@@ -156,17 +156,17 @@ class CutoverRefusalIT {
     }
 
     /**
-     * The copy runs on the store line from V8 on, since it writes the time of
-     * creation and the listing keys V7 adds and empties the appendix V8 adds: a
-     * line that stands below V8 is refused before anything is written. The
-     * line below is the full line with V5 to V9 recorded as not applied, so
-     * that the history alone stands at 4 and the check of the version is the
-     * one that refuses.
+     * The copy runs on the store line from V10 on, since it writes the time of
+     * creation and the listing keys V7 adds and empties the appendix V8 adds
+     * and the three tables of lists V10 adds: a line that stands below V10 is
+     * refused before anything is written. The line below is the full line with
+     * V5 to V10 recorded as not applied, so that the history alone stands at 4
+     * and the check of the version is the one that refuses.
      */
     @Test
-    void the_copy_refuses_a_store_line_below_version_8_and_takes_the_current_one()
+    void the_copy_refuses_a_store_line_below_version_10_and_takes_the_current_one()
             throws SQLException {
-        String url = CutoverStock.oldStore(harness, "refusal_store_line_below_8");
+        String url = CutoverStock.oldStore(harness, "refusal_store_line_below_10");
         try (Connection admin = harness.adminConnection(url)) {
             CutoverStock.stage(admin, TENANT_A, SCOPE_A, "a");
         }
@@ -180,15 +180,15 @@ class CutoverRefusalIT {
             setApplied(admin, false);
             Map<String, String> before = CutoverStock.rows(admin, OLD_SCHEMA);
             String refused = CutoverStock.copy(admin, ACTOR);
-            assertThat(refused).as("a line below 8 is refused")
+            assertThat(refused).as("a line below 10 is refused")
                 .isEqualTo("cutover copy refused: the store line stands at version 4, "
-                    + "expected 8 or later");
+                    + "expected 10 or later");
             assertThat(CutoverStock.rows(admin, OLD_SCHEMA)).as("and nothing was written")
                 .isEqualTo(before);
 
             setApplied(admin, true);
             assertThat(CutoverStock.copy(admin, ACTOR))
-                .as("RED STATE, observed: the current line, at 9, is taken")
+                .as("RED STATE, observed: the current line, at 10, is taken")
                 .isEqualTo(NOT_REFUSED);
         }
     }
@@ -221,7 +221,7 @@ class CutoverRefusalIT {
             Map<String, String> before = CutoverStock.rows(admin, OLD_SCHEMA);
             assertThat(CutoverStock.copy(admin, ACTOR)).as("a line at 7 is refused by its version")
                 .isEqualTo("cutover copy refused: the store line stands at version 7, "
-                    + "expected 8 or later");
+                    + "expected 10 or later");
             assertThat(CutoverStock.rows(admin, OLD_SCHEMA)).as("and nothing was written")
                 .isEqualTo(before);
 
@@ -245,8 +245,8 @@ class CutoverRefusalIT {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        String bound = "latest::numeric < 8";
-        assertThat(script).as("the script checks the bound of V8").contains(bound);
+        String bound = "latest::numeric < 10";
+        assertThat(script).as("the script checks the bound of V10").contains(bound);
         try (Statement s = admin.createStatement()) {
             s.execute("SELECT set_config('kumbuka.cutover_actor', '" + ACTOR + "', false)");
             s.setEscapeProcessing(false);
@@ -260,10 +260,10 @@ class CutoverRefusalIT {
         }
     }
 
-    /** Records V5 to V9 of the store line as applied, or as not applied. */
+    /** Records V5 to V10 of the store line as applied, or as not applied. */
     private static void setApplied(Connection admin, boolean applied) throws SQLException {
         try (var st = admin.prepareStatement("UPDATE dispatch.flyway_schema_history "
-                + "SET success = ? WHERE version IN ('5', '6', '7', '8', '9')")) {
+                + "SET success = ? WHERE version IN ('5', '6', '7', '8', '9', '10')")) {
             st.setBoolean(1, applied);
             st.executeUpdate();
         }
