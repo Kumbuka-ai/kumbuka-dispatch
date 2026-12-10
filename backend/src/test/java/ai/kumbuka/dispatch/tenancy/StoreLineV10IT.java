@@ -131,6 +131,13 @@ class StoreLineV10IT {
            AND h.selector_id = v.selector_id
            AND (v.activated_at IS NULL OR (v.left_force_at IS NULL AND v.version < h.highest));""";
 
+    /**
+     * The SHA-256 digest of a value in text_value, as the catalogue renders it
+     * in an index expression (REA-0026 D19).
+     */
+    private static final String DIGEST =
+        "sha256((replace(text_value, '\\'::text, '\\\\'::text))::bytea)";
+
     private static final String FILL_BEGIN = "-- >>> activation mark fill\n";
     private static final String FILL_END = "\n-- <<< activation mark fill";
 
@@ -513,8 +520,8 @@ class StoreLineV10IT {
                 .as("the same choice under a parent").isPositive();
 
             long refs = list(c, planted, lists.refField(), "ref");
-            String longRef = "'worklist://probe/item/' || (SELECT string_agg(md5(g::text), '') "
-                + "FROM generate_series(1, 127) g)";
+            String longRef = "'https://example.org/item/' || (SELECT string_agg(md5(g::text), "
+                + "'') FROM generate_series(1, 127) g)";
             assertThat(element(c, refs, lists.refField(), 0, null, "ref", "text_value", longRef))
                 .as("a ref of more than 4000 characters, which a btree entry on the column "
                     + "itself does not take").isPositive();
@@ -527,6 +534,47 @@ class StoreLineV10IT {
     }
 
     @Test
+    void two_different_refs_of_4096_characters_are_taken_and_the_same_ref_twice_is_refused()
+            throws SQLException {
+        try (Connection c = service()) {
+            bind(c, TENANT);
+            Lists lists = lists(c, planted);
+            long refs = list(c, planted, lists.refField(), "ref");
+            String first = "left('https://example.org/item/a' || repeat('x', 5000), 4096)";
+            String second = "left('https://example.org/item/b' || repeat('x', 5000), 4096)";
+            assertThat(element(c, refs, lists.refField(), 0, null, "ref", "text_value", first))
+                .as("a ref of 4096 characters").isPositive();
+            assertThat(element(c, refs, lists.refField(), 1, null, "ref", "text_value", second))
+                .as("and a different one of 4096 characters in the same list").isPositive();
+            assertThat(strings(c, "SELECT char_length(text_value)::text FROM "
+                    + "dispatch.field_list_element WHERE field_list_id = " + refs))
+                .containsExactly("4096", "4096");
+            assertThat(element(c, refs, lists.refField(), 2, null, "ref", "text_value",
+                    "'https://example.org/item/\\x41'"))
+                .as("a ref carrying a backslash").isPositive();
+            assertThat(element(c, refs, lists.refField(), 3, null, "ref", "text_value",
+                    "'https://example.org/item/A'"))
+                .as("and the ref its text would read as, were the backslash taken as the input "
+                    + "syntax of bytea: two different refs, two different digests").isPositive();
+            exec(c, "SAVEPOINT before");
+            assertThatThrownBy(() -> element(c, refs, lists.refField(), 4, null, "ref",
+                    "text_value", first))
+                .as("the same ref twice")
+                .satisfies(refusedWith(UNIQUE_VIOLATION, "uq_field_list_element_ref"));
+            exec(c, "ROLLBACK TO SAVEPOINT before");
+            c.rollback();
+        }
+        try (Connection c = harness.adminConnection(url)) {
+            assertThat(scalar(c, "SELECT substring(indexdef FROM '\\((tenant_id.*)$') FROM "
+                    + "pg_indexes WHERE schemaname = 'dispatch' "
+                    + "AND indexname = 'uq_field_list_element_ref'"))
+                .as("the index refusing a repeated ref stands on the SHA-256 digest")
+                .isEqualTo("tenant_id, scope_id, field_list_id, " + DIGEST + ") WHERE "
+                    + "((value_type = 'ref'::text) AND (parent_element_id IS NULL))");
+        }
+    }
+
+    @Test
     void an_element_whose_parent_is_an_element_of_another_list_is_refused() throws SQLException {
         try (Connection c = service()) {
             bind(c, TENANT);
@@ -535,7 +583,7 @@ class StoreLineV10IT {
             long foreignParent = id(c, "SELECT id FROM dispatch.field_list_element WHERE "
                 + "field_list_id = " + lists.text());
             assertThatThrownBy(() -> element(c, refs, lists.refField(), 0, foreignParent, "ref",
-                    "text_value", "'worklist://probe/item/1'"))
+                    "text_value", "'https://example.org/item/1'"))
                 .satisfies(refusedWith(KEY_VIOLATION,
                     "fk_field_list_element_field_list_element_parent"));
             c.rollback();
@@ -605,12 +653,12 @@ class StoreLineV10IT {
                     MEMBER_INDEXES.get(3) + " | tenant_id, scope_id, selector_id, field_name, "
                         + "number_value, instance_number) WHERE (value_type = 'number'::text)",
                     MEMBER_INDEXES.get(4) + " | tenant_id, scope_id, selector_id, field_name, "
-                        + "md5(text_value), instance_number) WHERE (value_type = 'ref'::text)",
+                        + DIGEST + ", instance_number) WHERE (value_type = 'ref'::text)",
                     MEMBER_INDEXES.get(5) + " | tenant_id, scope_id, selector_id, field_name, "
-                        + "md5(text_value), instance_number) WHERE (value_type = "
+                        + DIGEST + ", instance_number) WHERE (value_type = "
                         + "'secret_ref'::text)",
                     MEMBER_INDEXES.get(6) + " | tenant_id, scope_id, selector_id, field_name, "
-                        + "md5(text_value), instance_number) WHERE (value_type = 'text'::text)");
+                        + DIGEST + ", instance_number) WHERE (value_type = 'text'::text)");
         }
     }
 
@@ -853,7 +901,7 @@ class StoreLineV10IT {
             case "number" -> "3";
             case "date" -> "DATE '2031-03-04'";
             case "choice" -> String.valueOf(p.high());
-            case "ref" -> "'worklist://probe/item/7'";
+            case "ref" -> "'https://example.org/item/7'";
             default -> "'a text'";
         };
     }

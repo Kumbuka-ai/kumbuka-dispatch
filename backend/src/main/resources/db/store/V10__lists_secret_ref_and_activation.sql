@@ -58,12 +58,14 @@
 --      - no unique key on (act, field): a list holds many elements;
 --      - partial unique indexes refuse a repeated choice and a repeated ref
 --        among the elements without a parent (DEC-0060/C2). The ref index
---        stands on md5(text_value), not on text_value as annex A1 writes it:
---        a ref holds up to 4096 characters like any text_value, and a btree
---        entry takes at most 2704 bytes, so an index on the column itself
---        refuses a long ref with 54000 (measured on PostgreSQL 16.4) that
---        field_value takes. Equal refs have equal digests, so a repeated ref
---        is refused as A1 asks.
+--        stands on the SHA-256 digest of text_value (REA-0026 D19), not on
+--        text_value as annex A1 writes it: a ref holds up to 4096 characters
+--        like any text_value, and a btree entry takes at most 2704 bytes, so
+--        an index on the column itself refuses a long ref with 54000
+--        (measured on PostgreSQL 16.4) that field_value takes. Equal refs
+--        have equal digests, so a repeated ref is refused as A1 asks; SHA-256
+--        and not md5, because md5 collides on purpose and the index would
+--        then refuse two different refs. See THE DIGEST below.
 --    The element carries no salt and no commitment (D3, DEC-0056/C27): they
 --    stand on field_list and come with the migration of the audit hooks.
 --
@@ -80,15 +82,33 @@
 --    the catalogue:
 --      - boolean, number, date: the value column of the type;
 --      - choice: choice_value_id, the value a membership names;
---      - text, ref, secret_ref: md5(text_value). A text holds up to 4096
---        characters, more than a btree entry takes (the reason V4 put no
---        index on instance_field_value.text_value); an entry on the column
---        itself would refuse the member of a long text. A question of
---        membership asks for equality, which the digest answers together
---        with the value it re-checks.
+--      - text, ref, secret_ref: the SHA-256 digest of text_value (THE
+--        DIGEST below). A text holds up to 4096 characters, more than a
+--        btree entry takes (the reason V4 put no index on
+--        instance_field_value.text_value); an entry on the column itself
+--        would refuse the member of a long text. A question of membership
+--        asks for equality, which the digest answers together with the value
+--        it re-checks.
 --    The indexes are named idx_instance_field_member_<type>: annex A1 writes
 --    ix_, and the name rule of the store line (C18.3, MigrationNamingTest)
 --    takes idx_ for an index.
+--
+-- THE DIGEST of a value in text_value is
+--     sha256(replace(text_value, '\', '\\')::bytea),
+-- SHA-256 over the bytes of the text in the encoding of the database. The
+-- form is chosen by what PostgreSQL 16 takes in an index expression, measured
+-- on 16.4:
+--   - sha256(convert_to(text_value, 'UTF8')) is refused (42P17): convert_to
+--     is STABLE, and an index expression takes IMMUTABLE functions only;
+--   - sha256(text_value::bytea) is taken, but the cast reads the text as the
+--     input syntax of bytea: a text with a single backslash is refused
+--     (22P02), and the text \x41 gives the digest of the text A;
+--   - doubling every backslash first makes that input syntax take each
+--     character as it stands: replace and the cast are IMMUTABLE, every text
+--     is taken, and the digest equals sha256(convert_to(text_value, 'UTF8'))
+--     in a UTF8 database. The doubled backslash reads as two backslashes
+--     only under standard_conforming_strings, the default since PostgreSQL
+--     9.1, under which this line runs.
 --
 -- 6. definition_version.activated_at and left_force_at (D6, D17), TIMESTAMPTZ,
 --    nullable, without a default. A version is in force when it carries
@@ -286,7 +306,8 @@ CREATE UNIQUE INDEX uq_field_list_element_choice
     ON dispatch.field_list_element (tenant_id, scope_id, field_list_id, choice_value_id)
     WHERE value_type = 'choice' AND parent_element_id IS NULL;
 CREATE UNIQUE INDEX uq_field_list_element_ref
-    ON dispatch.field_list_element (tenant_id, scope_id, field_list_id, (md5(text_value)))
+    ON dispatch.field_list_element (tenant_id, scope_id, field_list_id,
+                                    (sha256(replace(text_value, '\', '\\')::bytea)))
     WHERE value_type = 'ref' AND parent_element_id IS NULL;
 
 ALTER TABLE dispatch.field_list_element ENABLE ROW LEVEL SECURITY;
@@ -380,15 +401,15 @@ CREATE INDEX idx_instance_field_member_choice
     WHERE value_type = 'choice';
 CREATE INDEX idx_instance_field_member_text
     ON dispatch.instance_field_member (tenant_id, scope_id, selector_id, field_name,
-                                       (md5(text_value)), instance_number)
+                                       (sha256(replace(text_value, '\', '\\')::bytea)), instance_number)
     WHERE value_type = 'text';
 CREATE INDEX idx_instance_field_member_ref
     ON dispatch.instance_field_member (tenant_id, scope_id, selector_id, field_name,
-                                       (md5(text_value)), instance_number)
+                                       (sha256(replace(text_value, '\', '\\')::bytea)), instance_number)
     WHERE value_type = 'ref';
 CREATE INDEX idx_instance_field_member_secret_ref
     ON dispatch.instance_field_member (tenant_id, scope_id, selector_id, field_name,
-                                       (md5(text_value)), instance_number)
+                                       (sha256(replace(text_value, '\', '\\')::bytea)), instance_number)
     WHERE value_type = 'secret_ref';
 
 ALTER TABLE dispatch.instance_field_member ENABLE ROW LEVEL SECURITY;
