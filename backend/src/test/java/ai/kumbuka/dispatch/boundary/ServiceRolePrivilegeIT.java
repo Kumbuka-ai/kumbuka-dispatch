@@ -92,7 +92,8 @@ class ServiceRolePrivilegeIT {
 
     /**
      * What a table grants whose rows the service deletes: a draft never sent,
-     * the draft workspace, and since V6 an expired idempotency key.
+     * the draft workspace, since V6 an expired idempotency key, and since V10
+     * the members of a list in force.
      */
     private static final Set<String> DELETING = Set.of("SELECT", "INSERT", "DELETE");
 
@@ -145,6 +146,12 @@ class ServiceRolePrivilegeIT {
         Map.entry("elicitation_content", APPEND),
         // An appendix is appended and never changed or deleted (V8, D46).
         Map.entry("appendix", APPEND),
+        // A list and its elements are written with their act and never changed
+        // (V10, DEC-0056/C8, C9); the members of a list in force are replaced
+        // as a set (V10, REA-0026 D4).
+        Map.entry("field_list", APPEND),
+        Map.entry("field_list_element", APPEND),
+        Map.entry("instance_field_member", DELETING),
         Map.entry(HISTORY_TABLE, Set.of()));
 
     /**
@@ -153,11 +160,12 @@ class ServiceRolePrivilegeIT {
      * A relation not named here takes no UPDATE on any column. V7 adds the
      * place of a choice in force in its enumeration, carried forward with the
      * value; its time of creation and its copies take none. V9 adds the due
-     * date of a task, which an update of its draft changes.
+     * date of a task, which an update of its draft changes. V10 adds the two
+     * marks of activation of a version (REA-0026 D17).
      */
     private static final Map<String, Set<String>> UPDATE_COLUMNS = Map.ofEntries(
         Map.entry("selector", Set.of("next_number")),
-        Map.entry("definition_version", Set.of("state")),
+        Map.entry("definition_version", Set.of("state", "activated_at", "left_force_at")),
         Map.entry("instance", Set.of("next_sub", "definition_version_id", "state",
             "resolution")),
         Map.entry("task", Set.of("title", "activity_id", "concerns_task_id", "state",

@@ -48,7 +48,7 @@ class StoreIndexIT {
     record Index(String name, String table, String columns) {
     }
 
-    /** The non-unique indexes of the store line after V9, written from its migrations. */
+    /** The non-unique indexes of the store line after V10, written from its migrations. */
     static final List<Index> NON_UNIQUE = List.of(
         new Index("idx_act_task_sequence", "act", "tenant_id,scope_id,task_id,sequence"),
         new Index("idx_content_act", "content", "tenant_id,scope_id,act_id"),
@@ -75,6 +75,22 @@ class StoreIndexIT {
             "tenant_id,scope_id,selector_id,field_name,number_value,instance_number"),
         new Index("idx_instance_field_value_number", "instance_field_value",
             "tenant_id,scope_id,control_field_id,number_value,instance_id"),
+        // V10: one per type a membership can ask for, each partial on its type;
+        // a value held in text_value is indexed by its digest (REA-0026 D4).
+        new Index("idx_instance_field_member_boolean", "instance_field_member",
+            "tenant_id,scope_id,selector_id,field_name,boolean_value,instance_number"),
+        new Index("idx_instance_field_member_choice", "instance_field_member",
+            "tenant_id,scope_id,selector_id,field_name,choice_value_id,instance_number"),
+        new Index("idx_instance_field_member_date", "instance_field_member",
+            "tenant_id,scope_id,selector_id,field_name,date_value,instance_number"),
+        new Index("idx_instance_field_member_number", "instance_field_member",
+            "tenant_id,scope_id,selector_id,field_name,number_value,instance_number"),
+        new Index("idx_instance_field_member_ref", "instance_field_member",
+            "tenant_id,scope_id,selector_id,field_name,<expression>,instance_number"),
+        new Index("idx_instance_field_member_secret_ref", "instance_field_member",
+            "tenant_id,scope_id,selector_id,field_name,<expression>,instance_number"),
+        new Index("idx_instance_field_member_text", "instance_field_member",
+            "tenant_id,scope_id,selector_id,field_name,<expression>,instance_number"),
         new Index("idx_lease_holding", "lease", "tenant_id,scope_id,holding_id"),
         new Index("idx_receipt_holding", "receipt", "tenant_id,scope_id,holding_id"),
         new Index("idx_task_listing_address", "task",

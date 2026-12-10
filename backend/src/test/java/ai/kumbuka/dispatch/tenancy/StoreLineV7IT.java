@@ -132,7 +132,7 @@ class StoreLineV7IT {
         try (Connection c = harness.adminConnection(url)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) "
                     + "FROM dispatch.flyway_schema_history WHERE success AND version IS NOT NULL"))
-                .isEqualTo("1,2,3,4,5,6,7,8,9");
+                .isEqualTo("1,2,3,4,5,6,7,8,9,10");
             assertThat(column(c, "instance", "created_at"))
                 .isEqualTo("timestamp with time zone YES now()");
             assertThat(column(c, "task", "created_at"))

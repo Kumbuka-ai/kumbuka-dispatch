@@ -350,9 +350,10 @@ on 2026-10-17. Never against production.
 # The cut-over to the store line db/store
 
 Three scripts move the stock of the old store (line `db/migration`, V1 to V25)
-into the new store (line `db/store`, V1 to V9) once, at the cut-over. The copy
-takes a line from V8 on, since V8 brings the table `appendix`, which the copy
-empties and never writes, and writes the columns V7 adds itself: an instance and a
+into the new store (line `db/store`, V1 to V10) once, at the cut-over. The copy
+takes a line from V10 on, since V8 brings the table `appendix` and V10 the
+tables `field_list`, `field_list_element` and `instance_field_member`, which the
+copy empties and never writes, and writes the columns V7 adds itself: an instance and a
 task carry the time the old store created them as `created_at`, never the time
 of the run, and a task the selector and the number of its instance:
 
@@ -444,8 +445,9 @@ The copy refuses, writing nothing, when
 - `dispatch_legacy` with its table `cutover` is not there, or the schema
   `dispatch` does not hold the tables of the new store (no
   `flyway_schema_history`, no `elicitation_content`);
-- the store line stands below V8 (`expected 8 or later`): the copy writes the
-  columns V7 adds and empties `appendix`, which V8 adds;
+- the store line stands below V10 (`expected 10 or later`): the copy writes the
+  columns V7 adds and empties `appendix`, which V8 adds, and the three tables of
+  lists V10 adds;
 - the role does not read every tenant;
 - an act the copy derives has no recorded actor;
 - `return_metadata` stands on a task without a return text;

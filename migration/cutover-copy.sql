@@ -9,7 +9,7 @@
 --
 -- The copy of the stock: reads the old store dispatch_legacy (line
 -- db/migration, V1 to V25, renamed by cutover-rename.sql) and writes the new
--- store dispatch (line db/store, V1 to V9). Not a migration; no build and no
+-- store dispatch (line db/store, V1 to V10). Not a migration; no build and no
 -- service runs it. The operator runs it with psql:
 --
 --     psql -v ON_ERROR_STOP=1 -U <role reading every tenant> -d <database> \
@@ -31,7 +31,7 @@
 --     store took since;
 --   - dispatch_legacy with its table cutover is not there, or the schema
 --     dispatch does not hold the tables of the new store;
---   - the store line stands below V8 ("expected 8 or later");
+--   - the store line stands below V10 ("expected 10 or later");
 --   - the role reads not every tenant;
 --   - a derived act lacks its recorded actor;
 --   - return_metadata stands on a task without a return text;
@@ -126,9 +126,10 @@ BEGIN
      ORDER BY h.installed_rank DESC
      LIMIT 1;
     -- From V8 on: the copy writes the time of creation and the listing keys V7 adds,
-    -- and empties appendix, which V8 adds.
-    IF latest IS NULL OR latest::numeric < 8 THEN
-        RAISE EXCEPTION 'cutover copy refused: the store line stands at version %, expected 8 or later',
+    -- and empties appendix, which V8 adds. From V10 on: it empties field_list,
+    -- field_list_element and instance_field_member, which V10 adds.
+    IF latest IS NULL OR latest::numeric < 10 THEN
+        RAISE EXCEPTION 'cutover copy refused: the store line stands at version %, expected 10 or later',
             coalesce(latest, 'none')
             USING ERRCODE = 'KC001';
     END IF;
@@ -303,10 +304,11 @@ END
 $stock$;
 
 -- ---------------------------------------------------------------------------
--- 4. The new store, emptied. Every table of V1 to V5, and appendix of V8, which
--- no rule of the copy writes and which references task and act, so that the
--- store truncates neither without it; the identities restart, so that a
--- second run gives the same stock.
+-- 4. The new store, emptied. Every table of V1 to V5, appendix of V8, and
+-- field_list, field_list_element and instance_field_member of V10, which no
+-- rule of the copy writes and which reference act, instance and the fields,
+-- so that the store truncates none of those without them; the identities
+-- restart, so that a second run gives the same stock.
 -- ---------------------------------------------------------------------------
 TRUNCATE TABLE
     dispatch.selector, dispatch.definition_version, dispatch.definition_act,
@@ -322,7 +324,8 @@ TRUNCATE TABLE
     dispatch.contract_field, dispatch.field_value, dispatch.instance_field_value,
     dispatch.elicitation_question, dispatch.elicitation_option, dispatch.elicitation_answer,
     dispatch.elicitation_answer_option, dispatch.elicitation_content,
-    dispatch.appendix
+    dispatch.appendix,
+    dispatch.field_list, dispatch.field_list_element, dispatch.instance_field_member
     RESTART IDENTITY;
 
 -- ---------------------------------------------------------------------------
@@ -1108,7 +1111,10 @@ UNION ALL SELECT 'rows', 'dispatch.elicitation_option', count(*) FROM dispatch.e
 UNION ALL SELECT 'rows', 'dispatch.elicitation_answer', count(*) FROM dispatch.elicitation_answer
 UNION ALL SELECT 'rows', 'dispatch.elicitation_answer_option', count(*) FROM dispatch.elicitation_answer_option
 UNION ALL SELECT 'rows', 'dispatch.elicitation_content', count(*) FROM dispatch.elicitation_content
-UNION ALL SELECT 'rows', 'dispatch.appendix', count(*) FROM dispatch.appendix;
+UNION ALL SELECT 'rows', 'dispatch.appendix', count(*) FROM dispatch.appendix
+UNION ALL SELECT 'rows', 'dispatch.field_list', count(*) FROM dispatch.field_list
+UNION ALL SELECT 'rows', 'dispatch.field_list_element', count(*) FROM dispatch.field_list_element
+UNION ALL SELECT 'rows', 'dispatch.instance_field_member', count(*) FROM dispatch.instance_field_member;
 
 COMMIT;
 

@@ -85,7 +85,10 @@ class StoreLineV9IT {
             fill(c, OTHER_TENANT);
             rowsBefore = rows(c);
         }
-        harness.migrateLine(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, new TenantMigrationCallback());
+        // To V9 and no further: what is observed is V9 over the rows of V8;
+        // V10 over the rows of V9 is StoreLineV10IT's.
+        harness.migrateLineTo(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, "9",
+            new TenantMigrationCallback());
     }
 
     @AfterAll

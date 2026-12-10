@@ -51,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class CutoverCopyIT {
 
-    /** The thirty-seven tables of the store line after V8, as StoreLineIT names them. */
+    /** The forty tables of the store line after V10, as StoreLineIT names them. */
     private static final Set<String> TABLES = new TreeSet<>(List.of(
         "selector", "definition_version", "definition_act", "definition_tag", "activity",
         "outcome_label", "instance", "task", "act", "commission", "commission_criterion",
@@ -60,17 +60,19 @@ class CutoverCopyIT {
         "free_fields", "content", "draft", "draft_criterion", "draft_free_fields", "draft_text",
         "enumeration", "enumeration_value", "control_field", "contract_field", "field_value",
         "instance_field_value", "elicitation_question", "elicitation_option",
-        "elicitation_answer", "elicitation_answer_option", "elicitation_content", "appendix"));
+        "elicitation_answer", "elicitation_answer_option", "elicitation_content", "appendix",
+        "field_list", "field_list_element", "instance_field_member"));
 
     /**
      * The tables no rule of the copy writes: no criterion, verdict, outcome, field, rule,
-     * chosen option or appendix.
+     * chosen option, appendix or list.
      */
     private static final List<String> UNWRITTEN = List.of("definition_act", "definition_tag",
         "outcome_label", "commission_criterion", "delivery", "delivery_criterion",
         "idempotency_key", "draft_criterion", "enumeration", "enumeration_value",
         "control_field", "contract_field", "field_value", "instance_field_value",
-        "elicitation_answer_option", "appendix");
+        "elicitation_answer_option", "appendix", "field_list", "field_list_element",
+        "instance_field_member");
 
     /** A task of the new store and its address within its tenant. */
     private static final String TASKS = " FROM dispatch.task t "
@@ -717,7 +719,7 @@ class CutoverCopyIT {
                 .as("one row, not opened").containsExactly("1 | 0");
             Set<String> tables = new TreeSet<>(CutoverStock.tables(c, OLD_SCHEMA));
             tables.remove(HISTORY);
-            assertThat(tables).as("the new store holds the thirty-seven tables").isEqualTo(TABLES);
+            assertThat(tables).as("the new store holds the forty tables").isEqualTo(TABLES);
             assertThat(lines(c, "SELECT cl.relname FROM pg_class cl "
                     + "JOIN pg_namespace n ON n.oid = cl.relnamespace "
                     + "WHERE n.nspname = 'dispatch' AND cl.relkind = 'r' "
@@ -736,7 +738,7 @@ class CutoverCopyIT {
             rows.add("rows | dispatch." + table + " | " + rowCount(storeAfterFirst.get(table)));
         }
         assertThat(firstReport.stream().filter(line -> line.startsWith("rows |")).toList())
-            .as("the row count of each of the thirty-seven tables")
+            .as("the row count of each of the forty tables")
             .containsExactlyInAnyOrderElementsOf(rows);
         assertThat(firstReport).as("and the remaining counts of the order and of its answer")
             .contains("idempotency keys | not copied: dispatch_legacy.idempotency_key | 0",
