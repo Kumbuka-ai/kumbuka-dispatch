@@ -86,7 +86,8 @@ class DeliveryServiceModuleTest {
         acts = Mockito.mock(ActService.class);
         instances = Mockito.mock(InstanceService.class);
         service = new DeliveryService(tasks, instanceRows, holdings, actRows, acts, instances,
-            Clock.fixed(NOW, ZoneOffset.UTC));
+            Clock.fixed(NOW, ZoneOffset.UTC), new CommunityControlFieldTypeCheck(),
+            new CommunityControlFieldAdditionalStorage());
         instance = Instance.started(SCOPE, 1L, 4L, 21L, "a title");
         instance.id = 77L;
         when(instanceRows.lockInstance(SCOPE, "sprint", 4L)).thenReturn(Optional.of(instance));

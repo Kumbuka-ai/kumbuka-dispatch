@@ -65,17 +65,20 @@ public class InstanceService {
     private final ActService acts;
     private final TransitionService transitions;
     private final Clock clock;
+    private final InstanceValueRows values;
 
     @Inject
     InstanceService(InstanceRepository instances, DefinitionRepository definitions,
                     ActRepository actRows, ActService acts, TransitionService transitions,
-                    Clock clock) {
+                    Clock clock, ControlFieldTypeCheck typeCheck,
+                    ControlFieldAdditionalStorage storage) {
         this.instances = instances;
         this.definitions = definitions;
         this.actRows = actRows;
         this.acts = acts;
         this.transitions = transitions;
         this.clock = clock;
+        this.values = new InstanceValueRows(instances, typeCheck, storage);
     }
 
     /**
@@ -122,7 +125,10 @@ public class InstanceService {
      * Starts an instance of a selector, bound to the version in force: its
      * title, its start act with the input text, its trigger, its references
      * and its field values, and the projection of those values, in one
-     * transaction.
+     * transaction. The values are checked by the type check the build
+     * carries, and the act with its values is handed to the additional store
+     * the build carries after its rows are written, in the same transaction
+     * (REA-0026 D26).
      *
      * @param scope    the scope's name, for the address
      * @param scopeId  the scope as the directory resolved it
@@ -134,7 +140,7 @@ public class InstanceService {
                               Start start, Provenance provenance) {
         DefinitionRepository.Declared declared = definitions.seeded(scopeId, selector, null)
             .orElseThrow(InstanceService::absent);
-        List<ContractCheck.Checked> values = ContractCheck.startValues(declared, start.values());
+        List<CheckedField> checked = values.checked(declared, start.values());
 
         Selector counter = instances.lockSelector(scopeId, selector)
             .orElseThrow(InstanceService::absent);
@@ -158,119 +164,35 @@ public class InstanceService {
         for (String reference : new LinkedHashSet<>(start.references())) {
             refer(scopeId, instance, ExternalReference.Kind.REFERENCE, reference, act);
         }
-        for (ContractCheck.Checked checked : values) {
-            if (checked.field().many()) {
-                FieldList list = writeList(scopeId, act, checked);
-                putListInForce(scopeId, instance, checked.field(), list);
-            } else {
-                FieldValue written = instances.insert(new FieldValue(scopeId, act.id(),
-                    checked.field(), checked.value()));
-                inForce(scopeId, instance, written, null);
-            }
-        }
+        values.write(scopeId, instance, act, checked);
         return view(actor, new InstanceAddress(scope, selector, number), instance,
             declared.version().version());
     }
 
     /**
      * Puts a value written for a field of an instance in force, in the
-     * transaction of the act that does so (D18): the value a {@code start}
-     * wrote, and every value of a delivery an {@code accept} accepts. A field
-     * without a value in force takes a row of the projection; a field with
-     * one, which only an acceptance meets, has the row carried forward to the
-     * value written, the accepting act and the copy of its typed value, so the
-     * value accepted last is the one in force. No row is deleted. The row
-     * carries in the same transaction what the listing walks (V7, D18): the
-     * selector and the number of its instance, the name of its field, and the
-     * place in its enumeration of the value a choice names.
+     * transaction of the act that does so (D18), as {@link
+     * InstanceValueRows#project} does.
      *
      * @param accepting the act that accepted the delivery that wrote the
      *                  value; absent for a value the start wrote
      */
     void project(UUID scopeId, long instanceId, FieldValue written, @Nullable Act accepting) {
-        Integer ordinal = ordinalOf(scopeId, written);
-        if (accepting != null) {
-            Optional<InstanceFieldValue> inForce = instances.fieldInForce(scopeId, instanceId,
-                written.controlFieldId());
-            if (inForce.isPresent()) {
-                inForce.get().acceptedFrom(written, accepting.id(), ordinal);
-                return;
-            }
-        }
-        inForce(scopeId, instances.instance(scopeId, instanceId)
-                .orElseThrow(() -> new IllegalStateException("a value is put in force for its "
-                    + "instance")),
-            written, accepting);
+        values.project(scopeId, instanceId, written, accepting);
     }
 
-    /**
-     * Writes the list of a field marked many under the act that writes it:
-     * one row for the list, also when it is empty, and one per element at its
-     * place, from 0, in the order given; no element carries a parent
-     * (REA-0026 D3, D22).
-     */
-    FieldList writeList(UUID scopeId, Act act, ContractCheck.Checked checked) {
-        FieldList list = instances.insert(new FieldList(scopeId, act.id(), checked.field()));
-        List<TypedValue> elements = checked.values();
-        for (int ordinal = 0; ordinal < elements.size(); ordinal++) {
-            instances.insert(new FieldListElement(scopeId, list, checked.field(), ordinal,
-                elements.get(ordinal)));
-        }
-        return list;
+    /** Writes the list of a field marked many under the act that writes it (REA-0026 D3, D22). */
+    void writeList(UUID scopeId, Act act, CheckedField checked) {
+        values.writeList(scopeId, act, checked);
     }
 
     /**
      * Puts every list an accepted delivery wrote in force for its instance,
-     * in the transaction of the accepting act, as {@link #project} puts its
-     * single values in force (REA-0026 D4, D22).
+     * in the transaction of the accepting act (REA-0026 D4, D22).
      */
     void projectLists(UUID scopeId, long instanceId, Act accepted) {
-        List<FieldList> lists = instances.listsWrittenBy(scopeId, accepted.id());
-        if (lists.isEmpty()) {
-            return;
-        }
-        Instance instance = instances.instance(scopeId, instanceId)
-            .orElseThrow(() -> new IllegalStateException("a list is put in force for its "
-                + "instance"));
-        DefinitionRepository.Declared declared = declared(scopeId, instance);
-        for (FieldList list : lists) {
-            ControlField field = declared.fields().stream()
-                .filter(candidate -> candidate.id().equals(list.controlFieldId()))
-                .findFirst()
-                .filter(ControlField::many)
-                .orElseThrow(() -> new IllegalStateException("a list belongs to a field marked "
-                    + "many of the version of its instance"));
-            putListInForce(scopeId, instance, field, list);
-        }
-    }
-
-    /**
-     * Replaces the members of a field of an instance by the elements of the
-     * list put in force, as a set: the old members are removed and one is
-     * written per element, with the copies of its instance and field. An
-     * empty list leaves no member (REA-0026 D4).
-     */
-    private void putListInForce(UUID scopeId, Instance instance, ControlField field,
-                                FieldList list) {
-        instances.removeMembers(scopeId, instance.id, field.id());
-        for (FieldListElement element : instances.elementsOf(scopeId, List.of(list.id()))) {
-            instances.insert(new InstanceFieldMember(scopeId, instance, field, element));
-        }
-    }
-
-    /** A row of the projection for a field without one, with its copies (V7). */
-    private void inForce(UUID scopeId, Instance instance, FieldValue written,
-                         @Nullable Act accepting) {
-        instances.insert(new InstanceFieldValue(scopeId, instance, written,
-            new InstanceFieldValue.Copy(instances.fieldName(scopeId, written.controlFieldId()),
-                ordinalOf(scopeId, written)),
-            accepting == null ? null : accepting.id()));
-    }
-
-    /** The place in its enumeration of the value a choice names; absent for every other type. */
-    private @Nullable Integer ordinalOf(UUID scopeId, FieldValue written) {
-        Long choice = written.value().choiceId();
-        return choice == null ? null : instances.choiceOrdinal(scopeId, choice);
+        values.projectLists(scopeId, instanceId, accepted,
+            instance -> declared(scopeId, instance));
     }
 
     /**

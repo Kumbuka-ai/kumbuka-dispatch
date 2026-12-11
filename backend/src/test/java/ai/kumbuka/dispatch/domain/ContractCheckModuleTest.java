@@ -14,6 +14,7 @@ import org.mockito.Mockito;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,9 @@ class ContractCheckModuleTest {
     /** A value the caller sends that no refusal may give back. */
     private static final String MARKED = "zz-marked-7319";
 
+    /** The type check of the community build, which these probes hold (REA-0026 D26). */
+    private static final ControlFieldTypeCheck TYPE_CHECK = new CommunityControlFieldTypeCheck();
+
     private static final String AMOUNT = "amount";
     private static final String PRIORITY = "priority";
     private static final String URGENT = "urgent";
@@ -74,14 +78,14 @@ class ContractCheckModuleTest {
 
     @Test
     void every_field_of_every_type_is_taken_in_its_typed_column() {
-        List<ContractCheck.Checked> checked = ContractCheck.startValues(version(false, false),
+        List<CheckedField> checked = ContractCheck.startValues(TYPE_CHECK, version(false, false),
             Map.of(AMOUNT, 12, PRIORITY, "high", URGENT, true, "due", "2026-12-01",
                 SUMMARY, "a text"));
 
         assertThat(checked).extracting(c -> c.field().name())
             .as("in the order of the start contract")
             .containsExactly(AMOUNT, PRIORITY, URGENT, "due", SUMMARY);
-        assertThat(checked).extracting(ContractCheck.Checked::value).containsExactly(
+        assertThat(checked).extracting(CheckedField::value).containsExactly(
             new TypedValue(null, BigDecimal.valueOf(12), null, null, null),
             new TypedValue(null, null, null, null, 32L),
             new TypedValue(true, null, null, null, null),
@@ -93,8 +97,8 @@ class ContractCheckModuleTest {
     void a_ref_takes_the_complete_address_of_a_delivery_an_item_or_a_document_as_given() {
         for (String address : List.of("dispatch://probe/review/7.2", "worklist://probe/item/12",
                 "document://probe/contracts/frame-2026", "worklist://" + "x".repeat(4085))) {
-            assertThat(ContractCheck.startValues(withRef(), Map.of(SOURCE, address)))
-                .extracting(ContractCheck.Checked::value)
+            assertThat(ContractCheck.startValues(TYPE_CHECK, withRef(), Map.of(SOURCE, address)))
+                .extracting(CheckedField::value)
                 .as("the address as given, in text_value (V9)")
                 .containsExactly(new TypedValue(null, null, null, address, null));
         }
@@ -106,10 +110,10 @@ class ContractCheckModuleTest {
                 "worklist://" + MARKED + " 12", "dispatch://", "mailto://" + MARKED,
                 "WORKLIST://" + MARKED, " worklist://" + MARKED, "worklist://" + MARKED + "\n",
                 "worklist:/" + MARKED, 12, true, "worklist://" + "x".repeat(4086))) {
-            assertRefused(() -> ContractCheck.startValues(withRef(), Map.of(SOURCE, wrong)),
+            assertRefused(() -> ContractCheck.startValues(TYPE_CHECK, withRef(), Map.of(SOURCE, wrong)),
                 DispatchException.Reason.CONTRACT_FIELD_MISTYPED, List.of(SOURCE_PATH));
         }
-        assertThat(ContractCheck.startValues(withRef(), Map.of(SOURCE,
+        assertThat(ContractCheck.startValues(TYPE_CHECK, withRef(), Map.of(SOURCE,
                 "worklist://" + MARKED)))
             .as("RED STATE, observed: the same field with an address is taken").hasSize(1);
     }
@@ -119,10 +123,10 @@ class ContractCheckModuleTest {
         Map<String, Object> without = new HashMap<>();
         without.put(AMOUNT, null);
         without.put(SUMMARY, MARKED);
-        assertRefused(() -> ContractCheck.startValues(version(false, false), without),
+        assertRefused(() -> ContractCheck.startValues(TYPE_CHECK, version(false, false), without),
             DispatchException.Reason.CONTRACT_FIELD_MISSING, List.of(AMOUNT_PATH));
 
-        assertThat(ContractCheck.startValues(version(false, false),
+        assertThat(ContractCheck.startValues(TYPE_CHECK, version(false, false),
                 Map.of(AMOUNT, 1, SUMMARY, MARKED)))
             .as("RED STATE, observed: the same start with the field is taken")
             .hasSize(2);
@@ -130,14 +134,14 @@ class ContractCheckModuleTest {
 
     @Test
     void a_field_the_start_contract_does_not_name_is_refused_with_the_fields_it_names() {
-        assertRefused(() -> ContractCheck.startValues(version(false, false),
+        assertRefused(() -> ContractCheck.startValues(TYPE_CHECK, version(false, false),
                 Map.of(AMOUNT, 1, "internal", MARKED)),
             DispatchException.Reason.CONTRACT_FIELD_UNDECLARED, CONTRACT);
-        assertRefused(() -> ContractCheck.startValues(version(false, false),
+        assertRefused(() -> ContractCheck.startValues(TYPE_CHECK, version(false, false),
                 Map.of(AMOUNT, 1, MARKED, MARKED)),
             DispatchException.Reason.CONTRACT_FIELD_UNDECLARED, CONTRACT);
 
-        assertThat(ContractCheck.startValues(version(false, false), Map.of(AMOUNT, 1)))
+        assertThat(ContractCheck.startValues(TYPE_CHECK, version(false, false), Map.of(AMOUNT, 1)))
             .as("RED STATE, observed: the same start without the field is taken").hasSize(1);
     }
 
@@ -150,11 +154,11 @@ class ContractCheckModuleTest {
         for (Object binary : List.<Object>of(1.5, 1.5f)) {
             refusedAsMistyped(Map.entry(AMOUNT, binary));
         }
-        assertRefused(() -> ContractCheck.startValues(version(false, false),
+        assertRefused(() -> ContractCheck.startValues(TYPE_CHECK, version(false, false),
                 Map.of(AMOUNT, 1, SUMMARY, "x".repeat(TypedValue.TEXT_BOUND + 1))),
             DispatchException.Reason.CONTRACT_FIELD_MISTYPED, List.of(SUMMARY_PATH));
 
-        assertThat(ContractCheck.startValues(version(false, false),
+        assertThat(ContractCheck.startValues(TYPE_CHECK, version(false, false),
                 Map.of(AMOUNT, new BigDecimal("1.5"), URGENT, false, "due", "2026-01-31",
                     SUMMARY, "x".repeat(TypedValue.TEXT_BOUND))))
             .as("RED STATE, observed: the same fields with values of their types are taken, "
@@ -166,22 +170,22 @@ class ContractCheckModuleTest {
     private static void refusedAsMistyped(Map.Entry<String, Object> wrong) {
         Map<String, Object> given = new HashMap<>(Map.of(AMOUNT, 1));
         given.put(wrong.getKey(), wrong.getValue());
-        assertRefused(() -> ContractCheck.startValues(version(false, false), given),
+        assertRefused(() -> ContractCheck.startValues(TYPE_CHECK, version(false, false), given),
             DispatchException.Reason.CONTRACT_FIELD_MISTYPED,
             List.of("fields.values." + wrong.getKey()));
     }
 
     @Test
     void a_choice_outside_its_enumeration_is_refused_by_its_path() {
-        assertRefused(() -> ContractCheck.startValues(version(false, false),
+        assertRefused(() -> ContractCheck.startValues(TYPE_CHECK, version(false, false),
                 Map.of(AMOUNT, 1, PRIORITY, MARKED)),
             DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED,
             List.of(PRIORITY_PATH));
 
-        assertThat(ContractCheck.startValues(version(false, false),
+        assertThat(ContractCheck.startValues(TYPE_CHECK, version(false, false),
                 Map.of(AMOUNT, 1, PRIORITY, "low")))
             .as("RED STATE, observed: the same start with a value of the enumeration is taken")
-            .extracting(ContractCheck.Checked::value)
+            .extracting(CheckedField::value)
             .contains(new TypedValue(null, null, null, null, 31L));
     }
 
@@ -284,36 +288,94 @@ class ContractCheckModuleTest {
         assertRefused(() -> ContractCheck.delivery(version(false, false), null, null, REVIEWED,
                 BASIS),
             DispatchException.Reason.RETURN_OUTCOME_UNDECLARED, List.of(OUTCOME_PATH));
-        assertRefused(() -> ContractCheck.resultValues(version(false, false), null,
+        assertRefused(() -> ContractCheck.resultValues(TYPE_CHECK, version(false, false), null,
                 Map.of(AMOUNT, 1)),
             DispatchException.Reason.CONTRACT_FIELD_UNDECLARED, List.of());
-        assertThat(ContractCheck.resultValues(version(false, false), null, Map.of()))
+        assertThat(ContractCheck.resultValues(TYPE_CHECK, version(false, false), null, Map.of()))
             .as("RED STATE, observed: no value is taken").isEmpty();
     }
 
     @Test
     void the_values_of_a_delivery_are_held_to_the_result_contract_of_its_activity() {
-        assertRefused(() -> ContractCheck.resultValues(version(false, false),
+        assertRefused(() -> ContractCheck.resultValues(TYPE_CHECK, version(false, false),
                 activity(false, false), Map.of(PRIORITY, "low")),
             DispatchException.Reason.CONTRACT_FIELD_MISSING, List.of(AMOUNT_PATH));
-        assertRefused(() -> ContractCheck.resultValues(version(false, false),
+        assertRefused(() -> ContractCheck.resultValues(TYPE_CHECK, version(false, false),
                 activity(false, false), Map.of(AMOUNT, 1, URGENT, true)),
             DispatchException.Reason.CONTRACT_FIELD_UNDECLARED,
             List.of(AMOUNT_PATH, PRIORITY_PATH));
-        assertRefused(() -> ContractCheck.resultValues(version(false, false),
+        assertRefused(() -> ContractCheck.resultValues(TYPE_CHECK, version(false, false),
                 activity(false, false), Map.of(AMOUNT, MARKED)),
             DispatchException.Reason.CONTRACT_FIELD_MISTYPED, List.of(AMOUNT_PATH));
-        assertRefused(() -> ContractCheck.resultValues(version(false, false),
+        assertRefused(() -> ContractCheck.resultValues(TYPE_CHECK, version(false, false),
                 activity(false, false), Map.of(AMOUNT, 1, PRIORITY, MARKED)),
             DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED, List.of(PRIORITY_PATH));
 
-        assertThat(ContractCheck.resultValues(version(false, false), activity(false, false),
+        assertThat(ContractCheck.resultValues(TYPE_CHECK, version(false, false), activity(false, false),
                 Map.of(AMOUNT, 3, PRIORITY, "high")))
             .as("RED STATE, observed: the values of the contract in their types are taken, in "
                 + "the order of the contract")
-            .extracting(ContractCheck.Checked::value)
+            .extracting(CheckedField::value)
             .containsExactly(new TypedValue(null, BigDecimal.valueOf(3), null, null, null),
                 new TypedValue(null, null, null, null, 32L));
+    }
+
+    // -----------------------------------------------------------------------
+    // The type check the build carries (REA-0026 D26)
+    // -----------------------------------------------------------------------
+
+    @Test
+    void the_first_refusal_a_type_check_answers_refuses_the_act_by_its_code_and_path() {
+        List<Map<String, Object>> asked = new ArrayList<>();
+        ControlFieldTypeCheck refusing = (version, contract, values) -> {
+            asked.add(values);
+            return List.of(new FieldRefusal(FieldRefusal.Code.CONTRACT_VALUE_UNENUMERATED, SUMMARY),
+                new FieldRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED, AMOUNT));
+        };
+
+        assertRefused(() -> ContractCheck.startValues(refusing, version(false, false),
+                Map.of(AMOUNT, 1, SUMMARY, MARKED)),
+            DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED, List.of(SUMMARY_PATH));
+        assertThat(asked).as("asked once, with the contract's fields and the values sent")
+            .containsExactly(Map.of(AMOUNT, 1, SUMMARY, MARKED));
+        assertThat(ContractCheck.startValues((version, contract, values) -> List.of(),
+                version(false, false), Map.of(AMOUNT, 1, SUMMARY, MARKED)))
+            .as("RED STATE, observed: the same values, admitted by a check that answers no "
+                + "refusal, are taken").hasSize(2);
+    }
+
+    @Test
+    void a_field_the_contract_does_not_name_is_refused_before_the_type_check_is_asked() {
+        List<Map<String, Object>> asked = new ArrayList<>();
+        ControlFieldTypeCheck recording = (version, contract, values) -> {
+            asked.add(values);
+            return List.of();
+        };
+
+        assertRefused(() -> ContractCheck.startValues(recording, version(false, false),
+                Map.of(AMOUNT, 1, MARKED, MARKED)),
+            DispatchException.Reason.CONTRACT_FIELD_UNDECLARED, CONTRACT);
+        assertThat(asked).as("the check never sees a name the caller chose").isEmpty();
+        ContractCheck.startValues(recording, version(false, false), Map.of(AMOUNT, 1));
+        assertThat(asked).as("RED STATE, observed: the same start without the field asks it")
+            .hasSize(1);
+    }
+
+    @Test
+    void a_type_check_that_names_a_field_outside_the_contract_or_admits_what_the_store_cannot_hold_fails() {
+        assertThatThrownBy(() -> ContractCheck.startValues((version, contract, values) -> List.of(
+                    new FieldRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED, MARKED)),
+                version(false, false), Map.of(AMOUNT, 1)))
+            .as("a refusal that names no field of the contract is a defect of the check, never "
+                + "an answer that could carry a name the caller chose")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageNotContaining(MARKED);
+        assertThatThrownBy(() -> ContractCheck.startValues((version, contract, values) -> List.of(),
+                version(false, false), Map.of(AMOUNT, MARKED)))
+            .as("a value admitted that is not of the type the store holds is a defect of the "
+                + "check, never a row")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageNotContaining(MARKED);
     }
 
     // -----------------------------------------------------------------------

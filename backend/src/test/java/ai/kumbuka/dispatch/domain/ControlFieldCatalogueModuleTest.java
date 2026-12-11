@@ -45,6 +45,9 @@ class ControlFieldCatalogueModuleTest {
     /** A value the caller sends that no refusal may give back. */
     private static final String MARKED = "zz-marked-8521";
 
+    /** The type check of the community build, which these probes hold (REA-0026 D26). */
+    private static final ControlFieldTypeCheck TYPE_CHECK = new CommunityControlFieldTypeCheck();
+
     private static final String SECRET = "secret";
     private static final String NOTE = "note";
     private static final String AMOUNT = "amount";
@@ -217,7 +220,7 @@ class ControlFieldCatalogueModuleTest {
     /** The values a start of the version takes, by field name, each with its typed values. */
     private static Map<String, List<TypedValue>> values(Map<String, Object> given) {
         Map<String, List<TypedValue>> taken = new java.util.LinkedHashMap<>();
-        for (ContractCheck.Checked checked : ContractCheck.startValues(version(), given)) {
+        for (CheckedField checked : ContractCheck.startValues(TYPE_CHECK, version(), given)) {
             taken.put(checked.field().name(), checked.values());
         }
         return Collections.unmodifiableMap(taken);
@@ -225,7 +228,7 @@ class ControlFieldCatalogueModuleTest {
 
     private static void assertRefused(Map<String, Object> given,
                                       DispatchException.Reason reason, String path) {
-        assertThatThrownBy(() -> ContractCheck.startValues(version(), given))
+        assertThatThrownBy(() -> ContractCheck.startValues(TYPE_CHECK, version(), given))
             .isInstanceOfSatisfying(DispatchException.class, refused -> {
                 assertThat(refused.reason()).as("refused by its rule: %s", given.keySet())
                     .isEqualTo(reason);

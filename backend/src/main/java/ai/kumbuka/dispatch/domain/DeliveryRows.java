@@ -31,10 +31,15 @@ final class DeliveryRows {
 
     private final TaskRepository tasks;
     private final InstanceService instances;
+    private final ControlFieldTypeCheck typeCheck;
+    private final ControlFieldAdditionalStorage storage;
 
-    DeliveryRows(TaskRepository tasks, InstanceService instances) {
+    DeliveryRows(TaskRepository tasks, InstanceService instances,
+                 ControlFieldTypeCheck typeCheck, ControlFieldAdditionalStorage storage) {
         this.tasks = tasks;
         this.instances = instances;
+        this.typeCheck = typeCheck;
+        this.storage = storage;
     }
 
     /**
@@ -47,7 +52,7 @@ final class DeliveryRows {
      * @param values   its values, each typed against its field
      */
     record Checked(DeliveryCall.Returned returned, ContractCheck.Return parts,
-                   List<DeliveryCall.Reported> reports, List<ContractCheck.Checked> values) {
+                   List<DeliveryCall.Reported> reports, List<CheckedField> values) {
     }
 
     /**
@@ -69,7 +74,7 @@ final class DeliveryRows {
             returned.verdict(), returned.outcome(), returned.translationBasis());
         List<DeliveryCall.Reported> reports = returned.criteria().against(
             commissioned(scopeId, task), activity != null && activity.criteriaRequired());
-        List<ContractCheck.Checked> values = ContractCheck.resultValues(declared, activity,
+        List<CheckedField> values = ContractCheck.resultValues(typeCheck, declared, activity,
             returned.values());
         return new Checked(returned, parts, reports, values);
     }
@@ -79,7 +84,8 @@ final class DeliveryRows {
      * its verdict and label, the return and the basis as content, per report a
      * row with its status and its evidence as content, per value a field
      * value or, for a field marked many, a list with its elements, and the
-     * free fields.
+     * free fields; then hands the act with its values to the additional store
+     * the build carries, in the same transaction (REA-0026 D26).
      */
     void write(UUID scopeId, Act act, Checked checked) {
         DeliveryCall.Returned returned = checked.returned();
@@ -97,7 +103,7 @@ final class DeliveryRows {
                 tasks.insert(Content.evidence(scopeId, act.id(), row.id(), report.evidence()));
             }
         }
-        for (ContractCheck.Checked value : checked.values()) {
+        for (CheckedField value : checked.values()) {
             if (value.field().many()) {
                 instances.writeList(scopeId, act, value);
             } else {
@@ -107,6 +113,7 @@ final class DeliveryRows {
         if (returned.freeFields() != null) {
             tasks.insert(new FreeFields(scopeId, act.id(), returned.freeFields()));
         }
+        storage.store(act, checked.values());
     }
 
     /**

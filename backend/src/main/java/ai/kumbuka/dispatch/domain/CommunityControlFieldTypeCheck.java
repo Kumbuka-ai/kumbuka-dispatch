@@ -1,0 +1,107 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.dispatch.domain;
+
+import ai.kumbuka.dispatch.repository.DefinitionRepository;
+import jakarta.enterprise.context.ApplicationScoped;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * The type check of the community build: the check of the community part of
+ * the catalogue (DEC-0060/C1, C5, C11; REA-0026 D26).
+ *
+ * <p>Each field of the contract is checked in the order of the contract: a
+ * required field without a value is missing; a value is checked against the
+ * type of its field as {@link ContractCheck} types it, a choice against the
+ * enumeration of its field. A field marked many takes a JSON array of values
+ * of its type, in the order given, and refuses a single value, as a field not
+ * marked many refuses an array (DEC-0060/C2, C4; REA-0026 D21). A required
+ * field marked many takes at least one element; a list of the type choice or
+ * ref takes no value twice. A value of a type the community build does not
+ * carry is refused as one not of its field's type. Each field answers at
+ * most one refusal, the first its value meets.
+ */
+@ApplicationScoped
+public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
+
+    @Override
+    public List<FieldRefusal> refusals(DefinitionRepository.Declared version,
+                                       List<ContractField> contract, Map<String, Object> values) {
+        Map<Long, ControlField> fields = ContractCheck.fieldsOf(version);
+        List<FieldRefusal> refusals = new ArrayList<>();
+        for (ContractField row : contract) {
+            ControlField field = ContractCheck.fieldOf(fields, row);
+            Object value = values.get(field.name());
+            Optional<FieldRefusal.Code> refused;
+            if (value == null) {
+                refused = row.required() ? Optional.of(FieldRefusal.Code.CONTRACT_FIELD_MISSING)
+                    : Optional.empty();
+            } else if (field.many()) {
+                refused = list(version, field, value, row.required());
+            } else {
+                refused = single(version, field, value);
+            }
+            refused.ifPresent(code -> refusals.add(new FieldRefusal(code, field.name())));
+        }
+        return List.copyOf(refusals);
+    }
+
+    /**
+     * The refusal of the list of a field marked many, if any: not a JSON
+     * array, empty where the field is required, an element that is no value
+     * of the field's type, or a choice or ref given twice.
+     */
+    private static Optional<FieldRefusal.Code> list(DefinitionRepository.Declared version,
+                                                    ControlField field, Object value,
+                                                    boolean required) {
+        if (!(value instanceof List<?> given)) {
+            return Optional.of(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED);
+        }
+        if (given.isEmpty() && required) {
+            return Optional.of(FieldRefusal.Code.CONTRACT_FIELD_MISSING);
+        }
+        List<TypedValue> elements = new ArrayList<>();
+        for (Object element : given) {
+            if (element == null) {
+                return Optional.of(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED);
+            }
+            Optional<TypedValue> typed = ContractCheck.typed(version, field, element);
+            if (typed.isEmpty()) {
+                return Optional.of(untyped(field, element));
+            }
+            elements.add(typed.get());
+        }
+        if (("choice".equals(field.type()) || "ref".equals(field.type()))
+                && new HashSet<>(elements).size() != elements.size()) {
+            return Optional.of(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED);
+        }
+        return Optional.empty();
+    }
+
+    /** The refusal of the one value of a field not marked many, if any. */
+    private static Optional<FieldRefusal.Code> single(DefinitionRepository.Declared version,
+                                                      ControlField field, Object value) {
+        return ContractCheck.typed(version, field, value).isPresent() ? Optional.empty()
+            : Optional.of(untyped(field, value));
+    }
+
+    /**
+     * Why a value could not be typed: a text given for a choice is outside
+     * its enumeration, every other value is not of its field's type.
+     */
+    private static FieldRefusal.Code untyped(ControlField field, Object value) {
+        return "choice".equals(field.type()) && value instanceof String
+            ? FieldRefusal.Code.CONTRACT_VALUE_UNENUMERATED
+            : FieldRefusal.Code.CONTRACT_FIELD_MISTYPED;
+    }
+}

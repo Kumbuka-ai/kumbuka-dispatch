@@ -15,12 +15,13 @@ import java.math.BigInteger;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -32,7 +33,7 @@ import java.util.regex.Pattern;
  * TAR-0004 2.4; REA-0010 D9, D38).
  *
  * <p>One check of the values and one of the return serve all three: the
- * values are typed against the fields of the contract they are given for,
+ * values are checked against the fields of the contract they are given for,
  * the start contract or a result contract, and the return is checked for its
  * verdict, its outcome label and its translation basis against the
  * requirements and the labels of the version for an instance, of the
@@ -40,12 +41,14 @@ import java.util.regex.Pattern;
  * copy of the stock may place one, is checked against an empty result
  * contract: nothing is required, and no field and no label is declared.
  *
- * <p>A field marked many takes a JSON array of values of its type, in the
- * order given, and refuses a single value, as a field not marked many refuses
- * an array (DEC-0060/C2, C4; REA-0026 D21). A required field marked many
- * takes at least one element; a list of the type choice or ref takes no value
- * twice. A text counts its characters as code points, and a number is the
- * exact decimal the wire read from its literal.
+ * <p>The values are checked in two steps. A field the contract does not name
+ * is refused here, first; the values of the fields the contract names are
+ * then checked by the type check the build carries ({@link
+ * ControlFieldTypeCheck}; DEC-0060/C11, REA-0026 D26), whose first refusal is
+ * raised as the refusal of the act. The values it admits are typed here, in
+ * the types of the community part of the catalogue, which the store holds; a
+ * value of a type the store does not hold is a defect of the check that
+ * admitted it, never a row.
  *
  * <p>Each check refuses with a typed refusal that names its rule by its
  * reason and the field by its path, and never the value (DEC-0056/C21). A
@@ -90,27 +93,6 @@ final class ContractCheck {
     private ContractCheck() {
     }
 
-    /**
-     * A field value, checked: the field it is written for, and its typed
-     * values -- the one value of a field not marked many, every element of
-     * the list of a field marked many in the order given, none for an empty
-     * list.
-     */
-    record Checked(ControlField field, List<TypedValue> values) {
-
-        Checked {
-            values = List.copyOf(values);
-        }
-
-        /** The one value of a field not marked many. */
-        TypedValue value() {
-            if (field.many() || values.size() != 1) {
-                throw new IllegalStateException("a field not marked many has one value");
-            }
-            return values.get(0);
-        }
-    }
-
     /** A return, checked: its verdict and the label it names, each where given. */
     record Return(@Nullable String verdict, @Nullable Long outcomeLabelId) {
     }
@@ -127,16 +109,18 @@ final class ContractCheck {
      * The field values of a start, each checked against the start contract
      * and the schema of the version, in the order of the contract.
      *
-     * @param given the values as the call handed them in, by field name; a
-     *              value of {@code null} is a value not sent (C7.4)
+     * @param typeCheck the type check the build carries
+     * @param given     the values as the call handed them in, by field name; a
+     *                  value of {@code null} is a value not sent (C7.4)
      * @throws DispatchException {@code CONTRACT_FIELD_UNDECLARED} for a field
-     *         the contract does not name, then for each field of the contract in
-     *         its order {@code CONTRACT_FIELD_MISSING}, {@code
+     *         the contract does not name, then the first refusal of the type
+     *         check: {@code CONTRACT_FIELD_MISSING}, {@code
      *         CONTRACT_FIELD_MISTYPED} or {@code CONTRACT_VALUE_UNENUMERATED}
      */
-    static List<Checked> startValues(DefinitionRepository.Declared declared,
-                                     Map<String, Object> given) {
-        return values(declared, declared.contracts().stream()
+    static List<CheckedField> startValues(ControlFieldTypeCheck typeCheck,
+                                          DefinitionRepository.Declared declared,
+                                          Map<String, Object> given) {
+        return values(typeCheck, declared, declared.contracts().stream()
             .filter(row -> row.activityId().isEmpty())
             .toList(), given);
     }
@@ -150,22 +134,25 @@ final class ContractCheck {
      *                 names none, which checks against an empty contract
      * @throws DispatchException as {@link #startValues} does
      */
-    static List<Checked> resultValues(DefinitionRepository.Declared declared,
-                                      @Nullable Activity activity, Map<String, Object> given) {
+    static List<CheckedField> resultValues(ControlFieldTypeCheck typeCheck,
+                                           DefinitionRepository.Declared declared,
+                                           @Nullable Activity activity,
+                                           Map<String, Object> given) {
         List<ContractField> rows = activity == null ? List.of() : declared.contracts().stream()
             .filter(row -> row.activityId().filter(activity.id()::equals).isPresent())
             .toList();
-        return values(declared, rows, given);
+        return values(typeCheck, declared, rows, given);
     }
 
     /** The values given, checked against the rows of one contract, in the order of its rows. */
-    private static List<Checked> values(DefinitionRepository.Declared declared,
-                                        List<ContractField> rows, Map<String, Object> given) {
-        Map<Long, ControlField> fields = new LinkedHashMap<>();
-        declared.fields().forEach(field -> fields.put(field.id(), field));
-        Map<String, ContractField> contract = new LinkedHashMap<>();
+    private static List<CheckedField> values(ControlFieldTypeCheck typeCheck,
+                                             DefinitionRepository.Declared declared,
+                                             List<ContractField> rows, Map<String, Object> given) {
+        Map<Long, ControlField> fields = fieldsOf(declared);
+        Map<String, ControlField> contract = new LinkedHashMap<>();
         for (ContractField row : rows) {
-            contract.put(fieldOf(fields, row).name(), row);
+            ControlField field = fieldOf(fields, row);
+            contract.put(field.name(), field);
         }
 
         Map<String, Object> present = new LinkedHashMap<>();
@@ -180,67 +167,100 @@ final class ContractCheck {
                 contract.keySet().stream().map(name -> VALUES + name).toList());
         }
 
-        List<Checked> checked = new ArrayList<>();
-        for (Map.Entry<String, ContractField> named : contract.entrySet()) {
-            ControlField field = fieldOf(fields, named.getValue());
-            Object value = present.get(named.getKey());
-            boolean required = named.getValue().required();
-            if (value == null) {
-                if (required) {
-                    throw refused(DispatchException.Reason.CONTRACT_FIELD_MISSING, field,
-                        "the contract requires this field.");
-                }
-                continue;
-            }
-            checked.add(new Checked(field, field.many()
-                ? list(declared, field, value, required)
-                : List.of(typed(declared, field, value))));
+        List<FieldRefusal> refusals = typeCheck.refusals(declared, rows,
+            Collections.unmodifiableMap(present));
+        if (!refusals.isEmpty()) {
+            throw raised(contract.keySet(), refusals.get(0));
         }
+
+        List<CheckedField> checked = new ArrayList<>();
+        contract.forEach((name, field) -> {
+            Object value = present.get(name);
+            if (value != null) {
+                checked.add(new CheckedField(field, stored(declared, field, value)));
+            }
+        });
         return List.copyOf(checked);
     }
 
     /**
-     * The list of a field marked many, each element in the type of the field,
-     * in the order given (DEC-0060/C2, C4): a JSON array, of at least one
-     * element where the field is required, and without a value twice where
-     * the field is a choice or a ref.
+     * The refusal of the act for the first refusal of the type check: its
+     * code, the path of its field, and the rule of its code; never a value.
      */
-    private static List<TypedValue> list(DefinitionRepository.Declared declared,
-                                         ControlField field, Object value, boolean required) {
-        if (!(value instanceof List<?> given)) {
-            throw mistyped(field);
+    private static DispatchException raised(Set<String> contract, FieldRefusal refusal) {
+        if (!contract.contains(refusal.field())) {
+            throw new IllegalStateException("a refusal of the type check names a field of the "
+                + "contract");
         }
-        if (given.isEmpty() && required) {
-            throw refused(DispatchException.Reason.CONTRACT_FIELD_MISSING, field,
-                "the contract requires this field with at least one element.");
-        }
-        List<TypedValue> elements = new ArrayList<>();
-        for (Object element : given) {
-            if (element == null) {
-                throw mistyped(field);
-            }
-            elements.add(typed(declared, field, element));
-        }
-        if (("choice".equals(field.type()) || "ref".equals(field.type()))
-                && new HashSet<>(elements).size() != elements.size()) {
-            throw mistyped(field);
-        }
-        return List.copyOf(elements);
+        return switch (refusal.code()) {
+            case CONTRACT_FIELD_UNDECLARED -> refused(DispatchException.Reason
+                .CONTRACT_FIELD_UNDECLARED, refusal, "a call carries a field its contract does "
+                + "not name.");
+            case CONTRACT_FIELD_MISSING -> refused(DispatchException.Reason.CONTRACT_FIELD_MISSING,
+                refusal, "the contract requires this field.");
+            case CONTRACT_FIELD_MISTYPED -> refused(DispatchException.Reason
+                .CONTRACT_FIELD_MISTYPED, refusal, "the value is not of its field's type.");
+            case CONTRACT_VALUE_UNENUMERATED -> refused(DispatchException.Reason
+                .CONTRACT_VALUE_UNENUMERATED, refusal, "the value is no value of its field's "
+                + "enumeration.");
+        };
     }
+
+    private static DispatchException refused(DispatchException.Reason reason,
+                                             FieldRefusal refusal, String rule) {
+        return new DispatchException(reason, rule, List.of(refusal.path()));
+    }
+
+    /**
+     * The values the type check admitted for a field, typed: the one value of
+     * a field not marked many, every element of the list of a field marked
+     * many in the order given. A field marked many whose value is no list is a
+     * defect of that check.
+     */
+    private static List<TypedValue> stored(DefinitionRepository.Declared declared,
+                                           ControlField field, Object value) {
+        if (!field.many()) {
+            return List.of(storedOne(declared, field, value));
+        }
+        if (!(value instanceof List<?> elements)) {
+            throw new IllegalStateException("a value the type check admits for a field marked "
+                + "many is a list");
+        }
+        return elements.stream().map(element -> storedOne(declared, field, element)).toList();
+    }
+
+    /**
+     * A value the type check admitted, in the type of its field as the store
+     * holds it; one the store cannot hold is a defect of that check.
+     */
+    private static TypedValue storedOne(DefinitionRepository.Declared declared, ControlField field,
+                                     Object value) {
+        return typed(declared, field, value).orElseThrow(() -> new IllegalStateException(
+            "a value the type check admits is one the store holds in its field's type"));
+    }
+
+    /** The fields of a version, by their key. */
+    static Map<Long, ControlField> fieldsOf(DefinitionRepository.Declared declared) {
+        Map<Long, ControlField> fields = new LinkedHashMap<>();
+        declared.fields().forEach(field -> fields.put(field.id(), field));
+        return fields;
+    }
+
     /** The field a contract row names: the store keys it to a field of the same version. */
-    private static ControlField fieldOf(Map<Long, ControlField> fields, ContractField row) {
+    static ControlField fieldOf(Map<Long, ControlField> fields, ContractField row) {
         return Objects.requireNonNull(fields.get(row.controlFieldId()),
             "a contract names a field of its own version");
     }
 
     /**
-     * One value in the type of its field, or the refusal of its type or
-     * enumeration. A value of a type the build does not carry is refused as
-     * one not of its field's type (REA-0026 D21, DEC-0060/C11).
+     * One value in the type of its field, as the store holds it; empty where
+     * the value is not of that type, where a choice names no value of its
+     * field's enumeration, and for a type the build does not carry (REA-0026
+     * D21, DEC-0060/C11).
      */
-    private static TypedValue typed(DefinitionRepository.Declared declared, ControlField field,
-                                    Object value) {
-        Optional<TypedValue> typed = switch (field.type()) {
+    static Optional<TypedValue> typed(DefinitionRepository.Declared declared, ControlField field,
+                                      Object value) {
+        return switch (field.type()) {
             case "boolean" -> value instanceof Boolean flag
                 ? Optional.of(TypedValue.ofBoolean(flag)) : Optional.empty();
             case "number" -> number(value).map(TypedValue::ofNumber);
@@ -248,14 +268,13 @@ final class ContractCheck {
             case "text" -> value instanceof String text && bounded(text)
                 ? Optional.of(TypedValue.ofText(text)) : Optional.empty();
             case "choice" -> value instanceof String choice
-                ? Optional.of(choice(declared, field, choice)) : Optional.empty();
+                ? choice(declared, field, choice) : Optional.empty();
             case "ref" -> value instanceof String ref && bounded(ref) && REF.matcher(ref).matches()
                 ? Optional.of(TypedValue.ofText(ref)) : Optional.empty();
             case "secret_ref" -> value instanceof String name && SECRET_REF.matcher(name).matches()
                 ? Optional.of(TypedValue.ofText(name)) : Optional.empty();
             default -> Optional.empty();
         };
-        return typed.orElseThrow(() -> mistyped(field));
     }
 
     /**
@@ -304,26 +323,15 @@ final class ContractCheck {
         }
     }
 
-    private static TypedValue choice(DefinitionRepository.Declared declared, ControlField field,
-                                     String choice) {
+    /** The value of its field's enumeration a choice names; empty where it names none. */
+    private static Optional<TypedValue> choice(DefinitionRepository.Declared declared,
+                                               ControlField field, String choice) {
         long enumeration = field.enumerationId().orElseThrow(() ->
             new IllegalStateException("a choice field names an enumeration of its version"));
         return declared.values().stream()
             .filter(v -> v.enumerationId() == enumeration && v.value().equals(choice))
             .findFirst()
-            .map(v -> TypedValue.ofChoice(v.id()))
-            .orElseThrow(() -> refused(DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED, field,
-                "the value is no value of its field's enumeration."));
-    }
-
-    private static DispatchException mistyped(ControlField field) {
-        return refused(DispatchException.Reason.CONTRACT_FIELD_MISTYPED, field,
-            "the value is not of its field's type.");
-    }
-
-    private static DispatchException refused(DispatchException.Reason reason, ControlField field,
-                                             String rule) {
-        return new DispatchException(reason, rule, List.of(VALUES + field.name()));
+            .map(v -> TypedValue.ofChoice(v.id()));
     }
 
     /**
