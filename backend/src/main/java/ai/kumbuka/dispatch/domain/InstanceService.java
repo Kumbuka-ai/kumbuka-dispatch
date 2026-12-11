@@ -65,17 +65,22 @@ public class InstanceService {
     private final ActService acts;
     private final TransitionService transitions;
     private final Clock clock;
+    private final ControlFieldTypeCheck typeCheck;
+    private final ControlFieldAdditionalStorage storage;
 
     @Inject
     InstanceService(InstanceRepository instances, DefinitionRepository definitions,
                     ActRepository actRows, ActService acts, TransitionService transitions,
-                    Clock clock) {
+                    Clock clock, ControlFieldTypeCheck typeCheck,
+                    ControlFieldAdditionalStorage storage) {
         this.instances = instances;
         this.definitions = definitions;
         this.actRows = actRows;
         this.acts = acts;
         this.transitions = transitions;
         this.clock = clock;
+        this.typeCheck = typeCheck;
+        this.storage = storage;
     }
 
     /**
@@ -122,7 +127,10 @@ public class InstanceService {
      * Starts an instance of a selector, bound to the version in force: its
      * title, its start act with the input text, its trigger, its references
      * and its field values, and the projection of those values, in one
-     * transaction.
+     * transaction. The values are checked by the type check the build
+     * carries, and the act with its values is handed to the additional store
+     * the build carries after its rows are written, in the same transaction
+     * (REA-0026 D26).
      *
      * @param scope    the scope's name, for the address
      * @param scopeId  the scope as the directory resolved it
@@ -134,7 +142,8 @@ public class InstanceService {
                               Start start, Provenance provenance) {
         DefinitionRepository.Declared declared = definitions.seeded(scopeId, selector, null)
             .orElseThrow(InstanceService::absent);
-        List<ContractCheck.Checked> values = ContractCheck.startValues(declared, start.values());
+        List<CheckedField> values = ContractCheck.startValues(typeCheck, declared,
+            start.values());
 
         Selector counter = instances.lockSelector(scopeId, selector)
             .orElseThrow(InstanceService::absent);
@@ -158,7 +167,7 @@ public class InstanceService {
         for (String reference : new LinkedHashSet<>(start.references())) {
             refer(scopeId, instance, ExternalReference.Kind.REFERENCE, reference, act);
         }
-        for (ContractCheck.Checked checked : values) {
+        for (CheckedField checked : values) {
             if (checked.field().many()) {
                 FieldList list = writeList(scopeId, act, checked);
                 putListInForce(scopeId, instance, checked.field(), list);
@@ -168,6 +177,7 @@ public class InstanceService {
                 inForce(scopeId, instance, written, null);
             }
         }
+        storage.store(act, values);
         return view(actor, new InstanceAddress(scope, selector, number), instance,
             declared.version().version());
     }
@@ -209,7 +219,7 @@ public class InstanceService {
      * place, from 0, in the order given; no element carries a parent
      * (REA-0026 D3, D22).
      */
-    FieldList writeList(UUID scopeId, Act act, ContractCheck.Checked checked) {
+    FieldList writeList(UUID scopeId, Act act, CheckedField checked) {
         FieldList list = instances.insert(new FieldList(scopeId, act.id(), checked.field()));
         List<TypedValue> elements = checked.values();
         for (int ordinal = 0; ordinal < elements.size(); ordinal++) {

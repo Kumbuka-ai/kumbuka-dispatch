@@ -74,7 +74,8 @@ class InstanceServiceModuleTest {
         acts = Mockito.mock(ActService.class);
         transitions = Mockito.mock(TransitionService.class);
         service = new InstanceService(instances, definitions, actRows, acts, transitions,
-            java.time.Clock.fixed(TOKEN, java.time.ZoneOffset.UTC));
+            java.time.Clock.fixed(TOKEN, java.time.ZoneOffset.UTC),
+            new CommunityControlFieldTypeCheck(), new CommunityControlFieldAdditionalStorage());
         when(instances.insert(any())).thenAnswer(call -> {
             Object row = call.getArgument(0);
             inserted.add(row);

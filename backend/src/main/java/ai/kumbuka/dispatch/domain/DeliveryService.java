@@ -78,12 +78,13 @@ public class DeliveryService {
     @Inject
     DeliveryService(TaskRepository tasks, InstanceRepository instanceRows,
                     HoldingRepository holdings, ActRepository actRows, ActService acts,
-                    InstanceService instances, Clock clock) {
+                    InstanceService instances, Clock clock, ControlFieldTypeCheck typeCheck,
+                    ControlFieldAdditionalStorage storage) {
         this.tasks = tasks;
         this.acts = acts;
         this.clock = clock;
         this.standing = new TaskStanding(tasks, instanceRows, holdings, actRows);
-        this.rows = new DeliveryRows(tasks, instances);
+        this.rows = new DeliveryRows(tasks, instances, typeCheck, storage);
     }
 
     /** The rows a call decides on, locked, and where the task stood when the call began. */

@@ -1,0 +1,80 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.dispatch.domain;
+
+import ai.kumbuka.dispatch.repository.InstanceRepository;
+import ai.kumbuka.dispatch.repository.TaskRepository;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
+import jakarta.inject.Inject;
+import jakarta.transaction.TransactionSynchronizationRegistry;
+
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * A test double of the additional store: it records every act it is called
+ * for, with the transaction it is called in and the rows the core has
+ * written under that act by then, as that transaction sees them; armed, it
+ * fails with {@link #FAILURE}.
+ *
+ * <p>An alternative without a priority, enabled only by the profile of
+ * {@link ReplaceablePartsIT} (REA-0026 D26).
+ */
+@Alternative
+@ApplicationScoped
+public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage {
+
+    /** The failure an armed double raises. */
+    static final String FAILURE = "the additional store refuses this act";
+
+    /**
+     * One act the double was called for.
+     *
+     * @param kind        the kind of the act
+     * @param fields      the names of the fields of the checked values, in their order
+     * @param transaction the key of the transaction the call ran in; absent outside one
+     * @param coreRows    the single values and the lists the core had written under the act
+     */
+    record Call(String kind, List<String> fields, Object transaction, int coreRows) {
+    }
+
+    @Inject TransactionSynchronizationRegistry transactions;
+    @Inject TaskRepository tasks;
+    @Inject InstanceRepository instances;
+
+    private final List<Call> calls = new CopyOnWriteArrayList<>();
+    private volatile boolean armed;
+
+    @Override
+    public void store(Act act, List<CheckedField> values) {
+        int rows = tasks.writtenBy(act.scopeId(), act.id()).size()
+            + instances.listsWrittenBy(act.scopeId(), act.id()).size();
+        Object key = transactions.getTransactionKey();
+        calls.add(new Call(act.kind(), values.stream().map(value -> value.field().name()).toList(),
+            key == null ? "none" : key, rows));
+        if (armed) {
+            throw new IllegalStateException(FAILURE);
+        }
+    }
+
+    /** Every act called for since the last reset, in the order called. */
+    List<Call> calls() {
+        return List.copyOf(calls);
+    }
+
+    /** Fails every later call, or none. */
+    void arm(boolean failing) {
+        armed = failing;
+    }
+
+    void reset() {
+        calls.clear();
+        armed = false;
+    }
+}

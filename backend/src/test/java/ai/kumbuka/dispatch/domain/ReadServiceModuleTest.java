@@ -90,6 +90,7 @@ class ReadServiceModuleTest {
         service = new ReadService(tasks, instanceRows, holdings, acts, elicitations, instances,
             Clock.fixed(NOW, ZoneOffset.UTC));
         service.tags = Mockito.mock(ai.kumbuka.dispatch.repository.TagRepository.class);
+        service.readFilter = new CommunityControlFieldReadFilter();
         service.directory = Mockito.mock(
             ai.kumbuka.dispatch.repository.ScopeAccessRepository.class);
         service.appendices = Mockito.mock(
