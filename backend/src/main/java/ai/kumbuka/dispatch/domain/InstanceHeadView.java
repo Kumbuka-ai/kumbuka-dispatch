@@ -48,7 +48,8 @@ public record InstanceHeadView(InstanceView view, @Nullable String trigger,
      * A value in force for an instance (D18).
      *
      * @param field      the name of its control field
-     * @param value      the value, in its field's type
+     * @param value      the value, in its field's type; of a field marked
+     *                   many the list in force, in the order of its places
      * @param writtenAt  when the act that wrote it was made
      * @param acceptedAt when the acceptance that put it in force was made;
      *                   absent for a value the start wrote

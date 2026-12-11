@@ -15,6 +15,7 @@ import java.math.BigInteger;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,13 @@ import java.util.regex.Pattern;
  * activity for a task. A task whose commission names no activity, as the
  * copy of the stock may place one, is checked against an empty result
  * contract: nothing is required, and no field and no label is declared.
+ *
+ * <p>A field marked many takes a JSON array of values of its type, in the
+ * order given, and refuses a single value, as a field not marked many refuses
+ * an array (DEC-0060/C2, C4; REA-0026 D21). A required field marked many
+ * takes at least one element; a list of the type choice or ref takes no value
+ * twice. A text counts its characters as code points, and a number is the
+ * exact decimal the wire read from its literal.
  *
  * <p>Each check refuses with a typed refusal that names its rule by its
  * reason and the field by its path, and never the value (DEC-0056/C21). A
@@ -63,11 +71,44 @@ final class ContractCheck {
      */
     private static final Pattern REF = Pattern.compile("(dispatch|worklist|document)://\\S+");
 
+    /**
+     * A value of the type secret_ref: the name of a secret, 1 to 255
+     * characters of ASCII letters, digits, dot, underscore, slash, colon and
+     * hyphen (DEC-0060/C8). The name is never resolved and a prefix means
+     * nothing to the service.
+     */
+    private static final Pattern SECRET_REF = Pattern.compile("[A-Za-z0-9._/:-]{1,255}");
+
+    /**
+     * The most digits before the decimal point and after it that the store's
+     * {@code NUMERIC} holds: a number beyond either is one the store cannot
+     * hold (REA-0026 D21).
+     */
+    private static final int NUMERIC_INTEGER_DIGITS = 131_072;
+    private static final int NUMERIC_FRACTION_DIGITS = 16_383;
+
     private ContractCheck() {
     }
 
-    /** A field value, checked: the field it is written for, and its typed value. */
-    record Checked(ControlField field, TypedValue value) {
+    /**
+     * A field value, checked: the field it is written for, and its typed
+     * values -- the one value of a field not marked many, every element of
+     * the list of a field marked many in the order given, none for an empty
+     * list.
+     */
+    record Checked(ControlField field, List<TypedValue> values) {
+
+        Checked {
+            values = List.copyOf(values);
+        }
+
+        /** The one value of a field not marked many. */
+        TypedValue value() {
+            if (field.many() || values.size() != 1) {
+                throw new IllegalStateException("a field not marked many has one value");
+            }
+            return values.get(0);
+        }
     }
 
     /** A return, checked: its verdict and the label it names, each where given. */
@@ -143,25 +184,60 @@ final class ContractCheck {
         for (Map.Entry<String, ContractField> named : contract.entrySet()) {
             ControlField field = fieldOf(fields, named.getValue());
             Object value = present.get(named.getKey());
+            boolean required = named.getValue().required();
             if (value == null) {
-                if (named.getValue().required()) {
+                if (required) {
                     throw refused(DispatchException.Reason.CONTRACT_FIELD_MISSING, field,
                         "the contract requires this field.");
                 }
                 continue;
             }
-            checked.add(new Checked(field, typed(declared, field, value)));
+            checked.add(new Checked(field, field.many()
+                ? list(declared, field, value, required)
+                : List.of(typed(declared, field, value))));
         }
         return List.copyOf(checked);
     }
 
+    /**
+     * The list of a field marked many, each element in the type of the field,
+     * in the order given (DEC-0060/C2, C4): a JSON array, of at least one
+     * element where the field is required, and without a value twice where
+     * the field is a choice or a ref.
+     */
+    private static List<TypedValue> list(DefinitionRepository.Declared declared,
+                                         ControlField field, Object value, boolean required) {
+        if (!(value instanceof List<?> given)) {
+            throw mistyped(field);
+        }
+        if (given.isEmpty() && required) {
+            throw refused(DispatchException.Reason.CONTRACT_FIELD_MISSING, field,
+                "the contract requires this field with at least one element.");
+        }
+        List<TypedValue> elements = new ArrayList<>();
+        for (Object element : given) {
+            if (element == null) {
+                throw mistyped(field);
+            }
+            elements.add(typed(declared, field, element));
+        }
+        if (("choice".equals(field.type()) || "ref".equals(field.type()))
+                && new HashSet<>(elements).size() != elements.size()) {
+            throw mistyped(field);
+        }
+        return List.copyOf(elements);
+    }
     /** The field a contract row names: the store keys it to a field of the same version. */
     private static ControlField fieldOf(Map<Long, ControlField> fields, ContractField row) {
         return Objects.requireNonNull(fields.get(row.controlFieldId()),
             "a contract names a field of its own version");
     }
 
-    /** One value in the type of its field, or the refusal of its type or enumeration. */
+    /**
+     * One value in the type of its field, or the refusal of its type or
+     * enumeration. A value of a type the build does not carry is refused as
+     * one not of its field's type (REA-0026 D21, DEC-0060/C11).
+     */
     private static TypedValue typed(DefinitionRepository.Declared declared, ControlField field,
                                     Object value) {
         Optional<TypedValue> typed = switch (field.type()) {
@@ -169,34 +245,51 @@ final class ContractCheck {
                 ? Optional.of(TypedValue.ofBoolean(flag)) : Optional.empty();
             case "number" -> number(value).map(TypedValue::ofNumber);
             case "date" -> date(value).map(TypedValue::ofDate);
-            case "text" -> value instanceof String text && text.length() <= TypedValue.TEXT_BOUND
+            case "text" -> value instanceof String text && bounded(text)
                 ? Optional.of(TypedValue.ofText(text)) : Optional.empty();
             case "choice" -> value instanceof String choice
                 ? Optional.of(choice(declared, field, choice)) : Optional.empty();
-            case "ref" -> value instanceof String ref && ref.length() <= TypedValue.TEXT_BOUND
-                    && REF.matcher(ref).matches()
+            case "ref" -> value instanceof String ref && bounded(ref) && REF.matcher(ref).matches()
                 ? Optional.of(TypedValue.ofText(ref)) : Optional.empty();
+            case "secret_ref" -> value instanceof String name && SECRET_REF.matcher(name).matches()
+                ? Optional.of(TypedValue.ofText(name)) : Optional.empty();
             default -> Optional.empty();
         };
-        return typed.orElseThrow(() -> refused(DispatchException.Reason.CONTRACT_FIELD_MISTYPED,
-            field, "the value is not of its field's type."));
+        return typed.orElseThrow(() -> mistyped(field));
     }
 
+    /**
+     * Whether a text holds at most {@link TypedValue#TEXT_BOUND} characters,
+     * counted as Unicode code points, as the store's {@code char_length}
+     * counts them (REA-0026 D21).
+     */
+    private static boolean bounded(String text) {
+        return text.codePointCount(0, text.length()) <= TypedValue.TEXT_BOUND;
+    }
+
+    /**
+     * A number as an exact decimal, as the wire's mapper reads every JSON
+     * number from its literal (REA-0026 D9): never through a binary floating
+     * point value, which is refused like any other value not of the type, and
+     * only one the store's {@code NUMERIC} can hold.
+     */
     private static Optional<BigDecimal> number(Object value) {
-        if (value instanceof BigDecimal decimal) {
-            return Optional.of(decimal);
+        BigDecimal decimal;
+        if (value instanceof BigDecimal exact) {
+            decimal = exact;
+        } else if (value instanceof BigInteger whole) {
+            decimal = new BigDecimal(whole);
+        } else if (value instanceof Integer || value instanceof Long) {
+            decimal = BigDecimal.valueOf(((Number) value).longValue());
+        } else {
+            return Optional.empty();
         }
-        if (value instanceof BigInteger whole) {
-            return Optional.of(new BigDecimal(whole));
+        if (decimal.signum() == 0 && decimal.scale() < 0) {
+            decimal = decimal.setScale(0);
         }
-        if (value instanceof Integer || value instanceof Long) {
-            return Optional.of(BigDecimal.valueOf(((Number) value).longValue()));
-        }
-        if (value instanceof Double || value instanceof Float) {
-            double d = ((Number) value).doubleValue();
-            return Double.isFinite(d) ? Optional.of(BigDecimal.valueOf(d)) : Optional.empty();
-        }
-        return Optional.empty();
+        return decimal.precision() - (long) decimal.scale() <= NUMERIC_INTEGER_DIGITS
+                && decimal.scale() <= NUMERIC_FRACTION_DIGITS
+            ? Optional.of(decimal) : Optional.empty();
     }
 
     /** A calendar day, written {@code yyyy-MM-dd}. */
@@ -221,6 +314,11 @@ final class ContractCheck {
             .map(v -> TypedValue.ofChoice(v.id()))
             .orElseThrow(() -> refused(DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED, field,
                 "the value is no value of its field's enumeration."));
+    }
+
+    private static DispatchException mistyped(ControlField field) {
+        return refused(DispatchException.Reason.CONTRACT_FIELD_MISTYPED, field,
+            "the value is not of its field's type.");
     }
 
     private static DispatchException refused(DispatchException.Reason reason, ControlField field,

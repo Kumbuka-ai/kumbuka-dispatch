@@ -7,9 +7,12 @@
  */
 package ai.kumbuka.dispatch.repository;
 
+import ai.kumbuka.dispatch.domain.Act;
 import ai.kumbuka.dispatch.domain.ControlField;
 import ai.kumbuka.dispatch.domain.EnumerationValue;
 import ai.kumbuka.dispatch.domain.ExternalReference;
+import ai.kumbuka.dispatch.domain.FieldList;
+import ai.kumbuka.dispatch.domain.FieldListElement;
 import ai.kumbuka.dispatch.domain.FieldValue;
 import ai.kumbuka.dispatch.domain.Instance;
 import ai.kumbuka.dispatch.domain.InstanceFieldValue;
@@ -29,7 +32,9 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -145,6 +150,98 @@ public class InstanceRepository {
             .stream()
             .map(row -> new ValueRow((FieldValue) row[0], (Instant) row[1], (Instant) row[2]))
             .toList();
+    }
+
+    /**
+     * The list in force of a field of an instance, with when it was written
+     * and when it was accepted (REA-0026 D22).
+     *
+     * @param list       the list the start or an accepted delivery wrote
+     * @param writtenAt  the time of the act that wrote it
+     * @param acceptedAt the time of the act that put it in force by an
+     *                   acceptance; absent for a list the start wrote
+     */
+    public record ListRow(FieldList list, Instant writtenAt, @Nullable Instant acceptedAt) {
+    }
+
+    /**
+     * The lists in force for an instance, one per field marked many that the
+     * start or an accepted delivery wrote, in the order of their fields: of
+     * the lists of a field, the one whose start or acceptance came last
+     * (DEC-0056/C10). Read from the acts, since an empty list in force has no
+     * member to name it.
+     */
+    @Transactional
+    public List<ListRow> listsInForce(UUID scopeId, long instanceId) {
+        List<Object[]> rows = em.createQuery("""
+                SELECT l, w.at, ac.at
+                FROM FieldList l
+                JOIN Act w ON w.id = l.actId
+                LEFT JOIN Act ac ON ac.scopeId = :scope AND ac.refersToActId = w.id
+                    AND ac.kind = :accept
+                WHERE l.scopeId = :scope AND w.scopeId = :scope AND w.instanceId = :instance
+                  AND (w.kind = :start OR ac.id IS NOT NULL)
+                ORDER BY l.controlFieldId, coalesce(ac.id, w.id)
+                """, Object[].class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_INSTANCE, instanceId)
+            .setParameter("start", Act.Kind.START.wireName())
+            .setParameter("accept", Act.Kind.ACCEPT.wireName())
+            .getResultList();
+        Map<Long, ListRow> latest = new LinkedHashMap<>();
+        for (Object[] row : rows) {
+            FieldList list = (FieldList) row[0];
+            latest.put(list.controlFieldId(), new ListRow(list, (Instant) row[1],
+                (Instant) row[2]));
+        }
+        return List.copyOf(latest.values());
+    }
+
+    /** The lists an act wrote, in the order they were written. */
+    @Transactional
+    public List<FieldList> listsWrittenBy(UUID scopeId, long actId) {
+        return em.createQuery("""
+                SELECT l FROM FieldList l WHERE l.scopeId = :scope AND l.actId = :act
+                ORDER BY l.id
+                """, FieldList.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("act", actId)
+            .getResultList();
+    }
+
+    /** The elements of the lists given, by list, each list in the order of its places. */
+    @Transactional
+    public List<FieldListElement> elementsOf(UUID scopeId, Collection<Long> listIds) {
+        if (listIds.isEmpty()) {
+            return List.of();
+        }
+        return em.createQuery("""
+                SELECT e FROM FieldListElement e
+                WHERE e.scopeId = :scope AND e.fieldListId IN :lists
+                ORDER BY e.fieldListId, e.ordinal
+                """, FieldListElement.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter("lists", listIds)
+            .getResultList();
+    }
+
+    /**
+     * Removes the members of the list in force of a field of an instance, so
+     * that the act that puts a new list in force writes its elements as the
+     * new set (REA-0026 D4). Under the lock of the instance, which every act
+     * on the instance or its tasks takes first.
+     */
+    @Transactional
+    public void removeMembers(UUID scopeId, long instanceId, long controlFieldId) {
+        em.createQuery("""
+                DELETE FROM InstanceFieldMember m
+                WHERE m.scopeId = :scope AND m.instanceId = :instance
+                  AND m.controlFieldId = :field
+                """)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_INSTANCE, instanceId)
+            .setParameter(P_FIELD, controlFieldId)
+            .executeUpdate();
     }
 
     /** The return a closing act gave its instance; empty where the act gave none. */

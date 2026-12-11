@@ -9,15 +9,18 @@ package ai.kumbuka.dispatch.adapter.payload;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.cfg.JsonNodeFeature;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import io.quarkus.jackson.ObjectMapperCustomizer;
 import jakarta.inject.Singleton;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
@@ -35,6 +38,14 @@ import java.time.temporal.ChronoUnit;
  * precision the store holds. The answer to a write would otherwise carry the
  * clock's nanoseconds and differ from every later read of the same unchanged
  * value.
+ *
+ * <p><strong>A number is an exact decimal</strong> (REA-0026 D9, D23;
+ * DEC-0060/C12): every JSON number with a fraction or an exponent is read from
+ * its literal as a {@link BigDecimal}, with the scale it was written in, into
+ * a map and into a tree alike, never through a {@code double}; a whole number
+ * stays the integer it is. A decimal is written as a JSON number in plain
+ * notation, never with an exponent, keeping its scale, so that a value reads
+ * back as the store holds it and is spelt one way only.
  */
 @Singleton
 public class SerialisationCustomizer implements ObjectMapperCustomizer {
@@ -57,8 +68,12 @@ public class SerialisationCustomizer implements ObjectMapperCustomizer {
                 JsonInclude.Include.NON_NULL));
         mapper.disable(SerializationFeature.FAIL_ON_EMPTY_BEANS);
         mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        mapper.enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
+        mapper.configure(JsonNodeFeature.STRIP_TRAILING_BIGDECIMAL_ZEROES, false);
         mapper.registerModule(new SimpleModule("instants-to-the-microsecond")
             .addSerializer(Instant.class, new InstantSerializer()));
+        mapper.registerModule(new SimpleModule("decimals-in-plain-notation")
+            .addSerializer(BigDecimal.class, new PlainDecimalSerializer()));
     }
 
     /** An instant in UTC, truncated to the microsecond. */
@@ -74,6 +89,22 @@ public class SerialisationCustomizer implements ObjectMapperCustomizer {
         public void serialize(Instant instant, JsonGenerator out, SerializerProvider provider)
                 throws IOException {
             out.writeString(instant.truncatedTo(ChronoUnit.MICROS).toString());
+        }
+    }
+
+    /** A decimal as a JSON number in plain notation, with its scale. */
+    static final class PlainDecimalSerializer extends StdSerializer<BigDecimal> {
+
+        private static final long serialVersionUID = 1L;
+
+        PlainDecimalSerializer() {
+            super(BigDecimal.class);
+        }
+
+        @Override
+        public void serialize(BigDecimal decimal, JsonGenerator out, SerializerProvider provider)
+                throws IOException {
+            out.writeNumber(decimal.toPlainString());
         }
     }
 }

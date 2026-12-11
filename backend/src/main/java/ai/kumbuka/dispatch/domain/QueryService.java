@@ -525,8 +525,14 @@ public class QueryService {
             ? Optional.of(Boolean.parseBoolean((String) value)) : Optional.empty();
     }
 
-    /** A number, as JSON carries it or as a query carries it, as text. */
+    /**
+     * A number, as JSON carries it -- an exact decimal or an integer, as the
+     * wire's mapper reads it (REA-0026 D9) -- or as a query carries it, as text.
+     */
     private static Optional<BigDecimal> number(Object value) {
+        if (value instanceof BigDecimal exact) {
+            return Optional.of(exact);
+        }
         if (value instanceof Boolean) {
             return Optional.empty();
         }

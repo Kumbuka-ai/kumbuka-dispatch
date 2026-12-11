@@ -145,21 +145,30 @@ class ContractCheckModuleTest {
     void a_value_of_another_type_than_its_field_is_refused_by_its_path() {
         for (Map.Entry<String, Object> wrong : Map.<String, Object>of(AMOUNT, MARKED,
                 URGENT, MARKED, "due", MARKED, SUMMARY, 7, PRIORITY, 3).entrySet()) {
-            Map<String, Object> given = new HashMap<>(Map.of(AMOUNT, 1));
-            given.put(wrong.getKey(), wrong.getValue());
-            assertRefused(() -> ContractCheck.startValues(version(false, false), given),
-                DispatchException.Reason.CONTRACT_FIELD_MISTYPED,
-                List.of("fields.values." + wrong.getKey()));
+            refusedAsMistyped(wrong);
+        }
+        for (Object binary : List.<Object>of(1.5, 1.5f)) {
+            refusedAsMistyped(Map.entry(AMOUNT, binary));
         }
         assertRefused(() -> ContractCheck.startValues(version(false, false),
                 Map.of(AMOUNT, 1, SUMMARY, "x".repeat(TypedValue.TEXT_BOUND + 1))),
             DispatchException.Reason.CONTRACT_FIELD_MISTYPED, List.of(SUMMARY_PATH));
 
         assertThat(ContractCheck.startValues(version(false, false),
-                Map.of(AMOUNT, 1.5, URGENT, false, "due", "2026-01-31",
+                Map.of(AMOUNT, new BigDecimal("1.5"), URGENT, false, "due", "2026-01-31",
                     SUMMARY, "x".repeat(TypedValue.TEXT_BOUND))))
-            .as("RED STATE, observed: the same fields with values of their types are taken")
+            .as("RED STATE, observed: the same fields with values of their types are taken, "
+                + "a number as the exact decimal the wire reads (REA-0026 D9)")
             .hasSize(4);
+    }
+
+    /** A start whose one value of the entry given is not of its field's type. */
+    private static void refusedAsMistyped(Map.Entry<String, Object> wrong) {
+        Map<String, Object> given = new HashMap<>(Map.of(AMOUNT, 1));
+        given.put(wrong.getKey(), wrong.getValue());
+        assertRefused(() -> ContractCheck.startValues(version(false, false), given),
+            DispatchException.Reason.CONTRACT_FIELD_MISTYPED,
+            List.of("fields.values." + wrong.getKey()));
     }
 
     @Test

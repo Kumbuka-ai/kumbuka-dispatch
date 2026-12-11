@@ -91,4 +91,26 @@ class IdempotencyDigestTest {
             .doesNotContain("text")
             .matches("[0-9a-f]{64}");
     }
+
+    /**
+     * A number of the caller's document digests as it did before the wire
+     * read numbers as exact decimals (REA-0026 D9): what the mapper read as a
+     * double then, it reads as a decimal now, and the repeat of a call sent
+     * before the change is still the same call.
+     */
+    @Test
+    void a_number_digests_the_same_read_as_a_double_before_and_as_a_decimal_now() {
+        for (Object[] pair : new Object[][] {
+            {0.1, new java.math.BigDecimal("0.1"), "n0.1"},
+            {1.0, new java.math.BigDecimal("1.0"), "n1"},
+            {100, 100, "n100"}}) {
+            assertThat(TaskService.canonical(java.util.Map.of("v", pair[1])))
+                .as("the form of %s", pair[2])
+                .isEqualTo(TaskService.canonical(java.util.Map.of("v", pair[0])))
+                .isEqualTo("{\"v\":" + pair[2] + ",}");
+        }
+        assertThat(TaskService.canonical(java.util.Map.of("v", new java.math.BigDecimal("0.2"))))
+            .as("RED STATE, observed: another number has another form")
+            .isNotEqualTo(TaskService.canonical(java.util.Map.of("v", 0.1)));
+    }
 }

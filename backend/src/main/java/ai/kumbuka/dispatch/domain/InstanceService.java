@@ -159,9 +159,14 @@ public class InstanceService {
             refer(scopeId, instance, ExternalReference.Kind.REFERENCE, reference, act);
         }
         for (ContractCheck.Checked checked : values) {
-            FieldValue written = instances.insert(new FieldValue(scopeId, act.id(),
-                checked.field(), checked.value()));
-            inForce(scopeId, instance, written, null);
+            if (checked.field().many()) {
+                FieldList list = writeList(scopeId, act, checked);
+                putListInForce(scopeId, instance, checked.field(), list);
+            } else {
+                FieldValue written = instances.insert(new FieldValue(scopeId, act.id(),
+                    checked.field(), checked.value()));
+                inForce(scopeId, instance, written, null);
+            }
         }
         return view(actor, new InstanceAddress(scope, selector, number), instance,
             declared.version().version());
@@ -196,6 +201,61 @@ public class InstanceService {
                 .orElseThrow(() -> new IllegalStateException("a value is put in force for its "
                     + "instance")),
             written, accepting);
+    }
+
+    /**
+     * Writes the list of a field marked many under the act that writes it:
+     * one row for the list, also when it is empty, and one per element at its
+     * place, from 0, in the order given; no element carries a parent
+     * (REA-0026 D3, D22).
+     */
+    FieldList writeList(UUID scopeId, Act act, ContractCheck.Checked checked) {
+        FieldList list = instances.insert(new FieldList(scopeId, act.id(), checked.field()));
+        List<TypedValue> elements = checked.values();
+        for (int ordinal = 0; ordinal < elements.size(); ordinal++) {
+            instances.insert(new FieldListElement(scopeId, list, checked.field(), ordinal,
+                elements.get(ordinal)));
+        }
+        return list;
+    }
+
+    /**
+     * Puts every list an accepted delivery wrote in force for its instance,
+     * in the transaction of the accepting act, as {@link #project} puts its
+     * single values in force (REA-0026 D4, D22).
+     */
+    void projectLists(UUID scopeId, long instanceId, Act accepted) {
+        List<FieldList> lists = instances.listsWrittenBy(scopeId, accepted.id());
+        if (lists.isEmpty()) {
+            return;
+        }
+        Instance instance = instances.instance(scopeId, instanceId)
+            .orElseThrow(() -> new IllegalStateException("a list is put in force for its "
+                + "instance"));
+        DefinitionRepository.Declared declared = declared(scopeId, instance);
+        for (FieldList list : lists) {
+            ControlField field = declared.fields().stream()
+                .filter(candidate -> candidate.id().equals(list.controlFieldId()))
+                .findFirst()
+                .filter(ControlField::many)
+                .orElseThrow(() -> new IllegalStateException("a list belongs to a field marked "
+                    + "many of the version of its instance"));
+            putListInForce(scopeId, instance, field, list);
+        }
+    }
+
+    /**
+     * Replaces the members of a field of an instance by the elements of the
+     * list put in force, as a set: the old members are removed and one is
+     * written per element, with the copies of its instance and field. An
+     * empty list leaves no member (REA-0026 D4).
+     */
+    private void putListInForce(UUID scopeId, Instance instance, ControlField field,
+                                FieldList list) {
+        instances.removeMembers(scopeId, instance.id, field.id());
+        for (FieldListElement element : instances.elementsOf(scopeId, List.of(list.id()))) {
+            instances.insert(new InstanceFieldMember(scopeId, instance, field, element));
+        }
     }
 
     /** A row of the projection for a field without one, with its copies (V7). */

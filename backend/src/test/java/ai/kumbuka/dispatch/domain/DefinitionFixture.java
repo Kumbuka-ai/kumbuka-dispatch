@@ -78,10 +78,20 @@ public final class DefinitionFixture {
      * @param enumeration the enumeration of a choice field; absent for every other type
      */
     public long field(long version, String name, String type, @Nullable Long enumeration) {
+        return field(version, name, type, enumeration, false);
+    }
+
+    /**
+     * A control field of a version's schema, marked many or not (V10).
+     *
+     * @param enumeration the enumeration of a choice field; absent for every other type
+     */
+    public long field(long version, String name, String type, @Nullable Long enumeration,
+                      boolean many) {
         return insert("INSERT INTO dispatch.control_field (tenant_id, scope_id, "
-                + "definition_version_id, name, type, enumeration_id) "
-                + "VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
-            version, name, type, enumeration);
+                + "definition_version_id, name, type, enumeration_id, many) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            version, name, type, enumeration, many);
     }
 
     /** An activity of a version, what a delivery of its tasks needs, and its input. */

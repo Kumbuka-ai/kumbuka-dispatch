@@ -22,7 +22,8 @@ import java.util.Optional;
  *
  * <p>Mapped read-only. A field of the type choice names the enumeration of its
  * version it takes its values from; every other type names none, which the
- * store holds by a check.
+ * store holds by a check. A field marked many holds an ordered list of values
+ * of its type rather than one value (V10, DEC-0060/C2).
  */
 @Entity
 @Immutable
@@ -42,6 +43,9 @@ public class ControlField extends DefinitionRow {
     @Column(name = "enumeration_id")
     private @Nullable Long enumerationId;
 
+    @Column(name = "many", nullable = false)
+    private boolean many;
+
     public String name() {
         return name;
     }
@@ -49,6 +53,11 @@ public class ControlField extends DefinitionRow {
     /** The type of the platform's catalogue, as the store names it. */
     public String type() {
         return type;
+    }
+
+    /** Whether the field holds an ordered list of values of its type rather than one value. */
+    public boolean many() {
+        return many;
     }
 
     /** The enumeration a choice field takes its values from; empty for every other type. */
