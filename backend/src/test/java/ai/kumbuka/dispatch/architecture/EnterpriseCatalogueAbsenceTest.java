@@ -10,11 +10,14 @@ package ai.kumbuka.dispatch.architecture;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -31,9 +34,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * be carried. The Java code of the main tree, its comments removed: no string
  * literal names either type, and nothing names {@code versioned_ref} at all.
  * The store's migration line, where the type of a control field is declared:
- * no SQL literal names either type. The texts the declaration is built from:
- * none names {@code versioned_ref}. The word "record" in prose and the Java
- * keyword are not a type and are not searched for.
+ * no SQL literal names either type. The texts the declaration is built from,
+ * read entry by entry: none names {@code versioned_ref}, and no entry that
+ * lists the types of the catalogue names {@code record}. An entry lists the
+ * types where it names {@code secret_ref}, the one type no text names in any
+ * other sense; there, {@code record} as a word of its own is a type in that
+ * list. Elsewhere the word "record" is prose ("stays on record", "such as a
+ * record"), as the Java keyword is in the code, and is not searched for.
  *
  * <p>Runs as a plain unit test: it reads sources and needs no database.
  */
@@ -48,8 +55,17 @@ class EnterpriseCatalogueAbsenceTest {
     /** The one enterprise type whose name has no other meaning anywhere. */
     private static final String VERSIONED_REF = "versioned_ref";
 
+    /** A community type that no text names in any other sense: an entry naming it lists the types. */
+    private static final String SECRET_REF = "secret_ref";
+
+    /** The word record of its own, as a type in a list of the types. */
+    private static final Pattern RECORD = Pattern.compile("\\brecord\\b");
+
     /** The planted source the red state reads, beside the test resources. */
     private static final String PLANTED = "architecture/planted-enterprise-type-check.java.txt";
+
+    /** The planted declaration texts the red state reads, beside the test resources. */
+    private static final String PLANTED_TEXTS = "architecture/planted-declaration-texts.properties";
 
     @Test
     void the_main_tree_names_no_type_of_the_enterprise_part_of_the_catalogue() {
@@ -97,7 +113,14 @@ class EnterpriseCatalogueAbsenceTest {
                 "V99__planted.sql names the type versioned_ref");
         assertThat(textOffences("argument.properties", "startValues=a versioned_ref as text"))
             .as("RED STATE, observed: a declared text that names versioned_ref is reported")
-            .containsExactly("argument.properties names the type versioned_ref");
+            .containsExactly("argument.properties names the type versioned_ref in startValues");
+        Path texts = SourceTree.root("test").getParent().resolve("resources")
+            .resolve(PLANTED_TEXTS);
+        assertThat(textOffences("planted-declaration-texts.properties", SourceTree.text(texts)))
+            .as("RED STATE, observed: a planted list of the types that adds record is reported, "
+                + "and the planted entries that use the word record in prose are not")
+            .containsExactly("planted-declaration-texts.properties names the type record in "
+                + "startValues");
     }
 
     /** The enterprise types a Java source names, its comments removed. */
@@ -114,10 +137,29 @@ class EnterpriseCatalogueAbsenceTest {
         return named(name, SQL_LITERAL.matcher(sql));
     }
 
-    /** Whether a text of the declaration names versioned_ref. */
+    /**
+     * The enterprise types the entries of a text of the declaration name:
+     * versioned_ref in any entry, record as a word of its own in an entry
+     * that lists the types of the catalogue, by key in their order.
+     */
     private static List<String> textOffences(String name, String text) {
-        return text.contains(VERSIONED_REF) ? List.of(name + " names the type " + VERSIONED_REF)
-            : List.of();
+        Properties entries = new Properties();
+        try {
+            entries.load(new StringReader(text));
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException(unreadable);
+        }
+        List<String> offences = new ArrayList<>();
+        for (String key : new TreeSet<>(entries.stringPropertyNames())) {
+            String entry = entries.getProperty(key);
+            if (entry.contains(VERSIONED_REF)) {
+                offences.add(name + " names the type " + VERSIONED_REF + " in " + key);
+            }
+            if (entry.contains(SECRET_REF) && RECORD.matcher(entry).find()) {
+                offences.add(name + " names the type record in " + key);
+            }
+        }
+        return offences;
     }
 
     private static List<String> named(String name, Matcher literals) {
