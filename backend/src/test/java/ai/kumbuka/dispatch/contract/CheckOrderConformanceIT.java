@@ -61,7 +61,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The old {@code an_invisible_scope_answers_not_found_whatever_else_the_call_gets_wrong}
  * made seven calls of the old kernel on a bracket address; it is rebuilt as
  * {@link #every_call_on_an_invisible_scope_answers_not_found_whatever_else_it_gets_wrong}
- * over the thirty-seven. No method was dropped.
+ * over the thirty-nine. No method was dropped.
  *
  * <p>RED STATE, observed 2026-10-16 against the tree of the guards' commit, with
  * this class copied in: a call without its conflict token on an invisible scope
@@ -113,8 +113,8 @@ class CheckOrderConformanceIT {
             .as("every call on a scope the caller cannot see answers NOT_FOUND 404 without "
                 + "data, whatever else it gets wrong and whoever makes it")
             .isEmpty();
-        assertThat(made).as("each of the thirty-seven calls, by both parts, on both surfaces")
-            .isGreaterThanOrEqualTo(37 * 2 * 2);
+        assertThat(made).as("each of the thirty-nine calls, by both parts, on both surfaces")
+            .isGreaterThanOrEqualTo(39 * 2 * 2);
 
         stage.as(Caller.CONSOLE);
         Answer visible = CatalogueWire.made(CatalogueWire.call("withdraw", stage.nowhere())

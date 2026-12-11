@@ -564,6 +564,30 @@ with `due_date` under `fields` of `create` and `update`, `due_until` and `overdu
 `query`, and `true` as the one value of `overdue`; `contract/TargetSurface.java` with the same
 arguments. Neither reads the service.
 
+## The amendment of 2026-12-11: the versions of the type of a selector (REA-0026 S4)
+
+From REA-0026 step S4 with D6, D7, D17 and D27 to D29, as the order of 2026-12-11 carries them
+word for word. `dispatch_define` and `dispatch_activate` join the catalogue, and the title counts
+thirty-nine calls in place of thirty-seven. A section 3.4 describes the two calls, each with its
+description word for word as `tool.properties` holds it, and the prose before it states what D28
+and D29 fix: custom methods on the collection, the permission `dispatch.schema.manage`, the answer
+of the read of a definition, the members of `define` and the mark `many`, and the two refusals of
+`activate`. Section 3.3 quotes the description of `dispatch_read_definition` word for word as it
+now reads: a version by its number or the one in force, each field with its mark `many`; and its
+prose names the draft `define` writes beside the seed. Section 5 adds ten messages, no code: eight
+under `ARGUMENT_INVALID` for the check of a version against the community part of the catalogue
+(an unknown type, a choice without an enumeration, an enumeration on another type or one the
+version does not declare, a contract naming an undeclared field, a name given twice, a name
+outside the grammar of the store, a value of an enumeration of a length the store refuses),
+`versionActivated` under `TRANSITION_REFUSED` for a version that is or was in force, and
+`rolePerson` under `ROLE_INSUFFICIENT` for an identity the token does not name human. The
+descriptions and the messages are the service's proposal, as D28 and D29 leave their wording to it.
+
+The counter-probes beside this copy name the two calls as well: `contract/DeclarationTranscript.java`
+with their effect class, answer shape, refusals and arguments, the members of the elements of
+`define` among them, and `contract/TargetSurface.java` with their arguments. Neither reads the
+service.
+
 # Where `canonical-forms.md` came from
 
 `canonical-forms.md` is the shared table of canonical forms of REA-0026 D23

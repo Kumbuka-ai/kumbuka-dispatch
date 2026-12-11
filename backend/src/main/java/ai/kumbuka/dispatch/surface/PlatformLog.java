@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.domain.DefinitionView;
 import ai.kumbuka.dispatch.domain.DispatchException;
 import ai.kumbuka.dispatch.domain.InstanceView;
 import ai.kumbuka.dispatch.domain.TaskView;
@@ -217,6 +218,11 @@ public final class PlatformLog {
         /** The task a call on it answered, or deleted. */
         public static TechnicalAddress of(TaskView written) {
             return new TechnicalAddress("task", written.id());
+        }
+
+        /** The definition version {@code define} wrote or {@code activate} put in force. */
+        public static TechnicalAddress of(DefinitionView written) {
+            return new TechnicalAddress("definition_version", written.id());
         }
 
         @Override

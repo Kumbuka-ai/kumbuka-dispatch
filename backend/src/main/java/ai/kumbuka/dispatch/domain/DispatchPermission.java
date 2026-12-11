@@ -24,7 +24,10 @@ package ai.kumbuka.dispatch.domain;
  * instance.read-text} and {@code instance.read-text-own} are checked by the
  * reads (catalogue "Calls that are not transitions", D15, D39). {@code
  * task.appendix-attach} is checked by {@code appendix_attach}, the appendix
- * the commissioner or the holder of a task appends to it (D46).
+ * the commissioner or the holder of a task appends to it (D46). {@code
+ * schema.manage} is checked by {@code define} and {@code activate}, which
+ * write a version of the type of a selector and put it in force (REA-0026 D6,
+ * D28, D29).
  */
 public enum DispatchPermission {
 
@@ -42,7 +45,8 @@ public enum DispatchPermission {
     INSTANCE_READ(Name.INSTANCE_READ),
     INSTANCE_READ_FREE_FIELDS(Name.INSTANCE_READ_FREE_FIELDS),
     INSTANCE_READ_TEXT(Name.INSTANCE_READ_TEXT),
-    INSTANCE_READ_TEXT_OWN(Name.INSTANCE_READ_TEXT_OWN);
+    INSTANCE_READ_TEXT_OWN(Name.INSTANCE_READ_TEXT_OWN),
+    SCHEMA_MANAGE(Name.SCHEMA_MANAGE);
 
     /**
      * The names as constants, for the annotations that check them: an
@@ -66,6 +70,7 @@ public enum DispatchPermission {
             "dispatch.instance.read-free-fields";
         public static final String INSTANCE_READ_TEXT = "dispatch.instance.read-text";
         public static final String INSTANCE_READ_TEXT_OWN = "dispatch.instance.read-text-own";
+        public static final String SCHEMA_MANAGE = "dispatch.schema.manage";
 
         private Name() {
         }

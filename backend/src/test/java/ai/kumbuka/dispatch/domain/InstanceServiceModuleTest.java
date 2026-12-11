@@ -95,7 +95,7 @@ class InstanceServiceModuleTest {
         DefinitionVersion bound = version(false);
         when(definitions.version(SCOPE, VERSION)).thenReturn(Optional.of(bound));
         DefinitionRepository.Declared declared = declared(false);
-        when(definitions.seeded(SCOPE, SELECTOR, null)).thenReturn(Optional.of(declared));
+        when(definitions.selected(SCOPE, SELECTOR, null)).thenReturn(Optional.of(declared));
         when(definitions.bound(SCOPE, VERSION)).thenReturn(Optional.of(declared));
     }
 
@@ -133,8 +133,8 @@ class InstanceServiceModuleTest {
     }
 
     @Test
-    void a_start_without_an_active_seeded_version_takes_no_number_and_writes_nothing() {
-        when(definitions.seeded(SCOPE, SELECTOR, null)).thenReturn(Optional.empty());
+    void a_start_without_a_version_in_force_takes_no_number_and_writes_nothing() {
+        when(definitions.selected(SCOPE, SELECTOR, null)).thenReturn(Optional.empty());
         InstanceService.Start start = new InstanceService.Start("t", null, null, List.of(),
             List.of(), Map.of());
 

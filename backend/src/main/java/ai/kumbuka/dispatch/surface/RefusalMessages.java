@@ -403,6 +403,36 @@ public interface RefusalMessages {
     String invalidDate(VerbName call, ArgumentPath path);
 
     @Message
+    String invalidFieldType(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidEnumerationMissing(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidEnumerationOnType(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidEnumerationUndeclared(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidFieldUndeclared(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidNameRepeated(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidNameForm(VerbName call, ArgumentPath path);
+
+    @Message
+    String invalidEnumerationValue(VerbName call, ArgumentPath path, Bound max);
+
+    @Message
+    String versionActivated(VerbName call, VerbName define);
+
+    @Message
+    String rolePerson(VerbName call);
+
+    @Message
     String filterFieldUndeclared(VerbName call);
 
     @Message

@@ -12,6 +12,7 @@ import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallRefusals;
 import ai.kumbuka.dispatch.adapter.payload.CapabilitiesPayload;
 import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
+import ai.kumbuka.dispatch.adapter.payload.DefinitionForm;
 import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.EmptyPayload;
 import ai.kumbuka.dispatch.adapter.payload.InitializePayload;
@@ -210,6 +211,19 @@ public class McpAdapter {
                 Actor actor = caller.current();
                 verbs.resolveScopeToWrite(actor, start.scope());
                 yield calls.start(actor, start, Surface.MCP);
+            }
+            case DEFINE -> {
+                DefinitionForm.Define define = DefinitionForm.define(Surface.MCP, arguments);
+                Actor actor = caller.current();
+                verbs.resolveScopeToWrite(actor, define.scope());
+                yield calls.define(actor, define);
+            }
+            case ACTIVATE -> {
+                DefinitionForm.Activate activate = DefinitionForm.activate(Surface.MCP,
+                    arguments);
+                Actor actor = caller.current();
+                verbs.resolveScopeToWrite(actor, activate.scope());
+                yield calls.activate(actor, activate);
             }
             case CONCLUDE, INSTANCE_WITHDRAW -> {
                 CallForm.Close close = CallForm.close(verb, Surface.MCP, arguments);

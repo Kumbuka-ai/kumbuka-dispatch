@@ -88,13 +88,14 @@ class SurfaceHeaderIT {
     /**
      * The calls whose permission the executor's realm role does not hold:
      * {@code task.commission}, {@code task.decide}, {@code task.confirm},
-     * {@code task.withdraw}, the four of an instance and {@code
-     * instance.read-text}, which the read of the appendices checks too.
+     * {@code task.withdraw}, the four of an instance, {@code
+     * instance.read-text}, which the read of the appendices checks too, and
+     * {@code schema.manage} of the versions of a selector (REA-0026 D29).
      */
     private static final List<String> EXECUTOR_LACKS = List.of("send", "answer", "rework",
         "accept", "withdraw", "start", "conclude", "instance_withdraw", "reference_attach",
         "reference_detach", "create", "update", "delete", "annotate", "relate", "unrelate",
-        "read_text", "read_appendices");
+        "read_text", "read_appendices", "define", "activate");
 
     /**
      * The calls whose permission both roles hold -- {@code task.tag}, {@code
@@ -203,7 +204,7 @@ class SurfaceHeaderIT {
         }
         assertThat(differing)
             .as("and differs from the refusal without the header in the names alone, for each "
-                + "of the thirty-seven")
+                + "of the thirty-nine")
             .isEmpty();
     }
 
@@ -272,7 +273,7 @@ class SurfaceHeaderIT {
     @Test
     void the_header_decides_nothing_but_the_names() {
         assertThat(concat(concat(CONSOLE_LACKS, EXECUTOR_LACKS), BOTH_HOLD))
-            .as("the three lists name the thirty-seven calls of the catalogue, each once")
+            .as("the three lists name the thirty-nine calls of the catalogue, each once")
             .containsExactlyInAnyOrderElementsOf(WireCatalogue.verbs());
         Map<String, Object> before = WireStore.fingerprint();
         List<String> differing = new ArrayList<>();

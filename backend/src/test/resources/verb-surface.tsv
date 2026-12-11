@@ -30,7 +30,8 @@
 # definition, the five acts on an instance, the four calls of the draft and
 # the commission, the fifteen transitions of a task beside send, the five
 # reads, the listing, the addendum, the curation, the two calls on the tags
-# of a task, and the two calls of its appendices. A call that is not the plain read, write or delete of what its
+# of a task, and the two calls of its appendices; and the two calls of the
+# versions of the type of a selector of REA-0026 (D28). A call that is not the plain read, write or delete of what its
 # path names is a custom method in colon notation; the colon is forced,
 # because the id part may grow segments and a trailing verb segment could not
 # be told from one. A start is no safe repeat: it takes neither a key nor a
@@ -77,6 +78,12 @@ call	tag_attach	POST	/api/{scope}/{selector}/{id}:tag_attach	item	none
 call	tag_detach	POST	/api/{scope}/{selector}/{id}:tag_detach	item	none
 # The appendix of a task, appended once under a key (D46).
 call	appendix_attach	POST	/api/{scope}/{selector}/{id}:appendix_attach	item	idempotency-key
+# The versions of the type of a selector (REA-0026 D28): custom methods on the
+# collection, as start is. Neither takes a key: a define repeated writes a
+# further draft, and an activate repeated is refused by the state of the
+# version it put in force.
+call	define	POST	/api/{scope}/{selector}:define	collection	-
+call	activate	POST	/api/{scope}/{selector}:activate	collection	-
 
 # ---------------------------------------------------------------------------
 # THE BINDINGS

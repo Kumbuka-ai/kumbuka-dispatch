@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.Appendix;
+import ai.kumbuka.dispatch.domain.EnumerationValue;
 import ai.kumbuka.dispatch.domain.PageRequest;
 import ai.kumbuka.dispatch.domain.Question;
 
@@ -48,7 +49,10 @@ public enum Bound {
     ANSWERS_MAX(Question.MAX_QUESTIONS),
 
     /** The most characters the title of an appendix has (D46). */
-    APPENDIX_TITLE_MAX(Appendix.MAX_TITLE);
+    APPENDIX_TITLE_MAX(Appendix.MAX_TITLE),
+
+    /** The most characters a value of an enumeration has (V3). */
+    ENUMERATION_VALUE_MAX(EnumerationValue.MAX_VALUE);
 
     private final int value;
 

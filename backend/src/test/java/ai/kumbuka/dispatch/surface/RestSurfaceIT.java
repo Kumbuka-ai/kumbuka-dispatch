@@ -106,7 +106,7 @@ class RestSurfaceIT {
             }
         }
         assertThat(open)
-            .as("each of the thirty-seven calls is carried by its route, refuses a name in the "
+            .as("each of the thirty-nine calls is carried by its route, refuses a name in the "
                 + "query it does not declare without repeating it, and writes nothing")
             .isEmpty();
     }

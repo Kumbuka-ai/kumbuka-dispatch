@@ -81,6 +81,7 @@ class ReadDefinitionIT {
     private static final String TYPE = "type";
     private static final String VALUES = "values";
     private static final String ENUMERATION = "enumeration";
+    private static final String MANY = "many";
     private static final String CHOICE = "choice";
     private static final String PRIORITY = "priority";
     private static final String CHANNEL = "channel";
@@ -121,16 +122,17 @@ class ReadDefinitionIT {
         String selector = plantedSelector();
 
         Response rest = rest(selector, "");
-        assertThat(rest.statusCode()).as("the active version is read").isEqualTo(200);
+        assertThat(rest.statusCode()).as("the version in force is read").isEqualTo(200);
         Map<String, Object> answered = new LinkedHashMap<>(rest.jsonPath().getMap(FIELDS));
         assertThat(rest.jsonPath().getMap("$").keySet())
             .as("the answer carries fields alone: a version has no address in the address "
-                + "form and no conflict token, since no call writes one")
+                + "form and no conflict token")
             .containsExactly(FIELDS);
         assertThat(answered.remove("system_enumerations"))
             .as("and the enumerations of the system fields, held against the store below")
             .isNotNull();
-        assertThat(answered).as("every element of the planting, as planted")
+        assertThat(answered).as("every element of the planting, as planted, each field with "
+                + "its mark many, false and true alike (REA-0026 D28)")
             .isEqualTo(expectedActiveVersion(selector));
 
         Response mcp = mcp(arguments(selector));
@@ -170,27 +172,36 @@ class ReadDefinitionIT {
     // What it refuses
     // -----------------------------------------------------------------------
 
+    /**
+     * The version in force is chosen by its marks and a version is read
+     * whether or not it is seeded (REA-0026 D27): an unknown selector, an
+     * unknown version and a selector whose one version is a draft, so that no
+     * version is in force, answer one {@code NOT_FOUND}; a version that is no
+     * seed is read like any other.
+     */
     @Test
-    void an_unknown_selector_an_unknown_version_and_an_unseeded_version_answer_the_same() {
+    void an_unknown_selector_and_an_unknown_version_answer_the_same_and_an_unseeded_version_is_read() {
         String selector = plantedSelector();
         String unseeded = "unseeded-" + suffix();
-        long version = plant.version(plant.selector(unseeded), 1, ACTIVE, false, false, false);
+        plant.version(plant.selector(unseeded), 1, ACTIVE, false, false, false);
+        String drafted = "drafted-" + suffix();
+        plant.version(plant.selector(drafted), 1, "draft", false, false, false);
         Map<String, Object> unknownVersion = new HashMap<>(arguments(selector));
         unknownVersion.put(VERSION_ARG, 9);
 
         List<Response> rest = List.of(rest(ABSENT + suffix(), ""),
-            rest(selector, "?version=9"), rest(unseeded, ""));
+            rest(selector, "?version=9"), rest(drafted, ""));
         for (Response refused : rest) {
             assertThat(refused.statusCode()).isEqualTo(404);
             assertThat(reason(refused)).isEqualTo(NOT_FOUND);
         }
         assertThat(rest.stream().map(Response::asString).distinct().toList())
-            .as("an unknown selector, an unknown version and an unseeded version answer one "
-                + "NOT_FOUND, byte for byte, and say nothing of which it was")
+            .as("an unknown selector, an unknown version and a selector without a version in "
+                + "force answer one NOT_FOUND, byte for byte, and say nothing of which it was")
             .hasSize(1);
 
         List<Response> mcp = List.of(mcp(arguments(ABSENT + suffix())), mcp(unknownVersion),
-            mcp(arguments(unseeded)));
+            mcp(arguments(drafted)));
         for (Response refused : mcp) {
             assertThat(refused.jsonPath().getBoolean(IS_ERROR)).isTrue();
         }
@@ -200,11 +211,15 @@ class ReadDefinitionIT {
             .as("and so on the assistant surface, as the REST body is")
             .containsExactly(rest.get(0).asString());
 
-        DefinitionFixture.markSeed(version, true);
-        assertThat(rest(unseeded, "").statusCode())
-            .as("RED STATE, observed: the same row with seed = true is answered, so the "
-                + "refusal above was the seed mark")
+        Response read = rest(unseeded, "");
+        assertThat(read.statusCode()).as("a version that is no seed is read, and in force once "
+            + "the fill marked it: the seed mark decides nothing (REA-0026 D27)")
             .isEqualTo(200);
+        assertThat(read.jsonPath().getMap(FIELDS)).containsEntry(VERSION_ARG, 1);
+        assertThat(rest(drafted, "?version=1").jsonPath().getMap(FIELDS))
+            .as("RED STATE, observed: the draft refused above is there and read by its number, "
+                + "so the refusal without a number was that no version is in force")
+            .containsEntry(VERSION_ARG, 1).containsEntry(STATE, "draft");
     }
 
     @Test
@@ -267,13 +282,13 @@ class ReadDefinitionIT {
                 + "its plain GET").isEqualTo(405);
         assertThat(reason(verb)).isEqualTo("VERB_NOT_CARRIED");
         assertThat(verb.jsonPath().getList("data.accepts"))
-            .containsExactly(CALL, "query", "start", "create");
+            .containsExactly(CALL, "query", "start", "define", "activate", "create");
         assertThat(verb.header("Allow")).isEqualTo("GET, POST");
         Response method = given().put(collection(SLUG, selector));
         assertThat(method.statusCode()).as("a method no route at a collection takes")
             .isEqualTo(405);
         assertThat(method.jsonPath().getList("data.accepts"))
-            .containsExactly(CALL, "query", "start", "create");
+            .containsExactly(CALL, "query", "start", "define", "activate", "create");
 
         assertThat(mcpReason(Map.of(SELECTOR_ARG, selector))).as("a scope missing")
             .isEqualTo("ARGUMENT_MISSING");
@@ -510,7 +525,7 @@ class ReadDefinitionIT {
         plant.field(version, "due", "date", null);
         long summary = plant.field(version, SUMMARY, "text", null);
         long priorityField = plant.field(version, PRIORITY, CHOICE, priority);
-        plant.field(version, "fallback_priority", CHOICE, priority);
+        plant.field(version, "fallback_priority", CHOICE, priority, true);
         long contact = plant.field(version, CONTACT, CHOICE, channel);
 
         long review = plant.activity(version, "review", true, true, true, "text", true);
@@ -539,13 +554,13 @@ class ReadDefinitionIT {
         expected.put(OUTCOME_REQUIRED, false);
         expected.put(OUTCOME_LABELS, List.of("approved", "declined"));
         expected.put("schema", List.of(
-            Map.of(NAME, URGENT, TYPE, "boolean"),
-            Map.of(NAME, AMOUNT, TYPE, "number"),
-            Map.of(NAME, "due", TYPE, "date"),
-            Map.of(NAME, SUMMARY, TYPE, "text"),
-            Map.of(NAME, PRIORITY, TYPE, CHOICE, ENUMERATION, PRIORITY),
-            Map.of(NAME, "fallback_priority", TYPE, CHOICE, ENUMERATION, PRIORITY),
-            Map.of(NAME, CONTACT, TYPE, CHOICE, ENUMERATION, CHANNEL)));
+            Map.of(NAME, URGENT, TYPE, "boolean", MANY, false),
+            Map.of(NAME, AMOUNT, TYPE, "number", MANY, false),
+            Map.of(NAME, "due", TYPE, "date", MANY, false),
+            Map.of(NAME, SUMMARY, TYPE, "text", MANY, false),
+            Map.of(NAME, PRIORITY, TYPE, CHOICE, ENUMERATION, PRIORITY, MANY, false),
+            Map.of(NAME, "fallback_priority", TYPE, CHOICE, ENUMERATION, PRIORITY, MANY, true),
+            Map.of(NAME, CONTACT, TYPE, CHOICE, ENUMERATION, CHANNEL, MANY, false)));
         expected.put("enumerations", List.of(
             Map.of(NAME, PRIORITY, VALUES, List.of("low", "medium", "high")),
             Map.of(NAME, CHANNEL, VALUES, List.of("mail", "phone"))));

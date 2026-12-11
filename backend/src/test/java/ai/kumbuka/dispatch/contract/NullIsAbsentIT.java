@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * every call made once with {@code null} and once without the argument
  * answers alike, on the assistant surface and on REST.
  *
- * <p>Two halves. The first walks the thirty-seven calls of the catalogue and
+ * <p>Two halves. The first walks the thirty-nine calls of the catalogue and
  * every argument each takes from the table of {@link TargetSurface} -- the
  * expectation is written by hand from the catalogue of REA-0010 and its
  * decisions, never read from the declaration -- and compares the two answers
@@ -101,7 +101,8 @@ class NullIsAbsentIT {
         "read_appendices.after", "annotate.fields.question", "update.clear", "create.parent");
 
     /** The calls REST makes on the collection of a selector. */
-    private static final List<String> ON_THE_COLLECTION = List.of("create", "start");
+    private static final List<String> ON_THE_COLLECTION = List.of("create", "start", "define",
+        "activate");
 
     @Inject TestIdentityAssociation identity;
 
@@ -118,7 +119,7 @@ class NullIsAbsentIT {
 
     @Test
     void every_argument_sent_as_null_answers_as_the_argument_left_out_on_both_surfaces() {
-        assertThat(TargetSurface.ARGUMENTS.keySet()).as("the thirty-seven calls of the catalogue")
+        assertThat(TargetSurface.ARGUMENTS.keySet()).as("the thirty-nine calls of the catalogue")
             .containsExactlyInAnyOrderElementsOf(TargetSurface.REST);
         SurfaceFixture.asBoth(identity);
         List<String> differing = new ArrayList<>();
@@ -320,6 +321,9 @@ class NullIsAbsentIT {
             case "tag", "fields.tag" -> "component:probe";
             case "fields.due_date", "due_until" -> "2031-03-04";
             case "overdue" -> "true";
+            case "fields.verdict_required", "fields.outcome_required" -> false;
+            case "fields.outcome_labels", "fields.schema", "fields.enumerations",
+                 "fields.activities", "fields.start_contract" -> List.of();
             default -> "a value";
         };
     }
@@ -369,7 +373,7 @@ class NullIsAbsentIT {
         if (ON_THE_COLLECTION.contains(verb)) {
             body.remove(SCOPE);
             body.remove(SELECTOR);
-            path = "/api/" + NO_SCOPE + "/" + selector + ("start".equals(verb) ? ":start" : "");
+            path = "/api/" + NO_SCOPE + "/" + selector + ("create".equals(verb) ? "" : ":" + verb);
         } else {
             path = ConformanceStage.path(String.valueOf(body.remove(ADDRESS)))
                 + ("update".equals(verb) ? "" : ":" + verb);

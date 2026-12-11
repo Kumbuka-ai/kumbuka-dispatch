@@ -36,7 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Beside the form of each name, the set of names: the tool list and the
  * identities of the declaration are the thirty-seven calls of the catalogue of
- * REA-0010, nothing more and nothing less. {@link #CATALOGUE} is written here
+ * REA-0010 and the two calls of the path for versions of REA-0026 (D28),
+ * nothing more and nothing less. {@link #CATALOGUE} is written here
  * from the catalogue, call by call, and never read from the declaration or the
  * tool list, so a call that joins or leaves the surface without the catalogue
  * is reported.
@@ -52,8 +53,9 @@ class ToolNameTest {
     /**
      * The calls of the catalogue of REA-0010, as tools: fifteen transitions of
      * a task, five acts on an instance, and seventeen calls that are no
-     * transition, two of them the appendices of D46. {@code recall} is none of
-     * them: it left the surface with the fifth step of the dispatch wave.
+     * transition, two of them the appendices of D46; and the two calls of the
+     * path for versions of REA-0026 (D28). {@code recall} is none of them: it
+     * left the surface with the fifth step of the dispatch wave.
      */
     static final List<String> CATALOGUE = List.of(
         // Transitions of a task
@@ -69,7 +71,9 @@ class ToolNameTest {
         "dispatch_relate", "dispatch_unrelate", "dispatch_tag_attach", "dispatch_tag_detach",
         "dispatch_read", "dispatch_query", "dispatch_read_trace", "dispatch_read_definition",
         "dispatch_read_free_fields", "dispatch_read_text", "dispatch_read_own_text",
-        "dispatch_appendix_attach", "dispatch_read_appendices");
+        "dispatch_appendix_attach", "dispatch_read_appendices",
+        // The path for versions of the type of a selector (REA-0026 D28)
+        "dispatch_define", "dispatch_activate");
 
     /** One call's three names. */
     record Names(String identity, String restName, String toolName) {
@@ -102,9 +106,10 @@ class ToolNameTest {
     }
 
     @Test
-    void the_catalogue_names_thirty_seven_calls_once_each() {
-        assertThat(CATALOGUE).as("the catalogue of REA-0010 names thirty-seven calls")
-            .hasSize(37).doesNotHaveDuplicates();
+    void the_catalogue_names_thirty_nine_calls_once_each() {
+        assertThat(CATALOGUE).as("the catalogue of REA-0010 names thirty-seven calls, and "
+                + "REA-0026 adds define and activate")
+            .hasSize(39).doesNotHaveDuplicates();
     }
 
     @Test

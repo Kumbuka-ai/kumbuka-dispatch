@@ -71,13 +71,16 @@ public final class Payloads {
         return steps.stream().map(step -> new NextStepPayload(step.call(), step.does())).toList();
     }
 
-    /** A seeded definition version, as {@code read_definition} answers it. */
+    /**
+     * A definition version, as {@code read_definition} answers it and {@code
+     * define} and {@code activate} answer the version they wrote.
+     */
     public static DefinitionPayload definition(DefinitionView view) {
         return new DefinitionPayload(new DefinitionFieldsPayload(view.selector(), view.version(),
             view.state(), view.verdictRequired(), view.outcomeRequired(), view.outcomeLabels(),
             view.schema().stream()
                 .map(field -> new SchemaFieldPayload(field.name(), field.type(),
-                    field.enumeration()))
+                    field.enumeration(), field.many()))
                 .toList(),
             enumerations(view.enumerations()),
             view.activities().stream()

@@ -9,7 +9,6 @@ package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.platform.PlatformFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
-import io.quarkus.security.runtime.QuarkusPrincipal;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
 import io.quarkus.test.security.TestIdentityAssociation;
 
@@ -176,14 +175,31 @@ public final class SurfaceFixture {
     }
 
     /**
+     * Calls as a console identity whose token names it technical: a connected
+     * system holding the console's role, which {@code activate} refuses
+     * (REA-0026 D7, D29).
+     */
+    public static void asTechnicalConsole(TestIdentityAssociation identity) {
+        asKind(identity, CONSOLE, TokenPrincipal.TECHNICAL, CONSOLE_ROLE);
+    }
+
+    /**
      * Calls as a token of {@code subject} carrying the realm roles named, and
      * the permissions the service's interim source hands such a token: the
      * test identity takes the path a token takes, roles in, permissions out,
-     * so the probes see the admission a caller with those roles meets.
+     * so the probes see the admission a caller with those roles meets. The
+     * probing subjects are persons: their token names them human in the claim
+     * {@code identity_kind} (DEC-0058/C1).
      */
     private static void as(TestIdentityAssociation identity, String subject, String... roles) {
+        asKind(identity, subject, TokenPrincipal.HUMAN, roles);
+    }
+
+    /** As above, with the kind of identity the token names. */
+    private static void asKind(TestIdentityAssociation identity, String subject, String kind,
+                               String... roles) {
         var builder = QuarkusSecurityIdentity.builder()
-            .setPrincipal(new QuarkusPrincipal(subject));
+            .setPrincipal(new TokenPrincipal(subject, kind));
         for (String role : roles) {
             builder.addRole(role);
         }

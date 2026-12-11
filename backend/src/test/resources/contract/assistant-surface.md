@@ -1,8 +1,8 @@
 ---
 type: contract-copy
-title: "The dispatch service's verb surface: thirty-seven calls, two sizes of answer, refusals that explain themselves"
+title: "The dispatch service's verb surface: thirty-nine calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-12-04
+amended: 2026-12-11
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -22,6 +22,7 @@ sources:
   - "REA-0010 step 5 (platform-specs 4971f0e4), the catalogue of thirty-five calls: the copy describes them all and nothing more, the bracket rule of the old kernel leaves the prose, and the descriptions stand as the bundle holds them"
   - "REA-0010 D46 (platform-specs d83506e4), the appendices of a task: appendix_attach and read_appendices join the catalogue, thirty-seven calls; their descriptions, the answer member ordinal, the member appendices of the read of a task, and the messages roleAppender and invalidTitle are the service's proposal"
   - "REA-0010 S10 and D47 (platform-specs 4803d682), the field type ref and the due date of a task: due_date under fields of create and update and in the answers of read and query, the filters due_until and overdue of query, fields.due_date in clear; the descriptions and the message invalidDate are the service's proposal"
+  - "REA-0026 S4 with D6, D7, D17 and D27 to D29 as the order of 2026-12-11 carries them: define and activate join the catalogue, thirty-nine calls, under the permission dispatch.schema.manage; read_definition answers many on every entry of its schema and reads the version in force by its marks; the descriptions, the messages invalidFieldType, invalidEnumerationMissing, invalidEnumerationOnType, invalidEnumerationUndeclared, invalidFieldUndeclared, invalidNameRepeated, invalidNameForm, invalidEnumerationValue, versionActivated and rolePerson are the service's proposal"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -310,17 +311,19 @@ is taken on every task from its first send on. The title and the body travel und
 
 ### 3.3 The definition and the acts on an instance
 
-A version of a definition enters the store only as a seed, never by a call. The acts on an
+A version of a definition enters the store as a seed, or as a draft written by `dispatch_define`
+(section 3.4); the version in force is the one its marks of activation name. The acts on an
 instance are made on the instance's address; `dispatch_conclude` and `dispatch_instance_withdraw`
 take its conflict token, and the act `dispatch_instance_withdraw` writes in the trail is
 `withdraw`.
 
 **`dispatch_read_definition`**
-> Reads one seeded version of the process a selector declares in a scope: its head with the outcome
-> labels of an instance, its schema of control fields, the enumerations of its choice fields with
-> their values in order, its activities with what a delivery of each needs and the fields of its
-> result contract, its start contract, and the enumerations of the platform's system fields in the
-> same form. Name the version by its number, or leave it out to read the active one.
+> Reads one version of the process a selector declares in a scope: its head with the outcome labels
+> of an instance, its schema of control fields, each with the mark many, the enumerations of its
+> choice fields with their values in order, its activities with what a delivery of each needs and
+> the fields of its result contract, its start contract, and the enumerations of the platform's
+> system fields in the same form. Name the version by its number, or leave it out to read the one
+> in force.
 
 **`dispatch_start`**
 > Starts an instance of a selector in a scope, bound to the version of its definition in force:
@@ -353,6 +356,33 @@ take its conflict token, and the act `dispatch_instance_withdraw` writes in the 
 > Ends a reference of a running instance, by its kind and its value. The ended reference stays on
 > record with the act that ended it. A reference ends once, and the trigger of an instance stays
 > for good.
+
+### 3.4 The versions of the type of a selector
+
+A person writes a new version of the type of a selector the scope declares with `dispatch_define`
+and puts it in force with `dispatch_activate` (REA-0026 D6, D28). Both are custom methods on the
+collection of the selector, check `dispatch.schema.manage`, answer the version as
+`dispatch_read_definition` answers it, and run under the lock of the selector, so that the two of
+one selector are serialized. `dispatch_define` takes under `fields` the members the read answers
+there, apart from `version`, `state` and `system_enumerations`, and a schema entry takes `many`,
+false where it is left out; it carries no rule, no order of activities and no condition. A version
+is written as a draft at the next number of its selector. `dispatch_activate` takes the number of a
+draft as `version`, puts it in force and takes the version in force before it out of force; a
+version that is or was in force is refused as `TRANSITION_REFUSED`, and a caller whose access
+token does not name a human identity in its claim `identity_kind` as `ROLE_INSUFFICIENT`.
+
+**`dispatch_define`**
+> Writes a complete new version of the type of a selector the scope declares, as a draft at the
+> next number of the selector: under fields the members the read of the definition answers there,
+> apart from version, state and system_enumerations, which the service assigns. Each type is one of
+> the catalogue this build carries. Put the draft in force with dispatch_activate. Answers the
+> version as the read of the definition answers it.
+
+**`dispatch_activate`**
+> Puts a draft version of a selector in force and takes the version in force before it out of
+> force; instances started before keep their version, every start after binds the new one. A person
+> makes this call. A version enters force once: to go back, write a new version with
+> dispatch_define and activate it. Answers the version as the read of the definition answers it.
 
 ## 4. Answers
 
@@ -445,7 +475,7 @@ and a call this service does not have is answered with the calls there are under
 and no `attempted`. `CHILDREN_UNFINISHED` names the unfinished tasks of the instance a closing
 names under `data.children`, each by its complete address, beside `data.confirmation`, the one
 handed out now. `ROOT_UNSENT`, `ROOT_CLOSED`, `CHILDREN_PRESENT`, `SELECTOR_UNDECLARED` and
-`SELECTOR_WITHDRAWN` are raised by no call of the thirty-seven: their rules left with the old kernel,
+`SELECTOR_WITHDRAWN` are raised by no call of the thirty-nine: their rules left with the old kernel,
 and a selector a scope does not hold is `NOT_FOUND`; each keeps its remedy and its one message below,
 since a code stays declared until the contract changes its set. An addendum is added to a task whose work runs, `active` or `on_hold`:
 on any other task it is `TRANSITION_REFUSED`; on a delivered one the message names the rework that
@@ -642,6 +672,16 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidDate` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a date is a calendar day written YYYY-MM-DD, from 0001-01-01 to 9999-12-31.` |
 | `filterFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields a name no version of the selector declares as a control field; data.accepts lists the fields its versions declare.` |
 | `sortUndeclaredOfAListing` | `SORT_UNDECLARED` | `sort is not valid for {call}: it takes id, created_at, or of instances fields.<name> of a control field the versions of the selector declare with one type of number, date, choice or boolean.` |
+| `invalidFieldType` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a field takes a type of the catalogue this build carries, one of boolean, number, date, text, choice, ref and secret_ref.` |
+| `invalidEnumerationMissing` | `ARGUMENT_INVALID` | `{path} is missing for {call}: a field of the type choice names the enumeration of the version it takes its values from.` |
+| `invalidEnumerationOnType` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an enumeration stands at a field of the type choice alone.` |
+| `invalidEnumerationUndeclared` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names an enumeration the version declares under fields.enumerations.` |
+| `invalidFieldUndeclared` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a contract names a field the version declares under fields.schema.` |
+| `invalidNameRepeated` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an earlier entry of its list carries the same name, label or value; each is given once.` |
+| `invalidNameForm` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a name of a field or an enumeration is a lower-case letter, then up to 62 lower-case letters, digits and underscores.` |
+| `invalidEnumerationValue` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a value of an enumeration has 1 to {max} characters.` |
+| `versionActivated` | `TRANSITION_REFUSED` | `{call} puts a draft in force, and this version is or was in force, as data.state shows. To go back, write a new version with {define} and put it in force.` |
+| `rolePerson` | `ROLE_INSUFFICIENT` | `{call} is made by a person: the access token of this call names its identity technical or internal, or names no kind of identity.` |
 
 ## 6. The declaration
 

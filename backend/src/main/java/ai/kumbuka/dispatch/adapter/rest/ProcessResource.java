@@ -11,6 +11,8 @@ import ai.kumbuka.dispatch.adapter.payload.AddressPayload;
 import ai.kumbuka.dispatch.adapter.payload.AppendixCallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.DeclaredCalls;
+import ai.kumbuka.dispatch.adapter.payload.DefinitionForm;
+import ai.kumbuka.dispatch.adapter.payload.DefinitionPayload;
 import ai.kumbuka.dispatch.adapter.payload.DeliveryCallForm;
 import ai.kumbuka.dispatch.adapter.payload.HeadPayload;
 import ai.kumbuka.dispatch.adapter.payload.InstancePayload;
@@ -293,7 +295,7 @@ public class ProcessResource {
 
     /**
      * POST on a collection: {@code create} as the plain POST, and {@code
-     * start} with its colon verb. Each answers 201 with what it created, its
+     * start}, {@code define} and {@code activate} with their colon verbs. Each answers 201 with what it created, its
      * address under {@code Location} and its conflict token as {@code ETag},
      * as the platform's vocabulary answers a thing created. {@code create}
      * takes its idempotency key from the header {@code Idempotency-Key} and
@@ -331,6 +333,9 @@ public class ProcessResource {
         }
         once(verb, call, arguments, SCOPE, scope);
         once(verb, call, arguments, SELECTOR, at[0]);
+        if (verb == ProcessVerb.DEFINE || verb == ProcessVerb.ACTIVATE) {
+            return Response.ok(versions(verb, surface, arguments)).build();
+        }
 
         CallForm.Start start = CallForm.start(surface, arguments);
         actor = caller.current();
@@ -341,6 +346,25 @@ public class ProcessResource {
             .tag(started.conflictToken())
             .entity(started)
             .build();
+    }
+
+    /**
+     * {@code define} and {@code activate}: each answers 200 with the version
+     * as the read of the definition answers it, which has no address of its
+     * own to name under {@code Location} (REA-0026 D28).
+     */
+    private DefinitionPayload versions(ProcessVerb verb, Surface surface,
+                                       Map<String, Object> arguments) {
+        if (verb == ProcessVerb.DEFINE) {
+            DefinitionForm.Define define = DefinitionForm.define(surface, arguments);
+            Actor actor = caller.current();
+            verbs.resolveScopeToWrite(actor, define.scope());
+            return calls.define(actor, define);
+        }
+        DefinitionForm.Activate activate = DefinitionForm.activate(surface, arguments);
+        Actor actor = caller.current();
+        verbs.resolveScopeToWrite(actor, activate.scope());
+        return calls.activate(actor, activate);
     }
 
     /**

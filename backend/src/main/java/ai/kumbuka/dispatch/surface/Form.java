@@ -76,7 +76,15 @@ public enum Form {
     FIELD_VALUE(RefusalCode.Message.INVALID_FIELD_VALUE),
     PART_MEMBER(RefusalCode.Message.INVALID_PART_MEMBER),
     TITLE(RefusalCode.Message.INVALID_TITLE),
-    DATE(RefusalCode.Message.INVALID_DATE);
+    DATE(RefusalCode.Message.INVALID_DATE),
+    FIELD_TYPE(RefusalCode.Message.INVALID_FIELD_TYPE),
+    ENUMERATION_MISSING(RefusalCode.Message.INVALID_ENUMERATION_MISSING),
+    ENUMERATION_ON_TYPE(RefusalCode.Message.INVALID_ENUMERATION_ON_TYPE),
+    ENUMERATION_UNDECLARED(RefusalCode.Message.INVALID_ENUMERATION_UNDECLARED),
+    FIELD_UNDECLARED(RefusalCode.Message.INVALID_FIELD_UNDECLARED),
+    NAME_REPEATED(RefusalCode.Message.INVALID_NAME_REPEATED),
+    NAME_FORM(RefusalCode.Message.INVALID_NAME_FORM),
+    ENUMERATION_VALUE(RefusalCode.Message.INVALID_ENUMERATION_VALUE);
 
     private final RefusalCode.Message message;
 

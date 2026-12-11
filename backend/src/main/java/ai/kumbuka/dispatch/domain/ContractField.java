@@ -14,6 +14,7 @@ import org.hibernate.annotations.Immutable;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * A control field a contract names: a row of {@code dispatch.contract_field}
@@ -21,7 +22,7 @@ import java.util.Optional;
  * activity's result contract; without one, a field of the start contract of
  * the version.
  *
- * <p>Mapped read-only.
+ * <p>Written once, by {@code define}, and never changed.
  */
 @Entity
 @Immutable
@@ -40,6 +41,26 @@ public class ContractField extends DefinitionRow {
 
     @Column(name = "required", nullable = false)
     private boolean required;
+
+    /** For the persistence provider only. */
+    protected ContractField() {
+        // The provider fills every column from the row it reads.
+    }
+
+    /**
+     * A field a contract of a version names.
+     *
+     * @param activity the activity whose result contract it is; absent for the
+     *                 start contract
+     */
+    ContractField(UUID scopeId, DefinitionVersion version, @Nullable Activity activity,
+                  ControlField field, boolean required) {
+        super(scopeId);
+        this.definitionVersionId = version.id();
+        this.activityId = activity == null ? null : activity.id();
+        this.controlFieldId = field.id();
+        this.required = required;
+    }
 
     /** The activity whose result contract names the field; empty for the start contract. */
     public Optional<Long> activityId() {

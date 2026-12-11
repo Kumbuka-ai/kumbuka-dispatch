@@ -39,8 +39,9 @@ class InterimRolePermissionsTest {
     private static final String APPENDIX_ATTACH = "dispatch.task.appendix-attach";
 
     /**
-     * Every permission of the catalogue, by name, as REA-0010 lists it, and the
-     * three names the catalogue retired, which no role may hold any more.
+     * Every permission of the catalogue, by name, as REA-0010 lists it, the
+     * three names the catalogue retired, which no role may hold any more, and
+     * the permission of the versions of a selector (REA-0026 D29).
      */
     private static final List<String> CATALOGUE = List.of(
         "dispatch.task.commission", "dispatch.task.execute", "dispatch.task.decide",
@@ -49,7 +50,10 @@ class InterimRolePermissionsTest {
         "dispatch.instance.refer", "dispatch.instance.read",
         "dispatch.instance.read-free-fields", "dispatch.instance.read-text",
         "dispatch.instance.read-text-own", "dispatch.instance.read-metadata",
-        "dispatch.instance.read-text-as-holder", "dispatch.instance.read-text-as-commissioner");
+        "dispatch.instance.read-text-as-holder", "dispatch.instance.read-text-as-commissioner",
+        "dispatch.schema.manage");
+
+    private static final String SCHEMA_MANAGE = "dispatch.schema.manage";
 
     private static final Set<String> CONSOLE = Set.of(
         "dispatch.instance.start", "dispatch.instance.conclude", "dispatch.instance.withdraw",
@@ -57,7 +61,7 @@ class InterimRolePermissionsTest {
         "dispatch.task.commission", "dispatch.task.decide", "dispatch.task.confirm",
         "dispatch.task.withdraw", "dispatch.task.tag", APPENDIX_ATTACH,
         "dispatch.instance.read", "dispatch.instance.read-free-fields",
-        "dispatch.instance.read-text");
+        "dispatch.instance.read-text", SCHEMA_MANAGE);
 
     private static final Set<String> EXECUTOR = Set.of(
         "dispatch.task.execute", "dispatch.task.tag", APPENDIX_ATTACH,
@@ -72,6 +76,20 @@ class InterimRolePermissionsTest {
     @Test
     void the_executor_role_stands_for_the_executors_permissions() {
         assertThat(held("dispatch-executor")).containsExactlyInAnyOrderElementsOf(EXECUTOR);
+    }
+
+    /**
+     * The keeping of the versions of a selector is the console's: a person
+     * puts a version in force, and the role under which agents run does not
+     * stand for it (REA-0026 D29).
+     */
+    @Test
+    void schema_manage_is_the_consoles_and_not_the_executors() {
+        assertThat(held("dispatch-console")).contains(SCHEMA_MANAGE);
+        assertThat(held("dispatch-executor")).doesNotContain(SCHEMA_MANAGE);
+        assertThat(held("dispatch-console", "dispatch-executor"))
+            .as("RED STATE, observed: the union of both roles holds it, so its absence above is "
+                + "the executor's role and not the check").contains(SCHEMA_MANAGE);
     }
 
     @Test

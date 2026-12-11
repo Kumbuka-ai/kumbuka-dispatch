@@ -72,10 +72,10 @@ class SurfaceConformanceIT {
     }
 
     @Test
-    void the_catalogue_names_thirty_seven_call_forms_each_once() {
+    void the_catalogue_names_thirty_nine_call_forms_each_once() {
         assertThat(WireCatalogue.CALLS).extracting(WireCatalogue.Call::form)
-            .as("thirty-seven forms, no two the same route")
-            .hasSize(37)
+            .as("thirty-nine forms, no two the same route")
+            .hasSize(39)
             .doesNotHaveDuplicates();
     }
 

@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * caller is promised.
  *
  * <p>The steps are every step a {@code next} list can carry, for every call
- * of the catalogue of REA-0010: each of the thirty-seven calls is either a step
+ * of the catalogue of REA-0010 and REA-0026: each of the thirty-nine calls is either a step
  * -- the step of a task or of an instance the kernel can name open, on either
  * surface -- or in the list {@link #NEVER_A_STEP} written here with its
  * reason, and the two together are the catalogue ({@link ProbeCatalogue}).
@@ -63,19 +63,24 @@ class RemedyIsAnInstructionIT {
      * The calls of the catalogue no {@code next} list names, each with why:
      * a step is a call on the object an answer is about, and these are not.
      */
-    static final Map<String, String> NEVER_A_STEP = Map.of(
-        "start", "starts an instance: there is no object yet to name it as a step on",
-        "create", "creates a task: there is no task yet to name it as a step on",
-        "read", "a read is open to every reader of the scope, and is no step of the work",
-        "query", "lists a selector, not one object",
-        "read_trace", "a read is open to every reader of the scope, and is no step of the work",
-        "read_definition", "reads a selector's definition, not one object",
-        "read_free_fields", "a read is open to every reader of the scope, and is no step of "
-            + "the work",
-        "tag_detach", "the steps of a task name the attaching of a tag, and a tag attached "
-            + "is detached by the caller who knows its name",
-        "read_appendices", "a read is open to every reader of the scope, and is no step of "
-            + "the work");
+    static final Map<String, String> NEVER_A_STEP = Map.ofEntries(
+        Map.entry("start", "starts an instance: there is no object yet to name it as a step on"),
+        Map.entry("create", "creates a task: there is no task yet to name it as a step on"),
+        Map.entry("read", "a read is open to every reader of the scope, and is no step of the "
+            + "work"),
+        Map.entry("query", "lists a selector, not one object"),
+        Map.entry("read_trace", "a read is open to every reader of the scope, and is no step "
+            + "of the work"),
+        Map.entry("read_definition", "reads a selector's definition, not one object"),
+        Map.entry("read_free_fields", "a read is open to every reader of the scope, and is no "
+            + "step of the work"),
+        Map.entry("tag_detach", "the steps of a task name the attaching of a tag, and a tag "
+            + "attached is detached by the caller who knows its name"),
+        Map.entry("read_appendices", "a read is open to every reader of the scope, and is no "
+            + "step of the work"),
+        Map.entry("define", "writes a version of a selector's type, not a step on one object"),
+        Map.entry("activate", "puts a version of a selector's type in force, not a step on one "
+            + "object"));
 
     @Test
     void every_remedy_of_the_catalogue_is_worded_as_the_act_to_take() {

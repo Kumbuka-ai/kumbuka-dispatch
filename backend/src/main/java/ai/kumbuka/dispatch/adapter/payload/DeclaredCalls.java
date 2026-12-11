@@ -48,6 +48,20 @@ public class DeclaredCalls {
             verbs.readDefinition(actor, call.scope(), call.selector(), call.version()));
     }
 
+    /** {@code define}, under {@code dispatch.schema.manage}. */
+    @PermissionsAllowed(DispatchPermission.Name.SCHEMA_MANAGE)
+    public DefinitionPayload define(Actor actor, DefinitionForm.Define call) {
+        return Payloads.definition(
+            verbs.define(actor, call.scope(), call.selector(), call.content()));
+    }
+
+    /** {@code activate}, under {@code dispatch.schema.manage}. */
+    @PermissionsAllowed(DispatchPermission.Name.SCHEMA_MANAGE)
+    public DefinitionPayload activate(Actor actor, DefinitionForm.Activate call) {
+        return Payloads.definition(
+            verbs.activate(actor, call.scope(), call.selector(), call.version()));
+    }
+
     /** {@code start}, under {@code dispatch.instance.start}. */
     @PermissionsAllowed(DispatchPermission.Name.INSTANCE_START)
     public InstancePayload start(Actor actor, CallForm.Start call, Surface surface) {

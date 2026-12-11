@@ -63,6 +63,8 @@ public final class CatalogueRefusals {
     private static final String PAGE_SIZE = "page_size";
     private static final String AFTER = "after";
     private static final String APPARATUS = "apparatus";
+    private static final String DEFINE = "define";
+    private static final String ACTIVATE = "activate";
 
     private CatalogueRefusals() {
     }
@@ -189,6 +191,11 @@ public final class CatalogueRefusals {
             stage -> elsewhere(stage, SurfaceFixture.LOCKED_SCOPE)));
         cases.add(both("SCOPE_KIND_UNSUPPORTED", CREATE, "a call in a private scope",
             stage -> elsewhere(stage, SurfaceFixture.PRIVATE_SCOPE)));
+        cases.add(both("ARGUMENT_INVALID", DEFINE, "a field of a type the build does not carry",
+            stage -> made(on(stage, DEFINE, Caller.CONSOLE).withField("schema",
+                List.of(Map.of("name", "amount", "type", CatalogueWire.MARKER))))));
+        cases.add(both("TRANSITION_REFUSED", ACTIVATE, "an activation of the version in force",
+            CatalogueRefusals::versionInForce));
         return cases;
     }
 
@@ -273,6 +280,16 @@ public final class CatalogueRefusals {
                 CatalogueWire.MARKER)));
     }
 
+    /**
+     * {@code activate} of the version the stage planted, which the fill of
+     * the marks puts in force at the first call that asks for it (REA-0026
+     * D17, D27): a version that is in force enters force no second time.
+     */
+    private static Made versionInForce(Stage stage) {
+        Target drafted = stage.target(ACTIVATE, Caller.CONSOLE);
+        return made(CatalogueWire.call(ACTIVATE, drafted.withVersion(1)));
+    }
+
     private static Made foreignCursor(Stage stage) {
         Call first = on(stage, QUERY, Caller.CONSOLE).with(PAGE_SIZE, 1);
         String cursor = String.valueOf(InstanceWire.answer(CatalogueWire.mcp(first))
@@ -351,8 +368,9 @@ public final class CatalogueRefusals {
             + "address of what it creates; the service allocates every number");
         unraised.put("PROCESS_RULE_VIOLATED", "not a code of this service: it carries no "
             + "process rule of an instance beside the permission of a call");
-        unraised.put("ACTOR_DELEGATED", "not a code of this service: no call is reserved for a "
-            + "person acting directly");
+        unraised.put("ACTOR_DELEGATED", "not a code of this service: the one call reserved for "
+            + "a person, activate, refuses an identity its token does not name human as "
+            + "ROLE_INSUFFICIENT (REA-0026 D29)");
         unraised.put("DRAW_EMPTY", "not a code of this service: the draw left the surface with "
             + "claim_next, and claim takes the task its address names");
         unraised.put("SELECTOR_UNDECLARED", "no call raises it: a selector the scope does not "

@@ -41,7 +41,10 @@ import java.util.Set;
 @ApplicationScoped
 public class InterimRolePermissions implements SecurityIdentityAugmentor {
 
-    /** The realm role of the console: commissioning and deciding. */
+    /**
+     * The realm role of the console: commissioning and deciding, and keeping
+     * the versions of the type of a selector (REA-0026 D29).
+     */
     static final String CONSOLE_ROLE = "dispatch-console";
 
     /** The realm role of an executor: taking tasks up and working them. */
@@ -62,7 +65,8 @@ public class InterimRolePermissions implements SecurityIdentityAugmentor {
             DispatchPermission.TASK_APPENDIX_ATTACH,
             DispatchPermission.INSTANCE_READ,
             DispatchPermission.INSTANCE_READ_FREE_FIELDS,
-            DispatchPermission.INSTANCE_READ_TEXT),
+            DispatchPermission.INSTANCE_READ_TEXT,
+            DispatchPermission.SCHEMA_MANAGE),
         EXECUTOR_ROLE, EnumSet.of(
             DispatchPermission.TASK_EXECUTE,
             DispatchPermission.TASK_TAG,

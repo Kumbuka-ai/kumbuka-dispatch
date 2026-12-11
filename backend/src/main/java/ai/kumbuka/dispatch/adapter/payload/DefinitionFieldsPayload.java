@@ -12,7 +12,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.List;
 
 /**
- * What a seeded definition version carries: its head, its schema with its
+ * What a definition version carries: its head, its schema with its
  * enumerations, its activities, its start contract, and the enumerations of
  * the platform's system fields in the same form as the customer's. A list
  * with nothing in it travels as an empty list.

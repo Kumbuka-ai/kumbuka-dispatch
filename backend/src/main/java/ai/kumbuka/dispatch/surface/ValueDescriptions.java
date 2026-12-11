@@ -117,4 +117,13 @@ public interface ValueDescriptions {
 
     @Message
     String sortField();
+
+    @Message
+    String inputKindText();
+
+    @Message
+    String inputKindParameters();
+
+    @Message
+    String inputKindNone();
 }

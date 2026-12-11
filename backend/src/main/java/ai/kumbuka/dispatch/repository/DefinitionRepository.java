@@ -27,8 +27,15 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Every statement the read of a definition issues against the definition and
- * schema tables of the store line, and no statement that writes.
+ * Every statement the read, the definition and the activation of a version
+ * issue against the definition and schema tables of the store line.
+ *
+ * <p>Which version of a selector is in force is read from its two marks alone:
+ * a version carrying a mark of activation and no mark of leaving force
+ * (REA-0026 D27). Neither the state nor the seed mark of a version is read by
+ * a selection. Before the service first decides which version of the bound
+ * tenant is in force, {@link #fillMarks} marks the versions the migration that
+ * added the marks left unmarked under another tenant (D17, D27).
  *
  * <p>A version is read with everything it declares in a fixed number of
  * statements: one for the version, and one each for its activities, its
@@ -38,10 +45,12 @@ import java.util.UUID;
  * enumerations a version declares.
  *
  * <p>JPA lives in this package, refusals stay above it, and an absent row is
- * an empty {@link Optional}. Every statement goes through the ORM, so the
- * tenant discriminator applies to each, and through a transaction the tenancy
- * binding has bound, so the row-level security of the store applies as well.
- * Every statement names the scope beside the tenant the discriminator adds.
+ * an empty {@link Optional}. Every statement but the fill goes through the
+ * ORM, so the tenant discriminator applies to each, and every statement runs
+ * in a transaction the tenancy binding has bound, so the row-level security of
+ * the store applies as well. Every statement through the ORM names the scope
+ * beside the tenant the discriminator adds; the fill and its test reach every
+ * scope of the bound tenant, which D17 asks of them.
  */
 @ApplicationScoped
 @TenantBound
@@ -50,18 +59,58 @@ public class DefinitionRepository {
     private static final String P_SCOPE = "scope";
     private static final String P_VERSION = "version";
 
-    /** The seeded version of a selector that is active: at most one is, by a unique index. */
-    private static final String ACTIVE = """
+    private static final String P_SELECTOR = "selector";
+
+    /**
+     * The version of a selector in force: activated and not out of force. At
+     * most one is, as {@code activate} keeps the marks with the state, whose
+     * unique index admits one active version of a selector (REA-0026 D27).
+     */
+    private static final String IN_FORCE = """
         SELECT v FROM DefinitionVersion v, Selector s
         WHERE s.id = v.selectorId AND s.scopeId = :scope AND v.scopeId = :scope
-          AND s.name = :selector AND v.seed = true AND v.state = 'active'
+          AND s.name = :selector AND v.activatedAt IS NOT NULL AND v.leftForceAt IS NULL
         """;
 
-    /** The seeded version of a selector by its number. */
+    /** A version of a selector by its number, seeded or not, draft or not. */
     private static final String NUMBERED = """
         SELECT v FROM DefinitionVersion v, Selector s
         WHERE s.id = v.selectorId AND s.scopeId = :scope AND v.scopeId = :scope
-          AND s.name = :selector AND v.seed = true AND v.version = :version
+          AND s.name = :selector AND v.version = :version
+        """;
+
+    /**
+     * Whether a version of the bound tenant waits for its marks: one that is
+     * no draft and carries no mark of activation. The discriminator names the
+     * tenant; the fill reaches every scope of it (D17).
+     */
+    private static final String UNMARKED = """
+        SELECT count(v) FROM DefinitionVersion v
+        WHERE v.activatedAt IS NULL AND v.state <> 'draft'
+        """;
+
+    /**
+     * The fill of the marks under the bound tenant: the statement of V10
+     * section 6 (D17) with the one predicate of REA-0026 D27, that a version in
+     * state {@code draft} takes no mark and does not count as the highest
+     * version of its selector. It names no tenant: the row-level security of
+     * the store under the bound {@code app.tenant_id} confines it to the
+     * tenant of the call. Convergent and idempotent, as the statement of V10
+     * is; a second run changes no row.
+     */
+    static final String FILL = """
+        UPDATE dispatch.definition_version v
+           SET activated_at  = coalesce(v.activated_at, now()),
+               left_force_at = CASE WHEN v.left_force_at IS NULL AND v.version < h.highest
+                                    THEN now() ELSE v.left_force_at END
+          FROM (SELECT d.tenant_id, d.scope_id, d.selector_id, max(d.version) AS highest
+                  FROM dispatch.definition_version d
+                 WHERE d.state <> 'draft'
+                 GROUP BY d.tenant_id, d.scope_id, d.selector_id) h
+         WHERE h.tenant_id = v.tenant_id AND h.scope_id = v.scope_id
+           AND h.selector_id = v.selector_id
+           AND v.state <> 'draft'
+           AND (v.activated_at IS NULL OR (v.left_force_at IS NULL AND v.version < h.highest))
         """;
 
     @Inject EntityManager em;
@@ -86,16 +135,81 @@ public class DefinitionRepository {
     }
 
     /**
-     * The seeded version of a selector in a scope with everything it declares:
-     * the one named, or the active one where none is named. Empty where the
-     * scope holds no such selector, the selector no such version, or the
-     * version is not seeded; the three are not told apart.
+     * A version of a selector in a scope with everything it declares: the one
+     * named by its number, seeded or not, or the one in force where none is
+     * named (REA-0026 D27). Empty where the scope holds no such selector, the
+     * selector no such version, or no version of it is in force; the three
+     * are not told apart.
      *
-     * @param version the number of the version; absent for the active one
+     * @param version the number of the version; absent for the one in force
      */
     @Transactional
-    public Optional<Declared> seeded(UUID scopeId, String selector, @Nullable Integer version) {
-        return seededVersion(scopeId, selector, version).map(found -> declared(scopeId, found));
+    public Optional<Declared> selected(UUID scopeId, String selector,
+                                       @Nullable Integer version) {
+        return selectedVersion(scopeId, selector, version)
+            .map(found -> declared(scopeId, found));
+    }
+
+    /**
+     * Marks the versions of the bound tenant that wait for their marks, by
+     * {@link #FILL}, where one waits, and answers the number of rows it
+     * changed: none where every version that is no draft carries its mark of
+     * activation. Called before the service first decides which version of
+     * the tenant is in force (D17, D27); a version a later {@code activate}
+     * marks is never marked again, since the fill then finds none waiting.
+     */
+    @Transactional
+    public int fillMarks() {
+        long unmarked = em.createQuery(UNMARKED, Long.class).getSingleResult();
+        return unmarked == 0 ? 0 : em.createNativeQuery(FILL).executeUpdate();
+    }
+
+    /** Every version of a selector, by its surrogate, in the order of their numbers. */
+    @Transactional
+    public List<DefinitionVersion> versionsOf(UUID scopeId, long selectorId) {
+        return em.createQuery("""
+                SELECT v FROM DefinitionVersion v
+                WHERE v.scopeId = :scope AND v.selectorId = :selector
+                ORDER BY v.version
+                """, DefinitionVersion.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_SELECTOR, selectorId)
+            .getResultList();
+    }
+
+    /** The place the next act on a version takes among its acts, from 1. */
+    @Transactional
+    public int nextActSequence(UUID scopeId, long versionId) {
+        Integer last = em.createQuery("""
+                SELECT max(a.sequence) FROM DefinitionAct a
+                WHERE a.scopeId = :scope AND a.definitionVersionId = :version
+                """, Integer.class)
+            .setParameter(P_SCOPE, scopeId)
+            .setParameter(P_VERSION, versionId)
+            .getSingleResult();
+        return last == null ? 1 : last + 1;
+    }
+
+    /**
+     * Writes a row of a version as {@code define} or {@code activate} writes
+     * it, and flushes at once, so a refusal of the store falls in this call
+     * and the row has its surrogate.
+     */
+    @Transactional
+    public <T> T insert(T row) {
+        em.persist(row);
+        em.flush();
+        return row;
+    }
+
+    /**
+     * Writes the changes made to the managed versions of this transaction at
+     * once: the marks and the state {@code activate} changes, in the order it
+     * changes them.
+     */
+    @Transactional
+    public void flush() {
+        em.flush();
     }
 
     /**
@@ -132,14 +246,14 @@ public class DefinitionRepository {
             contracts(scopeId, found.id()));
     }
 
-    private Optional<DefinitionVersion> seededVersion(UUID scopeId, String selector,
-                                                      @Nullable Integer version) {
+    private Optional<DefinitionVersion> selectedVersion(UUID scopeId, String selector,
+                                                        @Nullable Integer version) {
         TypedQuery<DefinitionVersion> query = version == null
-            ? em.createQuery(ACTIVE, DefinitionVersion.class)
+            ? em.createQuery(IN_FORCE, DefinitionVersion.class)
             : em.createQuery(NUMBERED, DefinitionVersion.class).setParameter(P_VERSION, version);
         return query
             .setParameter(P_SCOPE, scopeId)
-            .setParameter("selector", selector)
+            .setParameter(P_SELECTOR, selector)
             .getResultList()
             .stream()
             .findFirst();

@@ -12,14 +12,17 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
+import java.util.UUID;
 /**
  * An activity a definition version declares: a row of {@code dispatch.activity}
  * of the store line.
  *
- * <p>Mapped read-only and with the columns the read of a definition answers:
- * what a task of the activity requires at delivery, the kind of input it takes
- * and whether its executor may ask. The bound activity, the exclusion at start
- * and the handbook address are not read yet and stay unmapped.
+ * <p>Written once, by {@code define}, and never changed; mapped with the
+ * columns the read of a definition answers: what a task of the activity
+ * requires at delivery, the kind of input it takes and whether its executor
+ * may ask. The exclusion at start is written as false, the store's column
+ * having no default; the bound activity and the handbook address are not read
+ * yet and stay unmapped, so {@code define} leaves them empty.
  */
 @Entity
 @Immutable
@@ -46,6 +49,28 @@ public class Activity extends DefinitionRow {
 
     @Column(name = "may_ask", nullable = false)
     private boolean mayAsk;
+
+    /** Written as false by {@code define}; not read. */
+    @Column(name = "starts_excluded", nullable = false)
+    private boolean startsExcluded;
+
+    /** For the persistence provider only. */
+    protected Activity() {
+        // The provider fills every column from the row it reads.
+    }
+
+    /** An activity of a version as {@code define} writes it (REA-0026 D28). */
+    Activity(UUID scopeId, DefinitionVersion version, DefinitionView.ActivityEntry entry) {
+        super(scopeId);
+        this.definitionVersionId = version.id();
+        this.name = entry.name();
+        this.verdictRequired = entry.verdictRequired();
+        this.outcomeRequired = entry.outcomeRequired();
+        this.criteriaRequired = entry.criteriaRequired();
+        this.inputKind = entry.inputKind();
+        this.mayAsk = entry.mayAsk();
+        this.startsExcluded = false;
+    }
 
     public String name() {
         return name;

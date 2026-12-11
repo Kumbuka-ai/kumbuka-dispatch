@@ -19,7 +19,8 @@ import java.util.Map;
  *
  * <p>Written by hand from {@code platform-specs}: the thirty-seven calls of the
  * catalogue of REA-0010 ("Transitions of a task", "Acts on an instance",
- * "Calls that are not transitions"), and what each call takes from the
+ * "Calls that are not transitions") and the two of the path for versions of
+ * REA-0026 (D28), and what each call takes from the
  * realization decisions that fix its arguments: D15 for the free fields, D30 for the trigger and the
  * references of the short form of {@code create}, D34 for the bundle of
  * {@code ask}, D36 for the answer, D38 for {@code deliver}, {@code rework} and
@@ -101,9 +102,18 @@ public final class TargetSurface {
      */
     public static final List<String> APPENDICES = List.of("appendix_attach", "read_appendices");
 
-    /** Every call on REST, the thirty-seven of the catalogue of REA-0010. */
+    /**
+     * The two calls of the versions of the type of a selector (REA-0026 D28):
+     * the one that writes a draft, and the one that puts it in force.
+     */
+    public static final List<String> VERSIONS = List.of("define", "activate");
+
+    /**
+     * Every call on REST, the thirty-seven of the catalogue of REA-0010 and
+     * the two of REA-0026.
+     */
     public static final List<String> REST = concat(TRANSITIONS, INSTANCE_ACTS, OTHERS, TAGS,
-        READS, APPENDICES);
+        READS, APPENDICES, VERSIONS);
 
     /** Every call on the assistant surface: {@code dispatch_<verb>}. */
     public static final List<String> MCP = REST.stream().map(v -> "dispatch_" + v).toList();
@@ -193,6 +203,13 @@ public final class TargetSurface {
         table.put("appendix_attach", new Arguments(List.of(ADDRESS, KEY),
             List.of(TITLE, "body")));
         table.put("read_appendices", top(ADDRESS, PAGE_SIZE, AFTER));
+        // The versions of the type of a selector (REA-0026 D28): define writes
+        // under fields what the read of a definition answers there but the
+        // three the service assigns; activate names the draft by its number.
+        table.put("define", new Arguments(List.of(SCOPE, SELECTOR),
+            List.of("verdict_required", "outcome_required", "outcome_labels", "schema",
+                "enumerations", "activities", "start_contract")));
+        table.put("activate", top(SCOPE, SELECTOR, "version"));
         return java.util.Collections.unmodifiableMap(table);
     }
 

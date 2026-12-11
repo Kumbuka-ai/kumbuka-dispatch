@@ -209,7 +209,8 @@ public enum RefusalCode {
             case CONTRACT_FIELD_UNDECLARED -> ARGUMENT_UNKNOWN;
             case CONTRACT_FIELD_MISTYPED, CONTRACT_VALUE_UNENUMERATED, RETURN_OUTCOME_UNDECLARED,
                  RETURN_BASIS_UNLABELLED, REFERENCE_ABSENT -> ARGUMENT_INVALID;
-            case INSTANCE_CLOSED, DRAFT_INCOMPLETE -> TRANSITION_REFUSED;
+            case INSTANCE_CLOSED, DRAFT_INCOMPLETE, VERSION_ACTIVATED -> TRANSITION_REFUSED;
+            case IDENTITY_KIND_REFUSED -> ROLE_INSUFFICIENT;
             case ACTIVITY_MISSING -> ARGUMENT_MISSING;
             case ACTIVITY_UNDECLARED, CONCERNS_UNRELATED -> ARGUMENT_INVALID;
         };
@@ -298,6 +299,7 @@ public enum RefusalCode {
         ROLE_AUTHOR(RefusalCode.ROLE_INSUFFICIENT, "roleAuthor"),
         ROLE_APPENDER(RefusalCode.ROLE_INSUFFICIENT, "roleAppender"),
         ROLE_PERMISSION(RefusalCode.ROLE_INSUFFICIENT, "rolePermission"),
+        ROLE_PERSON(RefusalCode.ROLE_INSUFFICIENT, "rolePerson"),
         HOLDER_OTHER(RefusalCode.CLAIM_HELD, "holderOther"),
         TEXT_HOLDER_OTHER(RefusalCode.CLAIM_HELD, "textHolderOther"),
         HOLDER_LAPSED(RefusalCode.CLAIM_ABSENT, "holderLapsed"),
@@ -395,6 +397,7 @@ public enum RefusalCode {
         ACTIVITY_UNDECLARED(RefusalCode.ARGUMENT_INVALID, "activityUndeclared"),
         CONCERNS_UNRELATED(RefusalCode.ARGUMENT_INVALID, "concernsUnrelated"),
         DRAFT_INCOMPLETE(RefusalCode.TRANSITION_REFUSED, "draftIncomplete"),
+        VERSION_ACTIVATED(RefusalCode.TRANSITION_REFUSED, "versionActivated"),
         RETURN_BASIS_UNLABELLED(RefusalCode.ARGUMENT_INVALID, "returnBasisUnlabelled"),
         DELIVERY_PART_MISSING(RefusalCode.ARGUMENT_MISSING, "deliveryPartMissing"),
         DELIVERY_OUTCOME_UNDECLARED(RefusalCode.ARGUMENT_INVALID, "deliveryOutcomeUndeclared"),
@@ -415,6 +418,15 @@ public enum RefusalCode {
         INVALID_PART_MEMBER(RefusalCode.ARGUMENT_INVALID, "invalidPartMember"),
         INVALID_TITLE(RefusalCode.ARGUMENT_INVALID, "invalidTitle"),
         INVALID_DATE(RefusalCode.ARGUMENT_INVALID, "invalidDate"),
+        INVALID_FIELD_TYPE(RefusalCode.ARGUMENT_INVALID, "invalidFieldType"),
+        INVALID_ENUMERATION_MISSING(RefusalCode.ARGUMENT_INVALID, "invalidEnumerationMissing"),
+        INVALID_ENUMERATION_ON_TYPE(RefusalCode.ARGUMENT_INVALID, "invalidEnumerationOnType"),
+        INVALID_ENUMERATION_UNDECLARED(RefusalCode.ARGUMENT_INVALID,
+            "invalidEnumerationUndeclared"),
+        INVALID_FIELD_UNDECLARED(RefusalCode.ARGUMENT_INVALID, "invalidFieldUndeclared"),
+        INVALID_NAME_REPEATED(RefusalCode.ARGUMENT_INVALID, "invalidNameRepeated"),
+        INVALID_NAME_FORM(RefusalCode.ARGUMENT_INVALID, "invalidNameForm"),
+        INVALID_ENUMERATION_VALUE(RefusalCode.ARGUMENT_INVALID, "invalidEnumerationValue"),
         FILTER_FIELD_UNDECLARED(RefusalCode.ARGUMENT_UNKNOWN, "filterFieldUndeclared"),
         SORT_UNDECLARED_OF_A_LISTING(RefusalCode.SORT_UNDECLARED, "sortUndeclaredOfAListing");
 

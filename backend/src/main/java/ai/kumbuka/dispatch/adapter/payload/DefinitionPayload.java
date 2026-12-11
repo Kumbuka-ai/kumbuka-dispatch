@@ -10,11 +10,12 @@ package ai.kumbuka.dispatch.adapter.payload;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
- * The answer of {@code read_definition}: a seeded definition version under
- * {@code fields} (DEC-0056/C5, C6).
+ * The answer of {@code read_definition}, {@code define} and {@code activate}:
+ * a definition version under {@code fields} (DEC-0056/C5, C6; REA-0026 D28).
  *
  * <p>No address and no conflict token: a version is no object of this
- * service's address form, and no call writes one.
+ * service's address form; {@code define} and {@code activate} are serialized
+ * by the lock of their selector and take no token.
  */
 public record DefinitionPayload(
     @JsonProperty("fields") DefinitionFieldsPayload fields) {

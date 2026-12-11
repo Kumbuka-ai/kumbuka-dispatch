@@ -27,7 +27,7 @@ import java.util.function.Consumer;
 import static io.restassured.RestAssured.given;
 
 /**
- * The thirty-seven calls of the catalogue made on the wire, on either surface,
+ * The thirty-nine calls of the catalogue made on the wire, on either surface,
  * and the tasks and instances they are made on, staged through the calls
  * themselves: what the contract tests of the catalogue share (the admission,
  * the refusals, the code table, the check order).
@@ -46,13 +46,18 @@ public final class CatalogueWire {
     /** The prefix every call carries on the assistant surface. */
     public static final String PREFIX = "dispatch_";
 
-    /** The calls of the catalogue (REA-0010), in its order: thirty-seven. */
+    /**
+     * The calls of the catalogue (REA-0010), in its order, and the two of the
+     * versions of the type of a selector (REA-0026 D28) after them:
+     * thirty-nine.
+     */
     public static final List<String> CALLS = List.of("send", "claim", "release", "defer",
         "renew", "ask", "hold", "resume", "deliver", "fail", "answer", "rework", "accept",
         "reject", "withdraw", "start", "conclude", "instance_withdraw", "reference_attach",
         "reference_detach", "create", "update", "delete", "annotate", "relate", "unrelate",
         "tag_attach", "tag_detach", "read", "query", "read_trace", "read_definition",
-        "read_free_fields", "read_text", "read_own_text", "appendix_attach", "read_appendices");
+        "read_free_fields", "read_text", "read_own_text", "appendix_attach", "read_appendices",
+        "define", "activate");
 
     /** The calls a holder makes on its task, under its receipt (catalogue, "als Halter"). */
     public static final List<String> HOLDERS = List.of("release", "defer", "renew", "ask",
@@ -91,6 +96,9 @@ public final class CatalogueWire {
     private static final String TAG_DETACH = "tag_detach";
     private static final String APPENDIX_ATTACH = "appendix_attach";
     private static final String READ_APPENDICES = "read_appendices";
+    private static final String DEFINE = "define";
+    private static final String ACTIVATE = "activate";
+    private static final String VERSION = "version";
     private static final String KIND = "kind";
     private static final String VALUE = "value";
     private static final String ITEM = "item";
@@ -114,7 +122,9 @@ public final class CatalogueWire {
         NONE(SurfaceFixture::asCapacitylessToken, false, false),
         OTHER_CONSOLE(SurfaceFixture::asOtherConsole, true, false),
         OTHER_EXECUTOR(SurfaceFixture::asOtherExecutor, false, true),
-        MUTED(SurfaceFixture::asMutedConsole, true, false);
+        MUTED(SurfaceFixture::asMutedConsole, true, false),
+        /** A connected system holding the console's role: its token names it technical. */
+        TECHNICAL(SurfaceFixture::asTechnicalConsole, true, false);
 
         private final Consumer<TestIdentityAssociation> becomes;
         private final boolean console;
@@ -154,26 +164,36 @@ public final class CatalogueWire {
      * @param receipt the holder's receipt
      * @param tag     the tag a call on the tags names
      * @param other   a second task, the one a relation is curated into
+     * @param version the number of the version of the selector {@code
+     *                activate} names: a draft {@code define} wrote
      */
     public record Target(String scope, String selector, String instance, String task,
                          @Nullable String token, @Nullable String receipt, String tag,
-                         String other) {
+                         String other, int version) {
 
         /** A target nowhere: every address in the scope given, of a task and instance none holds. */
         public static Target nowhere(String scope, String selector) {
             String instance = SCHEME + scope + "/" + selector + "/999999";
             return new Target(scope, selector, instance, instance + ".1", "zz-stale",
-                "zz-not-the-receipt", "zz-tag", instance + ".2");
+                "zz-not-the-receipt", "zz-tag", instance + ".2", 1);
         }
 
         /** This target, with its token given. */
         public Target withToken(@Nullable String given) {
-            return new Target(scope, selector, instance, task, given, receipt, tag, other);
+            return new Target(scope, selector, instance, task, given, receipt, tag, other,
+                version);
         }
 
         /** This target, with its receipt given. */
         public Target withReceipt(@Nullable String given) {
-            return new Target(scope, selector, instance, task, token, given, tag, other);
+            return new Target(scope, selector, instance, task, token, given, tag, other,
+                version);
+        }
+
+        /** This target, naming the version of its selector given. */
+        public Target withVersion(int given) {
+            return new Target(scope, selector, instance, task, token, receipt, tag, other,
+                given);
         }
     }
 
@@ -267,6 +287,14 @@ public final class CatalogueWire {
                 arguments.put(ADDRESS, at.task());
                 arguments.put(FIELDS, Map.of(TITLE, "an appendix", "body", "a record"));
             }
+            case DEFINE -> {
+                collection(arguments, at);
+                arguments.put(FIELDS, version());
+            }
+            case ACTIVATE -> {
+                collection(arguments, at);
+                arguments.put(VERSION, at.version());
+            }
             case "release" -> {
                 arguments.put(ADDRESS, at.task());
                 arguments.put(RECEIPT, at.receipt());
@@ -310,6 +338,26 @@ public final class CatalogueWire {
     private static void fenced(Map<String, Object> arguments, String address, Target at) {
         arguments.put(ADDRESS, address);
         arguments.put(TOKEN, at.token());
+    }
+
+    /**
+     * The smallest version {@code define} takes: what a return needs, and
+     * one activity, so that a task of the selector finds the activity it is
+     * created for once the version is in force (REA-0026 D28).
+     */
+    public static Map<String, Object> version() {
+        Map<String, Object> activity = new LinkedHashMap<>();
+        activity.put("name", "review");
+        activity.put("verdict_required", false);
+        activity.put("outcome_required", false);
+        activity.put("criteria_required", false);
+        activity.put("input_kind", "text");
+        activity.put("may_ask", true);
+        Map<String, Object> version = new LinkedHashMap<>();
+        version.put("verdict_required", false);
+        version.put("outcome_required", false);
+        version.put("activities", List.of(activity));
+        return version;
     }
 
     /** One question of a bundle: one of two options, required, no free text (D34). */
@@ -505,7 +553,8 @@ public final class CatalogueWire {
                 || APPENDIX_ATTACH.equals(verb)) && caller.executor();
             Caller holder = holds ? caller : Caller.OTHER_EXECUTOR;
             Target staged = switch (verb) {
-                case START, READ_DEFINITION, QUERY, CREATE -> collection(instance);
+                case START, READ_DEFINITION, QUERY, CREATE, DEFINE -> collection(instance);
+                case ACTIVATE -> drafted();
                 case CONCLUDE, INSTANCE_WITHDRAW, "reference_attach", REFERENCE_DETACH,
                      READ_TRACE -> onAnInstance(verb, commissioner);
                 case UPDATE, DELETE, "send" -> onADraft(commissioner);
@@ -522,7 +571,20 @@ public final class CatalogueWire {
         }
 
         private Target collection(String in) {
-            return new Target(SurfaceFixture.SCOPE, selector, in, other, null, null, "-", other);
+            return new Target(SurfaceFixture.SCOPE, selector, in, other, null, null, "-", other,
+                1);
+        }
+
+        /**
+         * The staged collection, naming a draft of its selector that a person
+         * on the console wrote with {@code define} (REA-0026 D28).
+         */
+        public Target drafted() {
+            as(Caller.CONSOLE);
+            Map<String, Object> defined = InstanceWire.answer(mcp(call(DEFINE,
+                collection(instance))));
+            Object number = ((Map<?, ?>) defined.get(FIELDS)).get(VERSION);
+            return collection(instance).withVersion(((Number) number).intValue());
         }
 
         private Target onAnInstance(String verb, Caller commissioner) {
@@ -551,7 +613,7 @@ public final class CatalogueWire {
             as(commissioner);
             Target sent = task(ReadWire.sent(selector, instance, commission()), null);
             return new Target(sent.scope(), sent.selector(), sent.instance(), sent.task(),
-                sent.token(), null, declaredTag(), sent.other());
+                sent.token(), null, declaredTag(), sent.other(), 1);
         }
 
         /** A task sent by the commissioner and claimed by the holder. */
@@ -601,7 +663,7 @@ public final class CatalogueWire {
         private Target task(Map<String, Object> answer, @Nullable String receipt) {
             return new Target(SurfaceFixture.SCOPE, selector, instance,
                 String.valueOf(answer.get(ADDRESS)), String.valueOf(answer.get(TOKEN)), receipt,
-                "-", other);
+                "-", other, 1);
         }
 
         /** An instance of the staged selector started by the caller given; answers its address. */

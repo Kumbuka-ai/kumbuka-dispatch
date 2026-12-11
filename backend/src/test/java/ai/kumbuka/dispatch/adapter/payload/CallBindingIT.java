@@ -46,7 +46,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * below it is called, how a call that passes it reaches the kernel, and how a
  * kernel refusal is told -- with the task as it stands.
  *
- * <p><strong>Refused before the kernel.</strong> Every one of the thirty-seven
+ * <p><strong>Refused before the kernel.</strong> Every one of the thirty-nine
  * calls of the catalogue is made on the assistant surface with its required
  * arguments in their forms, in a scope the directory does not know: whole,
  * it passes the form check and is answered {@code NOT_FOUND} by the
@@ -497,8 +497,12 @@ class CallBindingIT {
             case "kind" -> "reference";
             case "value" -> "https://example.org/zz";
             case "tag" -> "team:alpha";
-            default -> argument.values().isEmpty() ? "a " + argument.name()
-                : argument.valueNames().get(0);
+            default -> switch (argument.type()) {
+                case Argument.BOOLEAN -> true;
+                case Argument.INTEGER -> 1;
+                default -> argument.values().isEmpty() ? "a " + argument.name()
+                    : argument.valueNames().get(0);
+            };
         };
     }
 

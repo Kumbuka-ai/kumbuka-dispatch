@@ -41,15 +41,17 @@ class ReadDeclarationTest {
     private static final String PART = "part";
 
     /**
-     * The thirty-seven calls of T14, in their order: the twenty-four up to T9,
-     * the reads of T10, the six of T11, then the two of T14.
+     * The thirty-nine calls, in their order: the twenty-four up to T9, the
+     * reads of T10, the six of T11, the two of T14, then the two of the path
+     * for versions of REA-0026 (D28).
      */
-    private static final List<String> THIRTY_SEVEN = List.of("read_definition", "start",
+    private static final List<String> THIRTY_NINE = List.of("read_definition", "start",
         "conclude", "instance_withdraw", "reference_attach", "reference_detach", "create",
         "update", "delete", "send", "claim", "renew", "release", "defer", "hold", "resume",
         "fail", "reject", "withdraw", "ask", "answer", "deliver", "rework", "accept", "read",
         "read_text", "read_own_text", "read_free_fields", "read_trace", "query", "annotate",
-        "relate", "unrelate", "tag_attach", "tag_detach", "appendix_attach", "read_appendices");
+        "relate", "unrelate", "tag_attach", "tag_detach", "appendix_attach", "read_appendices",
+        "define", "activate");
 
     /** The codes every read may name, as C8.7 and the order list them. */
     private static final Set<RefusalCode> EVERY_READ = EnumSet.of(RefusalCode.ADDRESS_MALFORMED,
@@ -59,10 +61,10 @@ class ReadDeclarationTest {
         RefusalCode.UNEXPECTED_FAILURE);
 
     @Test
-    void the_service_declares_thirty_seven_calls_the_six_of_t11_after_the_five_reads() {
-        assertThat(ProcessVerb.names(Surface.REST)).containsExactlyElementsOf(THIRTY_SEVEN);
+    void the_service_declares_thirty_nine_calls_the_six_of_t11_after_the_five_reads() {
+        assertThat(ProcessVerb.names(Surface.REST)).containsExactlyElementsOf(THIRTY_NINE);
         assertThat(ProcessVerb.names(Surface.MCP))
-            .containsExactlyElementsOf(THIRTY_SEVEN.stream().map(name -> PREFIX + name).toList());
+            .containsExactlyElementsOf(THIRTY_NINE.stream().map(name -> PREFIX + name).toList());
     }
 
     @Test
@@ -186,7 +188,7 @@ class ReadDeclarationTest {
             }
             Matcher call = named.matcher(description);
             while (call.find()) {
-                if (!THIRTY_SEVEN.contains(call.group().substring(PREFIX.length()))) {
+                if (!THIRTY_NINE.contains(call.group().substring(PREFIX.length()))) {
                     unoffered.add(call.group());
                 }
             }
@@ -203,7 +205,7 @@ class ReadDeclarationTest {
         Matcher call = Pattern.compile("dispatch_[a-z_]+")
             .matcher("The texts come back to draft with dispatch_recall.");
         assertThat(call.find()).isTrue();
-        assertThat(THIRTY_SEVEN).as("RED STATE, observed: a description naming dispatch_recall, "
+        assertThat(THIRTY_NINE).as("RED STATE, observed: a description naming dispatch_recall, "
                 + "which the service does not offer, is reported by the check above")
             .doesNotContain(call.group().substring(PREFIX.length()));
     }
