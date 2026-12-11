@@ -343,7 +343,7 @@ public class DispatchException extends RuntimeException {
      * The state of the definition version the refusal concerns, for a
      * refusal of its activation; absent on every other.
      */
-    private transient @Nullable String versionState;
+    private final transient @Nullable String versionState;
 
     public DispatchException(Reason reason, String message) {
         this(reason, message, List.of());
@@ -389,12 +389,19 @@ public class DispatchException extends RuntimeException {
     private DispatchException(Reason reason, String message, List<String> offenders,
                               @Nullable String confirmation, @Nullable InstanceView standing,
                               @Nullable TaskView task) {
+        this(reason, message, offenders, confirmation, standing, task, null);
+    }
+
+    private DispatchException(Reason reason, String message, List<String> offenders,
+                              @Nullable String confirmation, @Nullable InstanceView standing,
+                              @Nullable TaskView task, @Nullable String versionState) {
         super(message);
         this.reason = reason;
         this.offenders = List.copyOf(offenders);
         this.confirmation = confirmation;
         this.standing = standing;
         this.task = task;
+        this.versionState = versionState;
     }
 
     /**
@@ -402,9 +409,7 @@ public class DispatchException extends RuntimeException {
      * its read answers it.
      */
     public static DispatchException ofVersion(Reason reason, String message, String state) {
-        DispatchException refused = new DispatchException(reason, message);
-        refused.versionState = state;
-        return refused;
+        return new DispatchException(reason, message, List.of(), null, null, null, state);
     }
 
     public Reason reason() {

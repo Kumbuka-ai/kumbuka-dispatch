@@ -43,13 +43,13 @@ import java.util.UUID;
 public class DefinitionVersion extends DefinitionRow {
 
     /** The state of a version that is no draft and is in force. */
-    static final String ACTIVE = "active";
+    static final String STATE_ACTIVE = "active";
 
     /** The state of a version written by {@code define} and not yet put in force. */
-    static final String DRAFT = "draft";
+    static final String STATE_DRAFT = "draft";
 
     /** The state of a version that left force. */
-    static final String RETIRED = "retired";
+    static final String STATE_RETIRED = "retired";
 
     @Column(name = "selector_id", nullable = false, updatable = false)
     private Long selectorId;
@@ -86,7 +86,7 @@ public class DefinitionVersion extends DefinitionRow {
         this.version = version;
         this.verdictRequired = verdictRequired;
         this.outcomeRequired = outcomeRequired;
-        this.state = DRAFT;
+        this.state = STATE_DRAFT;
     }
 
     /**
@@ -134,13 +134,13 @@ public class DefinitionVersion extends DefinitionRow {
      * version {@code activate} puts in force (REA-0026 D6, D29).
      */
     boolean activatable() {
-        return DRAFT.equals(state) && activatedAt == null && leftForceAt == null;
+        return STATE_DRAFT.equals(state) && activatedAt == null && leftForceAt == null;
     }
 
     /** Puts the version in force at the instant given, and its state to active. */
     void activate(Instant at) {
         this.activatedAt = at;
-        this.state = ACTIVE;
+        this.state = STATE_ACTIVE;
     }
 
     /** Whether the version is in force: activated and not yet out of force (REA-0026 D27). */
@@ -150,7 +150,7 @@ public class DefinitionVersion extends DefinitionRow {
 
     /** Whether the state names the version active, which the store admits for one version. */
     boolean active() {
-        return ACTIVE.equals(state);
+        return STATE_ACTIVE.equals(state);
     }
 
     /** Takes the version out of force at the instant given, and its state to retired. */
@@ -165,6 +165,6 @@ public class DefinitionVersion extends DefinitionRow {
      * of force, as a store filled before the first activation may hold one.
      */
     void retire() {
-        this.state = RETIRED;
+        this.state = STATE_RETIRED;
     }
 }

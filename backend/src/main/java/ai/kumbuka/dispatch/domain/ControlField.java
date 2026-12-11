@@ -33,16 +33,16 @@ import java.util.regex.Pattern;
 @Table(name = "control_field", schema = "dispatch")
 public class ControlField extends DefinitionRow {
 
+    /** The type whose field takes its values from an enumeration (DEC-0056/C4). */
+    public static final String CHOICE = "choice";
+
     /**
      * The types of the community part of the catalogue, the ones this build
      * carries (DEC-0060/C1, C11): a control field of any other type is no
      * field this build writes, and {@code define} refuses it.
      */
     public static final Set<String> COMMUNITY_TYPES = Set.of("boolean", "number", "date",
-        "text", "choice", "ref", "secret_ref");
-
-    /** The type whose field takes its values from an enumeration (DEC-0056/C4). */
-    public static final String CHOICE = "choice";
+        "text", CHOICE, "ref", "secret_ref");
 
     /**
      * The grammar of the name of a control field and of an enumeration, as

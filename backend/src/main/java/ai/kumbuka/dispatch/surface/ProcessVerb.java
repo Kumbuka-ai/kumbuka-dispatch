@@ -599,7 +599,7 @@ public enum ProcessVerb {
             Argument.fieldStrings(Name.OUTCOME_LABELS,
                 () -> Texts.arguments().defineOutcomeLabels()),
             Argument.optionalFieldObjects("schema", List.of(
-                    Argument.member(Name.NAME, Argument.STRING, true,
+                    Argument.member(Name.MEMBER_NAME, Argument.STRING, true,
                         () -> Texts.arguments().defineFieldName()),
                     Argument.member("type", Argument.STRING, true,
                         () -> Texts.arguments().defineFieldType()),
@@ -609,13 +609,13 @@ public enum ProcessVerb {
                         () -> Texts.arguments().defineFieldMany())),
                 () -> Texts.arguments().defineSchema()),
             Argument.optionalFieldObjects("enumerations", List.of(
-                    Argument.member(Name.NAME, Argument.STRING, true,
+                    Argument.member(Name.MEMBER_NAME, Argument.STRING, true,
                         () -> Texts.arguments().defineEnumerationName()),
                     Argument.member(Name.VALUES, Argument.ARRAY, true,
                         () -> Texts.arguments().defineEnumerationValues())),
                 () -> Texts.arguments().defineEnumerations()),
             Argument.optionalFieldObjects("activities", List.of(
-                    Argument.member(Name.NAME, Argument.STRING, true,
+                    Argument.member(Name.MEMBER_NAME, Argument.STRING, true,
                         () -> Texts.arguments().defineActivityName()),
                     Argument.member(Name.VERDICT_REQUIRED, Argument.BOOLEAN, true,
                         () -> Texts.arguments().defineActivityVerdictRequired()),
@@ -679,7 +679,7 @@ public enum ProcessVerb {
         static final String ACTIVITY = "activity";
         static final String QUESTION = "question";
         static final String PAGE_SIZE = "page_size";
-        static final String NAME = "name";
+        static final String MEMBER_NAME = "name";
         static final String VERDICT_REQUIRED = "verdict_required";
         static final String OUTCOME_REQUIRED = "outcome_required";
         static final String OUTCOME_LABELS = "outcome_labels";
