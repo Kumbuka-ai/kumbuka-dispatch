@@ -862,11 +862,11 @@ class ControlFieldConformanceIT {
         List<String> lines = new CopyOnWriteArrayList<>();
         Handler capture = new Handler() {
             @Override
-            public void publish(LogRecord record) {
-                String text = record instanceof ExtLogRecord ext ? ext.getFormattedMessage()
-                    : record.getMessage();
-                lines.add(record.getLoggerName() + " " + text
-                    + (record.getThrown() == null ? "" : " " + record.getThrown()));
+            public void publish(LogRecord line) {
+                String text = line instanceof ExtLogRecord ext ? ext.getFormattedMessage()
+                    : line.getMessage();
+                lines.add(line.getLoggerName() + " " + text
+                    + (line.getThrown() == null ? "" : " " + line.getThrown()));
             }
 
             @Override

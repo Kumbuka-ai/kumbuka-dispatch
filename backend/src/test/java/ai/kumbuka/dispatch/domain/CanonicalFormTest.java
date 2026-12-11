@@ -36,8 +36,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class CanonicalFormTest {
 
-    private static final Pattern ROW = Pattern.compile(
-        "^\\|\\s*(\\d+)\\s*\\|\\s*(\\S+)\\s*\\|\\s*(ja|nein)\\s*\\|(.*)\\|(.*)\\|\\s*$");
     private static final Pattern ONE_SPAN = Pattern.compile("^`([^`]*)`$");
     private static final Pattern WORDS = Pattern.compile("`([^`]*)`|U\\+([0-9A-F]{4,6})");
 
@@ -50,14 +48,16 @@ class CanonicalFormTest {
 
         List<String> differing = new ArrayList<>();
         for (String line : rows) {
-            Matcher row = ROW.matcher(line);
-            assertThat(row.matches()).as("a row of five cells: %s", line).isTrue();
-            Object input = input(wire, row.group(4).trim());
-            byte[] expected = expected(row.group(5).trim());
-            byte[] actual = CanonicalForm.of(row.group(2), "ja".equals(row.group(3)), input)
+            String[] cells = line.split("\\|");
+            assertThat(cells).as("a row of five cells: %s", line).hasSize(6);
+            String many = cells[3].trim();
+            assertThat(many).as("many is ja or nein: %s", line).isIn("ja", "nein");
+            Object input = input(wire, cells[4].trim());
+            byte[] expected = expected(cells[5].trim());
+            byte[] actual = CanonicalForm.of(cells[2].trim(), "ja".equals(many), input)
                 .getBytes(StandardCharsets.UTF_8);
             if (!java.util.Arrays.equals(expected, actual)) {
-                differing.add("row " + row.group(1) + ": expected "
+                differing.add("row " + cells[1].trim() + ": expected "
                     + HexFormat.ofDelimiter(" ").formatHex(expected) + ", got "
                     + HexFormat.ofDelimiter(" ").formatHex(actual));
             }
@@ -85,7 +85,7 @@ class CanonicalFormTest {
                 .getResourceAsStream("contract/canonical-forms.md")) {
             assertThat(in).as("the copy of the table must be on the test classpath").isNotNull();
             return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines()
-                .filter(line -> line.matches("^\\|\\s*\\d+\\s*\\|.*"))
+                .filter(line -> line.startsWith("| ") && Character.isDigit(line.charAt(2)))
                 .toList();
         }
     }
