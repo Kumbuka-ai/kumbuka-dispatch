@@ -124,8 +124,9 @@ class AskCallsIT {
     void the_tool_schema_of_ask_projects_its_questions_as_a_closed_object() {
         List<String> tools = InstanceWire.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools.name", String.class);
-        assertThat(tools).as("thirty-seven tools since T14, ask before answer")
-            .hasSize(37).containsSubsequence(ASK, "dispatch_answer");
+        assertThat(tools).as("thirty-nine tools since define and activate of REA-0026, ask "
+                + "before answer")
+            .hasSize(39).containsSubsequence(ASK, "dispatch_answer");
 
         Map<String, Object> schema = InstanceWire.object(InstanceWire.rpc("tools/list",
             Map.of()), "result.tools.find { it.name == 'dispatch_ask' }.inputSchema");
@@ -158,7 +159,8 @@ class AskCallsIT {
     void the_declaration_of_ask_names_its_members_values_and_bounds_and_the_nineteen_no_items() {
         Response declaration = given().get("/api/declaration");
         List<Map<String, Object>> calls = declaration.jsonPath().getList("calls");
-        assertThat(calls).as("thirty-seven calls since T14").hasSize(37);
+        assertThat(calls).as("thirty-nine calls since define and activate of REA-0026")
+            .hasSize(39);
         Map<String, Object> ask = calls.get(19);
         assertThat(ask).containsEntry("identity", ASK).containsEntry("rest_name", "ask")
             .containsEntry("effect_class", "ITEM_TRANSITION");

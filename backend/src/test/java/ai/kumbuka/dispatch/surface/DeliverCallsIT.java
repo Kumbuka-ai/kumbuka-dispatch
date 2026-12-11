@@ -143,8 +143,8 @@ class DeliverCallsIT {
     void the_tool_list_and_the_declaration_name_the_calls_and_describe_deliver() {
         List<String> tools = InstanceWire.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools.name", String.class);
-        assertThat(tools).as("thirty-seven tools since T14, the three of T9 the last of the "
-                + "first twenty-four").hasSize(37)
+        assertThat(tools).as("thirty-nine tools since define and activate of REA-0026, the "
+                + "three of T9 the last of the first twenty-four").hasSize(39)
             .containsSubsequence(PREFIX + DELIVER, PREFIX + REWORK, PREFIX + ACCEPT);
         assertThat(tools.subList(0, 24)).endsWith(PREFIX + DELIVER, PREFIX + REWORK,
             PREFIX + ACCEPT);
