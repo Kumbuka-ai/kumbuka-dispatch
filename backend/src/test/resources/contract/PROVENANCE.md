@@ -563,3 +563,11 @@ The counter-probes beside this copy name the arguments as well: `contract/Declar
 with `due_date` under `fields` of `create` and `update`, `due_until` and `overdue` at the top of
 `query`, and `true` as the one value of `overdue`; `contract/TargetSurface.java` with the same
 arguments. Neither reads the service.
+
+# Where `canonical-forms.md` came from
+
+`canonical-forms.md` is the shared table of canonical forms of REA-0026 D23
+(DEC-0060/C6), copied verbatim as test data on 2026-12-11, with the reading of
+the table that comes with it. It is the expectation of
+`CanonicalFormTest`, which reads it row by row; the conformance probe of each
+service carries its own copy (REA-0026 D8), and none of them shares code.

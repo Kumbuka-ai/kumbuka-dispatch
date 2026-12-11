@@ -78,7 +78,8 @@ final class DeliveryRows {
      * Writes the rows of a checked delivery under its act: the delivery with
      * its verdict and label, the return and the basis as content, per report a
      * row with its status and its evidence as content, per value a field
-     * value, and the free fields.
+     * value or, for a field marked many, a list with its elements, and the
+     * free fields.
      */
     void write(UUID scopeId, Act act, Checked checked) {
         DeliveryCall.Returned returned = checked.returned();
@@ -97,7 +98,11 @@ final class DeliveryRows {
             }
         }
         for (ContractCheck.Checked value : checked.values()) {
-            tasks.insert(new FieldValue(scopeId, act.id(), value.field(), value.value()));
+            if (value.field().many()) {
+                instances.writeList(scopeId, act, value);
+            } else {
+                tasks.insert(new FieldValue(scopeId, act.id(), value.field(), value.value()));
+            }
         }
         if (returned.freeFields() != null) {
             tasks.insert(new FreeFields(scopeId, act.id(), returned.freeFields()));
@@ -106,12 +111,14 @@ final class DeliveryRows {
 
     /**
      * Puts every value of an accepted delivery in force for its instance, by
-     * the accepting act, as {@code start} puts its values in force (D18).
+     * the accepting act, as {@code start} puts its values in force (D18),
+     * and replaces the members of each field whose list it wrote (REA-0026 D4).
      */
     void putInForce(UUID scopeId, long instanceId, Act accepted, Act accepting) {
         for (FieldValue written : tasks.writtenBy(scopeId, accepted.id())) {
             instances.project(scopeId, instanceId, written, accepting);
         }
+        instances.projectLists(scopeId, instanceId, accepted);
     }
 
     /** The criteria of the commission in force on a task, as a delivery reports on them. */

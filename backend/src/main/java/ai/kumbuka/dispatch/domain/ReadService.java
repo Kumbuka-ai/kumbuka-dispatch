@@ -228,12 +228,40 @@ public class ReadService {
                 .filter(row -> !ExternalReference.Kind.TRIGGER.wireName().equals(row.kind()))
                 .map(row -> new InstanceHeadView.Reference(row.kind(), row.value()))
                 .toList(),
-            instances.valuesInForce(scopeId, instance.id).stream()
-                .map(row -> new InstanceHeadView.Value(fieldName(declared,
-                    row.written().controlFieldId()), rendered(row.written().value(), declared),
-                    row.writtenAt(), row.acceptedAt()))
-                .toList(),
-            outcome, texts);
+            valuesInForce(scopeId, instance, declared), outcome, texts);
+    }
+
+    /**
+     * The values in force of an instance: the single values in the order the
+     * projection took their fields up, then the list in force of each field
+     * marked many, as a JSON array in the order of its places, an empty list
+     * as an empty one. A field never written has none (DEC-0060/C4).
+     */
+    private List<InstanceHeadView.Value> valuesInForce(UUID scopeId, Instance instance,
+                                                       DefinitionRepository.Declared declared) {
+        List<InstanceHeadView.Value> values = new ArrayList<>();
+        instances.valuesInForce(scopeId, instance.id).forEach(row -> values.add(
+            new InstanceHeadView.Value(fieldName(declared, row.written().controlFieldId()),
+                rendered(row.written().value(), declared), row.writtenAt(), row.acceptedAt())));
+        List<InstanceRepository.ListRow> lists = instances.listsInForce(scopeId, instance.id);
+        Map<Long, List<Object>> elements = elements(scopeId,
+            lists.stream().map(InstanceRepository.ListRow::list).toList(), declared);
+        lists.forEach(row -> values.add(new InstanceHeadView.Value(
+            fieldName(declared, row.list().controlFieldId()),
+            elements.getOrDefault(row.list().id(), List.of()),
+            row.writtenAt(), row.acceptedAt())));
+        return List.copyOf(values);
+    }
+
+    /** The elements of each list given, by list, rendered in the order of their places. */
+    private Map<Long, List<Object>> elements(UUID scopeId, List<FieldList> lists,
+                                             DefinitionRepository.Declared declared) {
+        Map<Long, List<Object>> elements = new LinkedHashMap<>();
+        lists.forEach(list -> elements.put(list.id(), new ArrayList<>()));
+        instances.elementsOf(scopeId, elements.keySet()).forEach(element -> elements
+            .computeIfAbsent(element.fieldListId(), list -> new ArrayList<>())
+            .add(rendered(element.value(), declared)));
+        return elements;
     }
 
     // ======================================================================
@@ -519,6 +547,10 @@ public class ReadService {
             values.put(fieldName(declared, value.controlFieldId()), rendered(value.value(),
                 declared));
         }
+        List<FieldList> lists = instances.listsWrittenBy(scopeId, delivered.id());
+        Map<Long, List<Object>> elements = elements(scopeId, lists, declared);
+        lists.forEach(list -> values.put(fieldName(declared, list.controlFieldId()),
+            elements.getOrDefault(list.id(), List.of())));
         return new TaskHeadView.DeliveryHead(
             row.map(TaskRepository.DeliveryRow::verdict).orElse(null),
             row.map(TaskRepository.DeliveryRow::outcomeLabelId)
@@ -958,7 +990,8 @@ public class ReadService {
 
     /**
      * A value in its field's type, as the wire carries it: true or false, a
-     * number, a date as YYYY-MM-DD, a text, or the value of the enumeration a
+     * number as the decimal the store holds, a date as YYYY-MM-DD, a text, a
+     * ref or a secret_ref as it was given, or the value of the enumeration a
      * choice names.
      */
     private static Object rendered(TypedValue value, DefinitionRepository.Declared declared) {
