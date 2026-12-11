@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -35,12 +36,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  * literal names either type, and nothing names {@code versioned_ref} at all.
  * The store's migration line, where the type of a control field is declared:
  * no SQL literal names either type. The texts the declaration is built from,
- * read entry by entry: none names {@code versioned_ref}, and no entry that
- * lists the types of the catalogue names {@code record}. An entry lists the
- * types where it names {@code secret_ref}, the one type no text names in any
- * other sense; there, {@code record} as a word of its own is a type in that
- * list. Elsewhere the word "record" is prose ("stays on record", "such as a
- * record"), as the Java keyword is in the code, and is not searched for.
+ * read entry by entry: none names {@code versioned_ref}, and none names
+ * {@code record} as a type. Two rules decide where {@code record}, a word of
+ * its own in any case, is a type. In the texts that describe the arguments
+ * and their values ({@code argument.properties}, {@code value.properties};
+ * DEC-0043 R17, R21) every entry says what a caller may send, so the word
+ * there can only name a type, and every occurrence is reported. In every
+ * other text an entry lists the types where it names {@code secret_ref}, the
+ * one type no text names in any other sense, and the word is reported there.
+ * Elsewhere "record" is prose ("stays on record", "such as a record"), as the
+ * Java keyword is in the code, and the plural "records" is a verb; neither is
+ * searched for.
  *
  * <p>Runs as a plain unit test: it reads sources and needs no database.
  */
@@ -58,14 +64,26 @@ class EnterpriseCatalogueAbsenceTest {
     /** A community type that no text names in any other sense: an entry naming it lists the types. */
     private static final String SECRET_REF = "secret_ref";
 
-    /** The word record of its own, as a type in a list of the types. */
-    private static final Pattern RECORD = Pattern.compile("\\brecord\\b");
+    /** The word record of its own, in any case: never the plural records. */
+    private static final Pattern RECORD = Pattern.compile("\\brecord\\b",
+        Pattern.CASE_INSENSITIVE);
+
+    /** The texts that describe the arguments and their values, where record can only be a type. */
+    private static final Set<String> ARGUMENT_TEXTS = Set.of("argument.properties",
+        "value.properties");
 
     /** The planted source the red state reads, beside the test resources. */
     private static final String PLANTED = "architecture/planted-enterprise-type-check.java.txt";
 
     /** The planted declaration texts the red state reads, beside the test resources. */
     private static final String PLANTED_TEXTS = "architecture/planted-declaration-texts.properties";
+
+    /**
+     * The planted texts of the arguments, under the name of the file they
+     * stand in for, so that the guard reads them as it reads that file.
+     */
+    private static final String PLANTED_ARGUMENTS =
+        "architecture/planted-argument-texts/argument.properties";
 
     @Test
     void the_main_tree_names_no_type_of_the_enterprise_part_of_the_catalogue() {
@@ -121,6 +139,21 @@ class EnterpriseCatalogueAbsenceTest {
                 + "and the planted entries that use the word record in prose are not")
             .containsExactly("planted-declaration-texts.properties names the type record in "
                 + "startValues");
+        Path arguments = SourceTree.root("test").getParent().resolve("resources")
+            .resolve(PLANTED_ARGUMENTS);
+        assertThat(textOffences(arguments.getFileName().toString(), SourceTree.text(arguments)))
+            .as("RED STATE, observed: in a text of the arguments record is reported in every "
+                + "entry and in any case, with or without secret_ref, and the plural records is "
+                + "not")
+            .containsExactly("argument.properties names the type record in kindValues",
+                "argument.properties names the type record in recordValues",
+                "argument.properties names the type record in startValues");
+        assertThat(textOffences("tool.properties",
+                "kinds=of a Record the values of its fields, or of a secret_ref a name\n"
+                    + "unrelate=Ends the record of the task. The ended curation stays on record."))
+            .as("RED STATE, observed: in another text record is reported in any case in a list "
+                + "of the types, and prose stays unreported")
+            .containsExactly("tool.properties names the type record in kinds");
     }
 
     /** The enterprise types a Java source names, its comments removed. */
@@ -139,8 +172,9 @@ class EnterpriseCatalogueAbsenceTest {
 
     /**
      * The enterprise types the entries of a text of the declaration name:
-     * versioned_ref in any entry, record as a word of its own in an entry
-     * that lists the types of the catalogue, by key in their order.
+     * versioned_ref in any entry; record as a word of its own, in any case,
+     * in every entry of a text of the arguments and in every other text in an
+     * entry that lists the types of the catalogue; by key in their order.
      */
     private static List<String> textOffences(String name, String text) {
         Properties entries = new Properties();
@@ -155,7 +189,8 @@ class EnterpriseCatalogueAbsenceTest {
             if (entry.contains(VERSIONED_REF)) {
                 offences.add(name + " names the type " + VERSIONED_REF + " in " + key);
             }
-            if (entry.contains(SECRET_REF) && RECORD.matcher(entry).find()) {
+            boolean listsTypes = ARGUMENT_TEXTS.contains(name) || entry.contains(SECRET_REF);
+            if (listsTypes && RECORD.matcher(entry).find()) {
                 offences.add(name + " names the type record in " + key);
             }
         }
