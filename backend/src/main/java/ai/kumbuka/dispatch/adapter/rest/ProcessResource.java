@@ -295,11 +295,15 @@ public class ProcessResource {
 
     /**
      * POST on a collection: {@code create} as the plain POST, and {@code
-     * start}, {@code define} and {@code activate} with their colon verbs. Each answers 201 with what it created, its
-     * address under {@code Location} and its conflict token as {@code ETag},
-     * as the platform's vocabulary answers a thing created. {@code create}
-     * takes its idempotency key from the header {@code Idempotency-Key} and
-     * nowhere else (C10.4).
+     * start}, {@code define} and {@code activate} with their colon verbs.
+     * {@code create} and {@code start} each answer 201 with what they created,
+     * its address under {@code Location} and its conflict token as {@code
+     * ETag}, as the platform's vocabulary answers a thing created. {@code
+     * define} and {@code activate} answer 200 with the version as the read of
+     * the definition answers it, without {@code Location} and {@code ETag}: a
+     * version has no address and no conflict token (REA-0026 D28). {@code
+     * create} takes its idempotency key from the header {@code
+     * Idempotency-Key} and nowhere else (C10.4).
      */
     @POST
     @Path("{selector}")

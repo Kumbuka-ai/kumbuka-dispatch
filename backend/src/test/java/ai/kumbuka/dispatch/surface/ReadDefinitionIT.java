@@ -47,7 +47,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * {@code read_definition} on both surfaces, against versions planted by SQL:
  * what it answers, which version, what it refuses and to whom, how many
- * statements it sends, and that it writes nothing.
+ * statements it sends, and that it writes no act and no row, and on a store
+ * whose versions all carry their marks changes nothing, not a mark either. A
+ * read without a version number fills the marks of activation a version of
+ * the tenant still waits for (REA-0026 D17, D27); that write is held in
+ * {@code ActivationMarkFillIT}.
  *
  * <p>Every expectation is the planting, written here, or the store itself:
  * the answer is compared with the rows this test planted, the enumerations of
@@ -353,12 +357,23 @@ class ReadDefinitionIT {
             .as("and the larger version was read whole").hasSize(5);
     }
 
+    /**
+     * A read, answered or refused, writes no act and no row, and on a store
+     * whose versions all carry their marks it changes no mark and no state.
+     * The fill of the marks a read without a version runs where a version
+     * still waits for them is held in {@code ActivationMarkFillIT}.
+     */
     @Test
-    void a_read_writes_no_act_and_no_row() {
+    void a_read_writes_no_act_and_no_row_and_changes_no_mark_of_a_marked_store() {
         String selector = plantedSelector();
+        rest(selector, "").then().statusCode(200);
         Map<String, Long> before = DefinitionFixture.rowCounts();
+        List<Map<String, Object>> marked = marks();
+        assertThat(marked).as("every version of the tenant that is no draft carries its mark")
+            .noneMatch(row -> !"draft".equals(row.get(STATE)) && row.get("activated_at") == null);
 
         rest(selector, "").then().statusCode(200);
+        rest(selector, "?version=1").then().statusCode(200);
         assertThat(mcp(arguments(selector)).jsonPath().getBoolean(IS_ERROR)).isFalse();
         rest(ABSENT + suffix(), "").then().statusCode(404);
 
@@ -366,6 +381,22 @@ class ReadDefinitionIT {
         assertThat(DefinitionFixture.rowCounts())
             .as("a read, answered or refused, writes no act and no row of any table")
             .isEqualTo(before);
+        assertThat(marks()).as("and on a marked store changes no mark and no state")
+            .isEqualTo(marked);
+
+        String unmarked = "unmarked-" + suffix();
+        plant.version(plant.selector(unmarked), 1, ACTIVE, true, false, false);
+        rest(selector, "").then().statusCode(200);
+        assertThat(marks())
+            .as("RED STATE, observed: once a version waits for its mark, the next read without "
+                + "a number fills it, and the comparison of the marks sees that write")
+            .isNotEqualTo(marked);
+    }
+
+    /** The state and the two marks of every version of the tenant, in the order of their ids. */
+    private static List<Map<String, Object>> marks() {
+        return InstanceWire.rows("SELECT id, state, activated_at, left_force_at "
+            + "FROM dispatch.definition_version WHERE tenant_id = ? ORDER BY id", TENANT);
     }
 
     // -----------------------------------------------------------------------

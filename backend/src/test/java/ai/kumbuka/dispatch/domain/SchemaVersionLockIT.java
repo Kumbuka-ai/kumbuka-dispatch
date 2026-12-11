@@ -26,8 +26,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The lock of {@code define} and {@code activate} on the row of their
  * selector under concurrency (REA-0026 D28): the two calls of one selector
  * are serialized, so that two versions written at once take different numbers
- * without a gap, and two activations at once leave exactly one version in
- * force, which the unique index of the store on the active version of a
+ * without a gap, and two activations of two drafts at once are both taken
+ * and leave exactly one version in force, the one activated last (REA-0026
+ * D6), which the unique index of the store on the active version of a
  * selector guards besides (D27).
  *
  * <p>Two transactions meet in each case, as in {@code TaskDraftLockIT}: the
@@ -115,22 +116,50 @@ class SchemaVersionLockIT {
         assertThat(overlap.waited())
             .as("the second activation waited on the lock the first held on the selector's row")
             .isTrue();
-        assertThat(overlap.second())
-            .as("and was answered, or refused with a reason of its own, never a failure of the "
-                + "store")
-            .satisfiesAnyOf(
-                answered -> assertThat(answered).isInstanceOf(DefinitionView.class),
-                refused -> assertThat(refused).isInstanceOf(DispatchException.class));
+        assertThat(List.of(overlap.first(), overlap.second()))
+            .as("both activations are taken, one after the other, and neither is refused: the "
+                + "version in force is the one activated last (REA-0026 D6)")
+            .allSatisfy(answered -> assertThat(answered).isInstanceOfSatisfying(
+                DefinitionView.class, view -> assertThat(view.state()).isEqualTo("active")));
+        assertThat(List.of(((DefinitionView) overlap.first()).version(),
+                ((DefinitionView) overlap.second()).version()))
+            .containsExactly(second, third);
+
+        List<Map<String, Object>> marks = InstanceWire.rows("SELECT v.version, v.state, "
+            + "v.activated_at, v.left_force_at FROM dispatch.definition_version v "
+            + "JOIN dispatch.selector s ON s.id = v.selector_id WHERE s.name = ? "
+            + "AND v.version IN (?, ?) ORDER BY v.version", selector, second, third);
+        Map<String, Object> earlier = marks.get(0);
+        Map<String, Object> later = marks.get(1);
+        assertThat(later)
+            .as("the version activated last is in force: active, activated, not out of force")
+            .containsEntry("version", third).containsEntry("state", "active")
+            .containsEntry("left_force_at", null);
+        assertThat(earlier)
+            .as("the other carries its mark of activation and its mark of leaving force, and "
+                + "is retired")
+            .containsEntry("version", second).containsEntry("state", "retired");
+        assertThat(earlier.get("activated_at")).isNotNull();
+        assertThat(earlier.get("left_force_at")).isNotNull();
+        assertThat(((java.sql.Timestamp) later.get("activated_at")).toInstant())
+            .as("and the one in force carries the later mark of activation")
+            .isAfter(((java.sql.Timestamp) earlier.get("activated_at")).toInstant());
         List<Map<String, Object>> versions = InstanceWire.rows(VERSIONS, selector);
         assertThat(versions.stream()
                 .filter(row -> Boolean.TRUE.equals(row.get("activated"))
                     && Boolean.FALSE.equals(row.get("left_force")))
+                .map(row -> row.get("version"))
                 .toList())
-            .as("exactly one version is in force: the one activated last")
-            .containsExactly(Map.of("version", third, "state", "active", "activated", true,
-                "left_force", false));
+            .as("exactly one version is in force").containsExactly(third);
         assertThat(versions.stream().filter(row -> "active".equals(row.get("state"))).count())
             .as("and exactly one is active, as the unique index of V1 admits").isEqualTo(1);
+        assertThat(InstanceWire.rows("SELECT v.version, a.sequence FROM dispatch.definition_act a "
+                + "JOIN dispatch.definition_version v ON v.id = a.definition_version_id "
+                + "JOIN dispatch.selector s ON s.id = v.selector_id "
+                + "WHERE s.name = ? AND a.kind = 'activate' ORDER BY v.version", selector))
+            .as("and two acts of activation are appended, one on each version")
+            .containsExactly(Map.of("version", second, "sequence", 2),
+                Map.of("version", third, "sequence", 2));
     }
 
     @Test
