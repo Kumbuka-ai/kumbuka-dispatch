@@ -509,6 +509,31 @@ class ControlFieldConformanceIT {
     }
 
     @Test
+    void the_list_accepted_last_is_in_force_whatever_the_order_of_the_deliveries() {
+        String instance = address(taken(Way.MCP, start(Way.MCP, selector, "{}")));
+        long instanceId = InstanceWire.instanceId(instance);
+        long number = InstanceWire.number(instance);
+        Map<String, Object> first = delivered(instance, "{\"many_text\":[\"x\"]}");
+        Map<String, Object> second = delivered(instance, "{\"many_text\":[\"y\"]}");
+
+        ReadWire.on(PREFIX + "accept", second, Map.of());
+        assertThat(members(instanceId, "many_text"))
+            .as("RED STATE, observed: after the later delivery is accepted, its list alone")
+            .containsExactly("0 text y " + selectorId + " " + number + " many_text");
+
+        ReadWire.on(PREFIX + "accept", first, Map.of());
+        assertThat(members(instanceId, "many_text"))
+            .as("after the earlier delivery is accepted last, its list alone (DEC-0056/C10)")
+            .containsExactly("0 text x " + selectorId + " " + number + " many_text");
+        for (Way way : Way.values()) {
+            assertThat(raw(way, instance))
+                .as("the head over %s reads the list accepted last", way)
+                .contains("\"field\":\"many_text\",\"value\":[\"x\"],")
+                .doesNotContain("\"value\":[\"y\"]");
+        }
+    }
+
+    @Test
     void an_accepted_delivery_with_an_empty_list_leaves_no_member_and_reads_as_empty() {
         String instance = address(taken(Way.REST, start(Way.REST, selector,
             "{\"many_ref\":[\"document://acme/1\",\"document://acme/2\"]}")));
