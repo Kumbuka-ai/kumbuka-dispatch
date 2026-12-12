@@ -588,6 +588,16 @@ with their effect class, answer shape, refusals and arguments, the members of th
 `define` among them, and `contract/TargetSurface.java` with their arguments. Neither reads the
 service.
 
+## The amendment of 2026-12-12: a filter by membership, and no sort by a list (REA-0026 S5)
+
+From REA-0026 step S5 with D30 to D32, as the order of 2026-12-12 carries them word for word.
+The filter `fields` of `query` keeps its form; for a field a version marks many it asks whether
+the list in force contains the value, and `secret_ref` is a type a filter takes (D31). No code,
+no argument and no permission changes (D30). Section 5 adds one message, no code:
+`sortUndeclaredOfAList` under `SORT_UNDECLARED`, for a sort by a field a version of the selector
+marks many, which names `sort` and the field as `fields.<name>` in `data.offenders` and no value
+(D32). The message is the service's proposal, as D32 leaves its wording to it.
+
 # Where `canonical-forms.md` came from
 
 `canonical-forms.md` is the shared table of canonical forms of REA-0026 D23

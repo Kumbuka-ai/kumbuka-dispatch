@@ -52,6 +52,9 @@ import java.util.UUID;
  * tenant discriminator applies to each, and through a transaction the tenancy
  * binding has bound, so the row-level security of the store applies as well.
  * Every statement names the scope beside the tenant the discriminator adds.
+ * The one native fragment, the digest of a text a filter by membership
+ * compares ({@link #DIGEST}), stands inside such a statement and names no
+ * table, so neither layer is passed by.
  *
  * <p>A locking read answers the row as it stands under the lock ({@link
  * #underLock}): the persistence context would otherwise answer an object it
@@ -515,15 +518,69 @@ public class InstanceRepository {
 
     /**
      * A control field a listing narrows by, by the name its value in force
-     * copies, and the values it is compared with, one per type the versions
-     * declare the name with, any one of which matches.
+     * and the members of its list in force copy: the values a value in force
+     * is compared with, one per type the versions declare the name with as a
+     * field of one value, and the values a list in force is asked to contain,
+     * one per type they declare it with marked many; any one of them matches
+     * (REA-0010 D42, REA-0026 D31).
      */
-    public record FieldMatch(String name, List<Typed> alternatives) {
+    public record FieldMatch(String name, List<Typed> alternatives, List<Member> members) {
 
         public FieldMatch {
             alternatives = List.copyOf(alternatives);
+            members = List.copyOf(members);
+            if (alternatives.isEmpty() && members.isEmpty()) {
+                throw new IllegalArgumentException("a field match compares at least one value");
+            }
+        }
+
+        /** A field of one value in every version that declares it. */
+        public FieldMatch(String name, List<Typed> alternatives) {
+            this(name, alternatives, List.of());
         }
     }
+
+    /**
+     * A value a list in force of a field is asked to contain, in the type a
+     * version declares the field with marked many (REA-0026 D31).
+     *
+     * @param type  the type of the field, one of {@link #MEMBER_COLUMNS}
+     * @param value the value, of the Java type of the type's column
+     */
+    public record Member(String type, Object value) {
+
+        public Member {
+            if (!MEMBER_COLUMNS.containsKey(type)) {
+                throw new IllegalArgumentException("no type of a member " + type);
+            }
+        }
+    }
+
+    /**
+     * The column of a member each type of the community part compares in,
+     * below the alias of the row. Each type has its partial index of V10, and
+     * its name stands in a statement as a constant, so that the planner
+     * matches the predicate of that index; text, ref and secret_ref compare
+     * through the digest of the index (REA-0026 D19).
+     */
+    static final Map<String, String> MEMBER_COLUMNS = Map.of(
+        "boolean", "value.booleanValue", "number", "value.numberValue",
+        "date", "value.dateValue", "choice", "value.choiceId",
+        "text", "value.textValue", "ref", "value.textValue", "secret_ref", "value.textValue");
+
+    /**
+     * The digest of a text as the indexes of V10 over {@code text_value}
+     * write it, whose one place takes the text: the expression of an index is
+     * matched by its text (REA-0026 D19, D31).
+     */
+    static final String DIGEST = "sha256(replace(?, '\\', '\\\\')::bytea)";
+
+    /**
+     * The opening of {@link #DIGEST} as a native fragment of a statement of
+     * the persistence layer, which has no form of its own for the cast; the
+     * operand follows, then the closing parenthesis.
+     */
+    private static final String DIGEST_OF = "sql('" + DIGEST.replace("'", "''") + "', ";
 
     /**
      * A value in the column of its type.
@@ -708,22 +765,59 @@ public class InstanceRepository {
     }
 
     /**
-     * The condition that an instance carries a value in force of one field,
-     * equal to any of the alternatives given, under the alias given.
+     * The condition that an instance carries a value in force of one field
+     * equal to any of the alternatives given, or a list in force of it that
+     * contains any of the members given, under the alias given.
      */
     private static void narrowByField(Statement statement, FieldMatch match, String alias) {
-        List<String> alternatives = new ArrayList<>();
-        for (int a = 0; a < match.alternatives().size(); a++) {
-            Typed typed = match.alternatives().get(a);
-            String parameter = alias + "v" + a;
-            alternatives.add(alias + "." + typed.column() + " = :" + parameter);
-            statement.put(parameter, typed.value());
+        List<String> conditions = new ArrayList<>();
+        if (!match.alternatives().isEmpty()) {
+            List<String> alternatives = new ArrayList<>();
+            for (int a = 0; a < match.alternatives().size(); a++) {
+                Typed typed = match.alternatives().get(a);
+                String parameter = alias + "v" + a;
+                alternatives.add(alias + "." + typed.column() + " = :" + parameter);
+                statement.put(parameter, typed.value());
+            }
+            conditions.add("EXISTS (SELECT " + alias + " FROM InstanceFieldValue " + alias
+                + " WHERE " + alias + ".scopeId = :scope AND " + alias + ".instanceId = i.id AND "
+                + alias + ".fieldName = :" + alias + "n AND (" + String.join(" OR ", alternatives)
+                + "))");
         }
-        statement.line("  AND EXISTS (SELECT " + alias + " FROM InstanceFieldValue " + alias
-            + " WHERE " + alias + ".scopeId = :scope AND " + alias + ".instanceId = i.id AND "
-            + alias + ".fieldName = :" + alias + "n AND (" + String.join(" OR ", alternatives)
-            + "))\n");
+        for (int m = 0; m < match.members().size(); m++) {
+            conditions.add(member(statement, match.members().get(m), alias + "m" + m,
+                alias + "n"));
+        }
+        statement.line("  AND (" + String.join("\n       OR ", conditions) + ")\n");
         statement.put(alias + "n", match.name());
+    }
+
+    /**
+     * The condition that the list in force of a field of an instance contains
+     * a value, under the alias given, in the form the partial index of its
+     * type of V10 answers (REA-0026 D4, D19, D31): the tenant the discriminator
+     * adds, the scope, the selector and the field's name, the type as a
+     * constant, the value -- a text, a ref and a secret_ref by its digest and
+     * then by the text itself -- and the instance by its number, which the
+     * index ends on. The instance is named by the copies of its selector and
+     * its number, which are unique within a scope like its surrogate, so that
+     * the walk of the index finds it rather than a walk of all the members of
+     * the instance.
+     */
+    private static String member(Statement statement, Member member, String alias,
+                                 String name) {
+        String column = alias + "." + MEMBER_COLUMNS.get(member.type());
+        String parameter = alias + "v";
+        statement.put(parameter, member.value());
+        String compared = column + " = :" + parameter;
+        if (column.endsWith(".textValue")) {
+            compared = DIGEST_OF + column + ") = " + DIGEST_OF + ":" + parameter + ") AND "
+                + compared;
+        }
+        return "EXISTS (SELECT " + alias + " FROM InstanceFieldMember " + alias + " WHERE "
+            + alias + ".scopeId = :scope AND " + alias + ".selectorId = :selector AND "
+            + alias + ".fieldName = :" + name + " AND " + alias + ".valueType = '"
+            + member.type() + "' AND " + compared + " AND " + alias + ".instanceNumber = i.number)";
     }
 
     /**

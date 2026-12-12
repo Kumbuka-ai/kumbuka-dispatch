@@ -257,6 +257,10 @@ class ListingRefusalsEchoNoValueIT {
      * the field by its path and no value; a list or an object under a field of
      * one value names {@code fields}, as the form always did. JSON carries them
      * on the assistant surface alone.
+     *
+     * <p>RED STATE, observed 2026-12-12 in the checks of the commit that added
+     * this case ahead of the change: the list under {@code many_text} named
+     * {@code fields} alone.
      */
     @Test
     void a_list_an_object_or_a_null_under_a_list_field_names_the_field_and_not_the_value() {
@@ -276,6 +280,10 @@ class ListingRefusalsEchoNoValueIT {
     /**
      * A sort by a field marked many of each sortable type names {@code sort}
      * and the field by its path, under a message of its own, and no value.
+     *
+     * <p>RED STATE, observed 2026-12-12 in the checks of the commit that added
+     * this case ahead of the change: the sort by {@code many_number} was
+     * answered, over a projection in which a list has no value.
      */
     @Test
     void a_sort_by_a_list_field_of_each_sortable_type_names_sort_and_the_field() {

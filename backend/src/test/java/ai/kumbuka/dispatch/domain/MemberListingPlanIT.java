@@ -89,7 +89,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>RED STATE: the check reports a plan that scans no index of the type on
  * every build, from the statement of one type held to the index of another
- * ({@link #the_check_reports_a_plan_that_scans_another_index}).
+ * and from the filter over {@code instance_field_value}
+ * ({@link #the_check_reports_a_plan_that_scans_another_index}). Observed
+ * 2026-12-12 in the checks of the commit that added this probe ahead of the
+ * change: the recorded filter of a list found no instance, since no statement
+ * read a member, and all three cases were red.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

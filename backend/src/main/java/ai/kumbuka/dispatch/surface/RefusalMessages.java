@@ -437,4 +437,7 @@ public interface RefusalMessages {
 
     @Message
     String sortUndeclaredOfAListing(VerbName call);
+
+    @Message
+    String sortUndeclaredOfAList(VerbName call);
 }

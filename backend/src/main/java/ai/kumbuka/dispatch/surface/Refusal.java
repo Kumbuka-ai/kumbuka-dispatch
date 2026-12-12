@@ -530,6 +530,18 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     }
 
     /**
+     * A sort of {@code query} by a control field a version of the selector
+     * marks many, which has no value to sort by (REA-0026 D32): {@code
+     * data.offenders} names {@code sort} and the field by its path, and no
+     * value.
+     */
+    public static Refusal sortUndeclaredOfAList(VerbName call, List<?> offenders) {
+        return of(Message.SORT_UNDECLARED_OF_A_LIST,
+            Texts.refusals().sortUndeclaredOfAList(call),
+            Data.attempted(call).offenders(offenders));
+    }
+
+    /**
      * A name under {@code fields} of a listing that no version of the
      * selector declares as a control field. The name sent is in neither the
      * message nor {@code data}; {@code data.accepts} lists the fields the

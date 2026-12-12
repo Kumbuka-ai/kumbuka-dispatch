@@ -105,13 +105,27 @@ public final class Listing {
      * @param referenceKind the kind of that reference: {@code item} or {@code reference}
      * @param fields        the values in force of control fields, by name, each
      *                      as the caller sent it: a string, a number or a flag
+     * @param composite     the names of control fields sent with a list or an
+     *                      object, which no filter takes (REA-0026 D31)
+     * @param unset         the names of control fields sent with a null: a
+     *                      value not sent for a field of one value (C7.4),
+     *                      and refused for one a version marks many (REA-0026 D31)
      */
     public record InstanceFilter(@Nullable String state, @Nullable String reference,
                                  @Nullable String referenceKind,
-                                 Map<String, Object> fields) {
+                                 Map<String, Object> fields, List<String> composite,
+                                 List<String> unset) {
 
         public InstanceFilter {
             fields = Collections.unmodifiableMap(new LinkedHashMap<>(fields));
+            composite = List.copyOf(composite);
+            unset = List.copyOf(unset);
+        }
+
+        /** The filters of scalar values alone. */
+        public InstanceFilter(@Nullable String state, @Nullable String reference,
+                              @Nullable String referenceKind, Map<String, Object> fields) {
+            this(state, reference, referenceKind, fields, List.of(), List.of());
         }
 
         /** No filter at all. */
@@ -119,7 +133,11 @@ public final class Listing {
             return new InstanceFilter(null, null, null, Map.of());
         }
 
-        /** The canonical text of the filter, whose fingerprint a cursor carries. */
+        /**
+         * The canonical text of the filter, whose fingerprint a cursor
+         * carries. The names sent with a null or a composite value are not in
+         * it: the one narrows nothing where it is taken, the other is refused.
+         */
         String canonical() {
             return String.join("\u001F", "instance", "state=" + state,
                 "reference=" + reference, "reference_kind=" + referenceKind,

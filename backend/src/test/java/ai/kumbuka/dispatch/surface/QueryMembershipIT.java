@@ -61,10 +61,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * characters travels on the assistant surface alone: a query string carries
  * it past the length of a request line the HTTP layer takes.
  *
- * <p>RED STATE: before a list was a field the filter narrows by, the filter
- * compared a list field with a value in force, which a list never has, and
- * every listing here answered no instance; a {@code secret_ref} was refused
- * as {@code ARGUMENT_INVALID}.
+ * <p>RED STATE, observed 2026-12-12 in the checks of the commit that added
+ * these probes ahead of the change, against the filter that compared a list
+ * field with a value in force, which a list never has: all seven were red,
+ * every listing of a list field answering no instance, and the filter by a
+ * {@code secret_ref} refused as {@code ARGUMENT_INVALID}.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

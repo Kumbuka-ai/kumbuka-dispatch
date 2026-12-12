@@ -282,6 +282,11 @@ class EveryRefusalIT {
      * null as its filter value, {@code invalidFieldValue} under {@code
      * ARGUMENT_INVALID} naming the field, on the assistant surface, which alone
      * carries them. None gives back a value sent.
+     *
+     * <p>RED STATE, observed 2026-12-12 in the checks of the commit that added
+     * this case ahead of the change: the sort by {@code many_date} was
+     * answered, the list and the object under {@code many_text} named {@code
+     * fields}, and the null under it was answered.
      */
     @Test
     void every_refusal_of_a_list_field_names_the_call_its_message_and_the_field() {

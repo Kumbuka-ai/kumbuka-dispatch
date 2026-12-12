@@ -144,6 +144,32 @@ class QueryCallFormTest {
         assertThat(read.query().page().direction()).isEqualTo(SortKey.Direction.DESC);
     }
 
+    /**
+     * The names of control fields sent with a null and with a list or an
+     * object are handed on apart from the values: whether such a name is
+     * declared and whether its field is marked many is the kernel's to decide,
+     * which names a declared field by its path and an undeclared one nowhere
+     * (C7.4, C7.8, REA-0026 D31).
+     *
+     * <p>RED STATE, observed 2026-12-12 against the form that refused a list
+     * or an object itself: the call took the form's refusal, whose message a
+     * plain unit test cannot word without the container, and threw.
+     */
+    @Test
+    void a_null_and_a_composite_under_fields_are_handed_on_by_their_names() {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("estimate", 3L);
+        fields.put("tags", List.of("a"));
+        fields.put("shape", Map.of("of", "a"));
+        fields.put("unsent", null);
+        Listing.InstanceFilter instances = QueryCallForm.query(Surface.MCP, call("object",
+            "instance", "fields", fields)).query().instances();
+
+        assertThat(instances.fields()).containsExactly(Map.entry("estimate", 3L));
+        assertThat(instances.composite()).containsExactly("tags", "shape");
+        assertThat(instances.unset()).containsExactly("unsent");
+    }
+
     @Test
     void a_listing_of_instances_without_filters_takes_its_defaults() {
         QueryCallForm.Query read = QueryCallForm.query(Surface.MCP, call("object", "instance",
