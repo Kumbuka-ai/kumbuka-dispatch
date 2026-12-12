@@ -44,12 +44,11 @@ import java.util.regex.Pattern;
  * never a value the caller sent (DEC-0042, DEC-0043 R18, R19): a value outside
  * the form of its filter, by its position where it is one of several; a filter
  * of the other object; a reference without its kind or a kind without its
- * reference; a value under {@code fields} that is no string, number or flag;
- * a day of {@code due_until} that is no calendar day {@code YYYY-MM-DD}, and
- * a value of {@code overdue} other than {@code true}; and the paging
- * arguments (ADR-0049). Which control fields the selector
- * declares and what their values are is the kernel's to decide, once the
- * scope is resolved.
+ * reference; a day of {@code due_until} that is no calendar day {@code
+ * YYYY-MM-DD}, and a value of {@code overdue} other than {@code true}; and
+ * the paging arguments (ADR-0049). Which control fields the selector
+ * declares and what their values are -- a list, an object and a null among
+ * them -- is the kernel's to decide, once the scope is resolved.
  */
 public final class QueryCallForm {
 
@@ -227,34 +226,42 @@ public final class QueryCallForm {
             if (reference != null && kind == null) {
                 throw invalid(REFERENCE, Form.REFERENCE_PAIR);
             }
-            return new Listing.InstanceFilter(state, reference, kind, fields());
+            Map<String, Object> fields = new LinkedHashMap<>();
+            List<String> composite = new ArrayList<>();
+            List<String> unset = new ArrayList<>();
+            fields(fields, composite, unset);
+            return new Listing.InstanceFilter(state, reference, kind, fields, composite, unset);
         }
 
         /**
          * The values of control fields, by name: each a string, a number or
-         * a flag, a {@code null} being a value not sent (C7.4).
+         * a flag. The name of one sent with a {@code null} or with a list or an
+         * object is handed on apart from the values: whether it names a
+         * declared field, and whether that field is marked many, is the
+         * kernel's to decide, which names a declared field by its path and an
+         * undeclared one nowhere (C7.4, C7.8, REA-0026 D31).
          */
-        private Map<String, Object> fields() {
+        private void fields(Map<String, Object> fields, List<String> composite,
+                            List<String> unset) {
             Object raw = present.get(Argument.FIELDS);
-            Map<String, Object> fields = new LinkedHashMap<>();
             if (raw == null) {
-                return fields;
+                return;
             }
             if (!(raw instanceof Map<?, ?> map)) {
                 throw invalid(Argument.FIELDS, Form.OBJECT);
             }
             for (Map.Entry<?, ?> entry : map.entrySet()) {
+                String name = String.valueOf(entry.getKey());
                 Object value = entry.getValue();
                 if (value == null) {
-                    continue;
+                    unset.add(name);
+                } else if (value instanceof String || value instanceof Number
+                        || value instanceof Boolean) {
+                    fields.put(name, value);
+                } else {
+                    composite.add(name);
                 }
-                if (!(value instanceof String || value instanceof Number
-                        || value instanceof Boolean)) {
-                    throw invalid(Argument.FIELDS, Form.FIELD_VALUE);
-                }
-                fields.put(String.valueOf(entry.getKey()), value);
             }
-            return fields;
         }
 
         /**

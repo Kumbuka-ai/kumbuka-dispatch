@@ -14,6 +14,7 @@ import ai.kumbuka.dispatch.contract.CatalogueWire.Call;
 import ai.kumbuka.dispatch.contract.CatalogueWire.Caller;
 import ai.kumbuka.dispatch.contract.CatalogueWire.Stage;
 import ai.kumbuka.dispatch.contract.CatalogueWire.Target;
+import ai.kumbuka.dispatch.surface.ListWire;
 import ai.kumbuka.dispatch.surface.SurfaceFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -55,7 +56,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * object nobody can see -- are raised here for each of the thirty-nine calls,
  * on both surfaces where the surface can carry the fault. Every message the
  * path for versions adds (REA-0026 D29) is raised here by a case of its own,
- * each held to the pattern of its key.
+ * each held to the pattern of its key, and so is every refusal a field marked
+ * many adds to a listing (REA-0026 D31, D32).
  *
  * <p>The methods of the old class are each a case of {@link CatalogueRefusals}
  * now, but these, dropped with the old kernel: {@code
@@ -270,6 +272,56 @@ class EveryRefusalIT {
                 + "and refused for nothing, so each refusal above is its defect's")
             .isNotEmpty();
         assertThat(taken.admitted()).as(taken.describe()).isTrue();
+    }
+
+    /**
+     * The refusals a field marked many adds to {@code query} (REA-0026 D31,
+     * D32), each with the message of its own key: a sort by such a field,
+     * {@code sortUndeclaredOfAList} under {@code SORT_UNDECLARED}, naming
+     * {@code sort} and the field on both surfaces; and a list, an object and a
+     * null as its filter value, {@code invalidFieldValue} under {@code
+     * ARGUMENT_INVALID} naming the field, on the assistant surface, which alone
+     * carries them. None gives back a value sent.
+     *
+     * <p>RED STATE, observed 2026-12-12 in the checks of the commit that added
+     * this case ahead of the change: the sort by {@code many_date} was
+     * answered, the list and the object under {@code many_text} named {@code
+     * fields}, and the null under it was answered.
+     */
+    @Test
+    void every_refusal_of_a_list_field_names_the_call_its_message_and_the_field() {
+        String lists = ListWire.plant("catalogue-lists").selector();
+        Call query = new Call("query", Map.of(CatalogueWire.SCOPE, SurfaceFixture.SCOPE,
+            CatalogueWire.SELECTOR, lists, "object", "instance"));
+        List<String> offences = new ArrayList<>();
+        for (boolean rest : new boolean[] {false, true}) {
+            Answer sorted = CatalogueWire.made(query.with("sort", "fields.many_date"), rest);
+            offences.addAll(ofKey("SORT_UNDECLARED", "sortUndeclaredOfAList", "query", sorted));
+            if (!List.of("sort", "fields.many_date").equals(sorted.data().get("offenders"))) {
+                offences.add("sortUndeclaredOfAList: offenders " + sorted.data().get("offenders"));
+            }
+        }
+        Map<String, Object> nulled = new LinkedHashMap<>();
+        nulled.put("many_text", null);
+        for (Object wrong : List.of(Map.of("many_text", List.of(CatalogueWire.MARKER)),
+                Map.of("many_text", Map.of("of", CatalogueWire.MARKER)), nulled)) {
+            Answer filtered = CatalogueWire.made(query.with(CatalogueWire.FIELDS, wrong), false);
+            offences.addAll(ofKey("ARGUMENT_INVALID", "invalidFieldValue", "query", filtered));
+            if (!List.of("fields.many_text").equals(filtered.data().get("offenders"))) {
+                offences.add("invalidFieldValue: offenders " + filtered.data().get("offenders"));
+            }
+            if (filtered.body().contains(CatalogueWire.MARKER)) {
+                offences.add("invalidFieldValue: gives back a value the caller sent");
+            }
+        }
+        assertThat(offences)
+            .as("each refusal of a list field is raised under its code, with the message of its "
+                + "key and its call, naming the field by its path and no value")
+            .isEmpty();
+        assertThat(CatalogueWire.made(query.with("sort", "fields.one_date"), false).admitted())
+            .as("RED STATE, observed: the same sort by the single date of the version is "
+                + "answered, so the refusal above is the list's")
+            .isTrue();
     }
 
     @Test

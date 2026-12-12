@@ -51,7 +51,10 @@ import java.util.UUID;
  * and never widens. A listing sorted by a control field reads its instances in
  * two parts: those with a value in force of the field, by the value of the
  * projection and then the number (D18), and then those without one, by their
- * number along the index of the address (D41).
+ * number along the index of the address (D41). A filter by a field a version
+ * marks many asks whether the list in force holds the value, from the
+ * projection of the members and the index of its type (REA-0026 D4, D31); such
+ * a field sorts nothing (D32).
  *
  * <p><strong>An entry is the object as a call on it answers it</strong>
  * (C6.1): a task with its place, its state with its attributes, its token and
@@ -459,44 +462,119 @@ public class QueryService {
     }
 
     /**
-     * The values in force a listing of instances narrows by, each compared in
-     * every type a version declares its field with that the value fits (D42).
+     * The values in force and the members of lists in force a listing of
+     * instances narrows by, each compared in every type a version declares its
+     * field with that the value fits (D42): by equality with the value in
+     * force for a declaration of one value, by membership in the list in force
+     * for one marked many (REA-0026 D31).
      *
      * @throws DispatchException {@code FILTER_FIELD_UNKNOWN} for a name no
      *         version declares, naming the declared ones; {@code
-     *         FILTER_VALUE_REFUSED} for a value that fits none of its types
+     *         FILTER_VALUE_REFUSED} for a value that fits none of its types,
+     *         and for a list, an object or a null under the name of a field a
+     *         version marks many, each naming the field; and for a list or an
+     *         object under any other name, naming {@code fields} as the form
+     *         of the call always has
      */
     private List<InstanceRepository.FieldMatch> matches(UUID scopeId,
                                                        Listing.InstanceFilter filter,
                                                        Map<String, List<ControlField>> declared) {
+        refuseUnreadable(filter, declared);
         List<InstanceRepository.FieldMatch> matches = new ArrayList<>();
         for (Map.Entry<String, Object> given : filter.fields().entrySet()) {
-            List<ControlField> fields = declared.get(given.getKey());
-            if (fields == null) {
-                throw new DispatchException(DispatchException.Reason.FILTER_FIELD_UNKNOWN,
-                    "a listing narrows by the control fields the selector declares.",
-                    declared.keySet().stream().map(name -> FIELDS + name).toList());
-            }
-            List<InstanceRepository.Typed> alternatives = new ArrayList<>();
-            for (ControlField field : fields) {
-                typedFor(scopeId, field, given.getValue())
-                    .filter(typed -> !alternatives.contains(typed))
-                    .ifPresent(alternatives::add);
-            }
-            if (alternatives.isEmpty()) {
-                throw new DispatchException(DispatchException.Reason.FILTER_VALUE_REFUSED,
-                    "a value of a field takes the type the field is declared with.",
-                    List.of(FIELDS + given.getKey()));
-            }
-            matches.add(new InstanceRepository.FieldMatch(given.getKey(), alternatives));
+            matches.add(match(scopeId, given.getKey(), given.getValue(),
+                declaredOrUnknown(declared, given.getKey())));
         }
         return matches;
     }
 
     /**
+     * Refuses the first name sent with a list or an object -- by its path
+     * where a version marks its field many, as {@code fields} otherwise --
+     * and a name sent with a null where a version marks its field many.
+     */
+    private static void refuseUnreadable(Listing.InstanceFilter filter,
+                                         Map<String, List<ControlField>> declared) {
+        if (!filter.composite().isEmpty()) {
+            String name = filter.composite().get(0);
+            throw markedMany(declared, name) ? valueRefused(name)
+                : new DispatchException(DispatchException.Reason.FILTER_VALUE_REFUSED,
+                    "a value under fields is a string, a number or a flag.", List.of("fields"));
+        }
+        for (String name : filter.unset()) {
+            if (markedMany(declared, name)) {
+                throw valueRefused(name);
+            }
+        }
+    }
+
+    /**
+     * The value given compared in each declaration of its name it fits: as
+     * an alternative for the value in force of a declaration of one value, as
+     * a member for the list in force of one marked many.
+     *
+     * @throws DispatchException {@code FILTER_VALUE_REFUSED} for a value that
+     *         fits none of the declarations, naming the field
+     */
+    private InstanceRepository.FieldMatch match(UUID scopeId, String name, Object value,
+                                                List<ControlField> fields) {
+        List<InstanceRepository.Typed> alternatives = new ArrayList<>();
+        List<InstanceRepository.Member> members = new ArrayList<>();
+        for (ControlField field : fields) {
+            typedFor(scopeId, field, value).ifPresent(typed -> {
+                if (!field.many()) {
+                    addOnce(alternatives, typed);
+                } else {
+                    addOnce(members, new InstanceRepository.Member(field.type(), typed.value()));
+                }
+            });
+        }
+        if (alternatives.isEmpty() && members.isEmpty()) {
+            throw valueRefused(name);
+        }
+        return new InstanceRepository.FieldMatch(name, alternatives, members);
+    }
+
+    private static <T> void addOnce(List<T> list, T element) {
+        if (!list.contains(element)) {
+            list.add(element);
+        }
+    }
+
+    /** Whether a version of the selector declares the name as a field marked many. */
+    private static boolean markedMany(Map<String, List<ControlField>> declared, String name) {
+        return declared.getOrDefault(name, List.of()).stream().anyMatch(ControlField::many);
+    }
+
+    /**
+     * Every declaration of the name, one per version that declares it.
+     *
+     * @throws DispatchException {@code FILTER_FIELD_UNKNOWN} for a name no
+     *         version declares, naming the declared ones and not the one sent
+     */
+    private static List<ControlField> declaredOrUnknown(Map<String, List<ControlField>> declared,
+                                                        String name) {
+        List<ControlField> fields = declared.get(name);
+        if (fields == null) {
+            throw new DispatchException(DispatchException.Reason.FILTER_FIELD_UNKNOWN,
+                "a listing narrows by the control fields the selector declares.",
+                declared.keySet().stream().map(declaredName -> FIELDS + declaredName).toList());
+        }
+        return fields;
+    }
+
+    /** A value of a declared field the field cannot take, naming the field and no value. */
+    private static DispatchException valueRefused(String name) {
+        return new DispatchException(DispatchException.Reason.FILTER_VALUE_REFUSED,
+            "a value of a field takes the type the field is declared with.",
+            List.of(FIELDS + name));
+    }
+
+    /**
      * A value as one declaration of its field compares it: in the column of
      * the field's type, of that column's Java type; empty where it fits the
-     * type of that declaration in no way.
+     * type of that declaration in no way. A secret reference is compared as
+     * its name, like a ref (REA-0026 D31).
      */
     private Optional<InstanceRepository.Typed> typedFor(UUID scopeId, ControlField field,
                                                         Object value) {
@@ -508,7 +586,7 @@ public class QueryService {
                 new InstanceRepository.Typed(NUMBER_COLUMN, number));
             case "date" -> date(text).map(date ->
                 new InstanceRepository.Typed(DATE_COLUMN, date));
-            case "text", "ref" -> Optional.ofNullable(text).map(string ->
+            case "text", "ref", "secret_ref" -> Optional.ofNullable(text).map(string ->
                 new InstanceRepository.Typed("value.textValue", string));
             case "choice" -> choice(scopeId, field, text).map(choice ->
                 new InstanceRepository.Typed("value.choiceId", choice));
@@ -570,12 +648,20 @@ public class QueryService {
 
     /**
      * The typed column a listing sorts by the field named, where every
-     * version declares it with one sortable type (D41, D42).
+     * version declares it with one sortable type (D41, D42) and none marks it
+     * many: a list has no value to sort by (REA-0026 D32).
      *
-     * @throws DispatchException {@code SORT_UNDECLARED} for a name no version
-     *         declares, one declared as text, and one declared with two types
+     * @throws DispatchException {@code SORT_UNDECLARED} for a field a version
+     *         marks many, naming {@code sort} and the field by its path; for a
+     *         name no version declares, one declared as text, and one declared
+     *         with two types, naming {@code sort}
      */
     private static String sortColumn(Map<String, List<ControlField>> declared, String field) {
+        if (markedMany(declared, field)) {
+            throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED,
+                "a listing of instances sorts by no field a version marks many.",
+                List.of(SORT, FIELDS + field));
+        }
         List<String> types = declared.getOrDefault(field, List.of()).stream()
             .map(ControlField::type).distinct().toList();
         if (types.size() != 1 || !SORTED_BY.containsKey(types.get(0))) {

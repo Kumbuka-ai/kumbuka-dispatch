@@ -193,11 +193,24 @@ public final class CallRefusals {
             case PAGE_SIZE_REJECTED -> Refusal.pageSizeRejected(call, refused.offenders());
             case CURSOR_MALFORMED -> Refusal.cursorMalformed(call, call, refused.offenders());
             case CURSOR_FOREIGN -> foreign(refused, call, surface);
-            case SORT_UNDECLARED -> is(call, surface, ProcessVerb.QUERY)
-                ? Refusal.sortUndeclaredOfAListing(call, refused.offenders())
-                : Refusal.sortUndeclared(call, refused.offenders());
+            case SORT_UNDECLARED -> sortUndeclared(refused, call, surface);
             default -> UnexpectedFailures.refuse(call, refused);
         };
+    }
+
+    /**
+     * A sort a call does not take: of {@code query} by a field a version
+     * marks many, which the kernel names beside {@code sort} (REA-0026 D32),
+     * or by anything else it does not take; of every other call by its keys.
+     */
+    private static Refusal sortUndeclared(DispatchException refused, VerbName call,
+                                          Surface surface) {
+        if (!is(call, surface, ProcessVerb.QUERY)) {
+            return Refusal.sortUndeclared(call, refused.offenders());
+        }
+        return refused.offenders().size() > 1
+            ? Refusal.sortUndeclaredOfAList(call, refused.offenders())
+            : Refusal.sortUndeclaredOfAListing(call, refused.offenders());
     }
 
     /**

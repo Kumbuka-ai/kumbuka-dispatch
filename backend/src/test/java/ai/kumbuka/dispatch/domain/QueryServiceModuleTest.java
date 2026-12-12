@@ -330,6 +330,60 @@ class QueryServiceModuleTest {
         }
     }
 
+    /**
+     * A field a version marks many is compared by membership in the list in
+     * force; a name one version declares single and another marks many by
+     * either; a secret reference like a ref (REA-0026 D31).
+     *
+     * <p>RED STATE, observed 2026-12-12 with the change taken out piece by
+     * piece: without the mark a list field was compared with a value in force
+     * as an alternative, and without {@code secret_ref} among the types the
+     * secret was refused as {@code FILTER_VALUE_REFUSED}.
+     */
+    @Test
+    void a_list_field_narrows_by_membership_and_a_name_declared_both_ways_by_either() {
+        declare(many(field("tags", "text")), field("either", "text"),
+            many(field("either", "text")), many(field("counts", "number")),
+            field("secret", "secret_ref"));
+        when(instances.listed(eq(SCOPE), any(), any(), any())).thenReturn(List.of());
+
+        service.query(CAROL, "probe", SCOPE, "sprint", instanceQuery(Map.of("tags", "a",
+            "either", "x", "counts", "2.50", "secret", "vault:s"), null));
+
+        ArgumentCaptor<InstanceRepository.Narrowing> narrowing = ArgumentCaptor.forClass(
+            InstanceRepository.Narrowing.class);
+        verify(instances).listed(eq(SCOPE), narrowing.capture(), any(), any());
+        assertThat(narrowing.getValue().fields()).containsExactlyInAnyOrder(
+            new InstanceRepository.FieldMatch("tags", List.of(),
+                List.of(new InstanceRepository.Member("text", "a"))),
+            new InstanceRepository.FieldMatch("either",
+                List.of(new InstanceRepository.Typed("value.textValue", "x")),
+                List.of(new InstanceRepository.Member("text", "x"))),
+            new InstanceRepository.FieldMatch("counts", List.of(),
+                List.of(new InstanceRepository.Member("number", new BigDecimal("2.50")))),
+            new InstanceRepository.FieldMatch("secret",
+                List.of(new InstanceRepository.Typed("value.textValue", "vault:s"))));
+    }
+
+    /**
+     * A sort by a field one version declares single and another marks many
+     * is refused naming {@code sort} and the field (REA-0026 D32).
+     *
+     * <p>RED STATE, observed 2026-12-12 without the check of the mark: the
+     * sort by the number was taken and raised nothing.
+     */
+    @Test
+    void a_sort_by_a_field_a_version_marks_many_names_sort_and_the_field() {
+        declare(field("counts", "number"), many(field("counts", "number")));
+
+        assertThatThrownBy(() -> service.query(CAROL, "probe", SCOPE, "sprint",
+                instanceQuery(Map.of(), "counts")))
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason()).isEqualTo(DispatchException.Reason.SORT_UNDECLARED);
+                assertThat(refused.offenders()).containsExactly("sort", "fields.counts");
+            });
+    }
+
     @Test
     void a_field_sort_lists_the_instances_with_a_value_and_then_those_without_one() {
         declare(field("estimate", "number"));
@@ -459,6 +513,12 @@ class QueryServiceModuleTest {
 
     private void declare(ControlField... fields) {
         when(instances.declaredFields(SCOPE, SELECTOR)).thenReturn(List.of(fields));
+    }
+
+    /** The field given, marked many. */
+    private static ControlField many(ControlField field) {
+        when(field.many()).thenReturn(true);
+        return field;
     }
 
     private static ControlField field(String name, String type) {

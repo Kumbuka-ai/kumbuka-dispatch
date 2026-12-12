@@ -428,7 +428,8 @@ public enum RefusalCode {
         INVALID_NAME_FORM(RefusalCode.ARGUMENT_INVALID, "invalidNameForm"),
         INVALID_ENUMERATION_VALUE(RefusalCode.ARGUMENT_INVALID, "invalidEnumerationValue"),
         FILTER_FIELD_UNDECLARED(RefusalCode.ARGUMENT_UNKNOWN, "filterFieldUndeclared"),
-        SORT_UNDECLARED_OF_A_LISTING(RefusalCode.SORT_UNDECLARED, "sortUndeclaredOfAListing");
+        SORT_UNDECLARED_OF_A_LISTING(RefusalCode.SORT_UNDECLARED, "sortUndeclaredOfAListing"),
+        SORT_UNDECLARED_OF_A_LIST(RefusalCode.SORT_UNDECLARED, "sortUndeclaredOfAList");
 
         private final RefusalCode code;
         private final String key;

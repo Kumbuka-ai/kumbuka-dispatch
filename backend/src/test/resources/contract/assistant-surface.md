@@ -2,7 +2,7 @@
 type: contract-copy
 title: "The dispatch service's verb surface: thirty-nine calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-12-11
+amended: 2026-12-12
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -672,6 +672,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidDate` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a date is a calendar day written YYYY-MM-DD, from 0001-01-01 to 9999-12-31.` |
 | `filterFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields a name no version of the selector declares as a control field; data.accepts lists the fields its versions declare.` |
 | `sortUndeclaredOfAListing` | `SORT_UNDECLARED` | `sort is not valid for {call}: it takes id, created_at, or of instances fields.<name> of a control field the versions of the selector declare with one type of number, date, choice or boolean.` |
+| `sortUndeclaredOfAList` | `SORT_UNDECLARED` | `sort is not valid for {call}: a version of the selector marks the control field data.offenders names many, and a list has no value to sort by; sort by id, created_at, or a field of one value of the type number, date, choice or boolean.` |
 | `invalidFieldType` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a field takes a type of the catalogue this build carries, one of boolean, number, date, text, choice, ref and secret_ref.` |
 | `invalidEnumerationMissing` | `ARGUMENT_INVALID` | `{path} is missing for {call}: a field of the type choice names the enumeration of the version it takes its values from.` |
 | `invalidEnumerationOnType` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an enumeration stands at a field of the type choice alone.` |

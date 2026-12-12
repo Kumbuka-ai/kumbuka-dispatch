@@ -1,0 +1,199 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.dispatch.domain;
+
+import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.surface.ListWire;
+import ai.kumbuka.dispatch.surface.ReadWire;
+import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
+import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestIdentityAssociation;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The projection of the lists in force, {@code instance_field_member}, is the
+ * trace folded (REA-0026 D4, D22; DEC-0056/C10): rebuilt from the lists the
+ * acts of each instance wrote, it equals what the service projected, row for
+ * row.
+ *
+ * <p>The rebuild is written here in SQL and shares no code with the service:
+ * the list in force of a field of an instance is the list the act {@code
+ * start} wrote, unless an act {@code accept} refers to an act that wrote a list
+ * of the field, and then the list of the one of those acts accepted last, by
+ * the sequence of the acceptance; a list of a delivery no acceptance refers to
+ * is never in force. Its members are its elements, each at its place, with
+ * its type, its value, the list, the selector and the number of the instance
+ * and the name of the field.
+ *
+ * <p>The scenario: an instance whose start writes lists, and whose deliveries
+ * are accepted, delivered and left unjudged, and accepted with an empty list;
+ * one whose start writes lists alone; and one that never had a list.
+ *
+ * <p>RED STATE, planted on every build: a member changed in the store, as the
+ * container's superuser, makes the rebuild differ from the projection; it is
+ * put back afterwards.
+ */
+@QuarkusTest
+@QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
+class MemberProjectionIT {
+
+    private static final String TEXTS = "many_text";
+    private static final String NUMBERS = "many_number";
+    private static final String CHOICES = "many_choice";
+    private static final String REFS = "many_ref";
+
+    @Inject TestIdentityAssociation identity;
+
+    @BeforeEach
+    void stage() {
+        ReadWire.stage();
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+    }
+
+    @Test
+    void the_projection_rebuilt_from_the_lists_of_the_trace_equals_the_projection() {
+        ListWire.Planted planted = ListWire.plant("member-rebuild");
+        String selector = planted.selector();
+        String worked = ListWire.started(selector, Map.of(TEXTS, List.of("a", "b", "a"),
+            CHOICES, List.of("high", "low"), REFS, List.of("document://acme/1")));
+        ListWire.accepted(identity, selector, worked, Map.of(TEXTS, List.of("c")));
+        ListWire.delivered(identity, selector, worked, Map.of(TEXTS, List.of("d"),
+            NUMBERS, List.of(1)));
+        ListWire.accepted(identity, selector, worked, Map.of(NUMBERS, List.of(2, 3.50),
+            REFS, List.of()));
+        String started = ListWire.started(selector, Map.of(TEXTS, List.of("e"),
+            "many_boolean", List.of(true, true, false), "many_date", List.of("2026-12-12"),
+            "many_secret_ref", List.of("vault:x")));
+        String bare = ListWire.started(selector, Map.of());
+
+        for (String instance : List.of(worked, started, bare)) {
+            long id = InstanceWire.instanceId(instance);
+            assertThat(rebuilt(id)).as("the trace of %s folded finds no difference", instance)
+                .isEqualTo(projected(id));
+        }
+        long id = InstanceWire.instanceId(worked);
+        assertThat(projected(id)).as("the lists in force of the worked instance: the text of "
+                + "the first acceptance, the choices of the start, the numbers of the second "
+                + "acceptance, and no ref after the empty list")
+            .extracting(row -> row.split(" / ")[0])
+            .containsExactly("many_number 0 number 2", "many_number 1 number 3.5",
+                "many_text 0 text c", "many_choice 0 choice " + choice(planted, "high"),
+                "many_choice 1 choice " + choice(planted, "low"));
+        assertThat(projected(InstanceWire.instanceId(bare))).as("no list, no member").isEmpty();
+    }
+
+    @Test
+    void a_member_changed_in_the_store_makes_the_rebuild_differ() {
+        String selector = ListWire.plant("member-rebuild-red").selector();
+        String instance = ListWire.started(selector, Map.of(TEXTS, List.of("a", "b")));
+        long id = InstanceWire.instanceId(instance);
+        assertThat(rebuilt(id)).isEqualTo(projected(id));
+        String change = "UPDATE dispatch.instance_field_member SET text_value = '%s' "
+            + "WHERE instance_id = " + id + " AND ordinal = 1";
+        PlatformFixture.run(change.formatted("zz-planted"));
+        try {
+            assertThat(rebuilt(id))
+                .as("RED STATE, planted: a member the trace does not hold is a difference")
+                .isNotEqualTo(projected(id));
+        } finally {
+            PlatformFixture.run(change.formatted("b"));
+        }
+        assertThat(rebuilt(id)).as("and put back, none").isEqualTo(projected(id));
+    }
+
+    // -----------------------------------------------------------------------
+
+    /**
+     * The members the service projected for the instance, each as {@link
+     * #line} writes it, by field and place.
+     */
+    private static List<String> projected(long instanceId) {
+        List<String> rows = new ArrayList<>();
+        for (Map<String, Object> row : InstanceWire.rows("SELECT m.control_field_id, m.ordinal, "
+                + "m.value_type, " + VALUE + " AS value, m.field_list_id, m.selector_id, "
+                + "m.instance_number, m.field_name FROM dispatch.instance_field_member m "
+                + "WHERE m.instance_id = ? ORDER BY m.control_field_id, m.ordinal",
+                instanceId)) {
+            rows.add(line(row));
+        }
+        return rows;
+    }
+
+    /**
+     * The members rebuilt from the trace alone: for each field, the list the
+     * start wrote, replaced by the list of each act an acceptance refers to,
+     * in the order of the acceptances; its elements, with the copies.
+     */
+    private static List<String> rebuilt(long instanceId) {
+        Map<Long, Long> inForce = new TreeMap<>();
+        Map<Long, Integer> putAt = new TreeMap<>();
+        for (Map<String, Object> list : InstanceWire.rows("SELECT l.id, l.control_field_id, "
+                + "coalesce(acc.sequence, 0) AS put_at FROM dispatch.field_list l "
+                + "JOIN dispatch.act w ON w.id = l.act_id "
+                + "LEFT JOIN dispatch.act acc ON acc.instance_id = w.instance_id "
+                + "AND acc.kind = 'accept' AND acc.refers_to_act_id = w.id "
+                + "WHERE w.instance_id = ? AND (w.kind = 'start' OR acc.id IS NOT NULL)",
+                instanceId)) {
+            long field = ((Number) list.get("control_field_id")).longValue();
+            int at = ((Number) list.get("put_at")).intValue();
+            if (!putAt.containsKey(field) || at > putAt.get(field)) {
+                putAt.put(field, at);
+                inForce.put(field, ((Number) list.get("id")).longValue());
+            }
+        }
+        List<String> rows = new ArrayList<>();
+        for (long list : inForce.values()) {
+            for (Map<String, Object> row : InstanceWire.rows("SELECT m.control_field_id, "
+                    + "m.ordinal, m.value_type, " + VALUE + " AS value, m.field_list_id, "
+                    + "i.selector_id, i.number AS instance_number, f.name AS field_name "
+                    + "FROM dispatch.field_list_element m "
+                    + "JOIN dispatch.field_list l ON l.id = m.field_list_id "
+                    + "JOIN dispatch.act a ON a.id = l.act_id "
+                    + "JOIN dispatch.instance i ON i.id = a.instance_id "
+                    + "JOIN dispatch.control_field f ON f.id = m.control_field_id "
+                    + "WHERE m.field_list_id = ? ORDER BY m.ordinal", list)) {
+                rows.add(line(row));
+            }
+        }
+        return rows;
+    }
+
+    /** The one value column of a member or an element, as text, a number without trailing zeros. */
+    private static final String VALUE = "coalesce(m.boolean_value::text, "
+        + "trim_scale(m.number_value)::text, m.date_value::text, m.text_value, "
+        + "m.choice_value_id::text)";
+
+    /**
+     * A member as {@code name ordinal type value / list selector number
+     * field}: the name of the field, its place, its type and its value, and
+     * after the stroke the list, the copies of the instance and the field.
+     */
+    private static String line(Map<String, Object> row) {
+        return row.get("field_name") + " " + row.get("ordinal") + " " + row.get("value_type")
+            + " " + row.get("value") + " / " + row.get("field_list_id") + " "
+            + row.get("selector_id") + " " + row.get("instance_number") + " "
+            + row.get("control_field_id");
+    }
+
+    private static long choice(ListWire.Planted planted, String value) {
+        return InstanceWire.single("SELECT v.id FROM dispatch.enumeration_value v "
+            + "JOIN dispatch.enumeration e ON e.id = v.enumeration_id "
+            + "WHERE e.definition_version_id = ? AND v.value = ?", planted.version(), value);
+    }
+}
