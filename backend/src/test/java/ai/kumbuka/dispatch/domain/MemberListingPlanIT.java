@@ -73,7 +73,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * empty one -- with its elements, and the members of the list in force, which
  * are the elements of the start's list, with the copies of the instance and
  * the field. The drawn shape goes to a temporary table by {@code COPY} and
- * from there into the store. Then the statistics.
+ * from there into the store, each step followed by the statistics of what it
+ * wrote, so that the next one joins by them and not by the estimate of an
+ * empty table.
  *
  * <p>The statement is the one Hibernate prepares for the page, recorded by
  * {@link RecordedStatements} while a call of {@code query} runs on the wire,
@@ -355,20 +357,25 @@ class MemberListingPlanIT {
             }
             c.unwrap(PGConnection.class).getCopyAPI()
                 .copyIn("COPY drawn FROM STDIN", new StringReader(drawn));
+            st.execute("ANALYZE drawn");
+            st.execute("ANALYZE planted_field");
             st.execute("INSERT INTO dispatch.instance (tenant_id, scope_id, selector_id, number, "
                 + "definition_version_id, title, created_at) SELECT " + t + ", " + s + ", "
                 + planted.selector() + ", " + FIRST_PLANTED + " + g, " + planted.version()
                 + ", 'planted', timestamptz '2026-01-01 00:00:00+00' + g * interval '1 minute' "
                 + "FROM generate_series(1, " + objects + ") g");
+            st.execute("ANALYZE dispatch.instance");
             st.execute("INSERT INTO dispatch.act (tenant_id, scope_id, instance_id, sequence, "
                 + "kind, actor_subject, path, at, to_state) SELECT i.tenant_id, i.scope_id, "
                 + "i.id, 1, 'start', 'planted', 'interface', i.created_at, 'running' "
                 + "FROM dispatch.instance i WHERE" + ofSelector);
+            st.execute("ANALYZE dispatch.act");
             st.execute("INSERT INTO dispatch.field_list (tenant_id, scope_id, act_id, "
                 + "control_field_id, value_type) SELECT a.tenant_id, a.scope_id, a.id, "
                 + "f.control_field_id, f.type FROM dispatch.instance i JOIN dispatch.act a "
                 + "ON a.tenant_id = i.tenant_id AND a.instance_id = i.id AND a.kind = 'start' "
                 + "CROSS JOIN planted_field f WHERE" + ofSelector);
+            st.execute("ANALYZE dispatch.field_list");
             st.execute("INSERT INTO dispatch.field_list_element (tenant_id, scope_id, "
                 + "field_list_id, control_field_id, ordinal, value_type, enumeration_id, "
                 + "boolean_value, number_value, date_value, text_value, choice_value_id) "
@@ -390,6 +397,7 @@ class MemberListingPlanIT {
                 + "LEFT JOIN dispatch.enumeration_value e ON f.type = 'choice' "
                 + "AND e.tenant_id = i.tenant_id AND e.enumeration_id = f.enumeration_id "
                 + "AND e.value = 'level-' || d.value WHERE" + ofSelector);
+            st.execute("ANALYZE dispatch.field_list_element");
             st.execute("INSERT INTO dispatch.instance_field_member (tenant_id, scope_id, "
                 + "instance_id, control_field_id, field_list_id, ordinal, value_type, "
                 + "boolean_value, number_value, date_value, text_value, choice_value_id, "
