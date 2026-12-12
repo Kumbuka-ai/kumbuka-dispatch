@@ -19,8 +19,9 @@ import java.util.TreeSet;
 /**
  * The declaration this service must publish, transcribed by hand (ADR-0039).
  *
- * <p>The counter-probe, never the source. The thirty-seven calls are those of
- * the catalogue of REA-0010, the two of the appendices (D46) among them; the effect classes are the router's names as
+ * <p>The counter-probe, never the source. The thirty-nine calls are those of
+ * the catalogue of REA-0010, the two of the appendices (D46) among them, and
+ * the two of the path for versions of REA-0026 (D28); the effect classes are the router's names as
  * contract copy section 6 lists them, with {@code COLLECTION_READ_CALL} for
  * {@code read_definition} (D33) and {@code ITEM_READ_CALL} for the reads in
  * colon notation (D39); the members of each answer are those contract copy
@@ -196,6 +197,7 @@ public final class DeclarationTranscript {
         others(calls);
         reads(calls);
         appendices(calls);
+        versions(calls);
         return Collections.unmodifiableMap(calls);
     }
 
@@ -330,6 +332,37 @@ public final class DeclarationTranscript {
     }
 
     /**
+     * The two calls of the versions of the type of a selector (REA-0026 D28,
+     * D29): custom methods on the collection, as {@code start} is, each
+     * answering the version as {@code read_definition} answers it. {@code
+     * define} takes under {@code fields} the members that read answers there
+     * but the three the service assigns, each list entry with the members the
+     * read answers for it and a schema entry with {@code many} beside them;
+     * {@code activate} takes the number of the draft as {@code version}, as
+     * {@code read_definition} takes it, and is refused by the state of a
+     * version that is or was in force.
+     */
+    private static void versions(Map<String, Call> calls) {
+        Shape version = new Shape("COLLECTION_COMPOUND", "DEFINITION", List.of("fields"));
+        String contract = "{field:string:required;required:boolean:required}";
+        put(calls, "define", version, reasons(WRITE), SCOPE, SELECTOR,
+            "verdict_required:boolean:FIELDS:required",
+            "outcome_required:boolean:FIELDS:required",
+            "outcome_labels:array:FIELDS:optional",
+            "schema:array:FIELDS:optional{name:string:required;type:string:required;"
+                + "enumeration:string:optional;many:boolean:optional=false}",
+            "enumerations:array:FIELDS:optional{name:string:required;values:array:required}",
+            "activities:array:FIELDS:optional{name:string:required;"
+                + "verdict_required:boolean:required;outcome_required:boolean:required;"
+                + "criteria_required:boolean:required;outcome_labels:array:optional;"
+                + "result_contract:array:optional" + contract + ";"
+                + "input_kind:string:required;may_ask:boolean:required}",
+            "start_contract:array:FIELDS:optional" + contract);
+        put(calls, "activate", version, reasons(WRITE, STATE), SCOPE, SELECTOR,
+            "version:integer:TOP:required");
+    }
+
+    /**
      * The closed sets of values, by call and argument, a member of the
      * elements of a list by its path: the vocabularies of D25 and D34 for a
      * question, of D36 for an answer, of D38 for a return, of D39 for the
@@ -366,6 +399,7 @@ public final class DeclarationTranscript {
         values.put("query.reference_kind", kinds);
         values.put("query.sort", List.of("id", "created_at", "fields.<name>"));
         values.put("query.direction", directions);
+        values.put("define.activities.input_kind", List.of("text", "parameters", "none"));
         return Collections.unmodifiableMap(values);
     }
 

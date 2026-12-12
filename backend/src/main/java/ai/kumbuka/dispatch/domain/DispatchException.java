@@ -306,7 +306,23 @@ public class DispatchException extends RuntimeException {
          * A draft was to be sent that names no activity: a commission carries
          * one (REA-0010 S5), and a draft gains it by {@code update}.
          */
-        DRAFT_INCOMPLETE
+        DRAFT_INCOMPLETE,
+
+        /**
+         * A version was to be put in force that is or was in force, or is no
+         * draft (REA-0026 D6, D29): a version enters force once, and going back
+         * is a new version written with {@code define}. Carries the state of
+         * the version.
+         */
+        VERSION_ACTIVATED,
+
+        /**
+         * A call reserved for a person came from an identity whose token does
+         * not name it human: technical, internal, or no kind at all (REA-0026
+         * D7, D29; DEC-0058/C1). Its own reason beside the permission, because
+         * the caller holds the permission and still may not make the call.
+         */
+        IDENTITY_KIND_REFUSED
     }
 
     private final transient Reason reason;
@@ -323,6 +339,11 @@ public class DispatchException extends RuntimeException {
      * its state and the calls open on it; absent on every other.
      */
     private final transient @Nullable TaskView task;
+    /**
+     * The state of the definition version the refusal concerns, for a
+     * refusal of its activation; absent on every other.
+     */
+    private final transient @Nullable String versionState;
 
     public DispatchException(Reason reason, String message) {
         this(reason, message, List.of());
@@ -368,16 +389,36 @@ public class DispatchException extends RuntimeException {
     private DispatchException(Reason reason, String message, List<String> offenders,
                               @Nullable String confirmation, @Nullable InstanceView standing,
                               @Nullable TaskView task) {
+        this(reason, message, offenders, confirmation, standing, task, null);
+    }
+
+    private DispatchException(Reason reason, String message, List<String> offenders,
+                              @Nullable String confirmation, @Nullable InstanceView standing,
+                              @Nullable TaskView task, @Nullable String versionState) {
         super(message);
         this.reason = reason;
         this.offenders = List.copyOf(offenders);
         this.confirmation = confirmation;
         this.standing = standing;
         this.task = task;
+        this.versionState = versionState;
+    }
+
+    /**
+     * A refusal of the activation of a version, naming the version's state as
+     * its read answers it.
+     */
+    public static DispatchException ofVersion(Reason reason, String message, String state) {
+        return new DispatchException(reason, message, List.of(), null, null, null, state);
     }
 
     public Reason reason() {
         return reason;
+    }
+
+    /** The state of the definition version the refusal concerns, where it names one. */
+    public java.util.Optional<String> versionState() {
+        return java.util.Optional.ofNullable(versionState);
     }
 
     /**

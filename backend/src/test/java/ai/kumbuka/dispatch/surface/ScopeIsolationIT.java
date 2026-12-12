@@ -201,7 +201,8 @@ class ScopeIsolationIT {
             List<ProbeCatalogue.Seen> reads = surface.apply(ProbeCatalogue.reads());
             List<ProbeCatalogue.Seen> writes = surface.apply(ProbeCatalogue.writes());
             assertThat(reads).as("the catalogue has its eight reads").hasSize(8);
-            assertThat(writes).as("and its twenty-nine writes").hasSize(29);
+            assertThat(writes).as("and its thirty-one writes, define and activate among them")
+                .hasSize(31);
             List<ProbeCatalogue.Seen> all = new ArrayList<>(reads);
             all.addAll(writes);
             assertSameAnswer(all, "the kind of a scope is not a permission that a read "

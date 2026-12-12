@@ -19,7 +19,8 @@ import java.util.Map;
 import static io.restassured.RestAssured.given;
 
 /**
- * The thirty-seven calls of the catalogue of REA-0010, each with a request of
+ * The thirty-seven calls of the catalogue of REA-0010 and the two of the
+ * versions of the type of a selector of REA-0026 (D28), each with a request of
  * the form its call takes, on both surfaces: what the tests that hold a
  * statement for every call share.
  *
@@ -113,7 +114,7 @@ public final class ProbeCatalogue {
         }
     }
 
-    /** The calls of the catalogue, in its order: thirty-seven. */
+    /** The calls of the catalogue, in its order: thirty-nine. */
     public static List<Call> all() {
         return CALLS;
     }
@@ -183,6 +184,10 @@ public final class ProbeCatalogue {
         new Call("read_own_text", true, Target.TASK, GET, "read_own_text",
             Map.of(PART, "dispatch"), false, Map.of()),
         new Call("read_appendices", true, Target.TASK, GET, "read_appendices", Map.of(),
+            false, Map.of()),
+        new Call("define", false, Target.COLLECTION, POST, "define", Map.of(), false,
+            Map.of("verdict_required", false, "outcome_required", false)),
+        new Call("activate", false, Target.COLLECTION, POST, "activate", Map.of("version", 1),
             false, Map.of()));
 
     /** A custom method on a task, by POST. */

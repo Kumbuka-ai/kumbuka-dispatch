@@ -32,11 +32,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * its own, each with the red state observed on every build (the form of
  * {@code ActTenancyIT}).
  *
- * <p>Both tenants plant a seeded, active version under the same scope id and
- * the same selector name, with a row in every table a read of a definition
- * reads; nothing but the tenant keeps the two apart. Tenant A's version is
- * retired where B's is active, so a read that crossed the tenant would find
- * B's active version where A has none.
+ * <p>Both tenants plant a seeded version under the same scope id and the same
+ * selector name, with a row in every table a read of a definition reads;
+ * nothing but the tenant keeps the two apart. Tenant A's version is a draft,
+ * which no fill puts in force, where B's is marked in force, so a read that
+ * crossed the tenant would find B's version in force where A has none
+ * (REA-0026 D27).
  *
  * <ul>
  *   <li><b>The discriminator.</b> With the row-level security of every table
@@ -77,8 +78,8 @@ class DefinitionTenancyIT {
     void plant() {
         tenantA = UUID.randomUUID();
         tenantB = UUID.randomUUID();
-        plantIn(tenantA, "retired");
-        plantIn(tenantB, "active");
+        plantIn(tenantA, "draft");
+        DefinitionFixture.markInForce(plantIn(tenantB, "active"));
     }
 
     // -----------------------------------------------------------------------
@@ -88,7 +89,7 @@ class DefinitionTenancyIT {
     @Test
     void the_discriminator_alone_keeps_another_tenants_definition_unread() throws Exception {
         try (AutoCloseable ignored = tenantContext.bind(tenantA)) {
-            assertThat(repository.seeded(scope, SELECTOR, 1))
+            assertThat(repository.selected(scope, SELECTOR, 1))
                 .as("A reads its own version by its number").isPresent();
             assertUnread();
         }
@@ -160,10 +161,10 @@ class DefinitionTenancyIT {
 
     // -----------------------------------------------------------------------
 
-    /** Under A, through the ORM: no active version, since only B has one. */
+    /** Under A, through the ORM: no version in force, since only B has one. */
     private void assertUnread() {
-        assertThat(repository.seeded(scope, SELECTOR, null))
-            .as("A reads no active version, though B's stands under the same scope and "
+        assertThat(repository.selected(scope, SELECTOR, null))
+            .as("A reads no version in force, though B's stands under the same scope and "
                 + "selector name")
             .isEmpty();
         assertThatThrownBy(() -> definitions.read(scope, SELECTOR, null))
@@ -172,8 +173,11 @@ class DefinitionTenancyIT {
                 assertThat(refused.reason()).isEqualTo(DispatchException.Reason.NOT_FOUND));
     }
 
-    /** A seeded version 1 in the state given, with a row in every table a read reads. */
-    private void plantIn(UUID tenant, String state) {
+    /**
+     * A seeded version 1 in the state given, with a row in every table a read
+     * reads; answers the version.
+     */
+    private long plantIn(UUID tenant, String state) {
         DefinitionFixture plant = new DefinitionFixture(tenant, scope);
         long version = plant.version(plant.selector(SELECTOR), 1, state, true, false, false);
         long enumeration = plant.enumeration(version, "level", List.of("low", "high"));
@@ -181,6 +185,7 @@ class DefinitionTenancyIT {
         long activity = plant.activity(version, "review", false, false, false, "none", false);
         plant.activityLabel(activity, "done", 1);
         plant.resultField(version, activity, field, true);
+        return version;
     }
 
     private static void switchAll(Connection measuring, String how) throws SQLException {

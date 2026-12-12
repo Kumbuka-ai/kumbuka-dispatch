@@ -24,8 +24,8 @@ import java.util.UUID;
  * versions, and what a version declares -- enumerations with their values,
  * control fields, activities, outcome labels and contract rows.
  *
- * <p>Planted rather than made through a call, because versions enter the store
- * only as seeds and no call writes one. Runs as the container's superuser,
+ * <p>Planted rather than made through a call, so that a test of a read
+ * depends on no call that writes, {@code define} among them. Runs as the container's superuser,
  * which also passes the row-level security: the rows land under the tenant
  * the fixture is made for. The planting is the expectation of a test that
  * reads a version, so every value a test checks is one written here.
@@ -143,6 +143,22 @@ public final class DefinitionFixture {
             st.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("the seed mark could not be set", e);
+        }
+    }
+
+    /**
+     * Marks a planted version in force, as an activation leaves it: activated
+     * now and not out of force, its state active (REA-0026 D27).
+     */
+    public static void markInForce(long version) {
+        try (Connection c = InstanceFixture.admin();
+             PreparedStatement st = c.prepareStatement("UPDATE dispatch.definition_version "
+                 + "SET activated_at = now(), left_force_at = NULL, state = 'active' "
+                 + "WHERE id = ?")) {
+            st.setLong(1, version);
+            st.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("the version could not be marked in force", e);
         }
     }
 

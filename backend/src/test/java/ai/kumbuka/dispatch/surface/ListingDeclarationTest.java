@@ -207,7 +207,8 @@ class ListingDeclarationTest {
         assertThat(differences).isEmpty();
         assertThat(ProcessVerb.READ_TRACE.declared("sort").itemPattern())
             .as("the sort of a trace stays a closed set of two").isNull();
-        assertThat(ProcessVerb.values()).hasSize(37);
+        assertThat(ProcessVerb.values()).as("the thirty-seven, and define and activate of "
+            + "REA-0026 (D28)").hasSize(39);
     }
 
     /** The arguments a call declares, in the form the order names them. */

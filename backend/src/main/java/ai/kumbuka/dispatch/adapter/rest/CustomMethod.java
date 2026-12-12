@@ -55,6 +55,13 @@ public enum CustomMethod {
      */
     START("start", HttpMethod.POST, Depth.COLLECTION, true),
 
+    /**
+     * The two calls of the versions of the type of a selector, custom methods
+     * on the collection as {@code start} is (REA-0026 D28).
+     */
+    DEFINE("define", HttpMethod.POST, Depth.COLLECTION, true),
+    ACTIVATE("activate", HttpMethod.POST, Depth.COLLECTION, true),
+
     CONCLUDE("conclude", HttpMethod.POST, Depth.ITEM, true),
     INSTANCE_WITHDRAW("instance_withdraw", HttpMethod.POST, Depth.ITEM, true),
 

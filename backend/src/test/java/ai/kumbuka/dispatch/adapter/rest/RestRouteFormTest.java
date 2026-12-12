@@ -64,9 +64,10 @@ class RestRouteFormTest {
     void the_check_reports_a_route_whose_form_is_not_that_of_its_effect_class() {
         assertThat(formOffences(List.of(CustomMethod.values()), EffectClass.ITEM_TRANSITION))
             .as("RED STATE, observed: every call declared as ITEM_TRANSITION, for the check, "
-                + "turns it red on the four calls of a collection -- read_definition a GET on "
-                + "a collection with a colon verb, query the plain GET on one, start a custom "
-                + "method on one, create the plain POST on one -- on the plain PATCH and DELETE "
+                + "turns it red on the six calls of a collection -- read_definition a GET on "
+                + "a collection with a colon verb, query the plain GET on one, start, define "
+                + "and activate a custom method on one, create the plain POST on one -- on the "
+                + "plain PATCH and DELETE "
                 + "of a task, and on the six reads, a GET on an item with and without a colon "
                 + "verb; ITEM_TRANSITION is a custom method on an item by POST, so the four "
                 + "calls on an instance, send and the six calls beside the work pass")
@@ -76,6 +77,10 @@ class RestRouteFormTest {
                 "dispatch_query is declared ITEM_TRANSITION and routed "
                     + "GET COLLECTION, where the class takes POST ITEM :call",
                 "dispatch_start is declared ITEM_TRANSITION and routed "
+                    + "POST COLLECTION :call, where the class takes POST ITEM :call",
+                "dispatch_define is declared ITEM_TRANSITION and routed "
+                    + "POST COLLECTION :call, where the class takes POST ITEM :call",
+                "dispatch_activate is declared ITEM_TRANSITION and routed "
                     + "POST COLLECTION :call, where the class takes POST ITEM :call",
                 "dispatch_create is declared ITEM_TRANSITION and routed "
                     + "POST COLLECTION, where the class takes POST ITEM :call",
@@ -203,8 +208,10 @@ class RestRouteFormTest {
                 .isEqualTo(carriedAt(depth));
         }
         assertThat(carriedAt(CustomMethod.Depth.COLLECTION))
-            .as("a collection carries query, read_definition, start and create")
-            .containsExactly("create", "query", "read_definition", "start");
+            .as("a collection carries query, read_definition, start, define, activate and "
+                + "create")
+            .containsExactly("activate", "create", "define", "query", "read_definition",
+                "start");
         assertThat(CustomMethod.allow(CustomMethod.Depth.COLLECTION))
             .as("and is reached there with GET and POST").contains("GET, POST");
         assertThat(carriedAt(CustomMethod.Depth.ITEM))

@@ -132,13 +132,19 @@ public class InstanceService {
      *
      * @param scope    the scope's name, for the address
      * @param scopeId  the scope as the directory resolved it
+     * <p>The version in force is the one the marks of its selector name, read
+     * after the fill of the marks of the bound tenant (REA-0026 D17, D27): a
+     * start made after an activation is bound to the version it put in force,
+     * one made before keeps its own.
+     *
      * @throws DispatchException {@code NOT_FOUND} where the selector has no
-     *         active seeded version; a refusal of the start contract
+     *         version in force; a refusal of the start contract
      */
     @Transactional
     public InstanceView start(Actor actor, String scope, UUID scopeId, String selector,
                               Start start, Provenance provenance) {
-        DefinitionRepository.Declared declared = definitions.seeded(scopeId, selector, null)
+        definitions.fillMarks();
+        DefinitionRepository.Declared declared = definitions.selected(scopeId, selector, null)
             .orElseThrow(InstanceService::absent);
         List<CheckedField> checked = values.checked(declared, start.values());
 

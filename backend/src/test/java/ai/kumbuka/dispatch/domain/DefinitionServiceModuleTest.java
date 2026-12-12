@@ -8,28 +8,44 @@
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.repository.DefinitionRepository;
+import ai.kumbuka.dispatch.repository.InstanceRepository;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.mockito.Mockito;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * The reader of definitions against a mocked repository: how it assembles the
- * rows a version declares into the answer, and that it answers {@code
- * NOT_FOUND} where the repository finds no seeded version.
+ * The definitions against mocked repositories: how the read assembles the
+ * rows a version declares into the answer, that it fills the marks of the
+ * tenant before it reads the version in force and not before a read by
+ * number, and that it answers {@code NOT_FOUND} where the repository finds no
+ * version (REA-0026 D27); and the refusals and the order of {@code activate}
+ * (D29): a caller the token does not name human is refused before anything
+ * is read or written, a version that is or was in force is refused with its
+ * state, and the version leaving force is retired before the draft is put in
+ * force.
  *
  * <p>The rows are handed in the order the repository reads them; what the
  * store holds and how the read is bounded is observed in {@code
- * ReadDefinitionIT} and {@code DefinitionTenancyIT}.
+ * ReadDefinitionIT}, {@code DefinitionTenancyIT} and {@code
+ * SchemaVersionIT}.
  */
 class DefinitionServiceModuleTest {
 
@@ -38,13 +54,17 @@ class DefinitionServiceModuleTest {
     private static final String CHOICE = "choice";
     private static final String LEVEL = "level";
 
+    private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
+
     private DefinitionRepository repository;
+    private InstanceRepository instances;
     private DefinitionService reader;
 
     @BeforeEach
     void wire() {
         repository = Mockito.mock(DefinitionRepository.class);
-        reader = new DefinitionService(repository);
+        instances = Mockito.mock(InstanceRepository.class);
+        reader = new DefinitionService(repository, instances, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -54,6 +74,7 @@ class DefinitionServiceModuleTest {
         Enumeration empty = enumeration(32L, "empty");
         ControlField choice = field(41L, LEVEL, CHOICE, 31L);
         ControlField note = field(42L, "note", "text", null);
+        when(note.many()).thenReturn(true);
         Activity review = activity(51L, "review", true);
         Activity file = activity(52L, "file", false);
         DefinitionRepository.Declared declared = new DefinitionRepository.Declared(version,
@@ -63,7 +84,7 @@ class DefinitionServiceModuleTest {
             List.of(value(31L, "low"), value(31L, "high")),
             List.of(choice, note),
             List.of(contract(51L, 41L, true), contract(null, 42L, false)));
-        when(repository.seeded(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
 
         DefinitionView view = reader.read(SCOPE, SELECTOR, 2);
 
@@ -74,9 +95,9 @@ class DefinitionServiceModuleTest {
         assertThat(view.outcomeLabels()).as("the version's own labels")
             .containsExactly("approved");
         assertThat(view.schema()).as("each field, a choice field with the name of its "
-                + "enumeration and every other without one")
-            .containsExactly(new DefinitionView.SchemaField(LEVEL, CHOICE, LEVEL),
-                new DefinitionView.SchemaField("note", "text", null));
+                + "enumeration and every other without one, each with its mark many")
+            .containsExactly(new DefinitionView.SchemaField(LEVEL, CHOICE, LEVEL, false),
+                new DefinitionView.SchemaField("note", "text", null, true));
         assertThat(view.enumerations()).as("each enumeration with its values, an empty one "
                 + "with none")
             .containsExactly(new DefinitionView.NamedValues(LEVEL, List.of("low", "high")),
@@ -97,13 +118,122 @@ class DefinitionServiceModuleTest {
     }
 
     @Test
-    void no_seeded_version_is_refused_as_not_found() {
-        when(repository.seeded(SCOPE, SELECTOR, null)).thenReturn(Optional.empty());
+    void a_read_by_number_reads_the_version_whether_or_not_it_is_seeded_and_fills_nothing() {
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> reader.read(SCOPE, SELECTOR, 2))
+            .isInstanceOfSatisfying(DispatchException.class, refused ->
+                assertThat(refused.reason()).isEqualTo(DispatchException.Reason.NOT_FOUND));
+        verify(repository).selected(SCOPE, SELECTOR, 2);
+        verify(repository, never()).fillMarks();
+    }
+
+    @Test
+    void no_version_in_force_is_refused_as_not_found_after_the_fill() {
+        when(repository.selected(SCOPE, SELECTOR, null)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> reader.read(SCOPE, SELECTOR, null))
             .isInstanceOfSatisfying(DispatchException.class, refused ->
                 assertThat(refused.reason()).isEqualTo(DispatchException.Reason.NOT_FOUND));
-        verify(repository).seeded(SCOPE, SELECTOR, null);
+        InOrder order = inOrder(repository);
+        order.verify(repository).fillMarks();
+        order.verify(repository).selected(SCOPE, SELECTOR, null);
+    }
+
+    @Test
+    void an_activation_by_a_caller_the_token_does_not_name_human_is_refused_before_any_read() {
+        for (Actor actor : List.of(actor(IdentityKind.TECHNICAL), actor(IdentityKind.INTERNAL),
+                actor(null))) {
+            assertThatThrownBy(() -> reader.activate(actor, SCOPE, SELECTOR, 2, PROVENANCE))
+                .as("a version is put in force by a person: %s", actor.kind())
+                .isInstanceOfSatisfying(DispatchException.class, refused ->
+                    assertThat(refused.reason())
+                        .isEqualTo(DispatchException.Reason.IDENTITY_KIND_REFUSED));
+        }
+        verifyNoInteractions(repository, instances);
+    }
+
+    @Test
+    void an_activation_of_a_version_that_is_or_was_in_force_is_refused_with_its_state() {
+        lockedSelector();
+        DefinitionVersion retired = stored(1, false, false, "retired");
+        DefinitionVersion active = stored(2, true, false, "active");
+        when(repository.versionsOf(SCOPE, 7L)).thenReturn(List.of(retired, active));
+
+        for (int number : List.of(1, 2)) {
+            assertThatThrownBy(() -> reader.activate(actor(IdentityKind.HUMAN), SCOPE,
+                    SELECTOR, number, PROVENANCE))
+                .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                    assertThat(refused.reason())
+                        .isEqualTo(DispatchException.Reason.VERSION_ACTIVATED);
+                    assertThat(refused.versionState()).as("the version's state travels")
+                        .contains(number == 1 ? "retired" : "active");
+                });
+        }
+        assertThatThrownBy(() -> reader.activate(actor(IdentityKind.HUMAN), SCOPE, SELECTOR,
+                9, PROVENANCE))
+            .as("a number the selector does not hold")
+            .isInstanceOfSatisfying(DispatchException.class, refused ->
+                assertThat(refused.reason()).isEqualTo(DispatchException.Reason.NOT_FOUND));
+        verify(retired, never()).activate(any());
+        verify(active, never()).leaveForce(any());
+        verify(repository, never()).insert(any());
+    }
+
+    @Test
+    void an_activation_retires_the_version_in_force_before_it_puts_the_draft_in_force() {
+        lockedSelector();
+        DefinitionVersion stale = stored(1, false, true, "active");
+        DefinitionVersion current = stored(2, true, false, "retired");
+        DefinitionVersion draft = stored(3, false, true, "draft");
+        when(repository.versionsOf(SCOPE, 7L)).thenReturn(List.of(stale, current, draft));
+        when(repository.nextActSequence(SCOPE, 23L)).thenReturn(2);
+        when(repository.bound(SCOPE, 23L)).thenReturn(Optional.of(
+            new DefinitionRepository.Declared(draft, List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of())));
+
+        DefinitionView view = reader.activate(actor(IdentityKind.HUMAN), SCOPE, SELECTOR, 3,
+            PROVENANCE);
+
+        assertThat(view.version()).isEqualTo(3);
+        InOrder order = inOrder(instances, repository, stale, current, draft);
+        order.verify(instances).lockSelector(SCOPE, SELECTOR);
+        order.verify(repository).fillMarks();
+        order.verify(current).leaveForce(NOW);
+        order.verify(repository).flush();
+        order.verify(draft).activate(NOW);
+        order.verify(repository).flush();
+        order.verify(repository).insert(any(DefinitionAct.class));
+        verify(stale).retire();
+        verify(stale, never()).leaveForce(any());
+    }
+
+    // -----------------------------------------------------------------------
+
+    private static final Provenance PROVENANCE = new Provenance("a-subject", null,
+        DispatchPermission.SCHEMA_MANAGE, Provenance.Path.INTERFACE, null);
+
+    private static Actor actor(@Nullable IdentityKind kind) {
+        return new Actor("a-subject", java.util.Set.of(DispatchPermission.SCHEMA_MANAGE), kind);
+    }
+
+    private void lockedSelector() {
+        Selector selector = Mockito.mock(Selector.class);
+        when(selector.id()).thenReturn(7L);
+        when(instances.lockSelector(SCOPE, SELECTOR)).thenReturn(Optional.of(selector));
+    }
+
+    /** A stored version of the selector, as the marks and the state stand. */
+    private static DefinitionVersion stored(int number, boolean inForce, boolean activatable,
+                                            String state) {
+        DefinitionVersion version = Mockito.mock(DefinitionVersion.class);
+        when(version.id()).thenReturn(20L + number);
+        when(version.version()).thenReturn(number);
+        when(version.inForce()).thenReturn(inForce);
+        when(version.activatable()).thenReturn(activatable);
+        when(version.active()).thenReturn("active".equals(state));
+        when(version.state()).thenReturn(state);
+        return version;
     }
 
     // -----------------------------------------------------------------------

@@ -61,8 +61,12 @@ import java.util.UUID;
  * <p>Each call enters this class in the same change that declares it in
  * {@link ProcessVerb}; a call is never offered before it is bound here.
  * {@code read_definition}, the five reads of a task and an instance and
- * {@code query} write nothing, resolve their scope for reading, and so write
- * no log line of a completed write; nor does a line name a filter, a tag
+ * {@code query} write no act, resolve their scope for reading, and so write
+ * no log line of a completed write; {@code read_definition} writes only the
+ * marks of activation the store still waits for (REA-0026 D17, D27). {@code
+ * define} and {@code activate} write one line each, naming the call, the
+ * version's technical address and the scope's id, and never a selector, a
+ * name or a value the version declares. Nor does a line name a filter, a tag
  * token, a reference, the target of a curation, or the title or the body of
  * an appendix. Every act on an instance writes one, naming the call, the
  * instance's technical address and the scope's id, and every call on a task
@@ -99,17 +103,40 @@ public class VerbSurface {
     @Inject ScopeDirectory scopes;
 
     /**
-     * A seeded version of a selector's definition, behind the scope it names:
-     * a scope the caller may not see answers {@code NOT_FOUND} as an absent
+     * A version of a selector's definition, behind the scope it names: a
+     * scope the caller may not see answers {@code NOT_FOUND} as an absent
      * definition does.
      *
-     * @param version the number of the version; absent for the active one
+     * @param version the number of the version; absent for the one in force
      */
     @Transactional
     public DefinitionView readDefinition(Actor actor, String scope, String selector,
                                          @Nullable Integer version) {
         UUID scopeId = resolve(actor, scope, Access.READ).scopeId();
         return definitions.read(scopeId, selector, version);
+    }
+
+    /**
+     * {@code define}: a complete version of the type of a selector, written as
+     * a draft (REA-0026 D6, D28).
+     */
+    @Transactional
+    public DefinitionView define(Actor actor, String scope, String selector,
+                                 DefinitionService.Define content) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, scope, Access.WRITE);
+        return written(ProcessVerb.DEFINE, resolved, definitions.define(resolved.scopeId(),
+            selector, content, provenance(actor, ProcessVerb.DEFINE)));
+    }
+
+    /**
+     * {@code activate}: a draft of a selector put in force, and the version in
+     * force before it taken out of force (REA-0026 D6, D29).
+     */
+    @Transactional
+    public DefinitionView activate(Actor actor, String scope, String selector, int version) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, scope, Access.WRITE);
+        return written(ProcessVerb.ACTIVATE, resolved, definitions.activate(actor,
+            resolved.scopeId(), selector, version, provenance(actor, ProcessVerb.ACTIVATE)));
     }
 
     /** {@code start}: an instance of a selector, bound to the version in force. */
@@ -518,6 +545,14 @@ public class VerbSurface {
         PlatformLog.written(VerbName.of(verb, Surface.MCP),
             PlatformLog.TechnicalAddress.of(instance), PlatformLog.ScopeId.of(scope));
         return instance;
+    }
+
+    /** The line of a completed write, and the version it wrote. */
+    private static DefinitionView written(ProcessVerb verb, ScopeDirectory.ScopeAccess scope,
+                                          DefinitionView version) {
+        PlatformLog.written(VerbName.of(verb, Surface.MCP),
+            PlatformLog.TechnicalAddress.of(version), PlatformLog.ScopeId.of(scope));
+        return version;
     }
 
     /** The line of a completed write, and the task it wrote. */

@@ -68,6 +68,21 @@ public final class InstanceWire {
     private InstanceWire() {
     }
 
+    /**
+     * Calls as the probing member under the realm roles named, with a token
+     * that names the kind of its identity in the claim {@code identity_kind}
+     * (DEC-0058/C1); absent, the token carries no such claim.
+     */
+    public static void asOfKind(TestIdentityAssociation identity, @Nullable String kind,
+                                String... roles) {
+        var builder = QuarkusSecurityIdentity.builder()
+            .setPrincipal(new TokenPrincipal(SUBJECT, kind));
+        for (String role : roles) {
+            builder.addRole(role);
+        }
+        identity.setTestIdentity(InterimRolePermissions.withPermissions(builder.build()));
+    }
+
     /** Calls as the probing member under the realm roles named. */
     public static void as(TestIdentityAssociation identity, String... roles) {
         var builder = QuarkusSecurityIdentity.builder().setPrincipal(new QuarkusPrincipal(SUBJECT));

@@ -213,6 +213,38 @@ public record Argument(String name, String type, boolean required, Placement pla
             List.of(), required ? null : UNSET, null);
     }
 
+    /**
+     * An optional member and the value it takes when it is left out or sent
+     * as null, declared as its {@code default}: the mark {@code many} of a
+     * field of a schema, read as false when absent (REA-0026 D28).
+     */
+    public static Argument member(String name, String type, String fallback,
+                                  Supplier<String> description) {
+        return new Argument(name, type, false, Placement.FIELDS, description, null, List.of(),
+            fallback, null);
+    }
+
+    /**
+     * An optional member that is a list of objects again, with its own
+     * members and no bound on its number of elements: the result contract of
+     * an activity.
+     */
+    public static Argument memberObjects(String name, List<Argument> members,
+                                         Supplier<String> description) {
+        return new Argument(name, ARRAY, false, Placement.FIELDS, description, null, List.of(),
+            UNSET, new Elements(members, null));
+    }
+
+    /**
+     * An optional list of strings under {@code fields} whose elements take any
+     * text; left out or null, the list is empty: the outcome labels of a
+     * version.
+     */
+    public static Argument fieldStrings(String name, Supplier<String> description) {
+        return new Argument(name, ARRAY, false, Placement.FIELDS, description, null, List.of(),
+            UNSET, null);
+    }
+
     /** A member that takes one of a closed set of values; required, or optional as above. */
     public static Argument memberOneOf(String name, boolean required, List<Value> values,
                                        Supplier<String> description) {

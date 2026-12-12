@@ -7,6 +7,8 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -28,14 +30,19 @@ import java.util.Set;
  * caller (TAR-0004 section 3). One identity may hold every one: the person who
  * works alone, or through assistants acting under the person's own login,
  * takes whichever part a call asks for. Four-eyes comes from what is granted,
- * never from the kind of the caller, which over this surface is not
- * observable (REQ-0034).
+ * never from the kind of the caller (REQ-0034). The kind of the identity, as
+ * its token names it, decides one thing only: a call reserved for a person,
+ * {@code activate}, admits a human identity alone (REA-0026 D7, D29).
  *
  * @param subject     the token's stable subject. Authorship is derived from it and
  *                    never accepted from a caller.
  * @param permissions the permissions of this service the caller holds; never empty
+ * @param kind        the kind of the identity as the verified token names it;
+ *                    absent where the token carries no claim {@code
+ *                    identity_kind}, or one that names no kind
  */
-public record Actor(String subject, Set<DispatchPermission> permissions) {
+public record Actor(String subject, Set<DispatchPermission> permissions,
+                    @Nullable IdentityKind kind) {
 
     public Actor {
         if (subject == null || subject.isBlank()) {
@@ -53,6 +60,11 @@ public record Actor(String subject, Set<DispatchPermission> permissions) {
         permissions = Set.copyOf(EnumSet.copyOf(permissions));
     }
 
+    /** An actor holding the permissions given, whose token names no kind of identity. */
+    public Actor(String subject, Set<DispatchPermission> permissions) {
+        this(subject, permissions, null);
+    }
+
     /**
      * An actor holding the permissions named.
      *
@@ -65,5 +77,10 @@ public record Actor(String subject, Set<DispatchPermission> permissions) {
     /** Whether the caller holds {@code permission}. */
     public boolean holds(DispatchPermission permission) {
         return permissions.contains(permission);
+    }
+
+    /** Whether the token names the caller a human identity (DEC-0058/C1). */
+    public boolean human() {
+        return kind == IdentityKind.HUMAN;
     }
 }

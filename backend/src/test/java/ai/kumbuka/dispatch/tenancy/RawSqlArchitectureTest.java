@@ -118,6 +118,10 @@ class RawSqlArchitectureTest {
      * this red, so the reason is read again whenever the SQL changes.
      */
     static final Map<String, NativeUse> NATIVE = Map.of(
+        "repository.DefinitionRepository", new NativeUse(1, "fills the marks of activation "
+            + "of the bound tenant with the statement of V10 section 6 and the predicate of "
+            + "REA-0026 D27: one UPDATE ... FROM over an aggregate of the same table, which "
+            + "JPQL has no form for"),
         "repository.ScopeAccessRepository", new NativeUse(4, "reads the platform's "
             + "subject-filtered scope directory, a view no entity of this service maps, and "
             + "binds and reads the session settings app.subject and app.tenant_id"),

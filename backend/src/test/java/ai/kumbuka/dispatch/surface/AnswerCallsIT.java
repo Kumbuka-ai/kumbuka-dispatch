@@ -177,8 +177,8 @@ class AnswerCallsIT {
         List<Map<String, Object>> calls = declaration.jsonPath().getList("calls");
         assertThat(calls).extracting(call -> call.get("identity"))
             .as("answer joins the twenty as the twenty-first; T9 adds three after it, T10 five, "
-                + "T11 six, T14 two")
-            .hasSize(37).element(20).isEqualTo(ANSWER);
+                + "T11 six, T14 two, and REA-0026 define and activate")
+            .hasSize(39).element(20).isEqualTo(ANSWER);
         Map<String, Object> answer = calls.get(20);
         assertThat(answer).containsEntry("rest_name", "answer")
             .containsEntry("effect_class", "ITEM_TRANSITION");

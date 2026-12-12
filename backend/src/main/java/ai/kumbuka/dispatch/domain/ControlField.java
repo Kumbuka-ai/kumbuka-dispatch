@@ -14,13 +14,16 @@ import org.hibernate.annotations.Immutable;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * A control field the schema of a definition version declares, with its name
  * and its type: a row of {@code dispatch.control_field} of the store line
  * (DEC-0056/C2, C3).
  *
- * <p>Mapped read-only. A field of the type choice names the enumeration of its
+ * <p>Written once, by {@code define}, and never changed. A field of the type choice names the enumeration of its
  * version it takes its values from; every other type names none, which the
  * store holds by a check. A field marked many holds an ordered list of values
  * of its type rather than one value (V10, DEC-0060/C2).
@@ -29,6 +32,24 @@ import java.util.Optional;
 @Immutable
 @Table(name = "control_field", schema = "dispatch")
 public class ControlField extends DefinitionRow {
+
+    /** The type whose field takes its values from an enumeration (DEC-0056/C4). */
+    public static final String CHOICE = "choice";
+
+    /**
+     * The types of the community part of the catalogue, the ones this build
+     * carries (DEC-0060/C1, C11): a control field of any other type is no
+     * field this build writes, and {@code define} refuses it.
+     */
+    public static final Set<String> COMMUNITY_TYPES = Set.of("boolean", "number", "date",
+        "text", CHOICE, "ref", "secret_ref");
+
+    /**
+     * The grammar of the name of a control field and of an enumeration, as
+     * the store's checks hold it (V3, {@code ck_control_field_name} and {@code
+     * ck_enumeration_name}).
+     */
+    public static final Pattern NAME_FORM = Pattern.compile("[a-z][a-z0-9_]{0,62}");
 
     @Column(name = "definition_version_id", nullable = false)
     private Long definitionVersionId;
@@ -45,6 +66,26 @@ public class ControlField extends DefinitionRow {
 
     @Column(name = "many", nullable = false)
     private boolean many;
+
+    /** For the persistence provider only. */
+    protected ControlField() {
+        // The provider fills every column from the row it reads.
+    }
+
+    /**
+     * A field of a version's schema as {@code define} writes it.
+     *
+     * @param enumeration the enumeration of a choice field; absent for every other type
+     */
+    ControlField(UUID scopeId, DefinitionVersion version, DefinitionView.SchemaField field,
+                 @Nullable Enumeration enumeration) {
+        super(scopeId);
+        this.definitionVersionId = version.id();
+        this.name = field.name();
+        this.type = field.type();
+        this.enumerationId = enumeration == null ? null : enumeration.id();
+        this.many = field.many();
+    }
 
     public String name() {
         return name;

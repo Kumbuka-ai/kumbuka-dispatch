@@ -56,7 +56,10 @@ import java.util.Set;
  * neither holds the task nor commissioned it is refused as a read of the text
  * an executor holds, for the same three reasons. A page size, a cursor and a
  * sort a trace does not take are said by their declared names, never their
- * values. Every other reason is a defect of ours under this call.
+ * values. The activation of a version that is or was in force is said with
+ * the version's state and the call that writes a new one; an activation by an
+ * identity the token does not name human, as a call reserved for a person.
+ * Every other reason is a defect of ours under this call.
  */
 public final class CallRefusals {
 
@@ -150,6 +153,11 @@ public final class CallRefusals {
                     VerbName.of(ProcessVerb.UPDATE, surface)))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case IDEMPOTENCY_KEY_REUSED -> Refusal.idempotencyKeyReused(call);
+            case VERSION_ACTIVATED -> refused.versionState()
+                .map(state -> Refusal.versionActivated(call, state,
+                    VerbName.of(ProcessVerb.DEFINE, surface)))
+                .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
+            case IDENTITY_KIND_REFUSED -> Refusal.ofPerson(call);
             case ACTIVITY_MISSING -> Refusal.ofDraft(call, RefusalCode.Message.ACTIVITY_MISSING,
                 refused.offenders());
             case ACTIVITY_UNDECLARED -> Refusal.ofDraft(call,

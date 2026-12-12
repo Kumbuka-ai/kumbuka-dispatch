@@ -33,7 +33,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @PermissionsAllowed} (concept roles and permissions, R20; DEC-0052).
  *
  * <p>The expectation is {@link #CATALOGUE}: the permission of each of the
- * thirty-seven calls of the catalogue of REA-0010, written here call by call
+ * thirty-seven calls of the catalogue of REA-0010 and of the two calls of the
+ * path for versions of REA-0026 (D28, D29), written here call by call
  * and never read from the declaration or from the adapters. A call declares
  * exactly one permission and checks nothing else about its caller (ADR-0053,
  * D40), so a row names one permission and a call naming more than one is
@@ -65,7 +66,7 @@ class PermissionConformanceTest {
     private static final String READ_TEXT = PREFIX + "instance.read-text";
     private static final String REFER = PREFIX + "instance.refer";
 
-    /** The permission of each call, as the catalogue of REA-0010 assigns it. */
+    /** The permission of each call, as the catalogues of REA-0010 and REA-0026 assign it. */
     static final Map<String, String> CATALOGUE = catalogue();
 
     /** The class whose methods make the declared calls, for both adapters. */
@@ -106,13 +107,16 @@ class PermissionConformanceTest {
         rows.put("read_own_text", PREFIX + "instance.read-text-own");
         rows.put("appendix_attach", PREFIX + "task.appendix-attach");
         rows.put("read_appendices", READ_TEXT);
+        rows.put("define", PREFIX + "schema.manage");
+        rows.put("activate", PREFIX + "schema.manage");
         return Map.copyOf(rows);
     }
 
     @Test
-    void the_catalogue_has_a_row_for_each_of_its_thirty_seven_calls() {
-        assertThat(CATALOGUE).as("the catalogue of REA-0010 names thirty-seven calls")
-            .hasSize(37);
+    void the_catalogue_has_a_row_for_each_of_its_thirty_nine_calls() {
+        assertThat(CATALOGUE).as("the catalogue of REA-0010 names thirty-seven calls, and "
+                + "REA-0026 adds define and activate")
+            .hasSize(39);
     }
 
     @Test

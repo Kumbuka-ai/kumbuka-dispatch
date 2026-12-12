@@ -12,11 +12,13 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 
+import java.util.UUID;
 /**
  * A named list of values a definition version declares for its choice fields:
  * a row of {@code dispatch.enumeration} of the store line (DEC-0056/C4).
  *
- * <p>Mapped read-only; its values are {@link EnumerationValue} rows.
+ * <p>Written once, by {@code define}, and never changed; its values are
+ * {@link EnumerationValue} rows.
  */
 @Entity
 @Immutable
@@ -28,6 +30,18 @@ public class Enumeration extends DefinitionRow {
 
     @Column(name = "name", nullable = false)
     private String name;
+
+    /** For the persistence provider only. */
+    protected Enumeration() {
+        // The provider fills every column from the row it reads.
+    }
+
+    /** An enumeration of a version as {@code define} writes it. */
+    Enumeration(UUID scopeId, DefinitionVersion version, String name) {
+        super(scopeId);
+        this.definitionVersionId = version.id();
+        this.name = name;
+    }
 
     public String name() {
         return name;

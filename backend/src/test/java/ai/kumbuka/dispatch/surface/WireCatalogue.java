@@ -23,7 +23,8 @@ import java.util.Map;
  *
  * <p>The calls stand in the order of the catalogue: the fifteen transitions
  * of a task, the five acts on an instance, the nine calls on a task or a
- * selector that are no transition, and the eight reads. The form of each follows
+ * selector that are no transition, the eight reads, and the two calls of the
+ * versions of the type of a selector (REA-0026 D28). The form of each follows
  * ADR-0039: a call that is the plain read, write or delete of what its path
  * names takes the plain method; every other is a custom method in colon
  * notation on the task, the instance or the selector it acts on.
@@ -103,7 +104,7 @@ public final class WireCatalogue {
         }
     }
 
-    /** The thirty-seven calls, in the order of the catalogue. */
+    /** The thirty-nine calls, in the order of the catalogue. */
     public static final List<Call> CALLS = List.of(
         onTask("send", false),
         onTask("claim", false),
@@ -141,14 +142,16 @@ public final class WireCatalogue {
         new Call("read_free_fields", GET, Target.TASK, true, false),
         new Call("read_text", GET, Target.TASK, true, false),
         new Call("read_own_text", GET, Target.TASK, true, false),
-        new Call("read_appendices", GET, Target.TASK, true, false));
+        new Call("read_appendices", GET, Target.TASK, true, false),
+        new Call("define", POST, Target.SELECTOR, true, true),
+        new Call("activate", POST, Target.SELECTOR, true, false));
 
-    /** The names of the thirty-seven calls on REST, in the order of the catalogue. */
+    /** The names of the thirty-nine calls on REST, in the order of the catalogue. */
     public static List<String> verbs() {
         return CALLS.stream().map(Call::verb).toList();
     }
 
-    /** The names of the thirty-seven calls on the assistant surface. */
+    /** The names of the thirty-nine calls on the assistant surface. */
     public static List<String> tools() {
         return CALLS.stream().map(Call::tool).toList();
     }
@@ -204,6 +207,7 @@ public final class WireCatalogue {
             case "renew", "release", DEFER, HOLD, "resume", FAIL, ASK, DELIVER ->
                 Map.of(RECEIPT, "a-receipt");
             case "read_text", "read_own_text" -> Map.of("part", "dispatch");
+            case "activate" -> Map.of("version", 1);
             default -> Map.of();
         };
     }
@@ -224,6 +228,7 @@ public final class WireCatalogue {
             case "relate" -> Map.of("curated_in", place.task());
             case "tag_attach", "tag_detach" -> Map.of("tag", "a-tag");
             case "appendix_attach" -> Map.of(TITLE, "a title", "body", "an appendix");
+            case "define" -> Map.of("verdict_required", false, "outcome_required", false);
             default -> Map.of();
         };
     }

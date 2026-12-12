@@ -24,7 +24,7 @@ import java.util.function.Supplier;
  * about its caller, the form its HTTP request takes, what it answers and the
  * arguments it takes.
  *
- * <p><strong>Thirty-seven calls are declared.</strong> The service is rebuilt on the
+ * <p><strong>Thirty-nine calls are declared.</strong> The service is rebuilt on the
  * store line, and a call is declared in the same change that binds it to the
  * new kernel, never before: a call declared without a binding would be offered
  * and could not be made. {@code read_definition} came first; the acts on an
@@ -55,7 +55,11 @@ import java.util.function.Supplier;
  * (D46): {@code appendix_attach}, which appends an appendix to a task, and
  * {@code read_appendices}, which reads them. {@code read_definition} reads on
  * the collection with its call in colon notation, under {@code
- * COLLECTION_READ_CALL}, since {@code query} takes the plain GET there.
+ * COLLECTION_READ_CALL}, since {@code query} takes the plain GET there. The
+ * path for versions of the type of a selector closes the list (REA-0026 D6,
+ * D28): {@code define}, which writes a version as a draft, and {@code
+ * activate}, which puts a draft in force, both in colon notation on the
+ * collection, as {@code start} is.
  *
  * <p><strong>This is the single source of the surface.</strong> The MCP tool
  * list, the input schemas, the closure of every call's arguments and the
@@ -79,10 +83,11 @@ import java.util.function.Supplier;
 public enum ProcessVerb {
 
     /**
-     * Reads a seeded version of a selector's definition: its schema with its
-     * enumerations, its activities with their result contracts, its start
-     * contract, and the enumerations of the platform's system fields
-     * (DEC-0056/C5, C6). It writes nothing.
+     * Reads a version of a selector's definition, by its number or the one in
+     * force: its schema with its enumerations, its activities with their
+     * result contracts, its start contract, and the enumerations of the
+     * platform's system fields (DEC-0056/C5, C6). It writes nothing but the
+     * marks of activation the store still waits for (REA-0026 D17, D27).
      */
     READ_DEFINITION("read_definition", DispatchPermission.INSTANCE_READ,
         EffectClass.COLLECTION_READ_CALL, AnswerShape.DEFINITION,
@@ -90,7 +95,7 @@ public enum ProcessVerb {
         List.of(
             Argument.top(Name.SCOPE, Argument.STRING, () -> Texts.arguments().scope()),
             Argument.top(Name.SELECTOR, Argument.STRING, () -> Texts.arguments().selector()),
-            Argument.top("version", Argument.INTEGER, Argument.UNSET,
+            Argument.top(Name.VERSION, Argument.INTEGER, Argument.UNSET,
                 () -> Texts.arguments().readDefinitionVersion()))),
 
     /**
@@ -112,7 +117,7 @@ public enum ProcessVerb {
                 () -> Texts.arguments().startItems()),
             Argument.fieldList("references", Argument.REFERENCE_PATTERN,
                 () -> Texts.arguments().startReferences()),
-            Argument.field("values", Argument.OBJECT, Argument.UNSET,
+            Argument.field(Name.VALUES, Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().startValues()))),
 
     /** Closes a running instance as concluded, with its return. */
@@ -303,7 +308,7 @@ public enum ProcessVerb {
                     Argument.member(Name.TEXT, Argument.STRING, true,
                         () -> Texts.arguments().askText(Bound.QUESTION_TEXT_MAX)),
                     Argument.memberOneOf("selection", true, List.of(
-                            Argument.value("none", () -> Texts.values().selectionNone()),
+                            Argument.value(Name.NONE, () -> Texts.values().selectionNone()),
                             Argument.value("one", () -> Texts.values().selectionOne()),
                             Argument.value("many", () -> Texts.values().selectionMany())),
                         () -> Texts.arguments().askSelection()),
@@ -376,7 +381,7 @@ public enum ProcessVerb {
                     Argument.member("evidence", Argument.STRING, false,
                         () -> Texts.arguments().deliverEvidence())),
                 () -> Texts.arguments().deliverCriteria()),
-            Argument.field("values", Argument.OBJECT, Argument.UNSET,
+            Argument.field(Name.VALUES, Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().deliverValues()),
             Argument.field(Name.FREE_FIELDS, Argument.OBJECT, Argument.UNSET,
                 () -> Texts.arguments().deliverFreeFields()))),
@@ -570,7 +575,83 @@ public enum ProcessVerb {
             Argument.top(Name.PAGE_SIZE, Argument.INTEGER, Name.DEFAULT_PAGE_SIZE,
                 () -> Texts.arguments().appendicesPageSize()),
             Argument.top(Name.AFTER, Argument.STRING, Argument.UNSET,
-                () -> Texts.arguments().appendicesAfter())));
+                () -> Texts.arguments().appendicesAfter()))),
+
+    /**
+     * Writes a complete version of the type of a declared selector as a
+     * draft, at the next number of the selector: its control fields with
+     * their types, the mark many and their enumerations, its enumerations,
+     * its activities with their result contracts and outcome labels, its
+     * start contract and its outcome labels -- the members the read of a
+     * definition answers under fields, without the number, the state and the
+     * system enumerations the service assigns. It carries no rule, no order of
+     * activities and no condition (REA-0026 D6, D28; DEC-0055).
+     */
+    DEFINE("define", DispatchPermission.SCHEMA_MANAGE, EffectClass.COLLECTION_COMPOUND,
+        AnswerShape.DEFINITION, () -> Texts.tools().define(),
+        List.of(
+            Argument.top(Name.SCOPE, Argument.STRING, () -> Texts.arguments().scope()),
+            Argument.top(Name.SELECTOR, Argument.STRING, () -> Texts.arguments().selector()),
+            Argument.field(Name.VERDICT_REQUIRED, Argument.BOOLEAN,
+                () -> Texts.arguments().defineVerdictRequired()),
+            Argument.field(Name.OUTCOME_REQUIRED, Argument.BOOLEAN,
+                () -> Texts.arguments().defineOutcomeRequired()),
+            Argument.fieldStrings(Name.OUTCOME_LABELS,
+                () -> Texts.arguments().defineOutcomeLabels()),
+            Argument.optionalFieldObjects("schema", List.of(
+                    Argument.member(Name.MEMBER_NAME, Argument.STRING, true,
+                        () -> Texts.arguments().defineFieldName()),
+                    Argument.member("type", Argument.STRING, true,
+                        () -> Texts.arguments().defineFieldType()),
+                    Argument.member("enumeration", Argument.STRING, false,
+                        () -> Texts.arguments().defineFieldEnumeration()),
+                    Argument.member("many", Argument.BOOLEAN, "false",
+                        () -> Texts.arguments().defineFieldMany())),
+                () -> Texts.arguments().defineSchema()),
+            Argument.optionalFieldObjects("enumerations", List.of(
+                    Argument.member(Name.MEMBER_NAME, Argument.STRING, true,
+                        () -> Texts.arguments().defineEnumerationName()),
+                    Argument.member(Name.VALUES, Argument.ARRAY, true,
+                        () -> Texts.arguments().defineEnumerationValues())),
+                () -> Texts.arguments().defineEnumerations()),
+            Argument.optionalFieldObjects("activities", List.of(
+                    Argument.member(Name.MEMBER_NAME, Argument.STRING, true,
+                        () -> Texts.arguments().defineActivityName()),
+                    Argument.member(Name.VERDICT_REQUIRED, Argument.BOOLEAN, true,
+                        () -> Texts.arguments().defineActivityVerdictRequired()),
+                    Argument.member(Name.OUTCOME_REQUIRED, Argument.BOOLEAN, true,
+                        () -> Texts.arguments().defineActivityOutcomeRequired()),
+                    Argument.member("criteria_required", Argument.BOOLEAN, true,
+                        () -> Texts.arguments().defineActivityCriteriaRequired()),
+                    Argument.member(Name.OUTCOME_LABELS, Argument.ARRAY, false,
+                        () -> Texts.arguments().defineActivityOutcomeLabels()),
+                    Argument.memberObjects("result_contract", contractEntry(),
+                        () -> Texts.arguments().defineActivityResultContract()),
+                    Argument.memberOneOf("input_kind", true, List.of(
+                            Argument.value(Name.TEXT, () -> Texts.values().inputKindText()),
+                            Argument.value("parameters",
+                                () -> Texts.values().inputKindParameters()),
+                            Argument.value(Name.NONE, () -> Texts.values().inputKindNone())),
+                        () -> Texts.arguments().defineActivityInputKind()),
+                    Argument.member("may_ask", Argument.BOOLEAN, true,
+                        () -> Texts.arguments().defineActivityMayAsk())),
+                () -> Texts.arguments().defineActivities()),
+            Argument.optionalFieldObjects("start_contract", contractEntry(),
+                () -> Texts.arguments().defineStartContract()))),
+
+    /**
+     * Puts a draft of a selector in force and takes the version in force
+     * before it out of force; a version that is or was in force enters force
+     * no second time. Reserved for a person: an identity whose token names it
+     * technical or internal is refused (REA-0026 D6, D7, D28, D29).
+     */
+    ACTIVATE("activate", DispatchPermission.SCHEMA_MANAGE, EffectClass.COLLECTION_COMPOUND,
+        AnswerShape.DEFINITION, () -> Texts.tools().activate(),
+        List.of(
+            Argument.top(Name.SCOPE, Argument.STRING, () -> Texts.arguments().scope()),
+            Argument.top(Name.SELECTOR, Argument.STRING, () -> Texts.arguments().selector()),
+            Argument.top(Name.VERSION, Argument.INTEGER,
+                () -> Texts.arguments().activateVersion())));
 
     /** The prefix every call carries on the assistant surface. */
     public static final String PREFIX = "dispatch_";
@@ -598,6 +679,13 @@ public enum ProcessVerb {
         static final String ACTIVITY = "activity";
         static final String QUESTION = "question";
         static final String PAGE_SIZE = "page_size";
+        static final String MEMBER_NAME = "name";
+        static final String VERDICT_REQUIRED = "verdict_required";
+        static final String OUTCOME_REQUIRED = "outcome_required";
+        static final String OUTCOME_LABELS = "outcome_labels";
+        static final String VALUES = "values";
+        static final String VERSION = "version";
+        static final String NONE = "none";
         static final String AFTER = "after";
         static final String DUE_DATE = "due_date";
 
@@ -626,6 +714,15 @@ public enum ProcessVerb {
         this.answerShape = answerShape;
         this.description = description;
         this.arguments = List.copyOf(arguments);
+    }
+
+    /** The members of an entry of a contract: the field it names, and whether it is required. */
+    private static List<Argument> contractEntry() {
+        return List.of(
+            Argument.member("field", Argument.STRING, true,
+                () -> Texts.arguments().defineContractField()),
+            Argument.member("required", Argument.BOOLEAN, true,
+                () -> Texts.arguments().defineContractRequired()));
     }
 
     /** The arguments of the two closings: the address, the fences, and the return. */
@@ -873,7 +970,9 @@ public enum ProcessVerb {
     private Set<RefusalCode> own() {
         return switch (this) {
             case READ_DEFINITION, START, REFERENCE_ATTACH, REFERENCE_DETACH, READ, READ_TEXT,
-                 READ_FREE_FIELDS, TAG_ATTACH, TAG_DETACH -> EnumSet.noneOf(RefusalCode.class);
+                 READ_FREE_FIELDS, TAG_ATTACH, TAG_DETACH, DEFINE ->
+                EnumSet.noneOf(RefusalCode.class);
+            case ACTIVATE -> EnumSet.of(RefusalCode.TRANSITION_REFUSED);
             case READ_OWN_TEXT -> EnumSet.of(RefusalCode.CLAIM_HELD, RefusalCode.CLAIM_ABSENT);
             case READ_TRACE, QUERY -> EnumSet.of(RefusalCode.PAGE_SIZE_REJECTED,
                 RefusalCode.CURSOR_MALFORMED, RefusalCode.CURSOR_FOREIGN,

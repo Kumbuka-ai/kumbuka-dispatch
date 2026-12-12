@@ -69,7 +69,8 @@ class DeclarationConformanceIT {
     @Test
     void the_declaration_carries_the_calls_of_the_catalogue() {
         assertThat(ProcessVerb.names(Surface.REST))
-            .as("the thirty-seven calls of the catalogue of REA-0010, and no other")
+            .as("the thirty-seven calls of the catalogue of REA-0010, the two of REA-0026, and "
+                + "no other")
             .containsExactlyInAnyOrderElementsOf(TargetSurface.REST);
         assertThat(ProcessVerb.names(Surface.MCP))
             .as("on the assistant surface each is named dispatch_<verb>")

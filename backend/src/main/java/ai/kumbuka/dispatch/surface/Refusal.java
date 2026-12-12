@@ -419,6 +419,34 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     }
 
     // ======================================================================
+    // The ones about a definition version
+    // ======================================================================
+
+    /**
+     * A version that is or was in force, or is no draft, was to be put in
+     * force (REA-0026 D29): {@code TRANSITION_REFUSED} with the version's
+     * state and no call open on it, since a version enters force once; the
+     * way back is a new version written with {@code define}, which the
+     * message names.
+     *
+     * @param state  the version's state, as its read answers it
+     * @param define the call that writes a new version
+     */
+    public static Refusal versionActivated(VerbName call, String state, VerbName define) {
+        return of(Message.VERSION_ACTIVATED, Texts.refusals().versionActivated(call, define),
+            Data.attempted(call).situation(new Situation(state, List.of(), null)));
+    }
+
+    /**
+     * A call reserved for a person, made by an identity whose token does not
+     * name it human (REA-0026 D29): {@code ROLE_INSUFFICIENT} with a message of
+     * its own, on a call that names no object, so it carries the call alone.
+     */
+    public static Refusal ofPerson(VerbName call) {
+        return of(Message.ROLE_PERSON, Texts.refusals().rolePerson(call), Data.attempted(call));
+    }
+
+    // ======================================================================
     // The ones about a draft the caller may see
     // ======================================================================
 
@@ -760,6 +788,15 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             case PART_MEMBER -> refusals.invalidPartMember(call, at);
             case TITLE -> refusals.invalidTitle(call, at, Bound.APPENDIX_TITLE_MAX);
             case DATE -> refusals.invalidDate(call, at);
+            case FIELD_TYPE -> refusals.invalidFieldType(call, at);
+            case ENUMERATION_MISSING -> refusals.invalidEnumerationMissing(call, at);
+            case ENUMERATION_ON_TYPE -> refusals.invalidEnumerationOnType(call, at);
+            case ENUMERATION_UNDECLARED -> refusals.invalidEnumerationUndeclared(call, at);
+            case FIELD_UNDECLARED -> refusals.invalidFieldUndeclared(call, at);
+            case NAME_REPEATED -> refusals.invalidNameRepeated(call, at);
+            case NAME_FORM -> refusals.invalidNameForm(call, at);
+            case ENUMERATION_VALUE -> refusals.invalidEnumerationValue(call, at,
+                Bound.ENUMERATION_VALUE_MAX);
         };
     }
 }

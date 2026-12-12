@@ -14,13 +14,14 @@ import org.hibernate.annotations.Immutable;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * A label an outcome may carry: a row of {@code dispatch.outcome_label} of the
  * store line, owned either by one activity or by a whole definition version.
  *
- * <p>Mapped read-only. Exactly one of the two owners is set, which the store
- * holds by a check.
+ * <p>Written once, by {@code define}, and never changed. Exactly one of the
+ * two owners is set, which the store holds by a check.
  */
 @Entity
 @Immutable
@@ -40,6 +41,31 @@ public class OutcomeLabel extends DefinitionRow {
 
     @Column(name = "ordinal", nullable = false)
     private int ordinal;
+
+    /** For the persistence provider only. */
+    protected OutcomeLabel() {
+        // The provider fills every column from the row it reads.
+    }
+
+    private OutcomeLabel(UUID scopeId, @Nullable Long activityId,
+                         @Nullable Long definitionVersionId, String label, int ordinal) {
+        super(scopeId);
+        this.activityId = activityId;
+        this.definitionVersionId = definitionVersionId;
+        this.label = label;
+        this.ordinal = ordinal;
+    }
+
+    /** A label of a whole version, at its place from 1. */
+    static OutcomeLabel ofVersion(UUID scopeId, DefinitionVersion version, String label,
+                                  int ordinal) {
+        return new OutcomeLabel(scopeId, null, version.id(), label, ordinal);
+    }
+
+    /** A label of one activity, at its place from 1. */
+    static OutcomeLabel ofActivity(UUID scopeId, Activity activity, String label, int ordinal) {
+        return new OutcomeLabel(scopeId, activity.id(), null, label, ordinal);
+    }
 
     /** The activity that owns the label; empty for a label of the version. */
     public Optional<Long> activityId() {

@@ -26,9 +26,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * What a selector takes, rebuilt from the withdrawal of a selector of the old
  * kernel onto the store line, which has no withdrawal: a selector is declared
  * by a migration together with its definition (REA-0010 D10), and it takes an
- * instance only under a version that is active and seeded. A selector without
- * such a version takes none, answers {@code NOT_FOUND} as an unknown one does,
- * and its counter stands: nothing is numbered under it.
+ * instance only under a version in force, which its marks name (REA-0026
+ * D27). A selector without such a version takes none, answers {@code
+ * NOT_FOUND} as an unknown one does, and its counter stands: nothing is
+ * numbered under it.
  *
  * <p>Every version is planted by SQL; the red state of each case is the same
  * start once the version it lacked stands, which is taken and numbered.
@@ -63,18 +64,24 @@ class SelectorWithdrawalIT {
             + "same start is taken and numbered");
     }
 
+    /**
+     * The version in force is the one its marks name, seeded or not (REA-0026
+     * D27): a selector whose versions are drafts has none in force, since a
+     * draft takes no mark from the fill, and takes no instance; the same
+     * selector with its unseeded draft put in force takes one.
+     */
     @Test
-    void a_selector_whose_versions_are_retired_or_unseeded_takes_no_instance() {
-        String name = "retired-" + InstanceWire.suffix();
+    void a_selector_whose_versions_are_drafts_takes_no_instance_whether_seeded_or_not() {
+        String name = "drafted-" + InstanceWire.suffix();
         long selector = plant.selector(name);
-        plant.version(selector, 1, "retired", true, false, false);
-        long unseeded = plant.version(selector, 2, "active", false, false, false);
+        plant.version(selector, 1, "draft", true, false, false);
+        long unseeded = plant.version(selector, 2, "draft", false, false, false);
 
-        assertNothingStarted(name, "a retired version and an active one that is no seed");
+        assertNothingStarted(name, "a seeded draft and a draft that is no seed");
 
-        DefinitionFixture.markSeed(unseeded, true);
-        assertStarted(name, "RED STATE, observed: with the active version marked as a seed, "
-            + "the same start is taken and numbered");
+        DefinitionFixture.markInForce(unseeded);
+        assertStarted(name, "RED STATE, observed: with the draft that is no seed marked in "
+            + "force, the same start is taken and numbered");
     }
 
     @Test

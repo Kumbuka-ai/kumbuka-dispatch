@@ -131,4 +131,10 @@ public interface ToolDescriptions {
 
     @Message
     String readAppendices();
+
+    @Message
+    String define();
+
+    @Message
+    String activate();
 }

@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * One seeded definition version as its read answers it: the head of the
+ * One definition version as its read answers it: the head of the
  * version, its schema with its enumerations, its activities with their result
  * contracts, its start contract, and the enumerations of the platform's system
  * fields (DEC-0056/C5, C6).
@@ -22,6 +22,8 @@ import java.util.List;
  * enumerations, activities and contract rows in the order they were declared,
  * labels and values in the order of their ordinal.
  *
+ * @param id                 the version's surrogate, for the log line of a write
+ *                           alone (C13.3); no answer carries it
  * @param selector           the selector the version belongs to
  * @param version            the number of the version, from 1
  * @param state              the state of the version, as the store names it
@@ -34,7 +36,7 @@ import java.util.List;
  * @param startContract      the fields a start may or must carry
  * @param systemEnumerations the enumerations of the platform's system fields
  */
-public record DefinitionView(String selector, int version, String state,
+public record DefinitionView(long id, String selector, int version, String state,
                              boolean verdictRequired, boolean outcomeRequired,
                              List<String> outcomeLabels, List<SchemaField> schema,
                              List<NamedValues> enumerations, List<ActivityEntry> activities,
@@ -55,8 +57,11 @@ public record DefinitionView(String selector, int version, String state,
      *
      * @param enumeration the enumeration a choice field takes its values from;
      *                    absent for every other type
+     * @param many        whether the field holds an ordered list of values of
+     *                    its type rather than one value (REA-0026 D1, D28)
      */
-    public record SchemaField(String name, String type, @Nullable String enumeration) {
+    public record SchemaField(String name, String type, @Nullable String enumeration,
+                              boolean many) {
     }
 
     /** An enumeration by its name, with its values in their order. */

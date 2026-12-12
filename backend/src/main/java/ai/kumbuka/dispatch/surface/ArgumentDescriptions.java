@@ -350,4 +350,76 @@ public interface ArgumentDescriptions {
 
     @Message
     String annotateQuestion();
+
+    @Message
+    String defineVerdictRequired();
+
+    @Message
+    String defineOutcomeRequired();
+
+    @Message
+    String defineOutcomeLabels();
+
+    @Message
+    String defineSchema();
+
+    @Message
+    String defineFieldName();
+
+    @Message
+    String defineFieldType();
+
+    @Message
+    String defineFieldEnumeration();
+
+    @Message
+    String defineFieldMany();
+
+    @Message
+    String defineEnumerations();
+
+    @Message
+    String defineEnumerationName();
+
+    @Message
+    String defineEnumerationValues();
+
+    @Message
+    String defineActivities();
+
+    @Message
+    String defineActivityName();
+
+    @Message
+    String defineActivityVerdictRequired();
+
+    @Message
+    String defineActivityOutcomeRequired();
+
+    @Message
+    String defineActivityCriteriaRequired();
+
+    @Message
+    String defineActivityOutcomeLabels();
+
+    @Message
+    String defineActivityResultContract();
+
+    @Message
+    String defineActivityInputKind();
+
+    @Message
+    String defineActivityMayAsk();
+
+    @Message
+    String defineStartContract();
+
+    @Message
+    String defineContractField();
+
+    @Message
+    String defineContractRequired();
+
+    @Message
+    String activateVersion();
 }

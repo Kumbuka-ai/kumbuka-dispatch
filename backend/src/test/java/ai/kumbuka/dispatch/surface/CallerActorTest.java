@@ -10,6 +10,7 @@ package ai.kumbuka.dispatch.surface;
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchException;
 import ai.kumbuka.dispatch.domain.DispatchPermission;
+import ai.kumbuka.dispatch.domain.IdentityKind;
 import io.quarkus.security.StringPermission;
 import io.quarkus.security.runtime.QuarkusPrincipal;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
@@ -22,9 +23,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * How the actor is derived from the identity: its subject, and the
- * permissions of this service the identity holds, whoever handed them to it;
- * and what is refused rather than defaulted.
+ * How the actor is derived from the identity: its subject, the permissions
+ * of this service the identity holds, whoever handed them to it, and the kind
+ * of the identity its verified token names; and what is refused rather than
+ * defaulted.
  *
  * <p>The identities here hold permissions directly, as the platform's
  * resolver will hand them over, and carry no role: the actor reads no role.
@@ -84,11 +86,43 @@ class CallerActorTest {
             .isEqualTo(DispatchException.Reason.ACTOR_UNKNOWN);
     }
 
+    /**
+     * The kind of the identity is read from the claim {@code identity_kind}
+     * of the verified token, the principal quarkus-oidc hands over (DEC-0058/C1):
+     * each of the three kinds as named, and nothing where the token carries no
+     * such claim, a value that names no kind, or no token at all.
+     */
+    @Test
+    void the_kind_of_the_identity_is_the_one_its_token_names_and_none_without_the_claim() {
+        List<String> schema = List.of("dispatch.schema.manage");
+        assertThat(actorFor(new TokenPrincipal("a-person", "human"), schema).kind())
+            .isEqualTo(IdentityKind.HUMAN);
+        assertThat(actorFor(new TokenPrincipal("an-agent", "technical"), schema).kind())
+            .isEqualTo(IdentityKind.TECHNICAL);
+        assertThat(actorFor(new TokenPrincipal("the-engine", "internal"), schema).kind())
+            .isEqualTo(IdentityKind.INTERNAL);
+        assertThat(actorFor(new TokenPrincipal("no-claim", null), schema).kind())
+            .as("a token without the claim names no kind").isNull();
+        assertThat(actorFor(new TokenPrincipal("a-guess", "Human"), schema).kind())
+            .as("a value that names no kind names none").isNull();
+        Actor person = actorFor(new TokenPrincipal("a-person", "human"), schema);
+        assertThat(person.human()).as("and only the human kind is a person").isTrue();
+        assertThat(actorFor(new QuarkusPrincipal("not-a-token"), schema).human())
+            .as("RED STATE, observed: a principal that is no token names no kind, so the same "
+                + "subject is no person without its claim")
+            .isFalse();
+    }
+
     /** An identity of {@code subject} holding exactly the permissions named. */
     private static Actor actorFor(String subject, List<String> held) {
+        return actorFor(new QuarkusPrincipal(subject), held);
+    }
+
+    /** An identity of the principal given holding exactly the permissions named. */
+    private static Actor actorFor(java.security.Principal principal, List<String> held) {
         List<StringPermission> permissions = held.stream().map(StringPermission::new).toList();
         var identity = QuarkusSecurityIdentity.builder()
-            .setPrincipal(new QuarkusPrincipal(subject))
+            .setPrincipal(principal)
             .addPermissionChecker(required -> Uni.createFrom().item(
                 permissions.stream().anyMatch(p -> p.implies(required))));
 

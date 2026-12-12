@@ -20,6 +20,7 @@ import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestIdentityAssociation;
 import jakarta.inject.Inject;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -51,8 +52,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * CatalogueRefusals}; the codes no call raises stand in its written list with
  * their reason. The three refusals every call raises for its form and its
  * address -- an argument it does not declare, a required one missing, and an
- * object nobody can see -- are raised here for each of the thirty-seven calls,
- * on both surfaces where the surface can carry the fault.
+ * object nobody can see -- are raised here for each of the thirty-nine calls,
+ * on both surfaces where the surface can carry the fault. Every message the
+ * path for versions adds (REA-0026 D29) is raised here by a case of its own,
+ * each held to the pattern of its key.
  *
  * <p>The methods of the old class are each a case of {@link CatalogueRefusals}
  * now, but these, dropped with the old kernel: {@code
@@ -173,9 +176,100 @@ class EveryRefusalIT {
             .as("each call refuses an argument it does not declare and a required one missing, "
                 + "and answers an object nobody can see as not found, in the shape of its reason")
             .isEmpty();
-        assertThat(raised).as("each of the thirty-seven calls raised the three").hasSize(37)
+        assertThat(raised).as("each of the thirty-nine calls raised the three").hasSize(39)
             .allSatisfy((verb, codes) -> assertThat(codes).as(verb)
                 .containsExactlyInAnyOrder(NOT_FOUND, UNKNOWN, MISSING));
+    }
+
+    /**
+     * Every refusal {@code define} and {@code activate} add (REA-0026 D29), on
+     * both surfaces, each with the message of its own key: the forms of a
+     * version the check of the community part of the catalogue refuses, each
+     * naming the element by its path and no value, the enterprise types
+     * {@code record} and {@code versioned_ref} among the unknown ones; the
+     * activation of the version in force, with its state and no call open;
+     * and the activation by an identity whose token names it technical, with
+     * the call alone.
+     */
+    @Test
+    void every_refusal_of_the_versions_names_the_call_its_message_and_the_way_out() {
+        Target collection = stage.target("define", Caller.CONSOLE);
+        List<Defined> cases = List.of(
+            new Defined("invalidFieldType", "fields.schema[0].type",
+                Map.of("schema", List.of(field("amount", "record", null)))),
+            new Defined("invalidFieldType", "fields.schema[0].type",
+                Map.of("schema", List.of(field("amount", "versioned_ref", null)))),
+            new Defined("invalidFieldType", "fields.schema[0].type",
+                Map.of("schema", List.of(field("amount", CatalogueWire.MARKER, null)))),
+            new Defined("invalidEnumerationMissing", "fields.schema[0].enumeration",
+                Map.of("schema", List.of(field("level", "choice", null)))),
+            new Defined("invalidEnumerationOnType", "fields.schema[0].enumeration",
+                Map.of("schema", List.of(field("note", "text", "levels")),
+                    "enumerations", List.of(levels()))),
+            new Defined("invalidEnumerationUndeclared", "fields.schema[0].enumeration",
+                Map.of("schema", List.of(field("level", "choice", "zz_undeclared")))),
+            new Defined("invalidFieldUndeclared", "fields.start_contract[0].field",
+                Map.of("start_contract", List.of(Map.of("field", "zz_undeclared",
+                    "required", true)))),
+            new Defined("invalidNameRepeated", "fields.schema[1].name",
+                Map.of("schema", List.of(field("note", "text", null),
+                    field("note", "date", null)))),
+            new Defined("invalidNameForm", "fields.schema[0].name",
+                Map.of("schema", List.of(field("Zz-" + CatalogueWire.MARKER, "text", null)))),
+            new Defined("invalidEnumerationValue", "fields.enumerations[0].values[0]",
+                Map.of("enumerations", List.of(Map.of("name", "levels",
+                    "values", List.of("x".repeat(201)))))));
+
+        List<String> offences = new ArrayList<>();
+        Call define = CatalogueWire.call("define", collection);
+        for (Defined one : cases) {
+            Map<String, Object> fields = new LinkedHashMap<>(CatalogueWire.version());
+            fields.putAll(one.wrong());
+            for (boolean rest : new boolean[] {false, true}) {
+                Answer answer = CatalogueWire.made(define.with(CatalogueWire.FIELDS, fields),
+                    rest);
+                String at = one.key() + " over " + (rest ? "REST" : "MCP");
+                offences.addAll(ofKey("ARGUMENT_INVALID", one.key(), "define", answer));
+                if (!List.of(one.path()).equals(answer.data().get("offenders"))) {
+                    offences.add(at + ": offenders " + answer.data().get("offenders")
+                        + ", not " + one.path());
+                }
+                if (answer.body().contains(CatalogueWire.MARKER)) {
+                    offences.add(at + ": gives back a value the caller sent");
+                }
+            }
+        }
+
+        Target drafted = stage.target("activate", Caller.CONSOLE);
+        for (boolean rest : new boolean[] {false, true}) {
+            stage.as(Caller.CONSOLE);
+            Answer refused = CatalogueWire.made(CatalogueWire.call("activate",
+                drafted.withVersion(1)), rest);
+            offences.addAll(ofKey("TRANSITION_REFUSED", "versionActivated", "activate",
+                refused));
+            if (!"active".equals(refused.data().get(STATE))) {
+                offences.add("versionActivated: data.state " + refused.data().get(STATE));
+            }
+            stage.as(Caller.TECHNICAL);
+            Answer person = CatalogueWire.made(CatalogueWire.call("activate", drafted), rest);
+            offences.addAll(ofKey("ROLE_INSUFFICIENT", "rolePerson", "activate", person));
+            if (!person.data().keySet().equals(Set.of(ATTEMPTED))) {
+                offences.add("rolePerson: carries " + person.data().keySet());
+            }
+        }
+        assertThat(offences)
+            .as("each refusal of define and activate is raised under its code, with the message "
+                + "of its key and its call; by state with the version's state; a form names the "
+                + "element by its path and gives back no value")
+            .isEmpty();
+
+        stage.as(Caller.CONSOLE);
+        Answer taken = CatalogueWire.made(define, false);
+        assertThat(ofKey("ARGUMENT_INVALID", "invalidFieldType", "define", taken))
+            .as("RED STATE, observed: the same call with a version the check takes is answered "
+                + "and refused for nothing, so each refusal above is its defect's")
+            .isNotEmpty();
+        assertThat(taken.admitted()).as(taken.describe()).isTrue();
     }
 
     @Test
@@ -195,6 +289,40 @@ class EveryRefusalIT {
     // =======================================================================
     // The checks
     // =======================================================================
+
+    /** A case of {@code define}: the key of its message, the path refused, what is wrong. */
+    private record Defined(String key, String path, Map<String, Object> wrong) {
+    }
+
+    /** A control field of a schema, with the enumeration given where one is. */
+    private static Map<String, Object> field(String name, String type,
+                                             @Nullable String enumeration) {
+        Map<String, Object> field = new LinkedHashMap<>();
+        field.put("name", name);
+        field.put("type", type);
+        if (enumeration != null) {
+            field.put("enumeration", enumeration);
+        }
+        return field;
+    }
+
+    /** An enumeration the version declares. */
+    private static Map<String, Object> levels() {
+        return Map.of("name", "levels", "values", List.of("low", "high"));
+    }
+
+    /**
+     * What one refusal says otherwise than its code, the message of the one
+     * key given and the shape of its reason; empty where it says them.
+     */
+    private static List<String> ofKey(String code, String key, String verb, Answer answer) {
+        List<String> found = new ArrayList<>(offences(code, verb, answer));
+        if (found.isEmpty() && !pattern(key).matcher(answer.message()).matches()) {
+            found.add(key + " by " + verb + ": the message is not that of " + key + ": "
+                + answer.message());
+        }
+        return found;
+    }
 
     /** One of the form refusals of a call, in its shape; records the code raised. */
     private static List<String> expect(String code, String verb, Answer answer,
@@ -250,20 +378,32 @@ class EveryRefusalIT {
         List<Pattern> patterns = new ArrayList<>();
         Contract.messages().forEach((key, row) -> {
             if (reason.equals(row[0])) {
-                String template = row[1].replaceAll("\\{#each[^}]*}.*?\\{/each}", "\u0001")
-                    .replaceAll("\\{[^}]+}", "\u0000");
-                StringBuilder expression = new StringBuilder();
-                Matcher placeholder = PLACEHOLDER.matcher(template);
-                int from = 0;
-                while (placeholder.find()) {
-                    expression.append(Pattern.quote(template.substring(from, placeholder.start())))
-                        .append(placeholder.group().equals("\u0001") ? ".*?" : ".+?");
-                    from = placeholder.end();
-                }
-                expression.append(Pattern.quote(template.substring(from)));
-                patterns.add(Pattern.compile(expression.toString(), Pattern.DOTALL));
+                patterns.add(expression(row[1]));
             }
         });
         return patterns;
+    }
+
+    /** The pattern the contract copy declares under one message key. */
+    static Pattern pattern(String key) {
+        String[] row = Contract.messages().get(key);
+        assertThat(row).as("the contract copy declares %s", key).isNotNull();
+        return expression(row[1]);
+    }
+
+    /** One template as an expression, as {@link #patterns} reads each. */
+    private static Pattern expression(String declared) {
+        String template = declared.replaceAll("\\{#each[^}]*}.*?\\{/each}", "\u0001")
+            .replaceAll("\\{[^}]+}", "\u0000");
+        StringBuilder expression = new StringBuilder();
+        Matcher placeholder = PLACEHOLDER.matcher(template);
+        int from = 0;
+        while (placeholder.find()) {
+            expression.append(Pattern.quote(template.substring(from, placeholder.start())))
+                .append(placeholder.group().equals("\u0001") ? ".*?" : ".+?");
+            from = placeholder.end();
+        }
+        expression.append(Pattern.quote(template.substring(from)));
+        return Pattern.compile(expression.toString(), Pattern.DOTALL);
     }
 }
