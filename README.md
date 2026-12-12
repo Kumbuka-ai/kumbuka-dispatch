@@ -25,14 +25,14 @@ delivery against its result contract.
 ## What is here
 
 The service is being rebuilt on its store line: the migrations
-`backend/src/main/resources/db/store`, V1 to V9. An **instance** is one run of
+`backend/src/main/resources/db/store`, V1 to V10. An **instance** is one run of
 a declared process, numbered under a selector of a scope; its tasks are
 addressed as `dispatch://<scope>/<selector>/<number>.<sub>`; every change of
 its control is an **act**, appended and never changed, with who made it, by
 which permission and by which path (`interface` or `console`).
 
-**The service offers thirty-seven calls: `read_definition`, the five acts on an
-instance, the four calls of the draft and the commission of a task, the four
+**The service offers thirty-nine calls: `read_definition`, `define` and
+`activate`, the five acts on an instance, the four calls of the draft and the commission of a task, the four
 calls that hold a task, the five that interrupt and close it, `ask` and
 `answer`, `deliver`, `rework` and `accept`, the five reads `read`,
 `read_text`, `read_own_text`, `read_free_fields` and `read_trace`, the listing
@@ -40,22 +40,71 @@ calls that hold a task, the five that interrupt and close it, `ask` and
 `appendix_attach` and `read_appendices`.** The
 calls are rebuilt one family at a time in the changes that
 follow, each declared, bound and offered together. `read_definition` reads a
-seeded version of the process a selector declares: the head of the version,
-its schema of control fields with the enumerations of its choice fields, its
-activities with their result contracts, its start contract, and the
-enumerations of the platform's system fields in the same form. Without
-`version` it reads the active version; a selector or a version the scope does
-not hold, and a version that is not seeded, are one `NOT_FOUND`. It checks the
-permission `dispatch.instance.read` and writes nothing. Versions enter the
-store only as seeds, never by a call.
+version of the process a selector declares: the head of the version, its
+schema of control fields, each with its type and the mark `many`, the
+enumerations of its choice fields, its activities with their result
+contracts, its start contract, and the enumerations of the platform's system
+fields in the same form. With `version` it reads that version, seeded or
+written by `define`, a draft included; without it, the version in force. A
+selector the scope does not hold, a version the selector does not have, and a
+selector without a version in force are one `NOT_FOUND`. It checks the
+permission `dispatch.instance.read`. It writes no act; the one thing it may
+write are the marks of activation described below.
+
+The versions of a selector, each checking `dispatch.schema.manage`. A version
+enters the store as a seed -- by the copy of the cut-over or by a migration of
+the installation -- or as a draft written by `define`; it comes into force by
+`activate`. Which version is in force is decided by its two marks alone: a
+version is in force while it carries a mark of activation and no mark of
+leaving force. Both calls run under the lock of the selector's row, append
+one act of their kind to the version, declare no selector, and answer the
+version as `read_definition` answers it.
+
+- `define` writes a complete new version of the type of a selector the scope
+  declares, as a draft at the next number of the selector, with no mark:
+  under `fields`, `verdict_required`, `outcome_required` and `outcome_labels`
+  of an instance, `schema` (each control field with `name`, `type`,
+  `enumeration` for a choice, and `many`, false where none is given),
+  `enumerations` (each with `name` and `values`), `activities` (each with
+  `name`, `verdict_required`, `outcome_required`, `criteria_required`,
+  `outcome_labels`, `result_contract`, `input_kind` and `may_ask`) and
+  `start_contract` -- the
+  members `read_definition` answers, without the number, the state and the
+  system enumerations, which the service assigns. A version carries no rule,
+  no order of activities and no condition: such a member is refused as
+  unknown. Every type is one of the catalogue this build carries (see
+  *Control fields* below). A type outside it, a choice without an
+  enumeration and an enumeration on another type, an enumeration or a field
+  the version does not declare, and a name, a label or a value given twice
+  are refused as `ARGUMENT_INVALID`, each by its path, such as
+  `fields.schema[2].type`, and never by a value.
+- `activate` puts the draft named by `version` in force and takes the version
+  in force before it out of force, at one instant; the state of both follows
+  (`active`, `retired`), so that one version of a selector at most is in
+  force. It is made by a person: an identity whose token names it technical
+  or internal, or names no kind, is refused as `ROLE_INSUFFICIENT`. A version
+  that is or was in force enters force no second time and is refused as
+  `TRANSITION_REFUSED`, its state in `data`; to go back, write a new version
+  with `define` and activate it. A number the selector does not have is
+  `NOT_FOUND`. An instance started before keeps the version it was bound to;
+  every start after binds the new one.
+
+V10 added the marks. The migration marks the versions of the tenant it runs
+under; the versions of every other tenant are marked by the service the first
+time it decides, under that tenant, which version is in force -- in
+`read_definition` without `version`, in `start` and in `activate` -- by the
+statement of the migration with one predicate more: every version that is no
+draft and carries no mark of activation takes one, and every such version
+below the highest of its selector that is no draft a mark of leaving force.
 
 The acts on an instance, each checking one permission:
 
 - `start` (`dispatch.instance.start`) starts an instance of a selector, bound
-  to its active seeded version, numbered from the selector's counter, with its
+  to its version in force, numbered from the selector's counter, with its
   title, an input text, a trigger reference, references to worklist items and
   other objects, and the field values of the start contract, each checked
-  against the contract and the schema; it answers the instance
+  against the contract and the schema, a list written whole (see *Control
+  fields*); it answers the instance
   `dispatch://<scope>/<selector>/<number>`.
 - `conclude` (`dispatch.instance.conclude`) and `instance_withdraw`
   (`dispatch.instance.withdraw`) close a running instance with its return: a
@@ -198,10 +247,9 @@ Delivering and judging a delivery, each taking the task's conflict token:
   the activity of the task's commission) with its `translation_basis`,
   `criteria` (a list of reports, each with `criterion`, the identifier `c1`,
   `c2` and so on, `status`, `met`, `not_met` or `not_applicable`, and an
-  optional `evidence`), `values` (control fields by name; a field of the type
-  `ref` takes the complete address of a delivery, an item or a document,
-  `dispatch://`, `worklist://` or `document://`, checked for its form and
-  never resolved) and `free_fields`.
+  optional `evidence`), `values` (control fields by name, each in its type as
+  *Control fields* below describes it, a field marked `many` as a list
+  written whole) and `free_fields`.
   The return is held to the result contract of the activity once the state,
   the holder and the token let the call through: a verdict and a label where
   the activity requires them, a label of the activity's own alone, a
@@ -212,8 +260,9 @@ Delivering and judging a delivery, each taking the task's conflict token:
   activity is held to an empty contract. A departure is refused typed, by its
   path and never by a value. The act `deliver` carries a row `delivery`, a row
   `delivery_criterion` per report with its evidence as content, the return and
-  the basis as content, a row `field_value` per value and the free fields. The
-  task is `delivered`; the holder keeps its holding and its receipt, and no
+  the basis as content, a row `field_value` per single value, a row
+  `field_list` with a row `field_list_element` per element for each list, and
+  the free fields. The task is `delivered`; the holder keeps its holding and its receipt, and no
   lease runs, so an end of a lease that passes is no lapse.
 - `rework` (`dispatch.task.confirm`, no hold) sends the delivery back with the
   remark in `fields.remark`: the act refers to the delivery, the task is
@@ -223,7 +272,9 @@ Delivering and judging a delivery, each taking the task's conflict token:
   `accepted`: the act refers to the delivery, the hold ends, and in the same
   transaction each value of the delivery comes into force for the instance in
   `instance_field_value`, carried forward where the field had one, with the
-  accepting act. The value accepted last is the one in force. The identity
+  accepting act, and each list of the delivery replaces the members of its
+  field in `instance_field_member` as a set. The value accepted last is the
+  one in force. The identity
   that delivered accepts as any other with the permission does, and nothing
   marks it.
 
@@ -241,7 +292,7 @@ as it was; state, holder and lapses are derived as every call derives them:
   is set), `holder` (`self`, `other` or `nobody`), `lapse_count`, `parked`, the
   identifiers of its criteria, on hold for a question the control of the open
   bundle, the delivery waiting for its judgement or accepted (verdict, label,
-  statuses and values), `tags`, the tokens of the tags it carries, `curated_in`,
+  statuses and values, a list as a whole), `tags`, the tokens of the tags it carries, `curated_in`,
   the address of the task it was curated into where the caller sees that
   task's scope, `appendices`, the number of its appendices, each of the three
   absent where there is none, and its texts by type and suffix; of an instance as an act on it
@@ -275,10 +326,17 @@ The listing and the calls beside the work of a task:
   `bracket`, `address`, `tag`, `activity`, `verdict`, `outcome`, `due_until`
   (due on or before a day) and `overdue` (`true`: not closed and due before
   the current day in UTC); instances by `state`, `reference` with
-  `reference_kind`, and `fields`, the control field values in force by name,
-  a `ref` compared for equality.
-  Tasks sort by `id` or `created_at`, instances also by `fields.<name>`, the
-  instances without a value last.
+  `reference_kind`, and `fields`, the control field values in force by name:
+  a field of one value by equality, a `ref` and a `secret_ref` too, and a
+  field marked `many` by membership, an instance listed where its list in
+  force holds the value given. The value given for a list field is one
+  value; a list, an object or a null under its name is refused as
+  `ARGUMENT_INVALID` naming `fields.<name>`. The permission is checked before
+  a filter or a sort is held against the declaration.
+  Tasks sort by `id` or `created_at`, instances also by `fields.<name>` of a
+  field of one value of the type number, date, choice or boolean, the
+  instances without a value last; a sort by a field a version marks `many` is
+  refused as `SORT_UNDECLARED` naming `sort` and `fields.<name>`.
 - `annotate` (`dispatch.task.commission`) adds an addendum to a task whose work
   runs: to the commission in force, to one of its criteria, or to the
   commissioner's own answer to a question. Only the commissioner who sent the
@@ -306,7 +364,9 @@ The listing and the calls beside the work of a task:
   instances narrows by as `fields.<name>`; `GET
   /api/{scope}/{selector}:read_definition` with the optional query `version`;
   `POST
-  /api/{scope}/{selector}:start`; `POST
+  /api/{scope}/{selector}:start`; `POST /api/{scope}/{selector}:define` and
+  `POST /api/{scope}/{selector}:activate`, each answering 200 with the version
+  and without `Location` and `ETag`; `POST
   /api/{scope}/{selector}/{number}:<call>` for the four calls on an instance,
   the conflict token in `If-Match`; `POST /api/{scope}/{selector}`, which is
   `create`, its key in the header `Idempotency-Key`; `PATCH` and `DELETE` on
@@ -325,10 +385,10 @@ The listing and the calls beside the work of a task:
   `read_free_fields`, `read_trace` and `read_appendices`, their arguments in
   the query, where
   `{id}` is `{number}.{sub}` for a task and `{number}` for an instance;
-  `GET /api/declaration`, the declaration, which lists the thirty-seven calls;
+  `GET /api/declaration`, the declaration, which lists the thirty-nine calls;
   and `GET /api/whoami`, the caller's view.
 - **MCP** at `POST /mcp`, JSON-RPC 2.0, answers `initialize` and `ping`, lists
-  the thirty-seven tools `dispatch_<call>`, and answers a `tools/call` of any other name
+  the thirty-nine tools `dispatch_<call>`, and answers a `tools/call` of any other name
   as a call to an unknown tool. Present unless the build sets
   `kumbuka.local-mcp.enabled=false`.
 
@@ -353,6 +413,74 @@ Permissions are named `dispatch.<object>.<act>`. Until the platform hands them
 to the identity, the service reads them off the two realm roles of the token,
 in one place: `dispatch-console` and `dispatch-executor`, and both roles for
 the union. A token with neither holds no permission of this service.
+
+## Control fields
+
+A version declares its control fields, each with a name, a type and the mark
+`many`. This edition carries the community part of the catalogue, seven
+types, and a value of each is checked against its type when a start or a
+delivery writes it:
+
+- `boolean`: `true` or `false`.
+- `number`: a JSON number. It is read exactly from its literal, as a decimal
+  with the scale it was written in, never through a binary floating point
+  value, and answered as a JSON number in plain notation, never with an
+  exponent, keeping that scale; a whole number stays the integer it is. A
+  string is no number, and a number beyond what the store's `NUMERIC` holds
+  is refused.
+- `date`: a calendar day, `YYYY-MM-DD`.
+- `text`: up to 4,096 characters, counted as code points.
+- `choice`: a value of the field's enumeration, as `read_definition` lists it.
+- `ref`: the complete address of a delivery, an item or a document,
+  `dispatch://`, `worklist://` or `document://`, up to 4,096 characters,
+  checked for its form and never resolved.
+- `secret_ref`: the name of a secret, 1 to 255 ASCII letters, digits, dots,
+  underscores, slashes, colons and hyphens. **A `secret_ref` holds the name of
+  a secret, never the secret itself.** No part of the service resolves it, and
+  a prefix means nothing to the service. The service checks the form of the
+  name and nothing else: it cannot tell a name from a secret written in the
+  same characters, so keeping the secret out of the field is the caller's
+  part.
+
+**A list is written whole.** A field marked `many` holds an ordered list of
+values of its type. A start or a delivery sends it as a JSON array, every
+element a value of the field's type, in the order given; no call adds,
+removes or moves one element. Each act writes its list with it, an empty one
+too, and never changes it; when the list comes into force, by the start or by
+the acceptance of the delivery that wrote it, it replaces the list in force
+before it. `read` answers a list -- of an instance in force, of a delivery as
+delivered -- as a JSON array in the order of its places, an empty list as
+`[]`; a field never written is absent, never an empty list.
+
+A list is refused on the codes every value is refused on, naming the call and
+the field by its path `fields.values.<field>`, never a value:
+`ARGUMENT_INVALID` for a single value where the field is marked `many`, an
+array where it is not, a null element, an element not of the field's type or
+outside its enumeration, and a `choice` or a `ref` given twice in one list;
+`ARGUMENT_MISSING` for an empty list where the contract requires the field;
+and, as for every value, `ARGUMENT_UNKNOWN` for a field the contract does not
+name. A listing of instances finds an instance by membership in a list in
+force and sorts by no list (see `query` above).
+
+**Three replaceable parts.** The checking, the reading and any further
+storing of control field values go through three public interfaces in
+`ai.kumbuka.dispatch.domain`, each with one default in this repository, a
+plain application-scoped bean; another build may replace one by a CDI
+alternative with a priority.
+
+| Interface | When the service calls it | Default in this edition |
+| --- | --- | --- |
+| `ControlFieldTypeCheck` | once for every start and delivery, after a field the contract does not name is refused and before anything is written; it answers an ordered list of refusals on the four contract codes, and the service raises the first | `CommunityControlFieldTypeCheck`: the seven types above and lists, as described; every other type is refused as not of its field's type |
+| `ControlFieldReadFilter` | for every control field value the service answers, of an instance and of a delivery: once for a single value, once for a whole list | `CommunityControlFieldReadFilter`: answers every value unchanged |
+| `ControlFieldAdditionalStorage` | once for every start and delivery, in the transaction of its act, after the service wrote the act's rows; a failure it raises rolls the act back | `CommunityControlFieldAdditionalStorage`: writes nothing |
+
+## What this edition does not hold
+
+Records, references with version, protection classes, the schema register and
+the schemas of an activity are not part of this edition. This repository
+holds no code for them, and a self-hoster running it cannot reach them: no
+call, tool, route or type of this service offers them, and `define` refuses a
+type outside the catalogue above.
 
 ## How isolation is built
 
@@ -382,9 +510,15 @@ therefore bound by `ENABLE` already; holding no ownership, it cannot take
 
 **The service role owns nothing.** Its whole entitlement is `USAGE` on the
 schema, `SELECT` and `INSERT` on every table of the store line, `DELETE` on
-`task` and the four tables of the draft workspace alone, and `UPDATE` only on
-the columns that are projection, every grant written out in the store line.
-An act, a content and a field value are never changed and never deleted.
+`task`, the four tables of the draft workspace, `idempotency_key` and
+`instance_field_member` alone, and `UPDATE` only on the columns that are
+projection and, of `definition_version`, on its `state` and, since V10, its
+two marks of activation `activated_at` and `left_force_at`, every grant
+written out in the store line. V10 grants `SELECT` and `INSERT` on `field_list` and
+`field_list_element`, and `SELECT`, `INSERT` and `DELETE` on
+`instance_field_member`, whose rows the act that puts a list in force
+replaces as a set. An act, a content, a field value and a list with its
+elements are never changed and never deleted.
 Nothing at all on `flyway_schema_history`. And in particular no `TRUNCATE`,
 which bypasses row-level security completely, independently of every policy and
 of whether a tenant is bound. An owner would hold all of those implicitly, with no grant
