@@ -17,6 +17,51 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Callers
 
+- **New calls `define` and `activate`** (`dispatch_define`,
+  `dispatch_activate`, `POST …/{selector}:define` and `…:activate`, each
+  answering 200 with the version as `read_definition` answers it). Both
+  check the new permission `dispatch.schema.manage`, which the realm role
+  `dispatch-console` carries. `define` writes a complete version of the type
+  of a selector as a draft at the next number; `activate` puts a draft in
+  force and takes the version in force before it out of force. `activate` is
+  made by a person: a token that names its identity technical or internal,
+  or names no kind in the claim `identity_kind`, is refused as
+  `ROLE_INSUFFICIENT`. A version that is or was in force is refused as
+  `TRANSITION_REFUSED`. An instance keeps the version it was started with.
+  Versions no longer enter the store only as seeds.
+- **The version in force is decided by its marks.** `start` and
+  `read_definition` without `version` take the version that carries a mark
+  of activation and no mark of leaving force. `read_definition` with
+  `version` reads a version whether it is seeded or not, a draft included,
+  and answers `many` on every entry of `schema`.
+- **Two new types of a control field and lists.** A version may declare a
+  field as `secret_ref`, the name of a secret (1 to 255 ASCII letters,
+  digits, dots, underscores, slashes, colons and hyphens), checked for its
+  form and never resolved; it holds the name and never the secret, which the
+  service cannot check. A field marked `many` takes a JSON array of values of
+  its type in `start` and `deliver`, written whole; `read` answers it as an
+  array in its order, an empty list as `[]`, and a field never written stays
+  absent. A list is refused on the existing codes by
+  `fields.values.<field>`: `ARGUMENT_INVALID` for a single value, a null
+  element, an element not of the type and a `choice` or `ref` given twice,
+  `ARGUMENT_MISSING` for an empty list of a required field.
+- **Numbers are exact.** Every JSON number is read from its literal as an
+  exact decimal, never through a binary floating point value, and a decimal
+  is answered as a JSON number in plain notation, never with an exponent,
+  keeping its scale.
+- **`query` filters by membership.** On instances, `fields.<name>` of a field
+  marked `many` lists the instances whose list in force holds the value; a
+  `secret_ref` is compared by equality and by membership. A list, an object
+  or a null as the value of a list field is refused as `ARGUMENT_INVALID`
+  naming `fields.<name>`, and a sort by a field marked `many` as
+  `SORT_UNDECLARED` naming `sort` and `fields.<name>`. The permission
+  `dispatch.instance.read` is checked before a filter or a sort is judged.
+- **Thirty-nine calls.** `tools/list` lists thirty-nine tools, and the
+  declaration at `GET /api/declaration` changes with the two new calls and
+  their arguments, the new permission, the changed descriptions of
+  `read_definition` and its `version` and of the `values` of `start` and
+  `deliver`, and new refusal messages.
+
 - **`claim_next` left the surface.** `dispatch_claim_next` is no tool of
   `tools/list` any more, and a call of it is an unknown tool (-32602); `POST
   …/{selector}:claim_next` is a verb not carried (`VERB_NOT_CARRIED` 405).
@@ -80,6 +125,24 @@ GitHub release. Releases before 0.11.0 are described on the
   description of `query` changes with the new filter.
 
 ### Upgrade and rollback
+
+- **Store line V10** adds `control_field.many` with the default `false`, the
+  type `secret_ref` in three widened checks whose new set contains the old
+  one, the tables `field_list`, `field_list_element` and
+  `instance_field_member` with their indexes, policies and grants, and the
+  nullable marks `definition_version.activated_at` and `left_force_at`,
+  filled for every version of the tenant the migration binds; the versions
+  of the other tenants are marked by the service under their tenant before
+  it first decides which version is in force. Nothing is dropped, renamed or
+  narrowed, and no existing value is migrated: existing values stay single
+  values.
+- **The window.** Put no version that declares a list field or a
+  `secret_ref` into force before every image runs this release. The image
+  before it writes and reads no list and no secret reference and is
+  otherwise unaffected by V10; a return to it runs on V10.
+- The exact reading of numbers changes no stored value: a value a caller
+  sent as a binary floating point number before is stored as it was rounded
+  then.
 
 - The calls on tags and the filter `tag` read the platform's view
   `platform.tag_access`, which the service role needs `SELECT` on (the
