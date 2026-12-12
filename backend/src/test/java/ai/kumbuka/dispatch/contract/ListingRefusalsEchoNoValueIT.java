@@ -9,6 +9,7 @@ package ai.kumbuka.dispatch.contract;
 
 import ai.kumbuka.dispatch.platform.PlatformFixture;
 import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.surface.ListWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -20,6 +21,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +45,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * service did not hand out and one of another listing, a sort the listing does
  * not take, a filter of the other object, a reference without its kind and a
  * kind without its reference, a control field no version declares and a value
- * the field cannot take.
+ * the field cannot take. A field marked many adds two (REA-0026 D31, D32): a
+ * list, an object or a null as its filter value names {@code fields.<name>},
+ * and a sort by it names {@code sort} and {@code fields.<name>}; the selector
+ * of those is planted by {@link ListWire#plant}.
  *
  * <p>Every expectation is written here from the order and the contract: the
  * codes, the paths, the declared fields of the planted version. The selector
@@ -84,6 +89,7 @@ class ListingRefusalsEchoNoValueIT {
     private static final String REFERENCE_ARGUMENT = "reference";
     private static final String AMOUNT = "fields.amount";
     private static final String SUMMARY = "fields.summary";
+    private static final String MANY_TEXT = "many_text";
     private static final String QUERY = "dispatch_query";
     private static final String INVALID = "ARGUMENT_INVALID";
     private static final String SORT_UNDECLARED = "SORT_UNDECLARED";
@@ -243,6 +249,55 @@ class ListingRefusalsEchoNoValueIT {
     }
 
     // -----------------------------------------------------------------------
+    // Fields marked many (REA-0026 D31, D32)
+    // -----------------------------------------------------------------------
+
+    /**
+     * A list, an object and a null as the value of a field marked many name
+     * the field by its path and no value; a list or an object under a field of
+     * one value names {@code fields}, as the form always did. JSON carries them
+     * on the assistant surface alone.
+     */
+    @Test
+    void a_list_an_object_or_a_null_under_a_list_field_names_the_field_and_not_the_value() {
+        String lists = ListWire.plant("listing-refusals-lists").selector();
+        Map<String, Object> nulled = new HashMap<>();
+        nulled.put(MANY_TEXT, null);
+        overMcp(lists, Map.of(OBJECT, INSTANCE, FIELDS, Map.of(MANY_TEXT, List.of(VALUE))))
+            .is(INVALID, List.of(FIELDS + "." + MANY_TEXT), VALUE);
+        overMcp(lists, Map.of(OBJECT, INSTANCE, FIELDS, Map.of(MANY_TEXT, Map.of("of", VALUE))))
+            .is(INVALID, List.of(FIELDS + "." + MANY_TEXT), VALUE);
+        overMcp(lists, Map.of(OBJECT, INSTANCE, FIELDS, nulled))
+            .is(INVALID, List.of(FIELDS + "." + MANY_TEXT), null);
+        overMcp(lists, Map.of(OBJECT, INSTANCE, FIELDS, Map.of("one_text", List.of(VALUE))))
+            .is(INVALID, List.of(FIELDS), VALUE);
+    }
+
+    /**
+     * A sort by a field marked many of each sortable type names {@code sort}
+     * and the field by its path, under a message of its own, and no value.
+     */
+    @Test
+    void a_sort_by_a_list_field_of_each_sortable_type_names_sort_and_the_field() {
+        String lists = ListWire.plant("listing-refusals-sorts").selector();
+        for (String type : List.of("number", "date", "choice", "boolean")) {
+            String field = FIELDS + ".many_" + type;
+            for (Refused refused : both(lists, Map.of(OBJECT, INSTANCE, SORT_ARGUMENT, field))) {
+                refused.is(SORT_UNDECLARED, List.of(SORT_ARGUMENT, field), null);
+                assertThat(String.valueOf(refused.envelope().get("message")))
+                    .as("%s names the list in a message of its own", refused.surface())
+                    .contains("a list has no value to sort by");
+            }
+        }
+        Map<String, Object> single = Map.of(OBJECT, INSTANCE, SORT_ARGUMENT,
+            FIELDS + ".one_number");
+        assertThat(InstanceWire.answer(InstanceWire.mcp(QUERY, arguments(lists, single))))
+            .as("RED STATE, observed: the single number of the same version sorts")
+            .containsKey("objects");
+        assertThat(rest(lists, single).statusCode()).as("and on REST").isEqualTo(200);
+    }
+
+    // -----------------------------------------------------------------------
 
     /** One refusal as a surface answered it: its status where it has one, and the envelope. */
     private record Refused(String surface, @Nullable Integer status, String body,
@@ -281,26 +336,39 @@ class ListingRefusalsEchoNoValueIT {
 
     /** The same listing refused on both surfaces. */
     private List<Refused> both(Map<String, Object> narrowed) {
-        Response overMcp = InstanceWire.mcp(QUERY, arguments(narrowed));
-        Response overRest = rest(narrowed);
-        return List.of(
-            new Refused("MCP", null, overMcp.asString(), InstanceWire.refusal(overMcp)),
-            new Refused("REST", overRest.statusCode(), overRest.asString(),
-                InstanceWire.object(overRest, "$")));
+        return both(selector, narrowed);
+    }
+
+    /** The same listing of the selector given refused on both surfaces. */
+    private static List<Refused> both(String listed, Map<String, Object> narrowed) {
+        Response overRest = rest(listed, narrowed);
+        return List.of(overMcp(listed, narrowed), new Refused("REST", overRest.statusCode(),
+            overRest.asString(), InstanceWire.object(overRest, "$")));
+    }
+
+    /** A listing of the selector given refused on the assistant surface, which alone carries it. */
+    private static Refused overMcp(String listed, Map<String, Object> narrowed) {
+        Response overMcp = InstanceWire.mcp(QUERY, arguments(listed, narrowed));
+        return new Refused("MCP", null, overMcp.asString(), InstanceWire.refusal(overMcp));
     }
 
     /** The arguments of {@code dispatch_query} on the planted selector. */
     private Map<String, Object> arguments(Map<String, Object> narrowed) {
+        return arguments(selector, narrowed);
+    }
+
+    /** The arguments of {@code dispatch_query} on the selector given. */
+    private static Map<String, Object> arguments(String listed, Map<String, Object> narrowed) {
         Map<String, Object> arguments = new LinkedHashMap<>();
         arguments.put("scope", InstanceWire.SLUG);
-        arguments.put("selector", selector);
+        arguments.put("selector", listed);
         arguments.putAll(narrowed);
         return arguments;
     }
 
     /** {@code query} on REST: the plain GET on the collection, each control field as {@code fields.<name>}. */
     @SuppressWarnings("unchecked")
-    private Response rest(Map<String, Object> narrowed) {
+    private static Response rest(String listed, Map<String, Object> narrowed) {
         RequestSpecification request = given();
         for (Map.Entry<String, Object> argument : narrowed.entrySet()) {
             if (FIELDS.equals(argument.getKey())) {
@@ -312,6 +380,6 @@ class ListingRefusalsEchoNoValueIT {
                 request = request.queryParam(argument.getKey(), argument.getValue());
             }
         }
-        return request.get("/api/" + InstanceWire.SLUG + "/" + selector);
+        return request.get("/api/" + InstanceWire.SLUG + "/" + listed);
     }
 }
