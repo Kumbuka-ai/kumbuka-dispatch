@@ -479,6 +479,22 @@ public class QueryService {
     private List<InstanceRepository.FieldMatch> matches(UUID scopeId,
                                                        Listing.InstanceFilter filter,
                                                        Map<String, List<ControlField>> declared) {
+        refuseUnreadable(filter, declared);
+        List<InstanceRepository.FieldMatch> matches = new ArrayList<>();
+        for (Map.Entry<String, Object> given : filter.fields().entrySet()) {
+            matches.add(match(scopeId, given.getKey(), given.getValue(),
+                declaredOrUnknown(declared, given.getKey())));
+        }
+        return matches;
+    }
+
+    /**
+     * Refuses the first name sent with a list or an object -- by its path
+     * where a version marks its field many, as {@code fields} otherwise --
+     * and a name sent with a null where a version marks its field many.
+     */
+    private static void refuseUnreadable(Listing.InstanceFilter filter,
+                                         Map<String, List<ControlField>> declared) {
         if (!filter.composite().isEmpty()) {
             String name = filter.composite().get(0);
             throw markedMany(declared, name) ? valueRefused(name)
@@ -490,34 +506,39 @@ public class QueryService {
                 throw valueRefused(name);
             }
         }
-        List<InstanceRepository.FieldMatch> matches = new ArrayList<>();
-        for (Map.Entry<String, Object> given : filter.fields().entrySet()) {
-            List<ControlField> fields = declaredOrUnknown(declared, given.getKey());
-            List<InstanceRepository.Typed> alternatives = new ArrayList<>();
-            List<InstanceRepository.Member> members = new ArrayList<>();
-            for (ControlField field : fields) {
-                Optional<InstanceRepository.Typed> typed = typedFor(scopeId, field,
-                    given.getValue());
-                if (typed.isEmpty()) {
-                    continue;
+    }
+
+    /**
+     * The value given compared in each declaration of its name it fits: as
+     * an alternative for the value in force of a declaration of one value, as
+     * a member for the list in force of one marked many.
+     *
+     * @throws DispatchException {@code FILTER_VALUE_REFUSED} for a value that
+     *         fits none of the declarations, naming the field
+     */
+    private InstanceRepository.FieldMatch match(UUID scopeId, String name, Object value,
+                                                List<ControlField> fields) {
+        List<InstanceRepository.Typed> alternatives = new ArrayList<>();
+        List<InstanceRepository.Member> members = new ArrayList<>();
+        for (ControlField field : fields) {
+            typedFor(scopeId, field, value).ifPresent(typed -> {
+                if (!field.many()) {
+                    addOnce(alternatives, typed);
+                } else {
+                    addOnce(members, new InstanceRepository.Member(field.type(), typed.value()));
                 }
-                if (field.many()) {
-                    InstanceRepository.Member member = new InstanceRepository.Member(
-                        field.type(), typed.get().value());
-                    if (!members.contains(member)) {
-                        members.add(member);
-                    }
-                } else if (!alternatives.contains(typed.get())) {
-                    alternatives.add(typed.get());
-                }
-            }
-            if (alternatives.isEmpty() && members.isEmpty()) {
-                throw valueRefused(given.getKey());
-            }
-            matches.add(new InstanceRepository.FieldMatch(given.getKey(), alternatives,
-                members));
+            });
         }
-        return matches;
+        if (alternatives.isEmpty() && members.isEmpty()) {
+            throw valueRefused(name);
+        }
+        return new InstanceRepository.FieldMatch(name, alternatives, members);
+    }
+
+    private static <T> void addOnce(List<T> list, T element) {
+        if (!list.contains(element)) {
+            list.add(element);
+        }
     }
 
     /** Whether a version of the selector declares the name as a field marked many. */

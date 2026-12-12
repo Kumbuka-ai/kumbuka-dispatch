@@ -69,6 +69,7 @@ public class InstanceRepository {
     private static final String P_SELECTOR = "selector";
     private static final String P_FIELD = "field";
     private static final String P_SORTED = "sorted";
+    private static final String TEXT_COLUMN = "value.textValue";
 
     @Inject EntityManager em;
 
@@ -566,7 +567,7 @@ public class InstanceRepository {
     static final Map<String, String> MEMBER_COLUMNS = Map.of(
         "boolean", "value.booleanValue", "number", "value.numberValue",
         "date", "value.dateValue", "choice", "value.choiceId",
-        "text", "value.textValue", "ref", "value.textValue", "secret_ref", "value.textValue");
+        "text", TEXT_COLUMN, "ref", TEXT_COLUMN, "secret_ref", TEXT_COLUMN);
 
     /**
      * The digest of a text as the indexes of V10 over {@code text_value}
@@ -602,7 +603,7 @@ public class InstanceRepository {
      * below the alias of the row: the five of V4, and the place of a choice of V7.
      */
     public static final List<String> COLUMNS = List.of("value.booleanValue",
-        "value.numberValue", "value.dateValue", "value.textValue", "value.choiceId",
+        "value.numberValue", "value.dateValue", TEXT_COLUMN, "value.choiceId",
         "choiceOrdinal");
 
     /**
@@ -810,7 +811,7 @@ public class InstanceRepository {
         String parameter = alias + "v";
         statement.put(parameter, member.value());
         String compared = column + " = :" + parameter;
-        if (column.endsWith(".textValue")) {
+        if (TEXT_COLUMN.equals(MEMBER_COLUMNS.get(member.type()))) {
             compared = DIGEST_OF + column + ") = " + DIGEST_OF + ":" + parameter + ") AND "
                 + compared;
         }
