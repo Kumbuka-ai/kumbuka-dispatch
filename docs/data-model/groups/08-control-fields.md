@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # Group 8: control fields
 
 The fields a definition declares, the contracts that name them, and the values acts write for them.
@@ -97,3 +104,62 @@ The tables above describe V1 to V3; the model and the diagram carry V4.
 ## Columns the text above does not name
 
 `field_value.boolean_value`, `number_value`, `date_value` and `text_value`, beside `choice_value_id`: the typed columns, of which exactly the one `value_type` names is set. `contract_field.required`: whether the contract requires the field.
+
+## What V10 adds
+
+V10 (`V10__lists_secret_ref_and_activation.sql`, REA-0026 D1 to D4, D6, D17, D19) adds lists, the
+type `secret_ref` and the marks of activation. It is additive: one column with a default, two
+nullable columns, three checks widened by dropping and adding them under their names, three tables
+with their indexes, policies and grants. The tables and the diagram of this chapter above do not
+show it yet; the model and the diagrams carry V4.
+
+- **`control_field.many`**, `BOOLEAN NOT NULL DEFAULT false`: a field marked `many` holds an
+  ordered list of values of its type. Every field V10 found comes out unmarked.
+- **The type `secret_ref`**, the name of a secret, held in `text_value` like a `ref`. The checks
+  `ck_control_field_type`, `ck_field_value_value_type` and `ck_field_value_typed_value` take it as
+  their last type; each new set contains the old one. No part of the store or the service resolves
+  it.
+- **`field_list`**: one row per act and field marked `many`, also for an empty list, so that an
+  empty list differs from a field never written; unique on act and field, bound to its act and, by
+  type, to its field, as `field_value` is. Never changed.
+- **`field_list_element`**: one row per element, with the typed columns, checks and keys of
+  `field_value`, bound to its list together with the list's field, at its `ordinal` from 0, unique
+  among the elements of the same parent in its list (`uq_field_list_element_ordinal`, a missing
+  parent folded to 0); since this service sets no parent, the ordinal is unique in every list it
+  writes. `parent_element_id`, nullable and bound to another element of the same list, is set
+  by no path of this service; every element it writes has none. Partial unique indexes refuse a
+  repeated `choice` and a repeated `ref` among the elements without a parent (DEC-0060/C2). Never
+  changed.
+- **`instance_field_member`**: one row per instance, field and element of the list in force, with
+  the typed value and the copies `selector_id`, `instance_number` and `field_name` that
+  `instance_field_value` carries since V7, here `NOT NULL`. The act that puts a list in force, a
+  start or an accept, replaces the rows of its field as a set: the service role holds `SELECT`,
+  `INSERT` and `DELETE` on it and no `UPDATE`. An empty list leaves no member. It is a projection
+  like `instance_field_value`: the listing of instances asks it whether a list in force holds a
+  value (REA-0026 D31).
+- **Indexes over the SHA-256 digest.** `instance_field_member` carries one partial index per type,
+  `idx_instance_field_member_<type>`, on tenant, scope, selector, field name, value and instance
+  number. For `boolean`, `number`, `date` and `choice` the value is its column; for `text`, `ref`
+  and `secret_ref` it is `sha256(replace(text_value, '\', '\\')::bytea)`, the digest of the
+  text, because a text of up to 4,096 characters exceeds what a btree entry holds. The unique index
+  on a repeated `ref` in `field_list_element` stands on the same digest. Doubling the backslash
+  first keeps the cast from reading the text as the input syntax of `bytea`; the listing compares
+  by the same expression and checks the value itself as well.
+- **The marks of activation**, on `definition_version` of group 1: `activated_at` and
+  `left_force_at`, `TIMESTAMPTZ`, nullable, without a default. A version is in force while it
+  carries `activated_at` and no `left_force_at`; `activate` sets both marks and keeps the state in
+  step, and the service role holds `UPDATE` of the two columns. V10 fills them for the versions of
+  the tenant it runs under, by one convergent statement: every version without `activated_at` takes
+  it, every version below the highest of its selector without `left_force_at` takes that. The
+  versions of every other tenant stay without marks until the service runs the same statement under
+  that tenant, before it first decides which version is in force (REA-0026 D17), there with the
+  predicate of REA-0026 D27 that a version in state `draft` takes no mark and does not count as the
+  highest of its selector.
+- Every new table carries `tenant_id` and `scope_id` and `UNIQUE (tenant_id, scope_id, id)`; every
+  foreign key and every further uniqueness leads with the tenant and the scope, while the primary key
+  is the identity `id` alone. Each has `ENABLE` and `FORCE` row-level security with one policy
+  `<table>_tenant_isolation`, and the grants written out: `SELECT` and `INSERT` on `field_list` and
+  `field_list_element`, `SELECT`, `INSERT` and `DELETE` on `instance_field_member`.
+- **Kept by the service**, as V3 leaves it: that the field of a list is marked `many` and a field
+  marked `many` has no `field_value`; that a list hangs on an act of its instance's version; that
+  the members of an instance are the elements of its list in force.

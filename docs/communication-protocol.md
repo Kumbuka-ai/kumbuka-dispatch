@@ -79,7 +79,10 @@ reads `dispatch_read`, `dispatch_query` and `dispatch_read_trace` check `instanc
 appendices of a task a page at a time, `instance.read-text`. The instance itself is started, closed
 and referred to by `dispatch_start`, `dispatch_conclude`, `dispatch_instance_withdraw`,
 `dispatch_reference_attach` and `dispatch_reference_detach`, and its definition is read by
-`dispatch_read_definition`. These are the thirty-seven calls of the service.
+`dispatch_read_definition`. A new version of the definition is written as a draft by
+`dispatch_define` and put in force by `dispatch_activate`, both `schema.manage`; `dispatch_activate`
+is made by a person, and an identity whose token names it technical or internal is refused. An
+instance keeps the version it was started with. These are the thirty-nine calls of the service.
 
 **`next`.** Every answer about a task, and every refusal about a task the caller may see, carries
 `next`: the calls open to this caller on this task now, in their order, each with one sentence
@@ -102,8 +105,8 @@ of the task on. `dispatch_read_text` and `dispatch_read_own_text` stand in `next
 the two reads named above, and are taken outside it: `dispatch_read_text` from a caller holding
 `instance.read-text`, `dispatch_read_own_text` from a caller holding `instance.read-text-own` who
 holds the task or sent the commission in force.
-`dispatch_create`, `dispatch_read_definition` and the calls on the instance concern no single task
-and stand in the `next` of no task. The answer about an instance carries a `next` of its own: the
+`dispatch_create`, `dispatch_read_definition`, `dispatch_define`, `dispatch_activate` and the calls
+on the instance concern no single task and stand in the `next` of no task. The answer about an instance carries a `next` of its own: the
 calls on the instance its caller holds the permission for, `dispatch_conclude`,
 `dispatch_instance_withdraw`, `dispatch_reference_attach` and `dispatch_reference_detach`, and none
 once the instance is closed.
@@ -257,11 +260,34 @@ checked against the **result contract** of the activity the commission names, wh
 - `criteria`, a report per criterion of the commission (`criterion` by its identifier `c1`, `c2`
   and so on, `status` `met`, `not_met` or `not_applicable`, optional `evidence`), each once, where
   the activity requires them;
-- `values`, the control fields of the result contract, each of its declared type and, for a choice,
-  a value of its enumeration, for a `ref` the complete address of a delivery, an item or a
-  document (`dispatch://`, `worklist://`, `document://`), checked for its form and never resolved;
-  the required ones present, none undeclared;
+- `values`, the control fields of the result contract, each of its declared type as described
+  below, the required ones present, none undeclared;
 - `free_fields`, a document of the holder's own, unchecked.
+
+**The values of a start and of a delivery.** `dispatch_start` carries the values of the start
+contract under `fields.values` as `dispatch_deliver` carries those of the result contract, and both
+are checked alike against the type `dispatch_read_definition` gives each field:
+
+- `boolean`: `true` or `false`;
+- `number`: a JSON number, read exactly from its literal as a decimal with the scale it was written
+  in, never through a binary floating point value; the service answers it as a JSON number in
+  plain notation, never with an exponent, keeping that scale, and a whole number as the integer it
+  is. A string is no number;
+- `date`: `YYYY-MM-DD`;
+- `text`: up to 4096 characters;
+- `choice`: a value of the field's enumeration;
+- `ref`: the complete address of a delivery, an item or a document (`dispatch://`, `worklist://`,
+  `document://`), checked for its form and never resolved;
+- `secret_ref`: the name of a secret, 1 to 255 ASCII letters, digits, dots, underscores, slashes,
+  colons and hyphens. It carries the name of a secret and never the secret itself; the service
+  checks the form of the name alone, cannot tell a secret written in those characters from a name,
+  and resolves no name.
+
+A field the definition marks `many` takes a JSON array of such values, written whole, in its order:
+a single value there, an array for a field not marked `many`, a null element, and a `choice` or a
+`ref` given twice in one list are `ARGUMENT_INVALID`; an empty list for a required field is
+`ARGUMENT_MISSING`. An empty list is a value: it is written and read back as `[]`, while a field
+never written is absent from every answer.
 
 A part that is missing is refused as `ARGUMENT_MISSING`, and its `data.offenders` names the part
 (`fields.verdict`, `fields.outcome`, `fields.translation_basis`, `fields.criteria`); a field of the
@@ -269,12 +295,15 @@ contract that is missing names the field (`fields.values.<name>`); a value of th
 outside its enumeration is `ARGUMENT_INVALID` naming the field; a field the contract does not name
 is `ARGUMENT_UNKNOWN` listing the fields it names under `data.accepts`. No refusal repeats a value
 the caller sent. A delivery that passes writes the act `deliver` and moves the task to
-`delivered`; its values do not come into force yet.
+`delivered`; its values do not come into force yet. The values of a start are in force with the
+start.
 
 Whoever holds `task.confirm` judges the delivery: `dispatch_rework` with a required `remark` sends
 it back to its holder, who continues with a fresh lease under the receipt it holds and delivers
 again; `dispatch_accept` closes the task as accepted, ends the holding, and puts the values of the
-delivery in force for the instance. No answer marks an acceptance by the identity that delivered.
+delivery in force for the instance, a list replacing the list in force of its field. Among the
+instances of a selector, `dispatch_query` with `object` `instance` finds those whose list in force
+holds a value under `fields`, by membership; it sorts by no list field (`SORT_UNDECLARED`). No answer marks an acceptance by the identity that delivered.
 
 ## 6. Theories and standards
 

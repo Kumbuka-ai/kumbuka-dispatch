@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # The data model of the dispatch service
 
 This area explains the store of the dispatch service: what each table is for, which rule it keeps,
@@ -83,3 +90,6 @@ changes; bringing their bodies to V4 is still to be done. Measured on 2026-11-21
 migrated through V4: `reconcile.py` reports no difference between model and store (against V1 to V3
 it reports 17, each a change V4 makes), and the catalogue checks return no row. The target model of
 the next wave and the trace matrix from clause to concept are still to be written.
+
+The store line has since grown to V10; the model and the diagrams still carry V4, and the chapters
+name what came later where they close, as `groups/08-control-fields.md` does for V10.
