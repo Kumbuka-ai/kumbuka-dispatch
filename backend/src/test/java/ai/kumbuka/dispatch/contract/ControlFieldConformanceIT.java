@@ -385,6 +385,65 @@ class ControlFieldConformanceIT {
     // Exact numbers and texts as sent (DEC-0060/C7, C12; REA-0026 D9, D23)
     // =======================================================================
 
+    /**
+     * The bound of a list in the community build (REA-0026 D34): a list of
+     * 1,001 elements, of texts and of numbers, is refused at a start and at a
+     * delivery on both surfaces as a value not of its field's type, by the path
+     * of its field, with no value and no element in the answer or a log line,
+     * and writes no row -- no list, no element, no member, no act. A list of
+     * 1,000 elements is taken at a start and at a delivery and read back as
+     * 1,000.
+     *
+     * <p>RED STATE, observed 2026-12-12 on the checks of the pull request,
+     * before the bound was added: the lists of 1,001 elements were taken.
+     */
+    @Test
+    void case_12_a_list_above_1000_elements_is_refused_and_one_of_1000_taken() {
+        List<String> lines = logged(() -> {
+            for (Way way : Way.values()) {
+                for (String field : List.of("many_text", "many_number")) {
+                    Map<String, Long> before = DefinitionFixture.rowCounts();
+                    assertRefused(way, "1,001 elements of " + field + " at a start",
+                        start(way, selector, "{\"" + field + "\":" + elements(field, 1_001) + "}"),
+                        INVALID, MISTYPED, OFFENDERS, List.of(path(field)), marker,
+                        MARKER_NUMBER);
+                    assertThat(DefinitionFixture.rowCounts())
+                        .as("the refused start over %s wrote no row of any table", way)
+                        .isEqualTo(before);
+
+                    String instance = address(taken(way, start(way, selector,
+                        "{\"" + field + "\":" + elements(field, 1_000) + "}")));
+                    assertThat(valueOf(read(way, instance), field).size())
+                        .as("RED STATE, observed: 1,000 elements of %s are taken at a start over "
+                            + "%s and read back as 1,000", field, way)
+                        .isEqualTo(1_000);
+
+                    Map<String, Object> claimed = claimed(instance);
+                    before = DefinitionFixture.rowCounts();
+                    assertRefused(way, "1,001 elements of " + field + " at a delivery",
+                        deliver(way, claimed, "{\"" + field + "\":" + elements(field, 1_001)
+                            + "}"),
+                        INVALID, MISTYPED, OFFENDERS, List.of(path(field)), marker,
+                        MARKER_NUMBER);
+                    assertThat(DefinitionFixture.rowCounts())
+                        .as("the refused delivery over %s wrote no row of any table", way)
+                        .isEqualTo(before);
+
+                    taken(way, deliver(way, claimed, "{\"" + field + "\":"
+                        + elements(field, 1_000) + "}"));
+                    InstanceWire.as(identity, InstanceWire.CONSOLE);
+                    ReadWire.on(PREFIX + "accept",
+                        ReadWire.head(String.valueOf(claimed.get(InstanceWire.ADDRESS))), Map.of());
+                    assertThat(valueOf(read(way, instance), field).size())
+                        .as("1,000 elements of %s are taken at a delivery over %s, and once "
+                            + "accepted read back as 1,000", field, way)
+                        .isEqualTo(1_000);
+                }
+            }
+        });
+        assertUnlogged(lines, marker, MARKER_NUMBER);
+    }
+
     @Test
     void a_number_written_through_rest_and_mcp_reads_back_as_the_same_json_literal() {
         for (Way written : Way.values()) {
@@ -699,6 +758,42 @@ class ControlFieldConformanceIT {
             .body(body).post("/mcp"));
         InstanceWire.as(identity, InstanceWire.CONSOLE);
         return answer;
+    }
+
+    /**
+     * A delivery of a claimed task with the values given as raw JSON, on the
+     * surface given, as the executor; its response, the executor the caller
+     * still.
+     */
+    private static Response deliver(Way way, Map<String, Object> claimed, String values) {
+        String fields = "{\"text\":\"a return\",\"values\":" + values + "}";
+        if (way == Way.REST) {
+            return given().contentType(JSON_UTF8)
+                .header("If-Match", "\"" + claimed.get(InstanceWire.TOKEN) + "\"")
+                .body("{\"receipt\":\"" + claimed.get("receipt") + "\",\"fields\":" + fields
+                    + "}")
+                .post(InstanceWire.path(String.valueOf(claimed.get(InstanceWire.ADDRESS)))
+                    + ":" + DELIVER);
+        }
+        return given().contentType(JSON_UTF8)
+            .body("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{"
+                + "\"name\":\"" + PREFIX + DELIVER + "\",\"arguments\":{\"address\":\""
+                + claimed.get(InstanceWire.ADDRESS) + "\",\"conflict_token\":\""
+                + claimed.get(InstanceWire.TOKEN) + "\",\"receipt\":\"" + claimed.get("receipt")
+                + "\",\"fields\":" + fields + "}}}")
+            .post("/mcp");
+    }
+
+    /**
+     * A list of the field given as raw JSON, of the length given: texts that
+     * carry the marker, or numbers that are the marker number.
+     */
+    private String elements(String field, int length) {
+        List<String> elements = new ArrayList<>();
+        for (int i = 0; i < length; i++) {
+            elements.add("many_text".equals(field) ? "\"" + marker + "-" + i + "\"" : MARKER_NUMBER);
+        }
+        return "[" + String.join(",", elements) + "]";
     }
 
     /** A delivery as {@link #delivered}, accepted by the console. */
