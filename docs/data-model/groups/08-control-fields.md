@@ -124,7 +124,9 @@ show it yet; the model and the diagrams carry V4.
   type, to its field, as `field_value` is. Never changed.
 - **`field_list_element`**: one row per element, with the typed columns, checks and keys of
   `field_value`, bound to its list together with the list's field, at its `ordinal` from 0, unique
-  in its list. `parent_element_id`, nullable and bound to another element of the same list, is set
+  among the elements of the same parent in its list (`uq_field_list_element_ordinal`, a missing
+  parent folded to 0); since this service sets no parent, the ordinal is unique in every list it
+  writes. `parent_element_id`, nullable and bound to another element of the same list, is set
   by no path of this service; every element it writes has none. Partial unique indexes refuse a
   repeated `choice` and a repeated `ref` among the elements without a parent (DEC-0060/C2). Never
   changed.
@@ -153,10 +155,11 @@ show it yet; the model and the diagrams carry V4.
   that tenant, before it first decides which version is in force (REA-0026 D17), there with the
   predicate of REA-0026 D27 that a version in state `draft` takes no mark and does not count as the
   highest of its selector.
-- Every new table carries `tenant_id` and `scope_id` in every key, `ENABLE` and `FORCE` row-level
-  security with one policy `<table>_tenant_isolation`, and the grants written out: `SELECT` and
-  `INSERT` on `field_list` and `field_list_element`, `SELECT`, `INSERT` and `DELETE` on
-  `instance_field_member`.
+- Every new table carries `tenant_id` and `scope_id` and `UNIQUE (tenant_id, scope_id, id)`; every
+  foreign key and every further uniqueness leads with the tenant and the scope, while the primary key
+  is the identity `id` alone. Each has `ENABLE` and `FORCE` row-level security with one policy
+  `<table>_tenant_isolation`, and the grants written out: `SELECT` and `INSERT` on `field_list` and
+  `field_list_element`, `SELECT`, `INSERT` and `DELETE` on `instance_field_member`.
 - **Kept by the service**, as V3 leaves it: that the field of a list is marked `many` and a field
   marked `many` has no `field_value`; that a list hangs on an act of its instance's version; that
   the members of an instance are the elements of its list in force.
