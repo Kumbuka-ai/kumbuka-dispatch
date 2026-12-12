@@ -54,7 +54,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * carry the copies of the caller's selector, of the number of one of its
  * instances and of the field, is never an answer to the caller; and a caller
  * without {@code dispatch.instance.read} is refused a filter and a sort by a
- * list field as {@code ROLE_INSUFFICIENT}, naming no value (REA-0026 D30).
+ * list field as {@code ROLE_INSUFFICIENT}, naming no value, before its filter
+ * or its sort is held against a declaration or read against the store; only
+ * a refusal of the form, which reads the argument alone, may come first
+ * (REA-0026 D30).
  *
  * <p>Every expectation is written here from the order: the instances each
  * filter lists are named by the number each start drew. A text of 4,096
@@ -253,6 +256,49 @@ class QueryMembershipIT {
             for (String body : List.of(overMcp.asString(), overRest.asString())) {
                 assertThat(body).as("the refusal carries no value sent").doesNotContain("zz-held");
             }
+        }
+    }
+
+    /**
+     * A caller without {@code dispatch.instance.read} who sends a list, an
+     * object or a null as the value of a list field is refused as {@code
+     * ROLE_INSUFFICIENT} before its filter is held against a declaration, and
+     * never as a refusal of the value naming the field (REA-0026 D30). Only
+     * JSON carries these values, so the probe runs on the assistant surface.
+     *
+     * <p>RED STATE, observed 2026-12-12 with the check of a list or an object
+     * moved back into the form for the run: the caller without the read was
+     * refused the list as {@code ARGUMENT_INVALID} naming {@code fields},
+     * ahead of the permission. Beside it, the console that holds the read is
+     * refused each value naming {@code fields.many_text}, so the refusal of
+     * the caller without it is the permission's.
+     */
+    @Test
+    void a_caller_without_instance_read_is_refused_before_a_list_value_is_judged() {
+        String selector = ListWire.plant("membership-permission-values").selector();
+        Map<String, Object> nulled = new LinkedHashMap<>();
+        nulled.put(TEXTS, null);
+        List<Map<String, Object>> values = List.of(Map.of(TEXTS, List.of("zz-held")),
+            Map.of(TEXTS, Map.of("of", "zz-held")), nulled);
+
+        asTaggerOnly();
+        for (Map<String, Object> value : values) {
+            Response overMcp = InstanceWire.mcp(QUERY,
+                arguments(selector, Map.of(OBJECT, INSTANCE, InstanceWire.FIELDS, value)));
+            assertThat(InstanceWire.refusal(overMcp).get(InstanceWire.REASON))
+                .as("MCP %s: %s", value, overMcp.asString()).isEqualTo("ROLE_INSUFFICIENT");
+            assertThat(overMcp.asString()).as("the refusal carries no value sent")
+                .doesNotContain("zz-held").doesNotContain(InstanceWire.FIELDS + "." + TEXTS);
+        }
+
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        for (Map<String, Object> value : values) {
+            Map<String, Object> refused = InstanceWire.refusal(InstanceWire.mcp(QUERY,
+                arguments(selector, Map.of(OBJECT, INSTANCE, InstanceWire.FIELDS, value))));
+            assertThat(InstanceWire.data(refused).get("offenders"))
+                .as("RED STATE, observed: the console that holds the read is refused %s "
+                    + "naming the field, so the refusal above is the permission's", value)
+                .isEqualTo(List.of(InstanceWire.FIELDS + "." + TEXTS));
         }
     }
 

@@ -57,9 +57,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The generator, as annex A4 fixes it: 100,000 instances in one scope of
  * one tenant and 10,000 in each of two other tenants; one version with one
  * list field per type, {@code many_<type>}; the length of each list drawn
- * uniformly from 0 to 5, its values from 50 distinct values per field, by a
- * {@link Random} seeded with 239; a page of 50; and the filter takes the value
- * the most instances of the first tenant hold. A list of a choice and of a ref
+ * uniformly from 0 to 5, its values from 50 distinct values per field, all
+ * 120,000 instances drawn from one {@link Random} seeded with 239, in a fixed
+ * order -- the first tenant, then the two others; a page of 50; and the filter
+ * takes the value the most instances of the first tenant hold. A list of a choice and of a ref
  * repeats no value, as the store's uniqueness requires; every list but one of
  * flags draws its values without repetition too, and a flag has two values
  * only, so its lists repeat them. The fifty values of a field are its number
@@ -155,7 +156,7 @@ class MemberListingPlanIT {
         if (staged == null) {
             ReadWire.stage();
             SurfaceFixture.asConsole(identity);
-            staged = recordAndPlant();
+            staged = staging();
         }
     }
 
@@ -222,7 +223,11 @@ class MemberListingPlanIT {
                            long enumeration) {
     }
 
-    private static Staged recordAndPlant() {
+    /**
+     * The staging of the class: the statement of each type recorded on a few
+     * instances made by calls, then the generator's rows planted beside them.
+     */
+    private static Staged staging() {
         Planted planted = plantVersion(TENANT, "plan-members-" + InstanceWire.suffix());
         Map<String, Object> values = new LinkedHashMap<>();
         values.put("many_boolean", List.of(true));
@@ -253,11 +258,12 @@ class MemberListingPlanIT {
             recorded.put(type, listing.get(0));
         }
 
-        Map<String, Integer> frequent = plant(TENANT, planted, OBJECTS, new Random(SEED), true);
-        Random rest = new Random(SEED + 1);
+        Random generator = new Random(SEED);
+        Map<String, Integer> frequent = plant(TENANT, planted, OBJECTS, generator, true);
         for (int other = 0; other < 2; other++) {
             UUID tenant = UUID.randomUUID();
-            plant(tenant, plantVersion(tenant, "plan-members-other"), OTHER_OBJECTS, rest, false);
+            plant(tenant, plantVersion(tenant, "plan-members-other"), OTHER_OBJECTS, generator,
+                false);
         }
         PlatformFixture.run("ANALYZE dispatch.instance", "ANALYZE dispatch.act",
             "ANALYZE dispatch.field_list", "ANALYZE dispatch.field_list_element",
