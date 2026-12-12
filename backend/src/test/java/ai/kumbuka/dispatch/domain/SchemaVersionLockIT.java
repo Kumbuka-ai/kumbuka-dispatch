@@ -141,9 +141,13 @@ class SchemaVersionLockIT {
             .containsEntry("version", second).containsEntry("state", "retired");
         assertThat(earlier.get("activated_at")).isNotNull();
         assertThat(earlier.get("left_force_at")).isNotNull();
-        assertThat(((java.sql.Timestamp) later.get("activated_at")).toInstant())
-            .as("and the one in force carries the later mark of activation")
-            .isAfter(((java.sql.Timestamp) earlier.get("activated_at")).toInstant());
+        assertThat(instant(later, "activated_at"))
+            .as("the activation that put the later version in force took the earlier one out "
+                + "of force at the same instant, one instant for both marks")
+            .isEqualTo(instant(earlier, "left_force_at"));
+        assertThat(instant(earlier, "left_force_at"))
+            .as("and the earlier version left force no sooner than it entered it")
+            .isAfterOrEqualTo(instant(earlier, "activated_at"));
         List<Map<String, Object>> versions = InstanceWire.rows(VERSIONS, selector);
         assertThat(versions.stream()
                 .filter(row -> Boolean.TRUE.equals(row.get("activated"))
@@ -189,6 +193,11 @@ class SchemaVersionLockIT {
     }
 
     // -----------------------------------------------------------------------
+
+    /** A mark of a version row as an instant. */
+    private static java.time.Instant instant(Map<String, Object> row, String mark) {
+        return ((java.sql.Timestamp) row.get(mark)).toInstant();
+    }
 
     private Overlap.Stage stage() {
         return new Overlap.Stage(em, tenantContext, InstanceWire.TENANT);

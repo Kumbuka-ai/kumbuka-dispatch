@@ -47,11 +47,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * {@code read_definition} on both surfaces, against versions planted by SQL:
  * what it answers, which version, what it refuses and to whom, how many
- * statements it sends, and that it writes no act and no row, and on a store
- * whose versions all carry their marks changes nothing, not a mark either. A
- * read without a version number fills the marks of activation a version of
- * the tenant still waits for (REA-0026 D17, D27); that write is held in
- * {@code ActivationMarkFillIT}.
+ * statements it sends, and that it adds and removes no row and no act in any
+ * table (the counts of rows), and on a store whose versions all carry their
+ * marks changes no state and no mark of a version. A read without a version
+ * number fills the marks of activation a version of the tenant still waits
+ * for (REA-0026 D17, D27); that write is held in {@code ActivationMarkFillIT}.
  *
  * <p>Every expectation is the planting, written here, or the store itself:
  * the answer is compared with the rows this test planted, the enumerations of
@@ -385,12 +385,19 @@ class ReadDefinitionIT {
             .isEqualTo(marked);
 
         String unmarked = "unmarked-" + suffix();
-        plant.version(plant.selector(unmarked), 1, ACTIVE, true, false, false);
+        long waiting = plant.version(plant.selector(unmarked), 1, ACTIVE, true, false, false);
+        assertThat(activatedAt(waiting)).as("the version planted waits for its mark").isNull();
         rest(selector, "").then().statusCode(200);
-        assertThat(marks())
-            .as("RED STATE, observed: once a version waits for its mark, the next read without "
-                + "a number fills it, and the comparison of the marks sees that write")
-            .isNotEqualTo(marked);
+        assertThat(activatedAt(waiting))
+            .as("RED STATE, observed: the next read without a number fills the mark of exactly "
+                + "the version planted to wait for it, so a read that wrote a mark is seen")
+            .isNotNull();
+    }
+
+    /** The mark of activation of one version, by its surrogate; null where it carries none. */
+    private static Object activatedAt(long version) {
+        return InstanceWire.rows("SELECT activated_at FROM dispatch.definition_version "
+            + "WHERE id = ?", version).get(0).get("activated_at");
     }
 
     /** The state and the two marks of every version of the tenant, in the order of their ids. */
