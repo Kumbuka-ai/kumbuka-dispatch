@@ -14,6 +14,7 @@ import org.mockito.Mockito;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -67,6 +68,11 @@ class ContractCheckModuleTest {
     private static final String SUMMARY_PATH = "fields.values.summary";
     private static final String SOURCE = "source";
     private static final String SOURCE_PATH = "fields.values.source";
+    private static final String TAGS = "tags";
+    private static final String SCORES = "scores";
+
+    /** A number the caller sends in a list that no refusal may give back. */
+    private static final String MARKED_NUMBER = "7319.7319";
 
     /** The paths of every field the start contract names, in its order. */
     private static final List<String> CONTRACT = List.of(AMOUNT_PATH, PRIORITY_PATH,
@@ -379,6 +385,151 @@ class ContractCheckModuleTest {
     }
 
     // -----------------------------------------------------------------------
+    // The bound of a list in the community build (REA-0026 D34)
+    // -----------------------------------------------------------------------
+
+    /**
+     * A list of more than 1,000 elements is refused as one not of its field's
+     * type, by its path and without a value, at a start and at a delivery,
+     * for a list of texts and a list of numbers; a list of 1,000 is taken.
+     *
+     * <p>RED STATE, observed 2026-12-12 before the bound was added: both lists
+     * of 1,001 elements were taken at a start and at a delivery.
+     */
+    @Test
+    void a_list_above_1000_elements_is_refused_by_its_path_at_a_start_and_a_delivery() {
+        for (String field : List.of(TAGS, SCORES)) {
+            String path = "fields.values." + field;
+            assertRefused(() -> ContractCheck.startValues(TYPE_CHECK, withLists(),
+                    Map.of(field, elementsOf(field, 1_001))),
+                DispatchException.Reason.CONTRACT_FIELD_MISTYPED, List.of(path));
+            assertRefused(() -> ContractCheck.resultValues(TYPE_CHECK, withLists(),
+                    activity(false, false), Map.of(field, elementsOf(field, 1_001))),
+                DispatchException.Reason.CONTRACT_FIELD_MISTYPED, List.of(path));
+
+            assertThat(ContractCheck.startValues(TYPE_CHECK, withLists(),
+                    Map.of(field, elementsOf(field, 1_000))))
+                .as("RED STATE, observed: the same list of %s with 1,000 elements is taken at a "
+                    + "start, every element", field)
+                .singleElement().extracting(checked -> checked.values().size())
+                .isEqualTo(1_000);
+            assertThat(ContractCheck.resultValues(TYPE_CHECK, withLists(), activity(false, false),
+                    Map.of(field, elementsOf(field, 1_000))))
+                .as("and at a delivery").singleElement()
+                .extracting(checked -> checked.values().size()).isEqualTo(1_000);
+        }
+    }
+
+    /**
+     * The length of a list is refused before any of its elements is typed:
+     * the community check reads no element of a list of 1,001 whose first
+     * element is not of its field's type.
+     *
+     * <p>RED STATE, observed 2026-12-12 before the bound was added: the check
+     * read the first element and refused the list by it.
+     */
+    @Test
+    void a_list_above_its_bound_is_refused_before_any_element_is_read() {
+        DefinitionRepository.Declared version = withLists();
+        List<ContractField> contract = version.contracts().stream()
+            .filter(row -> row.activityId().isEmpty()).toList();
+
+        CountedList above = new CountedList(1_001, BigDecimal.ONE);
+        assertThat(TYPE_CHECK.refusals(version, contract, Map.of(TAGS, above)))
+            .as("a list of texts of 1,001 elements, its first a number, is refused as mistyped")
+            .containsExactly(new FieldRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED, TAGS));
+        assertThat(above.reads()).as("and not one element was read to refuse it").isZero();
+
+        CountedList within = new CountedList(1_000, BigDecimal.ONE);
+        assertThat(TYPE_CHECK.refusals(version, contract, Map.of(TAGS, within)))
+            .as("the same list with 1,000 elements is refused by its first element")
+            .containsExactly(new FieldRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED, TAGS));
+        assertThat(within.reads())
+            .as("RED STATE, observed: within the bound the check reads the first element, so "
+                + "the count of none above is a list that was never typed")
+            .isPositive();
+    }
+
+    /**
+     * The bound is the community check's and no other part's: under a check
+     * that admits every list, the service's own check of the values takes a
+     * list of 1,001 elements and turns each into a typed value (REA-0026 D26,
+     * D34).
+     */
+    @Test
+    void a_type_check_without_the_bound_has_a_list_of_1001_elements_taken() {
+        ControlFieldTypeCheck unbounded = (version, contract, values) -> List.of();
+        assertThat(ContractCheck.startValues(unbounded, withLists(),
+                Map.of(TAGS, elementsOf(TAGS, 1_001))))
+            .as("a start takes all 1,001 elements").singleElement()
+            .extracting(checked -> checked.values().size()).isEqualTo(1_001);
+        assertThat(ContractCheck.resultValues(unbounded, withLists(), activity(false, false),
+                Map.of(SCORES, elementsOf(SCORES, 1_001))))
+            .as("and so does a delivery").singleElement()
+            .extracting(checked -> checked.values().size()).isEqualTo(1_001);
+        assertRefused(() -> ContractCheck.startValues(TYPE_CHECK, withLists(),
+                Map.of(TAGS, elementsOf(TAGS, 1_001))),
+            DispatchException.Reason.CONTRACT_FIELD_MISTYPED, List.of("fields.values." + TAGS));
+    }
+
+    /** A list of texts or of numbers of the length given, each element marked. */
+    private static List<Object> elementsOf(String field, int length) {
+        List<Object> elements = new ArrayList<>();
+        for (int i = 0; i < length; i++) {
+            elements.add(TAGS.equals(field) ? MARKED + "-" + i
+                : new BigDecimal(MARKED_NUMBER).add(BigDecimal.valueOf(i)));
+        }
+        return elements;
+    }
+
+    /**
+     * A list of a length, every element a text but the first, which counts
+     * every read of an element.
+     */
+    private static final class CountedList extends AbstractList<Object> {
+
+        private final int size;
+        private final Object first;
+        private int reads;
+
+        CountedList(int size, Object first) {
+            this.size = size;
+            this.first = first;
+        }
+
+        @Override
+        public Object get(int index) {
+            reads++;
+            return index == 0 ? first : "an element";
+        }
+
+        @Override
+        public int size() {
+            return size;
+        }
+
+        int reads() {
+            return reads;
+        }
+    }
+
+    /**
+     * A version whose start contract names the optional list of texts {@code
+     * tags} and the optional list of numbers {@code scores}, and so does the
+     * result contract of the activity 9.
+     */
+    private static DefinitionRepository.Declared withLists() {
+        ControlField tags = field(11, TAGS, "text", null);
+        when(tags.many()).thenReturn(true);
+        ControlField scores = field(12, SCORES, "number", null);
+        when(scores.many()).thenReturn(true);
+        return new DefinitionRepository.Declared(Mockito.mock(DefinitionVersion.class),
+            List.of(), List.of(), List.of(), List.of(), List.of(tags, scores),
+            List.of(start(11, false), start(12, false), result(9L, 11, false),
+                result(9L, 12, false)));
+    }
+
+    // -----------------------------------------------------------------------
 
     private static void assertRefused(Runnable call, DispatchException.Reason reason,
                                       List<String> paths) {
@@ -388,7 +539,7 @@ class ContractCheckModuleTest {
                 assertThat(refused.offenders()).as("naming the field by its path")
                     .containsExactlyElementsOf(paths);
                 assertThat(refused.getMessage() + refused.offenders())
-                    .as("and never the value sent").doesNotContain(MARKED);
+                    .as("and never the value sent").doesNotContain(MARKED, MARKED_NUMBER);
             });
     }
 

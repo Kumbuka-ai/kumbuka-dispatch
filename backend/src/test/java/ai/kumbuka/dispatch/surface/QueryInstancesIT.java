@@ -283,8 +283,10 @@ class QueryInstancesIT {
             URGENT, false)));
         Map<String, Object> third = ReadWire.started(name, start("three", Map.of()));
         PlatformFixture.run(
-            "UPDATE dispatch.definition_version SET state = 'retired' WHERE id = " + first,
-            "UPDATE dispatch.definition_version SET state = 'active' WHERE id = " + second);
+            "UPDATE dispatch.definition_version SET state = 'retired', left_force_at = now() "
+                + "WHERE id = " + first,
+            "UPDATE dispatch.definition_version SET state = 'active', activated_at = now() "
+                + "WHERE id = " + second);
         ReadWire.started(name, start("four", Map.of(AMOUNT, 2, DUE, "2026-02-01", PRIORITY,
             "low", URGENT, true, CODE, "7")));
         ReadWire.started(name, start("five", Map.of(AMOUNT, 9, DUE, "2026-01-15", PRIORITY, HIGH,

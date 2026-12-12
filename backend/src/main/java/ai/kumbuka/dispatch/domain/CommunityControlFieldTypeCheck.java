@@ -25,14 +25,24 @@ import java.util.Optional;
  * type of its field as {@link ContractCheck} types it, a choice against the
  * enumeration of its field. A field marked many takes a JSON array of values
  * of its type, in the order given, and refuses a single value, as a field not
- * marked many refuses an array (DEC-0060/C2, C4; REA-0026 D21). A required
- * field marked many takes at least one element; a list of the type choice or
- * ref takes no value twice. A value of a type the community build does not
+ * marked many refuses an array (DEC-0060/C2, C4; REA-0026 D21). A list holds
+ * at most {@link #LIST_BOUND} elements: a longer one is refused as one not of
+ * its field's type before any of its elements is typed, at a start and at a
+ * delivery alike (REA-0026 D34); a build that replaces this check replaces
+ * the bound with it. A required field marked many takes at least one
+ * element; a list of the type choice or ref takes no value twice. A value of a type the community build does not
  * carry is refused as one not of its field's type. Each field answers at
  * most one refusal, the first its value meets.
  */
 @ApplicationScoped
 public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
+
+    /**
+     * The most elements the list of a field marked many holds in the
+     * community build (REA-0026 D34): a list of this many is admitted, a
+     * longer one refused before any of its elements is typed.
+     */
+    static final int LIST_BOUND = 1_000;
 
     @Override
     public List<FieldRefusal> refusals(DefinitionRepository.Declared version,
@@ -58,13 +68,17 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
 
     /**
      * The refusal of the list of a field marked many, if any: not a JSON
-     * array, empty where the field is required, an element that is no value
-     * of the field's type, or a choice or ref given twice.
+     * array, longer than {@link #LIST_BOUND}, empty where the field is
+     * required, an element that is no value of the field's type, or a choice
+     * or ref given twice. The length is checked before any element is read.
      */
     private static Optional<FieldRefusal.Code> list(DefinitionRepository.Declared version,
                                                     ControlField field, Object value,
                                                     boolean required) {
         if (!(value instanceof List<?> given)) {
+            return Optional.of(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED);
+        }
+        if (given.size() > LIST_BOUND) {
             return Optional.of(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED);
         }
         if (given.isEmpty() && required) {

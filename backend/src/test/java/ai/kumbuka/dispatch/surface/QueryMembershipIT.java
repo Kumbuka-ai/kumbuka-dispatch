@@ -167,8 +167,10 @@ class QueryMembershipIT {
         long first = number(ListWire.started(selector, Map.of("either", "zz-x")));
         long firstOther = number(ListWire.started(selector, Map.of("either", "zz-y")));
         PlatformFixture.run(
-            "UPDATE dispatch.definition_version SET state = 'retired' WHERE id = " + single,
-            "UPDATE dispatch.definition_version SET state = 'active' WHERE id = " + many);
+            "UPDATE dispatch.definition_version SET state = 'retired', left_force_at = now() "
+                + "WHERE id = " + single,
+            "UPDATE dispatch.definition_version SET state = 'active', activated_at = now() "
+                + "WHERE id = " + many);
         long second = number(ListWire.started(selector, Map.of("either", List.of("zz-y",
             "zz-x"))));
         long secondOther = number(ListWire.started(selector, Map.of("either", List.of("zz-y"))));

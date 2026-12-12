@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -145,6 +146,51 @@ class ReplaceablePartsIT {
             .as("RED STATE, observed: the same values are admitted by the community default, "
                 + "so it was the double alone that refused them")
             .containsExactly("start", "deliver");
+    }
+
+    /**
+     * The bound of a list is the community default's and no other part's
+     * (REA-0026 D26, D34): under a replaced check that admits every value the
+     * service writes a list of 1,001 elements at a start and at a delivery,
+     * and the store takes it; the community default refuses the same list.
+     */
+    @Test
+    void a_replaced_type_check_without_the_bound_has_a_list_of_1001_elements_written() {
+        DeliveryFixture.Planted planted = plant("replaced-unbounded");
+        List<String> above = new ArrayList<>();
+        for (int i = 0; i < 1_001; i++) {
+            above.add("element-" + i);
+        }
+
+        typeCheck.admit(true);
+        InstanceAddress instance = DeliveryFixture.started(instances, planted,
+            values(TAGS, above));
+        DeliveryFixture.Held held = DeliveryFixture.held(holdings, tasks, planted, instance,
+            List.of(), null);
+        DeliveryFixture.deliver(deliveries, held, held.token(),
+            returned(values(AMOUNT, 5, TAGS, above)));
+        assertThat(storage.calls())
+            .as("the start and the delivery were taken, each writing its value and its list "
+                + "under its act")
+            .extracting(call -> List.of(call.kind(), call.fields()))
+            .containsExactly(List.of("start", List.of(TAGS)),
+                List.of("deliver", List.of(AMOUNT, TAGS)));
+        assertThat(reads.instance(COMMISSIONER, instance, InstanceWire.SCOPE).values())
+            .as("and the list of the start is read back whole, 1,001 elements")
+            .singleElement().extracting(InstanceHeadView.Value::value)
+            .isEqualTo(above);
+
+        typeCheck.admit(false);
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+        assertThatThrownBy(() -> DeliveryFixture.started(instances, planted, values(TAGS, above)))
+            .as("RED STATE, observed: the community default refuses the same start, so it was "
+                + "the replaced check alone that admitted the list")
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason())
+                    .isEqualTo(DispatchException.Reason.CONTRACT_FIELD_MISTYPED);
+                assertThat(refused.offenders()).containsExactly("fields.values." + TAGS);
+            });
+        assertThat(DefinitionFixture.rowCounts()).as("and wrote nothing").isEqualTo(before);
     }
 
     // -----------------------------------------------------------------------

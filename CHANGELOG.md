@@ -45,6 +45,12 @@ GitHub release. Releases before 0.11.0 are described on the
   `fields.values.<field>`: `ARGUMENT_INVALID` for a single value, a null
   element, an element not of the type and a `choice` or `ref` given twice,
   `ARGUMENT_MISSING` for an empty list of a required field.
+- **A list holds at most 1,000 elements.** A list of more than 1,000
+  elements is refused in `start` and `deliver` before any element is
+  checked, as `ARGUMENT_INVALID` with the message of a value not of its
+  field's type, naming `fields.values.<field>` and carrying no value. A list
+  of 1,000 elements is taken. The bound is part of the type check of this
+  edition; a build that replaces the type check replaces the bound with it.
 - **Numbers are exact.** Every JSON number is read from its literal as an
   exact decimal, never through a binary floating point value, and a decimal
   is answered as a JSON number in plain notation, never with an exponent,
@@ -136,6 +142,16 @@ GitHub release. Releases before 0.11.0 are described on the
   it first decides which version is in force. Nothing is dropped, renamed or
   narrowed, and no existing value is migrated: existing values stay single
   values.
+- **The service marks only versions that wait for their marks.** Under a
+  tenant the migration did not bind, the service marks a version that is no
+  draft and carries no mark of activation, and changes no version that
+  carries one. A version put in force by `activate` stays in force when a
+  version of the same tenant waits: the waiting version is marked as one
+  that was in force where its selector holds a version in force, and enters
+  force where it is the highest waiting version of a selector that holds
+  none. Before, the marking took a lower draft put in force by `activate`
+  out of force as soon as any version of the tenant waited. On a store as
+  V10 leaves it the outcome is unchanged. No migration and no grant.
 - **The window.** Put no version that declares a list field or a
   `secret_ref` into force before every image runs this release. The image
   before it writes and reads no list and no secret reference and is

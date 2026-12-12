@@ -19,8 +19,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A test double of the type check: it records the values of every act it is
- * asked about, and answers the refusal a test arms it with, or the community
- * default's answer where none is armed.
+ * asked about, and answers the refusal a test arms it with, no refusal at all
+ * where a test admits every value, as a replaced check without the bound of
+ * the community default would, or the community default's answer where
+ * neither is set.
  *
  * <p>An alternative without a priority, enabled only by the profile of
  * {@link ReplaceablePartsIT}, so every other test of the suite meets the
@@ -33,13 +35,17 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
     private final ControlFieldTypeCheck community = new CommunityControlFieldTypeCheck();
     private final List<Map<String, Object>> calls = new CopyOnWriteArrayList<>();
     private volatile @Nullable FieldRefusal armed;
+    private volatile boolean admitting;
 
     @Override
     public List<FieldRefusal> refusals(DefinitionRepository.Declared version,
                                        List<ContractField> contract, Map<String, Object> values) {
         calls.add(new LinkedHashMap<>(values));
         FieldRefusal refusal = armed;
-        return refusal == null ? community.refusals(version, contract, values) : List.of(refusal);
+        if (refusal != null) {
+            return List.of(refusal);
+        }
+        return admitting ? List.of() : community.refusals(version, contract, values);
     }
 
     /** The values of every act asked about since the last reset, in the order asked. */
@@ -52,8 +58,14 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
         armed = refusal;
     }
 
+    /** Answers no refusal to every later act that is not armed with one, or the default's again. */
+    void admit(boolean all) {
+        admitting = all;
+    }
+
     void reset() {
         calls.clear();
         armed = null;
+        admitting = false;
     }
 }
