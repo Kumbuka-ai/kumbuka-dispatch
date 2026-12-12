@@ -38,9 +38,11 @@ import java.util.UUID;
  * versions alone (D27): the one with a mark of activation and no mark of
  * leaving force. Before it first decides that under the tenant of a call, the
  * service marks the versions the migration that added the marks left
- * unmarked, by the fill of D17 with the predicate of D27; a selector that has
- * no version in force after it is refused as one without a version. A
- * version is read by its number whether or not it is seeded. A selector the
+ * unmarked, by the fill of D17 with the predicates of D27 and D35, which
+ * changes no version that carries a mark of activation, so a version {@code
+ * activate} put in force stays in force; a selector that has no version in
+ * force after it is refused as one without a version. A version is read by
+ * its number whether or not it is seeded. A selector the
  * scope does not hold, a version the selector does not have and a selector
  * without a version in force are one refusal, {@code NOT_FOUND}, which says
  * nothing about which of the three it was.
@@ -105,7 +107,7 @@ public class DefinitionService {
     /**
      * A version as its read answers it: the one named by its number, or the
      * one in force where none is named, after the fill of the marks of the
-     * bound tenant (D17, D27). The read by number decides nothing about the
+     * bound tenant (D17, D27, D35). The read by number decides nothing about the
      * version in force and runs no fill.
      *
      * @param scopeId  the scope the selector belongs to, as the directory resolved it

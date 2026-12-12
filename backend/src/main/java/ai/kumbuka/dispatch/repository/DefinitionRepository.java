@@ -35,7 +35,8 @@ import java.util.UUID;
  * (REA-0026 D27). Neither the state nor the seed mark of a version is read by
  * a selection. Before the service first decides which version of the bound
  * tenant is in force, {@link #fillMarks} marks the versions the migration that
- * added the marks left unmarked under another tenant (D17, D27).
+ * added the marks left unmarked under another tenant, and changes no version
+ * that carries a mark of activation (D17, D27, D35).
  *
  * <p>A version is read with everything it declares in a fixed number of
  * statements: one for the version, and one each for its activities, its
@@ -91,25 +92,44 @@ public class DefinitionRepository {
 
     /**
      * The fill of the marks under the bound tenant: the statement of V10
-     * section 6 (D17) with the one predicate of REA-0026 D27, that a version in
+     * section 6 (D17) with the predicate of REA-0026 D27, that a version in
      * state {@code draft} takes no mark and does not count as the highest
-     * version of its selector. It names no tenant: the row-level security of
-     * the store under the bound {@code app.tenant_id} confines it to the
-     * tenant of the call. Convergent and idempotent, as the statement of V10
-     * is; a second run changes no row.
+     * version of its selector, and the predicates of D35, that the fill marks
+     * only the versions it finds waiting -- no draft, no mark of activation --
+     * and changes no version that carries a mark of activation before it.
+     * Each waiting version takes the mark of activation; it takes the mark of
+     * leaving force as well unless it is the highest waiting version of a
+     * selector that holds no version in force, which then enters force. So a
+     * version {@code activate} put in force is never taken out of force by
+     * the fill, and a waiting version above it is marked as one that was in
+     * force. Which versions are in force is read by the subquery over the
+     * rows as they stood before the statement; the statement does not see its
+     * own changes. On a store as V10 left it, where no version of the tenant
+     * carries a mark, the outcome is that of D17 with the predicate of D27.
+     *
+     * <p>It names no tenant: the row-level security of the store under the
+     * bound {@code app.tenant_id} confines it to the tenant of the call. It
+     * writes the two marks alone, never the state. Convergent and idempotent,
+     * as the statement of V10 is; a second run changes no row.
      */
     static final String FILL = """
         UPDATE dispatch.definition_version v
            SET activated_at  = coalesce(v.activated_at, now()),
-               left_force_at = CASE WHEN v.left_force_at IS NULL AND v.version < h.highest
+               left_force_at = CASE WHEN v.left_force_at IS NULL AND (v.version < h.highest
+                                         OR EXISTS (SELECT 1 FROM dispatch.definition_version f
+                                                     WHERE f.tenant_id = v.tenant_id
+                                                       AND f.scope_id = v.scope_id
+                                                       AND f.selector_id = v.selector_id
+                                                       AND f.activated_at IS NOT NULL
+                                                       AND f.left_force_at IS NULL))
                                     THEN now() ELSE v.left_force_at END
           FROM (SELECT d.tenant_id, d.scope_id, d.selector_id, max(d.version) AS highest
                   FROM dispatch.definition_version d
-                 WHERE d.state <> 'draft'
+                 WHERE d.state <> 'draft' AND d.activated_at IS NULL
                  GROUP BY d.tenant_id, d.scope_id, d.selector_id) h
          WHERE h.tenant_id = v.tenant_id AND h.scope_id = v.scope_id
            AND h.selector_id = v.selector_id
-           AND v.state <> 'draft'
+           AND v.state <> 'draft' AND v.activated_at IS NULL
            AND (v.activated_at IS NULL OR (v.left_force_at IS NULL AND v.version < h.highest))
         """;
 
@@ -155,8 +175,9 @@ public class DefinitionRepository {
      * {@link #FILL}, where one waits, and answers the number of rows it
      * changed: none where every version that is no draft carries its mark of
      * activation. Called before the service first decides which version of
-     * the tenant is in force (D17, D27); a version a later {@code activate}
-     * marks is never marked again, since the fill then finds none waiting.
+     * the tenant is in force (D17, D27, D35); a version a later {@code
+     * activate} marks is never marked again, and never taken out of force by
+     * a later fill, since the fill changes only versions it finds waiting.
      */
     @Transactional
     public int fillMarks() {

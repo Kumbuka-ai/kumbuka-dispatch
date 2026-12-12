@@ -93,9 +93,14 @@ V10 added the marks. The migration marks the versions of the tenant it runs
 under; the versions of every other tenant are marked by the service the first
 time it decides, under that tenant, which version is in force -- in
 `read_definition` without `version`, in `start` and in `activate` -- by the
-statement of the migration with one predicate more: every version that is no
-draft and carries no mark of activation takes one, and every such version
-below the highest of its selector that is no draft a mark of leaving force.
+statement of the migration with predicates added. It changes only the
+versions it finds waiting, those that are no draft and carry no mark of
+activation: each takes a mark of activation, and a mark of leaving force as
+well, unless it is the highest waiting version of a selector that holds no
+version in force, which then enters force. A version that carries a mark of
+activation is never changed by it, so a version `activate` put in force stays
+in force; a waiting version above it is marked as one that was in force, and
+`activate` refuses it.
 
 The acts on an instance, each checking one permission:
 
@@ -452,11 +457,18 @@ before it. `read` answers a list -- of an instance in force, of a delivery as
 delivered -- as a JSON array in the order of its places, an empty list as
 `[]`; a field never written is absent, never an empty list.
 
+A list holds at most 1,000 elements. A longer one is refused at a start and
+at a delivery before any of its elements is checked, as a value not of its
+field's type; a list of 1,000 elements is taken. The bound belongs to the
+type check of this edition (see the replaceable parts below), not to the
+declaration of a field, a setting or the store.
+
 A list is refused on the codes every value is refused on, naming the call and
 the field by its path `fields.values.<field>`, never a value:
 `ARGUMENT_INVALID` for a single value where the field is marked `many`, an
-array where it is not, a null element, an element not of the field's type or
-outside its enumeration, and a `choice` or a `ref` given twice in one list;
+array where it is not, a list of more than 1,000 elements, a null element, an
+element not of the field's type or outside its enumeration, and a `choice` or
+a `ref` given twice in one list;
 `ARGUMENT_MISSING` for an empty list where the contract requires the field;
 and, as for every value, `ARGUMENT_UNKNOWN` for a field the contract does not
 name. A listing of instances finds an instance by membership in a list in
@@ -470,7 +482,7 @@ alternative with a priority.
 
 | Interface | When the service calls it | Default in this edition |
 | --- | --- | --- |
-| `ControlFieldTypeCheck` | once for every start and delivery, after a field the contract does not name is refused and before anything is written; it answers an ordered list of refusals on the four contract codes, and the service raises the first | `CommunityControlFieldTypeCheck`: the seven types above and lists, as described; every other type is refused as not of its field's type |
+| `ControlFieldTypeCheck` | once for every start and delivery, after a field the contract does not name is refused and before anything is written; it answers an ordered list of refusals on the four contract codes, and the service raises the first | `CommunityControlFieldTypeCheck`: the seven types above and lists of at most 1,000 elements, as described; every other type is refused as not of its field's type |
 | `ControlFieldReadFilter` | for every control field value the service answers, of an instance and of a delivery: once for a single value, once for a whole list | `CommunityControlFieldReadFilter`: answers every value unchanged |
 | `ControlFieldAdditionalStorage` | once for every start and delivery, in the transaction of its act, after the service wrote the act's rows; a failure it raises rolls the act back | `CommunityControlFieldAdditionalStorage`: writes nothing |
 

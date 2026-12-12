@@ -133,7 +133,7 @@ public class InstanceService {
      * @param scope    the scope's name, for the address
      * @param scopeId  the scope as the directory resolved it
      * <p>The version in force is the one the marks of its selector name, read
-     * after the fill of the marks of the bound tenant (REA-0026 D17, D27): a
+     * after the fill of the marks of the bound tenant (REA-0026 D17, D27, D35): a
      * start made after an activation is bound to the version it put in force,
      * one made before keeps its own.
      *
