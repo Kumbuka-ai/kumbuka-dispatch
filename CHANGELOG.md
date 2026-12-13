@@ -13,7 +13,7 @@ release. The release workflow puts the section of the tagged version into the
 GitHub release. Releases before 0.11.0 are described on the
 [releases page](https://github.com/Kumbuka-ai/kumbuka-dispatch/releases) only.
 
-## Unreleased
+## 0.15.0
 
 ### Callers
 
@@ -68,6 +68,47 @@ GitHub release. Releases before 0.11.0 are described on the
   `read_definition` and its `version` and of the `values` of `start` and
   `deliver`, and new refusal messages.
 
+### Upgrade and rollback
+
+- **Store line V10** adds `control_field.many` with the default `false`, the
+  type `secret_ref` in three widened checks whose new set contains the old
+  one, the tables `field_list`, `field_list_element` and
+  `instance_field_member` with their indexes, policies and grants, and the
+  nullable marks `definition_version.activated_at` and `left_force_at`,
+  filled for every version of the tenant the migration binds; the versions
+  of the other tenants are marked by the service under their tenant before
+  it first decides which version is in force. Nothing is dropped, renamed or
+  narrowed, and no existing value is migrated: existing values stay single
+  values.
+- **The service marks only versions that wait for their marks.** Under a
+  tenant the migration did not bind, the service marks a version that is no
+  draft and carries no mark of activation, and changes no version that
+  carries one. A version put in force by `activate` stays in force when a
+  version of the same tenant waits: the waiting version is marked as one
+  that was in force where its selector holds a version in force, and enters
+  force where it is the highest waiting version of a selector that holds
+  none. Before, the marking took a lower draft put in force by `activate`
+  out of force as soon as any version of the tenant waited. On a store as
+  V10 leaves it the outcome is unchanged. No migration and no grant.
+- **The window.** Put no version that declares a list field or a
+  `secret_ref` into force before every image runs this release. The image
+  before it writes and reads no list and no secret reference and is
+  otherwise unaffected by V10; a return to it runs on V10.
+- The exact reading of numbers changes no stored value: a value a caller
+  sent as a binary floating point number before is stored as it was rounded
+  then.
+
+## 0.14.0
+
+This release also carries the rebuild of the service on the store line
+`db/store` (pull request #81), which replaced the old store line and took
+`recall` off the surface again. That rebuild has no entry in this file; the
+calls, answers and refusals it serves are described in
+`docs/communication-protocol.md`, the cut-over in `migration/README.md`. The
+two entries below were written on the old store line before the rebuild.
+
+### Callers
+
 - **`claim_next` left the surface.** `dispatch_claim_next` is no tool of
   `tools/list` any more, and a call of it is an unknown tool (-32602); `POST
   …/{selector}:claim_next` is a verb not carried (`VERB_NOT_CARRIED` 405).
@@ -90,6 +131,10 @@ GitHub release. Releases before 0.11.0 are described on the
   `ask`, `hold`, `resume`, `deliver`, `fail`) by an identity holding only the
   console's role is refused as `ROLE_INSUFFICIENT` 403, where it was
   `CLAIM_HELD` 409.
+
+## 0.13.0
+
+### Callers
 
 - **New call `recall`** (`dispatch_recall`, `POST …/{id}:recall` with
   `If-Match`). The commissioner takes an open task back to draft as long as
@@ -131,34 +176,6 @@ GitHub release. Releases before 0.11.0 are described on the
   description of `query` changes with the new filter.
 
 ### Upgrade and rollback
-
-- **Store line V10** adds `control_field.many` with the default `false`, the
-  type `secret_ref` in three widened checks whose new set contains the old
-  one, the tables `field_list`, `field_list_element` and
-  `instance_field_member` with their indexes, policies and grants, and the
-  nullable marks `definition_version.activated_at` and `left_force_at`,
-  filled for every version of the tenant the migration binds; the versions
-  of the other tenants are marked by the service under their tenant before
-  it first decides which version is in force. Nothing is dropped, renamed or
-  narrowed, and no existing value is migrated: existing values stay single
-  values.
-- **The service marks only versions that wait for their marks.** Under a
-  tenant the migration did not bind, the service marks a version that is no
-  draft and carries no mark of activation, and changes no version that
-  carries one. A version put in force by `activate` stays in force when a
-  version of the same tenant waits: the waiting version is marked as one
-  that was in force where its selector holds a version in force, and enters
-  force where it is the highest waiting version of a selector that holds
-  none. Before, the marking took a lower draft put in force by `activate`
-  out of force as soon as any version of the tenant waited. On a store as
-  V10 leaves it the outcome is unchanged. No migration and no grant.
-- **The window.** Put no version that declares a list field or a
-  `secret_ref` into force before every image runs this release. The image
-  before it writes and reads no list and no secret reference and is
-  otherwise unaffected by V10; a return to it runs on V10.
-- The exact reading of numbers changes no stored value: a value a caller
-  sent as a binary floating point number before is stored as it was rounded
-  then.
 
 - The calls on tags and the filter `tag` read the platform's view
   `platform.tag_access`, which the service role needs `SELECT` on (the
