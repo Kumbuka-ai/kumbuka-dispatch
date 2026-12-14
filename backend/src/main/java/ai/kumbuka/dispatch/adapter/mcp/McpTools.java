@@ -10,6 +10,7 @@ package ai.kumbuka.dispatch.adapter.mcp;
 import ai.kumbuka.dispatch.adapter.payload.SchemaPayload;
 import ai.kumbuka.dispatch.adapter.payload.ToolPayload;
 import ai.kumbuka.dispatch.surface.Argument;
+import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Texts;
 import org.jspecify.annotations.Nullable;
@@ -48,10 +49,13 @@ public final class McpTools {
     private McpTools() {
     }
 
-    /** The declared calls as tools, in the order of the declaration. */
-    public static List<ToolPayload> declared() {
+    /**
+     * The declared calls as tools, in the order of the declaration, with the
+     * members the build adds to {@code define} ({@link DefinitionMembers}).
+     */
+    public static List<ToolPayload> declared(DefinitionMembers added) {
         return Arrays.stream(ProcessVerb.values())
-            .map(verb -> new ToolPayload(verb.call(), verb.description(), schemaOf(verb)))
+            .map(verb -> new ToolPayload(verb.call(), verb.description(), schemaOf(verb, added)))
             .toList();
     }
 
@@ -61,7 +65,7 @@ public final class McpTools {
     }
 
     /** The input schema of one call: top-level arguments, plus {@code fields} where it writes. */
-    private static SchemaPayload schemaOf(ProcessVerb verb) {
+    private static SchemaPayload schemaOf(ProcessVerb verb, DefinitionMembers added) {
         Map<String, SchemaPayload> properties = new LinkedHashMap<>();
         List<String> required = new ArrayList<>();
         for (Argument argument : verb.topArguments()) {
@@ -71,7 +75,7 @@ public final class McpTools {
             }
         }
         if (verb.hasFields()) {
-            properties.put(Argument.FIELDS, fieldsSchema(verb));
+            properties.put(Argument.FIELDS, fieldsSchema(verb, added));
             if (verb.fieldArguments().stream().anyMatch(Argument::required)) {
                 required.add(Argument.FIELDS);
             }
@@ -80,10 +84,11 @@ public final class McpTools {
     }
 
     /** The inner object: everything the call writes into the task, closed in its own right. */
-    private static SchemaPayload fieldsSchema(ProcessVerb verb) {
+    private static SchemaPayload fieldsSchema(ProcessVerb verb, DefinitionMembers added) {
         Map<String, SchemaPayload> properties = new LinkedHashMap<>();
         List<String> required = new ArrayList<>();
-        for (Argument argument : verb.fieldArguments()) {
+        for (Argument argument : verb.arguments(added).stream().filter(Argument::isField)
+                .toList()) {
             properties.put(argument.name(), property(argument));
             if (argument.required()) {
                 required.add(argument.name());

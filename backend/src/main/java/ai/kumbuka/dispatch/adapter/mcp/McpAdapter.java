@@ -30,6 +30,7 @@ import ai.kumbuka.dispatch.adapter.payload.ToolResultPayload;
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchException;
 import ai.kumbuka.dispatch.surface.CallerActor;
+import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.PlatformLog;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Refusal;
@@ -120,6 +121,7 @@ public class McpAdapter {
     @Inject DeclaredCalls calls;
     @Inject VerbSurface verbs;
     @Inject CallerActor caller;
+    @Inject DefinitionMembers added;
     @Inject ObjectMapper json;
 
     /** The service's version, from the build: the POM's version, never a literal (C4.5). */
@@ -145,7 +147,7 @@ public class McpAdapter {
                 new CapabilitiesPayload(new EmptyPayload()),
                 new ServerInfoPayload(SERVER_NAME, version)));
             case "ping" -> result(id, new EmptyPayload());
-            case "tools/list" -> result(id, new ToolListPayload(McpTools.declared()));
+            case "tools/list" -> result(id, new ToolListPayload(McpTools.declared(added)));
             case "tools/call" -> call(id, request.get(KEY_PARAMS));
             // The method that arrived is the caller's and stays with it (DEC-0043 R19).
             default -> error(id, METHOD_NOT_FOUND, Texts.protocol().methodUnknown(), null);
@@ -213,7 +215,8 @@ public class McpAdapter {
                 yield calls.start(actor, start, Surface.MCP);
             }
             case DEFINE -> {
-                DefinitionForm.Define define = DefinitionForm.define(Surface.MCP, arguments);
+                DefinitionForm.Define define = DefinitionForm.define(Surface.MCP, arguments,
+                    added);
                 Actor actor = caller.current();
                 verbs.resolveScopeToWrite(actor, define.scope());
                 yield calls.define(actor, define);

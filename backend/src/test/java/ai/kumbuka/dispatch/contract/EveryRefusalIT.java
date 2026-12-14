@@ -186,9 +186,12 @@ class EveryRefusalIT {
     /**
      * Every refusal {@code define} and {@code activate} add (REA-0026 D29), on
      * both surfaces, each with the message of its own key: the forms of a
-     * version the check of the community part of the catalogue refuses, each
-     * naming the element by its path and no value, the enterprise types
-     * {@code record} and {@code versioned_ref} among the unknown ones; the
+     * version the form check refuses, each naming the element by its path and
+     * no value, a parent that is no earlier position among them; the entries
+     * the type check of the community build refuses at {@code define}, the
+     * enterprise types {@code record} and {@code versioned_ref}, a type
+     * outside the catalogue and a field under a parent, each by the path of
+     * the entry (REA-0027 D7, D22); the
      * activation of the version in force, with its state and no call open;
      * and the activation by an identity whose token names it technical, with
      * the call alone.
@@ -197,12 +200,17 @@ class EveryRefusalIT {
     void every_refusal_of_the_versions_names_the_call_its_message_and_the_way_out() {
         Target collection = stage.target("define", Caller.CONSOLE);
         List<Defined> cases = List.of(
-            new Defined("invalidFieldType", "fields.schema[0].type",
+            new Defined("definitionEntryMistyped", "fields.schema[0]",
                 Map.of("schema", List.of(field("amount", "record", null)))),
-            new Defined("invalidFieldType", "fields.schema[0].type",
+            new Defined("definitionEntryMistyped", "fields.schema[0]",
                 Map.of("schema", List.of(field("amount", "versioned_ref", null)))),
-            new Defined("invalidFieldType", "fields.schema[0].type",
+            new Defined("definitionEntryMistyped", "fields.schema[0]",
                 Map.of("schema", List.of(field("amount", CatalogueWire.MARKER, null)))),
+            new Defined("definitionEntryMistyped", "fields.schema[1]",
+                Map.of("schema", List.of(field("amount", "text", null),
+                    withParent(field("note", "text", null), 0)))),
+            new Defined("invalidParentPosition", "fields.schema[0].parent",
+                Map.of("schema", List.of(withParent(field("note", "text", null), 0)))),
             new Defined("invalidEnumerationMissing", "fields.schema[0].enumeration",
                 Map.of("schema", List.of(field("level", "choice", null)))),
             new Defined("invalidEnumerationOnType", "fields.schema[0].enumeration",
@@ -267,7 +275,7 @@ class EveryRefusalIT {
 
         stage.as(Caller.CONSOLE);
         Answer taken = CatalogueWire.made(define, false);
-        assertThat(ofKey("ARGUMENT_INVALID", "invalidFieldType", "define", taken))
+        assertThat(ofKey("ARGUMENT_INVALID", "definitionEntryMistyped", "define", taken))
             .as("RED STATE, observed: the same call with a version the check takes is answered "
                 + "and refused for nothing, so each refusal above is its defect's")
             .isNotEmpty();
@@ -355,6 +363,12 @@ class EveryRefusalIT {
         if (enumeration != null) {
             field.put("enumeration", enumeration);
         }
+        return field;
+    }
+
+    /** A schema entry with the parent given (REA-0027 D22). */
+    private static Map<String, Object> withParent(Map<String, Object> field, int parent) {
+        field.put("parent", parent);
         return field;
     }
 

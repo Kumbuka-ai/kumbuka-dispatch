@@ -14,6 +14,7 @@ import ai.kumbuka.dispatch.domain.EnumerationValue;
 import ai.kumbuka.dispatch.surface.AddressParser;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
+import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.Form;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Refusal;
@@ -93,7 +94,8 @@ public final class DefinitionForm {
     }
 
     /** Reads the arguments of {@code define}, or refuses their form. */
-    public static Define define(Surface surface, Map<String, Object> given) {
+    public static Define define(Surface surface, Map<String, Object> given,
+                                DefinitionMembers added) {
         ProcessVerb verb = ProcessVerb.DEFINE;
         VerbName call = VerbName.of(verb, surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
@@ -202,7 +204,7 @@ public final class DefinitionForm {
                 throw invalid(enumerationAt, Form.ENUMERATION_UNDECLARED);
             }
             boolean many = optionalFlag(at.member(elements.member(MANY)), entry.get(MANY));
-            read.add(new DefinitionView.SchemaField(name, type, enumeration, many));
+            read.add(new DefinitionView.SchemaField(name, type, enumeration, many, null));
         }
         return List.copyOf(read);
     }

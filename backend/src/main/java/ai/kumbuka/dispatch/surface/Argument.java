@@ -9,6 +9,7 @@ package ai.kumbuka.dispatch.surface;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -331,6 +332,34 @@ public record Argument(String name, String type, boolean required, Placement pla
     /** One value of a closed set. */
     public static Value value(String name, Supplier<String> description) {
         return new Value(name, description);
+    }
+
+    /**
+     * This list of objects with the members given added to its elements,
+     * after the members it declares: the members a build adds to an entry
+     * of {@code define} ({@link DefinitionMembers}).
+     *
+     * @throws IllegalStateException where this argument has no elements, or
+     *                               where an added member repeats the name of
+     *                               a member of its element
+     */
+    public Argument adding(List<Argument> added) {
+        if (elements == null) {
+            throw new IllegalStateException(name + " has no elements to add members to");
+        }
+        if (added.isEmpty()) {
+            return this;
+        }
+        List<Argument> members = new ArrayList<>(elements.members());
+        for (Argument member : added) {
+            if (members.stream().anyMatch(declared -> declared.name().equals(member.name()))) {
+                throw new IllegalStateException("an element of " + name
+                    + " declares a member twice: " + member.name());
+            }
+            members.add(member);
+        }
+        return new Argument(name, type, required, placement, text, itemPattern, values,
+            fallback, new Elements(members, elements.minItems()));
     }
 
     /** The names of the closed set of values, in their declared order; empty where there is none. */

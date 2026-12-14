@@ -7,24 +7,28 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.repository.DefinitionRepository;
 import ai.kumbuka.dispatch.repository.InstanceRepository;
 import ai.kumbuka.dispatch.repository.TaskRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 import jakarta.transaction.TransactionSynchronizationRegistry;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A test double of the additional store: it records every act it is called
  * for, with the transaction it is called in and the rows the core has
- * written under that act by then, as that transaction sees them; armed, it
- * fails with {@link #FAILURE}.
+ * written under that act by then, as that transaction sees them, and every
+ * version {@code define} calls it for, with the transaction and the rows of
+ * the version it was handed; armed, it fails with {@link #FAILURE}.
  *
- * <p>An alternative without a priority, enabled only by the profile of
- * {@link ReplaceablePartsIT} (REA-0026 D26).
+ * <p>An alternative without a priority, enabled only by the profiles of
+ * {@link ReplaceablePartsIT} and {@link DefinitionSeamIT} (REA-0026 D26).
  */
 @Alternative
 @ApplicationScoped
@@ -44,12 +48,29 @@ public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage 
     record Call(String kind, List<String> fields, Object transaction, int coreRows) {
     }
 
+    /**
+     * One version {@code define} called the double for.
+     *
+     * @param number      the number of the version written
+     * @param fields      the names of the fields of the version, as written, in their order
+     * @param acts        the acts the version carried in the transaction of the call;
+     *                    -1 where no scope is watched
+     * @param added       the members added to the entries, as handed over
+     * @param transaction the key of the transaction the call ran in; absent outside one
+     */
+    record DefinitionCall(int number, List<String> fields, int acts,
+                          DefinitionService.Added added, Object transaction) {
+    }
+
     @Inject TransactionSynchronizationRegistry transactions;
+    @Inject DefinitionRepository definitions;
     @Inject TaskRepository tasks;
     @Inject InstanceRepository instances;
 
     private final List<Call> calls = new CopyOnWriteArrayList<>();
+    private final List<DefinitionCall> definitionCalls = new CopyOnWriteArrayList<>();
     private volatile boolean armed;
+    private volatile @Nullable UUID watchedScope;
 
     @Override
     public void store(Act act, List<CheckedField> values) {
@@ -61,6 +82,31 @@ public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage 
         if (armed) {
             throw new IllegalStateException(FAILURE);
         }
+    }
+
+    @Override
+    public void storeDefinition(DefinitionRepository.Declared version,
+                                DefinitionService.Define sent) {
+        Object key = transactions.getTransactionKey();
+        UUID scope = watchedScope;
+        int acts = scope == null ? -1
+            : definitions.nextActSequence(scope, version.version().id()) - 1;
+        definitionCalls.add(new DefinitionCall(version.version().version(),
+            version.fields().stream().map(ControlField::name).toList(), acts, sent.added(),
+            key == null ? "none" : key));
+        if (armed) {
+            throw new IllegalStateException(FAILURE);
+        }
+    }
+
+    /** Counts the acts of every later version called for in this scope. */
+    void watch(UUID scope) {
+        watchedScope = scope;
+    }
+
+    /** Every version called for since the last reset, in the order called. */
+    List<DefinitionCall> definitionCalls() {
+        return List.copyOf(definitionCalls);
     }
 
     /** Every act called for since the last reset, in the order called. */
@@ -75,6 +121,8 @@ public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage 
 
     void reset() {
         calls.clear();
+        definitionCalls.clear();
+        watchedScope = null;
         armed = false;
     }
 }

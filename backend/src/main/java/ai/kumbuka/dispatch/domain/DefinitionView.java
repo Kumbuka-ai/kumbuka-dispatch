@@ -59,9 +59,12 @@ public record DefinitionView(long id, String selector, int version, String state
      *                    absent for every other type
      * @param many        whether the field holds an ordered list of values of
      *                    its type rather than one value (REA-0026 D1, D28)
+     * @param parent      for a member of another field, the position of that field
+     *                    in the schema, lower than the member's own; absent for a
+     *                    field without a parent (REA-0027 D22)
      */
     public record SchemaField(String name, String type, @Nullable String enumeration,
-                              boolean many) {
+                              boolean many, @Nullable Integer parent) {
     }
 
     /** An enumeration by its name, with its values in their order. */

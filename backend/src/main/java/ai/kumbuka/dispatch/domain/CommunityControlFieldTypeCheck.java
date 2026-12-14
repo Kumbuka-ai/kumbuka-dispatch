@@ -33,6 +33,16 @@ import java.util.Optional;
  * element; a list of the type choice or ref takes no value twice. A value of a type the community build does not
  * carry is refused as one not of its field's type. Each field answers at
  * most one refusal, the first its value meets.
+ *
+ * <p>At {@code define} it admits the community part of the catalogue and
+ * nothing beyond it (REA-0027 D7, D22): in the order of the entries, a field
+ * of a type outside {@link ControlField#COMMUNITY_TYPES} and a field with a
+ * parent -- a member exists only in a type this build does not carry -- are
+ * refused as not of a type it carries, and an entry of the schema or of the
+ * activities that carries a member a build adds to the declaration of {@code
+ * define} as one carrying a member it does not take. Each entry answers at
+ * most one refusal, the first it meets; the fields come before the
+ * activities.
  */
 @ApplicationScoped
 public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
@@ -62,6 +72,31 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
                 refused = single(version, field, value);
             }
             refused.ifPresent(code -> refusals.add(new FieldRefusal(code, field.name())));
+        }
+        return List.copyOf(refusals);
+    }
+
+    @Override
+    public List<DefinitionRefusal> definitionRefusals(DefinitionService.Define version) {
+        List<DefinitionRefusal> refusals = new ArrayList<>();
+        if (refusals.isEmpty()) {
+            return refusals;
+        }
+        for (int i = 0; i < version.schema().size(); i++) {
+            DefinitionView.SchemaField field = version.schema().get(i);
+            if (!ControlField.COMMUNITY_TYPES.contains(field.type()) || field.parent() != null) {
+                refusals.add(new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED,
+                    DefinitionRefusal.Part.SCHEMA, i));
+            } else if (!version.added().fields().get(i).isEmpty()) {
+                refusals.add(new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_UNDECLARED,
+                    DefinitionRefusal.Part.SCHEMA, i));
+            }
+        }
+        for (int i = 0; i < version.activities().size(); i++) {
+            if (!version.added().activities().get(i).isEmpty()) {
+                refusals.add(new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_UNDECLARED,
+                    DefinitionRefusal.Part.ACTIVITIES, i));
+            }
         }
         return List.copyOf(refusals);
     }

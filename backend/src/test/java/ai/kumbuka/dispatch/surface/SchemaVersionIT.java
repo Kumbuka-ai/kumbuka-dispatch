@@ -53,9 +53,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       of its own). The red state is the same call on the draft by a
  *       person, which is taken.</li>
  *   <li><b>The refusals of {@code define}</b>, none of which writes a row:
- *       each departure from the check of the community part of the catalogue
- *       as {@code ARGUMENT_INVALID}, naming the element by its path and no
- *       value; a rule, an order and a condition as unknown arguments; a
+ *       each departure from the form of a version as {@code
+ *       ARGUMENT_INVALID}, naming the element by its path and no value, a
+ *       parent that is no earlier position and a contract naming a member
+ *       among them; each entry the type check of the community build does not
+ *       carry -- record, versioned_ref, a type outside the catalogue, a field
+ *       under a parent -- as {@code ARGUMENT_INVALID} at the path of the
+ *       entry, with no name the caller sent (REA-0027 D7, D22); a rule, an order and a condition as unknown arguments; a
  *       selector the scope does not declare as one, which {@code define}
  *       never declares. The red state is the same version, written right,
  *       which is taken.</li>
@@ -92,6 +96,9 @@ class SchemaVersionIT {
 
     /** A value a caller sends that no refusal may give back. */
     private static final String MARKED = "zz-marked-version-5521";
+
+    /** A name of a field a caller sends that no refusal may give back. */
+    private static final String MARKED_NAME = "zz_marked_field_5521";
 
     private static final String VERSIONS = "SELECT v.version, v.state, "
         + "v.activated_at IS NOT NULL AS activated, v.left_force_at IS NOT NULL AS left_force "
@@ -251,13 +258,18 @@ class SchemaVersionIT {
         String selector = planted.selector();
         String undeclaredEnumeration = "zz_" + MARKED.replace('-', '_');
         List<Invalid> invalid = List.of(
-            new Invalid("fields.schema[0].type", with(SCHEMA, List.of(
-                field("amount", "colour", null, false)))),
-            new Invalid("fields.schema[1].type", with(SCHEMA, List.of(
-                field("amount", "number", null, false), field("nested", "record", null, false)))),
-            new Invalid("fields.schema[2].type", with(SCHEMA, List.of(
-                field("a", "text", null, false), field("b", "text", null, false),
-                field("pinned", "versioned_ref", null, true)))),
+            new Invalid("fields.schema[1].parent", with(SCHEMA, List.of(
+                field("a", "text", null, false), member("b", "text", 1)))),
+            new Invalid("fields.schema[1].parent", with(SCHEMA, List.of(
+                field("a", "text", null, false), member("b", "text", 5)))),
+            new Invalid("fields.schema[1].parent", with(SCHEMA, List.of(
+                field("a", "text", null, false), member("b", "text", -1)))),
+            new Invalid("fields.schema[1].parent", with(SCHEMA, List.of(
+                field("a", "text", null, false), member("b", "text", "0")))),
+            new Invalid("fields.schema[2].name", with(SCHEMA, List.of(
+                field("a", "text", null, false), member(MARKED_NAME, "text", 0),
+                member(MARKED_NAME, "date", 0)))),
+            new Invalid("fields.start_contract[0].field", withMember()),
             new Invalid("fields.schema[3].enumeration", with(SCHEMA, List.of(
                 field(SUMMARY, "text", null, false), field(TAGS, "text", null, true),
                 field(API_KEY, "secret_ref", null, false), field(LEVEL, "choice", null, false)))),
@@ -289,6 +301,7 @@ class SchemaVersionIT {
                     wrong.add(at + ": " + refused.asString());
                 }
                 if (refused.asString().contains(MARKED)
+                        || refused.asString().contains(MARKED_NAME)
                         || refused.asString().contains(undeclaredEnumeration)) {
                     wrong.add(at + ": gives back a value the caller sent");
                 }
@@ -330,6 +343,85 @@ class SchemaVersionIT {
             .as("RED STATE, observed: the version written right is taken")
             .containsEntry(VERSION, 2);
         assertThat(DefinitionFixture.rowCounts()).isNotEqualTo(counted);
+    }
+
+    /**
+     * The type check of the community build at {@code define} (REA-0027 D7,
+     * D22): a field of the type record, one of the type versioned_ref, one of
+     * a type outside the catalogue and one with a parent on a text are each
+     * refused as {@code CONTRACT_FIELD_MISTYPED}, which the wire carries as
+     * {@code ARGUMENT_INVALID} with the message of an entry of {@code define},
+     * at the path of the entry and never by a name the caller sent; two
+     * members of one name under different parents pass the form and meet the
+     * check. A member the community declaration does not know stays an
+     * unknown member of the form. A version with fields of both types is
+     * refused before it is written: no version and no act stand after it.
+     */
+    @Test
+    void the_community_type_check_refuses_record_versioned_ref_and_a_member_at_define_by_the_entry() {
+        Planted planted = planted("define-community");
+        String selector = planted.selector();
+        List<Invalid> mistyped = List.of(
+            new Invalid("fields.schema[1]", bare(List.of(
+                field("amount", "number", null, false),
+                field(MARKED_NAME, "record", null, false)))),
+            new Invalid("fields.schema[2]", bare(List.of(
+                field("a", "text", null, false), field("b", "text", null, false),
+                field(MARKED_NAME, "versioned_ref", null, true)))),
+            new Invalid("fields.schema[0]", bare(List.of(
+                field(MARKED_NAME, "colour", null, false)))),
+            new Invalid("fields.schema[1]", bare(List.of(
+                field("amount", "text", null, false), member(MARKED_NAME, "text", 0)))),
+            new Invalid("fields.schema[2]", bare(List.of(
+                field("a", "text", null, false), field("b", "text", null, false),
+                member(MARKED_NAME, "text", 0), member(MARKED_NAME, "text", 1)))),
+            new Invalid("fields.schema[0]", bare(List.of(
+                field(MARKED_NAME, "record", null, false),
+                field("pinned", "versioned_ref", null, false)))));
+        Map<String, Long> counted = DefinitionFixture.rowCounts();
+        long acts = acts(selector);
+
+        List<String> wrong = new ArrayList<>();
+        for (Invalid one : mistyped) {
+            for (boolean rest : new boolean[] {false, true}) {
+                Response refused = call(rest, "define", selector, Map.of(FIELDS, one.fields()));
+                String at = one.path() + (rest ? " over REST" : " over MCP");
+                Map<String, Object> envelope = envelope(rest, refused);
+                if (!"ARGUMENT_INVALID".equals(envelope.get(REASON))
+                        || !List.of(one.path()).equals(data(envelope).get(OFFENDERS))
+                        || !String.valueOf(envelope.get("message"))
+                            .contains("named by its position in data.offenders, of a type this "
+                                + "build does not carry")) {
+                    wrong.add(at + ": " + refused.asString());
+                }
+                if (refused.asString().contains(MARKED_NAME)) {
+                    wrong.add(at + ": gives back a name the caller sent");
+                }
+            }
+        }
+        for (boolean rest : new boolean[] {false, true}) {
+            Map<String, Object> carrying = new LinkedHashMap<>(field("added", "text", null,
+                false));
+            carrying.put("test_mark", MARKED);
+            Map<String, Object> refused = envelope(rest, call(rest, "define", selector,
+                Map.of(FIELDS, bare(List.of(carrying)))));
+            if (!"ARGUMENT_UNKNOWN".equals(refused.get(REASON))) {
+                wrong.add("a member the community build does not declare"
+                    + (rest ? " over REST: " : " over MCP: ") + refused);
+            }
+        }
+        assertThat(wrong).as("each entry the community build does not carry, by the path of the "
+            + "entry and with no name the caller sent").isEmpty();
+        assertThat(DefinitionFixture.rowCounts()).as("no refusal wrote a row")
+            .isEqualTo(counted);
+        assertThat(acts(selector)).as("no act was appended").isEqualTo(acts);
+        assertThat(InstanceWire.rows(VERSIONS, selector)).as("and no version stands beside 1")
+            .hasSize(1);
+
+        assertThat(answered(call(false, "define", selector, Map.of(FIELDS, version()))))
+            .as("RED STATE, observed: the version of community types, none under a parent, is "
+                + "taken")
+            .containsEntry(VERSION, 2);
     }
 
     // -----------------------------------------------------------------------
@@ -374,6 +466,31 @@ class SchemaVersionIT {
         return version;
     }
 
+    /**
+     * The version with a member of the text field {@code summary}, whose name
+     * the start contract names: a contract names fields without a parent
+     * alone (REA-0027 D22).
+     */
+    private static Map<String, Object> withMember() {
+        Map<String, Object> changed = new LinkedHashMap<>(version());
+        List<Map<String, Object>> schema = new ArrayList<>();
+        schema.add(field(SUMMARY, "text", null, false));
+        schema.add(member(MARKED_NAME, "text", 0));
+        changed.put(SCHEMA, schema);
+        changed.put("start_contract", List.of(contract(MARKED_NAME, false)));
+        changed.put("activities", List.of(activity(List.of())));
+        return changed;
+    }
+
+    /** The version with the schema given and contracts that name no field. */
+    private static Map<String, Object> bare(List<Map<String, Object>> schema) {
+        Map<String, Object> changed = new LinkedHashMap<>(version());
+        changed.put(SCHEMA, schema);
+        changed.put("start_contract", List.of());
+        changed.put("activities", List.of(activity(List.of())));
+        return changed;
+    }
+
     /** The version, one member replaced. */
     private static Map<String, Object> with(String member, Object value) {
         Map<String, Object> changed = new LinkedHashMap<>(version());
@@ -392,6 +509,13 @@ class SchemaVersionIT {
         }
         field.put(MANY, many);
         return field;
+    }
+
+    /** A schema entry with a parent, as the form of {@code define} takes it (REA-0027 D22). */
+    private static Map<String, Object> member(String name, String type, Object parent) {
+        Map<String, Object> member = field(name, type, null, false);
+        member.put("parent", parent);
+        return member;
     }
 
     private static Map<String, Object> contract(String field, boolean required) {

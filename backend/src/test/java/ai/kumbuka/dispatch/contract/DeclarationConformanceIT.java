@@ -9,6 +9,7 @@ package ai.kumbuka.dispatch.contract;
 
 import ai.kumbuka.dispatch.adapter.mcp.McpTools;
 import ai.kumbuka.dispatch.surface.Argument;
+import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.Form;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.RefusalCode;
@@ -17,6 +18,7 @@ import ai.kumbuka.dispatch.surface.SurfaceDeclaration;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -59,6 +61,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class DeclarationConformanceIT {
+
+    @Inject DefinitionMembers added;
 
     private static final String REMARK = "remark";
 
@@ -236,7 +240,7 @@ class DeclarationConformanceIT {
 
     @Test
     void the_declaration_is_servable() {
-        SurfaceDeclaration.requireServable();
+        SurfaceDeclaration.requireServable(added);
         assertThat(SurfaceDeclaration.calls()).hasSize(TargetSurface.REST.size());
     }
 

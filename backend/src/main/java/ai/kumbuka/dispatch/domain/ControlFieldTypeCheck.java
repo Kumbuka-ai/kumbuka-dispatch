@@ -13,8 +13,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The type check of the field values of an act, one of the three parts a
- * build replaces (DEC-0060/C11; REA-0026 D5, D26).
+ * The type check of the field values of an act and of the version {@code
+ * define} would write, one of the three parts a build replaces (DEC-0060/C11;
+ * REA-0026 D5, D26; REA-0027 D7, D22).
  *
  * <p>The community build carries {@link CommunityControlFieldTypeCheck}, the
  * check of the community part of the catalogue. An enterprise build replaces
@@ -25,6 +26,12 @@ import java.util.Map;
  * name and before anything is written; it raises the first refusal answered
  * as the refusal of the act and admits the act when the list is empty.
  * Turning an admitted value into stored rows stays with the service.
+ *
+ * <p>It asks the check once for every {@code define}, with the version as the
+ * caller sent it and the form check read it, before anything is written; it
+ * raises the first refusal answered as the refusal of {@code define} and
+ * writes the version when the list is empty. Writing the version stays with
+ * the service.
  */
 public interface ControlFieldTypeCheck {
 
@@ -41,4 +48,24 @@ public interface ControlFieldTypeCheck {
      */
     List<FieldRefusal> refusals(DefinitionRepository.Declared version,
                                 List<ContractField> contract, Map<String, Object> values);
+
+    /**
+     * The refusals of a version {@code define} would write, in the order
+     * {@code define} is refused by them; empty where the version is admitted.
+     *
+     * <p>Each refusal carries one of the four contract refusal codes and the
+     * position of the entry it concerns in {@code fields.schema} or {@code
+     * fields.activities}, never a name and never a value the caller sent
+     * (DEC-0043 R18, R19): the path {@code define} is refused at is built from
+     * that position alone.
+     *
+     * @param version the version as the caller sent it and the form check read it:
+     *                its fields in their order, each with its name, its type, its
+     *                enumeration, the mark many and the position of its parent; its
+     *                enumerations; its activities in their order; its contracts; and,
+     *                for each entry of the fields and of the activities, the members
+     *                the build adds to the declaration of {@code define} that
+     *                arrived, unread, by their declared names
+     */
+    List<DefinitionRefusal> definitionRefusals(DefinitionService.Define version);
 }

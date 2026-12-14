@@ -67,6 +67,10 @@ public class ControlField extends DefinitionRow {
     @Column(name = "many", nullable = false)
     private boolean many;
 
+    /** Absent on every field but a member of another field of its version (V11). */
+    @Column(name = "parent_field_id")
+    private @Nullable Long parentFieldId;
+
     /** For the persistence provider only. */
     protected ControlField() {
         // The provider fills every column from the row it reads.
@@ -76,15 +80,18 @@ public class ControlField extends DefinitionRow {
      * A field of a version's schema as {@code define} writes it.
      *
      * @param enumeration the enumeration of a choice field; absent for every other type
+     * @param parent      the field of the same version this one is a member of, written
+     *                    before it; absent for a field without a parent
      */
     ControlField(UUID scopeId, DefinitionVersion version, DefinitionView.SchemaField field,
-                 @Nullable Enumeration enumeration) {
+                 @Nullable Enumeration enumeration, @Nullable ControlField parent) {
         super(scopeId);
         this.definitionVersionId = version.id();
         this.name = field.name();
         this.type = field.type();
         this.enumerationId = enumeration == null ? null : enumeration.id();
         this.many = field.many();
+        this.parentFieldId = parent == null ? null : parent.id();
     }
 
     public String name() {
@@ -99,6 +106,11 @@ public class ControlField extends DefinitionRow {
     /** Whether the field holds an ordered list of values of its type rather than one value. */
     public boolean many() {
         return many;
+    }
+
+    /** The field of the same version this one is a member of; empty for a field without one. */
+    public Optional<Long> parentFieldId() {
+        return Optional.ofNullable(parentFieldId);
     }
 
     /** The enumeration a choice field takes its values from; empty for every other type. */

@@ -58,13 +58,18 @@ class DefinitionServiceModuleTest {
 
     private DefinitionRepository repository;
     private InstanceRepository instances;
+    private ControlFieldTypeCheck typeCheck;
+    private ControlFieldAdditionalStorage storage;
     private DefinitionService reader;
 
     @BeforeEach
     void wire() {
         repository = Mockito.mock(DefinitionRepository.class);
         instances = Mockito.mock(InstanceRepository.class);
-        reader = new DefinitionService(repository, instances, Clock.fixed(NOW, ZoneOffset.UTC));
+        typeCheck = Mockito.mock(ControlFieldTypeCheck.class);
+        storage = Mockito.mock(ControlFieldAdditionalStorage.class);
+        reader = new DefinitionService(repository, instances, typeCheck, storage,
+            Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -96,8 +101,8 @@ class DefinitionServiceModuleTest {
             .containsExactly("approved");
         assertThat(view.schema()).as("each field, a choice field with the name of its "
                 + "enumeration and every other without one, each with its mark many")
-            .containsExactly(new DefinitionView.SchemaField(LEVEL, CHOICE, LEVEL, false),
-                new DefinitionView.SchemaField("note", "text", null, true));
+            .containsExactly(new DefinitionView.SchemaField(LEVEL, CHOICE, LEVEL, false, null),
+                new DefinitionView.SchemaField("note", "text", null, true, null));
         assertThat(view.enumerations()).as("each enumeration with its values, an empty one "
                 + "with none")
             .containsExactly(new DefinitionView.NamedValues(LEVEL, List.of("low", "high")),
@@ -209,6 +214,145 @@ class DefinitionServiceModuleTest {
     }
 
     // -----------------------------------------------------------------------
+    // define and the seam at the definition (REA-0027 D7, D22; REA-0026 D26)
+    // -----------------------------------------------------------------------
+
+    @Test
+    void define_asks_the_type_check_once_before_anything_is_read_or_written_and_raises_its_first_refusal_at_its_entry() {
+        DefinitionService.Define content = twoFields();
+        when(typeCheck.definitionRefusals(content)).thenReturn(List.of(
+            new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED,
+                DefinitionRefusal.Part.SCHEMA, 1),
+            new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_UNDECLARED,
+                DefinitionRefusal.Part.ACTIVITIES, 0)));
+
+        assertThatThrownBy(() -> reader.define(SCOPE, SELECTOR, content, PROVENANCE))
+            .as("the first refusal, by its code and the path of its entry alone")
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason())
+                    .isEqualTo(DispatchException.Reason.CONTRACT_FIELD_MISTYPED);
+                assertThat(refused.offenders()).containsExactly("fields.schema[1]");
+                assertThat(refused.getMessage()).doesNotContain(MARKED);
+            });
+        verify(typeCheck).definitionRefusals(content);
+        verifyNoInteractions(repository, instances, storage);
+
+        when(typeCheck.definitionRefusals(content)).thenReturn(List.of(
+            new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_UNDECLARED,
+                DefinitionRefusal.Part.ACTIVITIES, 0)));
+        assertThatThrownBy(() -> reader.define(SCOPE, SELECTOR, content, PROVENANCE))
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason())
+                    .isEqualTo(DispatchException.Reason.CONTRACT_FIELD_UNDECLARED);
+                assertThat(refused.offenders()).containsExactly("fields.activities[0]");
+            });
+        verifyNoInteractions(repository, instances, storage);
+
+        when(typeCheck.definitionRefusals(content)).thenReturn(List.of());
+        assertThatThrownBy(() -> reader.define(SCOPE, SELECTOR, content, PROVENANCE))
+            .as("RED STATE, observed: the same version, admitted by the check, goes on to the "
+                + "selector, which this scope does not declare")
+            .isInstanceOfSatisfying(DispatchException.class, refused ->
+                assertThat(refused.reason()).isEqualTo(DispatchException.Reason.NOT_FOUND));
+        verify(instances).lockSelector(SCOPE, SELECTOR);
+    }
+
+    @Test
+    void a_refusal_of_the_type_check_naming_an_entry_the_version_does_not_have_is_a_defect() {
+        DefinitionService.Define content = twoFields();
+        when(typeCheck.definitionRefusals(content)).thenReturn(List.of(
+            new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED,
+                DefinitionRefusal.Part.SCHEMA, 2)));
+
+        assertThatThrownBy(() -> reader.define(SCOPE, SELECTOR, content, PROVENANCE))
+            .as("a position past the schema is no answer to the caller")
+            .isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(repository, instances, storage);
+    }
+
+    @Test
+    void define_calls_the_additional_store_once_after_the_version_its_rows_and_its_act() {
+        DefinitionService.Define content = empty();
+        when(typeCheck.definitionRefusals(content)).thenReturn(List.of());
+        lockedSelector();
+        DefinitionVersion written = stored(1, false, true, "draft");
+        when(repository.insert(any())).thenAnswer(call -> call.getArgument(0)
+            instanceof DefinitionVersion ? written : call.getArgument(0));
+        DefinitionRepository.Declared declared = new DefinitionRepository.Declared(written,
+            List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        when(repository.bound(SCOPE, 21L)).thenReturn(Optional.of(declared));
+
+        reader.define(SCOPE, SELECTOR, content, PROVENANCE);
+
+        InOrder order = inOrder(typeCheck, instances, repository, storage);
+        order.verify(typeCheck).definitionRefusals(content);
+        order.verify(instances).lockSelector(SCOPE, SELECTOR);
+        order.verify(repository).insert(any(DefinitionVersion.class));
+        order.verify(repository).insert(any(DefinitionAct.class));
+        order.verify(repository).bound(SCOPE, 21L);
+        order.verify(storage).storeDefinition(declared, content);
+        verify(storage).storeDefinition(any(), any());
+        verify(typeCheck).definitionRefusals(any());
+    }
+
+    @Test
+    void a_failure_of_the_additional_store_fails_define() {
+        DefinitionService.Define content = empty();
+        when(typeCheck.definitionRefusals(content)).thenReturn(List.of());
+        lockedSelector();
+        DefinitionVersion written = stored(1, false, true, "draft");
+        when(repository.insert(any())).thenAnswer(call -> call.getArgument(0)
+            instanceof DefinitionVersion ? written : call.getArgument(0));
+        when(repository.bound(SCOPE, 21L)).thenReturn(Optional.of(
+            new DefinitionRepository.Declared(written, List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of())));
+        Mockito.doThrow(new IllegalStateException("the store refuses")).when(storage)
+            .storeDefinition(any(), any());
+
+        assertThatThrownBy(() -> reader.define(SCOPE, SELECTOR, content, PROVENANCE))
+            .as("the failure leaves define, whose transaction it rolls back (DefinitionSeamIT)")
+            .hasMessage("the store refuses");
+    }
+
+    @Test
+    void the_read_of_a_definition_answers_the_parent_of_a_member_by_its_position() {
+        DefinitionVersion version = version();
+        ControlField record = field(41L, "address", "structure", null);
+        ControlField member = field(42L, "street", "text", null);
+        when(member.parentFieldId()).thenReturn(Optional.of(41L));
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(
+            new DefinitionRepository.Declared(version, List.of(), List.of(), List.of(),
+                List.of(), List.of(record, member), List.of())));
+
+        assertThat(reader.read(SCOPE, SELECTOR, 2).schema())
+            .as("the member names its parent by the parent's position, the field without one "
+                + "names none")
+            .containsExactly(new DefinitionView.SchemaField("address", "structure", null, false,
+                    null),
+                new DefinitionView.SchemaField("street", "text", null, false, 0));
+    }
+
+    /** A version that declares nothing beyond its two flags: the rows written are its own and its act. */
+    private static DefinitionService.Define empty() {
+        return new DefinitionService.Define(false, false, List.of(), List.of(), List.of(),
+            List.of(), List.of());
+    }
+
+    /**
+     * A version of two fields, a field and its member under the name a caller
+     * chose, and one activity, with nothing added.
+     */
+    private static DefinitionService.Define twoFields() {
+        return new DefinitionService.Define(false, false, List.of(),
+            List.of(new DefinitionView.SchemaField("parent_field", "text", null, false, null),
+                new DefinitionView.SchemaField(MARKED, "text", null, false, 0)),
+            List.of(), List.of(new DefinitionView.ActivityEntry(MARKED, false, false, false,
+                List.of(), List.of(), "text", false)), List.of());
+    }
+
+    // -----------------------------------------------------------------------
+
+    private static final String MARKED = "zz_marked_5521";
 
     private static final Provenance PROVENANCE = new Provenance("a-subject", null,
         DispatchPermission.SCHEMA_MANAGE, Provenance.Path.INTERFACE, null);

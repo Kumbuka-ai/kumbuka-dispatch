@@ -7,13 +7,15 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.repository.DefinitionRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.List;
 
 /**
  * The additional store of the community build: there is none, and nothing
- * is written beside the rows of the service (DEC-0060/C11).
+ * is written beside the rows of the service, neither for an act nor for a
+ * version (DEC-0060/C11; REA-0027 D7).
  */
 @ApplicationScoped
 public class CommunityControlFieldAdditionalStorage implements ControlFieldAdditionalStorage {
@@ -21,5 +23,11 @@ public class CommunityControlFieldAdditionalStorage implements ControlFieldAddit
     @Override
     public void store(Act act, List<CheckedField> values) {
         // The community build keeps no value beyond the rows the service writes.
+    }
+
+    @Override
+    public void storeDefinition(DefinitionRepository.Declared version,
+                                DefinitionService.Define sent) {
+        // The community build keeps nothing of a version beyond the rows the service writes.
     }
 }

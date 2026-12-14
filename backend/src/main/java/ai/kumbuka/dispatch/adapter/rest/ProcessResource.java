@@ -25,6 +25,7 @@ import ai.kumbuka.dispatch.surface.AddressParser;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
 import ai.kumbuka.dispatch.surface.CallerActor;
+import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.Form;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Refusal;
@@ -142,6 +143,7 @@ public class ProcessResource {
     @Inject DeclaredCalls calls;
     @Inject VerbSurface verbs;
     @Inject CallerActor caller;
+    @Inject DefinitionMembers added;
     @Inject ObjectMapper json;
 
     /**
@@ -360,7 +362,7 @@ public class ProcessResource {
     private DefinitionPayload versions(ProcessVerb verb, Surface surface,
                                        Map<String, Object> arguments) {
         if (verb == ProcessVerb.DEFINE) {
-            DefinitionForm.Define define = DefinitionForm.define(surface, arguments);
+            DefinitionForm.Define define = DefinitionForm.define(surface, arguments, added);
             Actor actor = caller.current();
             verbs.resolveScopeToWrite(actor, define.scope());
             return calls.define(actor, define);
