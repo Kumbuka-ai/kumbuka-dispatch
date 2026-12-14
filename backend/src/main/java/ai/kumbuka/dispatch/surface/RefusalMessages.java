@@ -358,6 +358,18 @@ public interface RefusalMessages {
     String resultFieldUndeclared(VerbName call);
 
     @Message
+    String definitionEntryMissing(VerbName call);
+
+    @Message
+    String definitionEntryUndeclared(VerbName call);
+
+    @Message
+    String definitionEntryMistyped(VerbName call);
+
+    @Message
+    String definitionEntryUnenumerated(VerbName call);
+
+    @Message
     String criterionUnreported(VerbName call, ArgumentPath path, ArgumentPath criterion);
 
     @Message
@@ -403,7 +415,7 @@ public interface RefusalMessages {
     String invalidDate(VerbName call, ArgumentPath path);
 
     @Message
-    String invalidFieldType(VerbName call, ArgumentPath path);
+    String invalidParentPosition(VerbName call, ArgumentPath path);
 
     @Message
     String invalidEnumerationMissing(VerbName call, ArgumentPath path);

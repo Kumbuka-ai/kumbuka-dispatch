@@ -201,6 +201,10 @@ public class DefinitionService {
     @Transactional
     public DefinitionView define(UUID scopeId, String selector, Define content,
                                  Provenance provenance) {
+        List<DefinitionRefusal> refusals = typeCheck.definitionRefusals(content);
+        if (!refusals.isEmpty()) {
+            throw refused(content, refusals.get(0));
+        }
         Selector declared = instances.lockSelector(scopeId, selector)
             .orElseThrow(DefinitionService::absent);
         int number = definitions.versionsOf(scopeId, declared.id()).stream()
@@ -227,7 +231,7 @@ public class DefinitionService {
             Integer parent = field.parent();
             ControlField row = definitions.insert(new ControlField(scopeId, version, field,
                 enumeration == null ? null : enumerations.get(enumeration),
-                null));
+                parent == null ? null : written.get(parent)));
             written.add(row);
             if (parent == null) {
                 // A contract names a field without a parent (REA-0027 D22).
@@ -251,6 +255,7 @@ public class DefinitionService {
         definitions.insert(new DefinitionAct(scopeId, version, 1, DefinitionAct.Kind.DEFINE,
             provenance, now()));
         DefinitionRepository.Declared stored = bound(scopeId, version);
+        additionalStorage.storeDefinition(stored, content);
         return viewOf(selector, stored);
     }
 
@@ -387,7 +392,8 @@ public class DefinitionService {
         for (ControlField field : declared.fields()) {
             fieldNames.put(field.id(), field.name());
             // The store keys a parent to a field of the same version, written before it.
-            Integer parent = null;
+            Integer parent = field.parentFieldId().map(id -> Objects.requireNonNull(
+                positions.get(id), "a parent precedes its member")).orElse(null);
             positions.put(field.id(), schema.size());
             schema.add(new DefinitionView.SchemaField(field.name(), field.type(),
                 field.enumerationId().map(enumerationNames::get).orElse(null), field.many(),

@@ -11,17 +11,20 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import org.jspecify.annotations.Nullable;
 
 /**
- * One control field of a schema: its name, its type, and whether it holds a
- * list (REA-0026 D28).
+ * One control field of a schema: its name, its type, whether it holds a
+ * list, and the field it is a member of (REA-0026 D28; REA-0027 D22).
  *
  * @param enumeration the name of the enumeration a choice field takes its
  *                    values from; absent for every other type
  * @param many        whether the field holds an ordered list of values of its
  *                    type; answered on every field, false as well as true
+ * @param parent      the position in the schema of the field this one is a
+ *                    member of; answered on a member only
  */
 public record SchemaFieldPayload(
     @JsonProperty("name") String name,
     @JsonProperty("type") String type,
     @JsonProperty("enumeration") @Nullable String enumeration,
-    @JsonProperty("many") boolean many) {
+    @JsonProperty("many") boolean many,
+    @JsonProperty("parent") @Nullable Integer parent) {
 }

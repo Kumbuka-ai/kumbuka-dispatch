@@ -610,7 +610,9 @@ public enum ProcessVerb {
                     Argument.member("enumeration", Argument.STRING, false,
                         () -> Texts.arguments().defineFieldEnumeration()),
                     Argument.member("many", Argument.BOOLEAN, "false",
-                        () -> Texts.arguments().defineFieldMany())),
+                        () -> Texts.arguments().defineFieldMany()),
+                    Argument.member("parent", Argument.INTEGER, Argument.UNSET,
+                        () -> Texts.arguments().defineFieldParent())),
                 () -> Texts.arguments().defineSchema()),
             Argument.optionalFieldObjects("enumerations", List.of(
                     Argument.member(Name.MEMBER_NAME, Argument.STRING, true,

@@ -412,6 +412,14 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
                 data.offenders(paths));
             case RESULT_FIELD_UNDECLARED -> of(rule, refusals.resultFieldUndeclared(call),
                 data.accepts(paths));
+            case DEFINITION_ENTRY_MISSING -> of(rule, refusals.definitionEntryMissing(call),
+                data.offenders(paths));
+            case DEFINITION_ENTRY_UNDECLARED -> of(rule, refusals.definitionEntryUndeclared(call),
+                data.offenders(paths));
+            case DEFINITION_ENTRY_MISTYPED -> of(rule, refusals.definitionEntryMistyped(call),
+                data.offenders(paths));
+            case DEFINITION_ENTRY_UNENUMERATED -> of(rule,
+                refusals.definitionEntryUnenumerated(call), data.offenders(paths));
             case REFERENCE_ABSENT -> of(rule, refusals.referenceAbsent(call),
                 data.offenders(paths));
             default -> throw new IllegalArgumentException(rule + " is no rule of a contract");
@@ -800,7 +808,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             case PART_MEMBER -> refusals.invalidPartMember(call, at);
             case TITLE -> refusals.invalidTitle(call, at, Bound.APPENDIX_TITLE_MAX);
             case DATE -> refusals.invalidDate(call, at);
-            case FIELD_TYPE -> refusals.invalidFieldType(call, at);
+            case PARENT_POSITION -> refusals.invalidParentPosition(call, at);
             case ENUMERATION_MISSING -> refusals.invalidEnumerationMissing(call, at);
             case ENUMERATION_ON_TYPE -> refusals.invalidEnumerationOnType(call, at);
             case ENUMERATION_UNDECLARED -> refusals.invalidEnumerationUndeclared(call, at);

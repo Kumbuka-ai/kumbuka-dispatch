@@ -80,7 +80,7 @@ public final class Payloads {
             view.state(), view.verdictRequired(), view.outcomeRequired(), view.outcomeLabels(),
             view.schema().stream()
                 .map(field -> new SchemaFieldPayload(field.name(), field.type(),
-                    field.enumeration(), field.many()))
+                    field.enumeration(), field.many(), field.parent()))
                 .toList(),
             enumerations(view.enumerations()),
             view.activities().stream()

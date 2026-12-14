@@ -79,9 +79,6 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
     @Override
     public List<DefinitionRefusal> definitionRefusals(DefinitionService.Define version) {
         List<DefinitionRefusal> refusals = new ArrayList<>();
-        if (refusals.isEmpty()) {
-            return refusals;
-        }
         for (int i = 0; i < version.schema().size(); i++) {
             DefinitionView.SchemaField field = version.schema().get(i);
             if (!ControlField.COMMUNITY_TYPES.contains(field.type()) || field.parent() != null) {
