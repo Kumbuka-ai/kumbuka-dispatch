@@ -1008,11 +1008,11 @@ class StoreLineV11IT {
         long list = recordList(c, p, r);
         String[][] people = {{"Ada", "+49 1", "+49 2"}, {"Bob"}};
         for (int i = 0; i < people.length; i++) {
-            long record = node(c, p.tenant(), list, r.contact(), i, null, null, "record",
+            long person = node(c, p.tenant(), list, r.contact(), i, null, null, "record",
                 "record", "", "");
-            node(c, p.tenant(), list, r.contact(), 0, record, r.name(), "value", "text",
+            node(c, p.tenant(), list, r.contact(), 0, person, r.name(), "value", "text",
                 "text_value", "'" + people[i][0] + "'");
-            long phones = node(c, p.tenant(), list, r.contact(), 1, record, r.phones(), "list",
+            long phones = node(c, p.tenant(), list, r.contact(), 1, person, r.phones(), "list",
                 "text", "", "");
             for (int k = 1; k < people[i].length; k++) {
                 node(c, p.tenant(), list, r.contact(), k - 1, phones, r.phones(), "value", "text",
@@ -1025,10 +1025,10 @@ class StoreLineV11IT {
     /** The containers levels and links under the record element the condition picks. */
     private static Containers containers(Connection c, long list, Records r, String which)
             throws SQLException {
-        long record = element(c, list, which);
-        long levels = node(c, list, r.contact(), 3, record, r.levels(), "list", "choice",
+        long person = element(c, list, which);
+        long levels = node(c, list, r.contact(), 3, person, r.levels(), "list", "choice",
             "enumeration_id", String.valueOf(planted.levels()));
-        long links = node(c, list, r.contact(), 4, record, r.links(), "list", "ref", "", "");
+        long links = node(c, list, r.contact(), 4, person, r.links(), "list", "ref", "", "");
         return new Containers(levels, links);
     }
 
