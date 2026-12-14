@@ -29,7 +29,9 @@ import java.util.Objects;
  *
  * <p><strong>Where it lives.</strong> On the REST surface at {@code GET
  * /api/declaration} and nowhere else (C5.1), which the router reads to build
- * its surface (ADR-0039); it serves {@link #asMap()}. Per call it carries what
+ * its surface (ADR-0039); it serves {@link #asMap(DefinitionMembers)},
+ * built with the members the build adds to {@code define} ({@link
+ * DefinitionMembers}). Per call it carries what
  * {@link ProcessVerb} declares of it: the identity {@code dispatch_<verb>},
  * the name on REST, the effect class by the router's name, the description,
  * the arguments with their names, types, requiredness, defaults and closed
@@ -88,15 +90,15 @@ public final class SurfaceDeclaration {
      * equal versions on every start and host, so a consumer can tell when
      * what it serves changed and record which version it served (ADR-0039).
      */
-    public static Map<String, Object> asMap() {
-        Map<String, Object> content = content();
+    public static Map<String, Object> asMap(DefinitionMembers added) {
+        Map<String, Object> content = content(added);
         Map<String, Object> declaration = new LinkedHashMap<>();
         declaration.put("version", CanonicalJson.version(content));
         declaration.putAll(content);
         return java.util.Collections.unmodifiableMap(declaration);
     }
 
-    private static Map<String, Object> content() {
+    private static Map<String, Object> content(DefinitionMembers added) {
         Map<String, Object> declaration = new LinkedHashMap<>();
         declaration.put("shape_version", SHAPE_VERSION);
         declaration.put("service", "dispatch");
@@ -105,12 +107,12 @@ public final class SurfaceDeclaration {
         declaration.put("technical_address_form", "dispatch://<uuid>");
         declaration.put("effect_classes", java.util.Arrays.stream(EffectClass.values())
             .map(Enum::name).toList());
-        declaration.put("calls", callsAsMaps());
+        declaration.put("calls", callsAsMaps(added));
         declaration.put("reasons", reasonsAsMaps());
         return declaration;
     }
 
-    private static List<Map<String, Object>> callsAsMaps() {
+    private static List<Map<String, Object>> callsAsMaps(DefinitionMembers added) {
         List<Map<String, Object>> calls = new ArrayList<>();
         for (ProcessVerb verb : ProcessVerb.values()) {
             Map<String, Object> call = new LinkedHashMap<>();
@@ -119,7 +121,7 @@ public final class SurfaceDeclaration {
             call.put("rest_name", verb.verb());
             call.put("effect_class", verb.effectClass().name());
             call.put(DESCRIPTION, verb.description());
-            call.put("arguments", argumentsAsMaps(verb));
+            call.put("arguments", argumentsAsMaps(verb, added));
             Map<String, Object> answer = new LinkedHashMap<>();
             answer.put("shape", verb.answerShape().name());
             answer.put("members", verb.answerShape().members());
@@ -131,9 +133,10 @@ public final class SurfaceDeclaration {
         return List.copyOf(calls);
     }
 
-    private static List<Map<String, Object>> argumentsAsMaps(ProcessVerb verb) {
+    private static List<Map<String, Object>> argumentsAsMaps(ProcessVerb verb,
+                                                             DefinitionMembers added) {
         List<Map<String, Object>> arguments = new ArrayList<>();
-        for (Argument argument : verb.arguments()) {
+        for (Argument argument : verb.arguments(added)) {
             arguments.add(argumentAsMap(argument, true));
         }
         return List.copyOf(arguments);
@@ -241,12 +244,12 @@ public final class SurfaceDeclaration {
      * {@link RefusalCatalogueGuard}'s, which runs whether or not the assistant
      * surface is built.
      */
-    public static void requireServable() {
+    public static void requireServable(DefinitionMembers added) {
         requireDistinctNames(Arrays.stream(ProcessVerb.values()).map(ProcessVerb::call).toList());
         for (ProcessVerb verb : ProcessVerb.values()) {
             requireDescribed(verb.call(), verb.description());
             requireWithinBudget(verb.call(), verb.description());
-            requireDescribedArguments(verb.call(), verb.arguments());
+            requireDescribedArguments(verb.call(), verb.arguments(added));
         }
     }
 

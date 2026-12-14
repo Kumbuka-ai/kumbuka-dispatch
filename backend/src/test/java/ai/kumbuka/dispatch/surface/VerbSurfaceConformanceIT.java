@@ -15,6 +15,7 @@ import ai.kumbuka.dispatch.contract.TargetSurface;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.Path;
 import org.junit.jupiter.api.Test;
@@ -79,6 +80,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class VerbSurfaceConformanceIT {
+
+    @Inject DefinitionMembers added;
 
     /** Where the build puts the application's classes, relative to the module. */
     private static final String CLASS_ROOT = "target/classes";
@@ -231,7 +234,7 @@ class VerbSurfaceConformanceIT {
 
     @Test
     void every_mcp_tool_is_a_declared_call_under_the_prefix() {
-        assertThat(McpTools.declared().stream().map(ToolPayload::name).toList())
+        assertThat(McpTools.declared(added).stream().map(ToolPayload::name).toList())
             .as("the assistant surface carries the same calls under the same names, each "
                 + "prefixed dispatch_ because a tool list is flat and shared with other "
                 + "services' tools")
@@ -242,7 +245,7 @@ class VerbSurfaceConformanceIT {
     void every_mcp_tool_declares_an_argument_schema_closed_at_every_level() {
         List<String> open = new ArrayList<>();
         List<String> documents = new ArrayList<>();
-        for (ToolPayload tool : McpTools.declared()) {
+        for (ToolPayload tool : McpTools.declared(added)) {
             walk(tool.name(), tool.inputSchema(), open, documents);
         }
         assertThat(open)

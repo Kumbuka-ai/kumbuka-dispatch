@@ -57,7 +57,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * on both surfaces where the surface can carry the fault. Every message the
  * path for versions adds (REA-0026 D29) is raised here by a case of its own,
  * each held to the pattern of its key, and so is every refusal a field marked
- * many adds to a listing (REA-0026 D31, D32).
+ * many adds to a listing (REA-0026 D31, D32). Of the four messages of the type
+ * check of the definition (REA-0027 D7), {@code definitionEntryMistyped} is
+ * raised here, where the community default answers it; {@code
+ * definitionEntryUndeclared}, {@code definitionEntryMissing} and {@code
+ * definitionEntryUnenumerated} need a build that adds members or a type check
+ * other than the community default, and are raised by {@link
+ * DefinitionCheckRefusalsIT} under a profile of its own, so this class runs
+ * without one.
  *
  * <p>The methods of the old class are each a case of {@link CatalogueRefusals}
  * now, but these, dropped with the old kernel: {@code
@@ -186,9 +193,12 @@ class EveryRefusalIT {
     /**
      * Every refusal {@code define} and {@code activate} add (REA-0026 D29), on
      * both surfaces, each with the message of its own key: the forms of a
-     * version the check of the community part of the catalogue refuses, each
-     * naming the element by its path and no value, the enterprise types
-     * {@code record} and {@code versioned_ref} among the unknown ones; the
+     * version the form check refuses, each naming the element by its path and
+     * no value, a parent that is no earlier position among them; the entries
+     * the type check of the community build refuses at {@code define}, the
+     * enterprise types {@code record} and {@code versioned_ref}, a type
+     * outside the catalogue and a field under a parent, each by the path of
+     * the entry (REA-0027 D7, D22); the
      * activation of the version in force, with its state and no call open;
      * and the activation by an identity whose token names it technical, with
      * the call alone.
@@ -197,12 +207,17 @@ class EveryRefusalIT {
     void every_refusal_of_the_versions_names_the_call_its_message_and_the_way_out() {
         Target collection = stage.target("define", Caller.CONSOLE);
         List<Defined> cases = List.of(
-            new Defined("invalidFieldType", "fields.schema[0].type",
+            new Defined("definitionEntryMistyped", "fields.schema[0]",
                 Map.of("schema", List.of(field("amount", "record", null)))),
-            new Defined("invalidFieldType", "fields.schema[0].type",
+            new Defined("definitionEntryMistyped", "fields.schema[0]",
                 Map.of("schema", List.of(field("amount", "versioned_ref", null)))),
-            new Defined("invalidFieldType", "fields.schema[0].type",
+            new Defined("definitionEntryMistyped", "fields.schema[0]",
                 Map.of("schema", List.of(field("amount", CatalogueWire.MARKER, null)))),
+            new Defined("definitionEntryMistyped", "fields.schema[1]",
+                Map.of("schema", List.of(field("amount", "text", null),
+                    withParent(field("note", "text", null), 0)))),
+            new Defined("invalidParentPosition", "fields.schema[0].parent",
+                Map.of("schema", List.of(withParent(field("note", "text", null), 0)))),
             new Defined("invalidEnumerationMissing", "fields.schema[0].enumeration",
                 Map.of("schema", List.of(field("level", "choice", null)))),
             new Defined("invalidEnumerationOnType", "fields.schema[0].enumeration",
@@ -267,7 +282,7 @@ class EveryRefusalIT {
 
         stage.as(Caller.CONSOLE);
         Answer taken = CatalogueWire.made(define, false);
-        assertThat(ofKey("ARGUMENT_INVALID", "invalidFieldType", "define", taken))
+        assertThat(ofKey("ARGUMENT_INVALID", "definitionEntryMistyped", "define", taken))
             .as("RED STATE, observed: the same call with a version the check takes is answered "
                 + "and refused for nothing, so each refusal above is its defect's")
             .isNotEmpty();
@@ -358,6 +373,12 @@ class EveryRefusalIT {
         return field;
     }
 
+    /** A schema entry with the parent given (REA-0027 D22). */
+    private static Map<String, Object> withParent(Map<String, Object> field, int parent) {
+        field.put("parent", parent);
+        return field;
+    }
+
     /** An enumeration the version declares. */
     private static Map<String, Object> levels() {
         return Map.of("name", "levels", "values", List.of("low", "high"));
@@ -367,7 +388,7 @@ class EveryRefusalIT {
      * What one refusal says otherwise than its code, the message of the one
      * key given and the shape of its reason; empty where it says them.
      */
-    private static List<String> ofKey(String code, String key, String verb, Answer answer) {
+    static List<String> ofKey(String code, String key, String verb, Answer answer) {
         List<String> found = new ArrayList<>(offences(code, verb, answer));
         if (found.isEmpty() && !pattern(key).matcher(answer.message()).matches()) {
             found.add(key + " by " + verb + ": the message is not that of " + key + ": "

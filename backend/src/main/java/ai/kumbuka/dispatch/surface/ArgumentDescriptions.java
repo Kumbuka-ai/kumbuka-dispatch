@@ -376,6 +376,9 @@ public interface ArgumentDescriptions {
     String defineFieldMany();
 
     @Message
+    String defineFieldParent();
+
+    @Message
     String defineEnumerations();
 
     @Message

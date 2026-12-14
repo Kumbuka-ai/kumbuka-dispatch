@@ -2,7 +2,7 @@
 type: contract-copy
 title: "The dispatch service's verb surface: thirty-nine calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-12-12
+amended: 2026-12-14
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -23,6 +23,7 @@ sources:
   - "REA-0010 D46 (platform-specs d83506e4), the appendices of a task: appendix_attach and read_appendices join the catalogue, thirty-seven calls; their descriptions, the answer member ordinal, the member appendices of the read of a task, and the messages roleAppender and invalidTitle are the service's proposal"
   - "REA-0010 S10 and D47 (platform-specs 4803d682), the field type ref and the due date of a task: due_date under fields of create and update and in the answers of read and query, the filters due_until and overdue of query, fields.due_date in clear; the descriptions and the message invalidDate are the service's proposal"
   - "REA-0026 S4 with D6, D7, D17 and D27 to D29 as the order of 2026-12-11 carries them: define and activate join the catalogue, thirty-nine calls, under the permission dispatch.schema.manage; read_definition answers many on every entry of its schema and reads the version in force by its marks; the descriptions, the messages invalidFieldType, invalidEnumerationMissing, invalidEnumerationOnType, invalidEnumerationUndeclared, invalidFieldUndeclared, invalidNameRepeated, invalidNameForm, invalidEnumerationValue, versionActivated and rolePerson are the service's proposal"
+  - "REA-0027 step S2a with D7 and D22 (platform-specs cf16c48) as the order of 2026-12-14 carries them: define carries parent at an entry of its schema; the type of a field is the type check's, so invalidFieldType leaves the table and invalidParentPosition joins it; the refusals of the type check of the definition are worded by definitionEntryMissing, definitionEntryUndeclared, definitionEntryMistyped and definitionEntryUnenumerated, each naming the entry by its position; the description of parent and the messages are the service's proposal"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -673,7 +674,11 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `filterFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields a name no version of the selector declares as a control field; data.accepts lists the fields its versions declare.` |
 | `sortUndeclaredOfAListing` | `SORT_UNDECLARED` | `sort is not valid for {call}: it takes id, created_at, or of instances fields.<name> of a control field the versions of the selector declare with one type of number, date, choice or boolean.` |
 | `sortUndeclaredOfAList` | `SORT_UNDECLARED` | `sort is not valid for {call}: a version of the selector marks the control field data.offenders names many, and a list has no value to sort by; sort by id, created_at, or a field of one value of the type number, date, choice or boolean.` |
-| `invalidFieldType` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a field takes a type of the catalogue this build carries, one of boolean, number, date, text, choice, ref and secret_ref.` |
+| `invalidParentPosition` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the parent of a field is the position of another field of the schema, a whole number from 0 lower than the position of the field it stands at.` |
+| `definitionEntryMissing` | `ARGUMENT_MISSING` | `{call} declares an entry, named by its position in data.offenders, that lacks what the type check of this build requires of it.` |
+| `definitionEntryUndeclared` | `ARGUMENT_UNKNOWN` | `{call} declares an entry, named by its position in data.offenders, that carries a member the type check of this build does not take.` |
+| `definitionEntryMistyped` | `ARGUMENT_INVALID` | `{call} declares an entry, named by its position in data.offenders, of a type this build does not carry, or a field under a parent, which this build does not carry either.` |
+| `definitionEntryUnenumerated` | `ARGUMENT_INVALID` | `{call} declares an entry, named by its position in data.offenders, whose enumeration the type check of this build does not take.` |
 | `invalidEnumerationMissing` | `ARGUMENT_INVALID` | `{path} is missing for {call}: a field of the type choice names the enumeration of the version it takes its values from.` |
 | `invalidEnumerationOnType` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: an enumeration stands at a field of the type choice alone.` |
 | `invalidEnumerationUndeclared` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it names an enumeration the version declares under fields.enumerations.` |

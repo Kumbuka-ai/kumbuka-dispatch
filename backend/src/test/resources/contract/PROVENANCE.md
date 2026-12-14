@@ -598,6 +598,22 @@ no argument and no permission changes (D30). Section 5 adds one message, no code
 marks many, which names `sort` and the field as `fields.<name>` in `data.offenders` and no value
 (D32). The message is the service's proposal, as D32 leaves its wording to it.
 
+## The amendment of 2026-12-14: the seam at the definition (REA-0027 S2a)
+
+From REA-0027 step S2 in its first part, S2a, with D7 and D22 (platform-specs `cf16c48`), as the
+order of 2026-12-14 carries them word for word. An entry of `fields.schema` of `define` carries
+the optional member `parent`, the position of its parent in the same list, and the read of a
+definition answers it on a member (D22). The type of a field is no longer held by the form check:
+the type check of the definition decides it, with the parent and the members a build adds (D7), so
+`invalidFieldType` leaves the table and `invalidParentPosition` joins it, under `ARGUMENT_INVALID`,
+for a parent that is no earlier position. The first refusal of the type check of the definition
+is raised under its contract refusal code and worded by one of four messages of `define`, each
+naming the entry by its path, `fields.schema[<i>]` or `fields.activities[<i>]`, in
+`data.offenders`, never by a name: `definitionEntryMissing` under `ARGUMENT_MISSING`,
+`definitionEntryUndeclared` under `ARGUMENT_UNKNOWN`, `definitionEntryMistyped` and
+`definitionEntryUnenumerated` under `ARGUMENT_INVALID`. The description of `parent` and the
+messages are the service's proposal, as D22 leaves their wording to it.
+
 # Where `canonical-forms.md` came from
 
 `canonical-forms.md` is the shared table of canonical forms of REA-0026 D23

@@ -10,6 +10,7 @@ package ai.kumbuka.dispatch.surface;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -30,7 +31,8 @@ import java.util.Set;
  *
  * <p><strong>The document, not the records.</strong> The guard builds the
  * document {@code GET /api/declaration} serves, by the method that route
- * calls ({@link SurfaceDeclaration#asMap()}), and checks that document:
+ * calls ({@link SurfaceDeclaration#asMap(DefinitionMembers)}), with the
+ * members the build adds to {@code define}, and checks that document:
  * distinct call names, a description for every call and every argument, the
  * description budget, and every refusal a call names declared under {@code
  * reasons}. The check over the verb records stands before it as a first
@@ -50,9 +52,16 @@ import java.util.Set;
 @ApplicationScoped
 public class DeclarationGuard {
 
+    private final DefinitionMembers added;
+
+    @Inject
+    DeclarationGuard(DefinitionMembers added) {
+        this.added = added;
+    }
+
     void onStart(@Observes StartupEvent event) {
-        SurfaceDeclaration.requireServable();
-        requireServable(SurfaceDeclaration.asMap());
+        SurfaceDeclaration.requireServable(added);
+        requireServable(SurfaceDeclaration.asMap(added));
         PlatformLog.declarationServed(PlatformLog.Count.of(SurfaceDeclaration.calls()),
             PlatformLog.Count.of(SurfaceDeclaration.reasons()));
     }

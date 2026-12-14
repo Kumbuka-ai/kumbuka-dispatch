@@ -37,8 +37,9 @@ import static org.mockito.Mockito.when;
  * secret_ref {@code secret}, an optional text {@code note}, an optional number
  * {@code amount}, the required choice list {@code tags} of the enumeration
  * low, high, the optional ref list {@code links}, the optional text list
- * {@code words}, and an optional field {@code nested} of the type record,
- * which the build does not carry. Every expectation is written here.
+ * {@code words}, an optional field {@code nested} of the type record and an
+ * optional field {@code pinned} of the type versioned_ref, neither of which
+ * the build carries (REA-0027 D7). Every expectation is written here.
  */
 class ControlFieldCatalogueModuleTest {
 
@@ -55,6 +56,7 @@ class ControlFieldCatalogueModuleTest {
     private static final String LINKS = "links";
     private static final String WORDS = "words";
     private static final String NESTED = "nested";
+    private static final String PINNED = "pinned";
     private static final String HIGH = "high";
     private static final String LOW = "low";
     private static final String A_DOCUMENT = "document://acme/report/7";
@@ -209,6 +211,11 @@ class ControlFieldCatalogueModuleTest {
             DispatchException.Reason.CONTRACT_FIELD_MISTYPED, "fields.values.nested");
         assertRefused(Map.of(TAGS, List.of(HIGH), NESTED, MARKED),
             DispatchException.Reason.CONTRACT_FIELD_MISTYPED, "fields.values.nested");
+        assertRefused(Map.of(TAGS, List.of(HIGH), PINNED, MARKED),
+            DispatchException.Reason.CONTRACT_FIELD_MISTYPED, "fields.values.pinned");
+        assertRefused(Map.of(TAGS, List.of(HIGH), PINNED, Map.of("address", MARKED,
+                "version", 2)),
+            DispatchException.Reason.CONTRACT_FIELD_MISTYPED, "fields.values.pinned");
 
         assertThat(values(Map.of(TAGS, List.of(HIGH))))
             .as("RED STATE, observed: the same start without the field is taken")
@@ -249,8 +256,10 @@ class ControlFieldCatalogueModuleTest {
         fields.add(field(5, LINKS, "ref", null, true));
         fields.add(field(6, WORDS, "text", null, true));
         fields.add(field(7, NESTED, "record", null, false));
+        fields.add(field(8, PINNED, "versioned_ref", null, false));
         List<ContractField> contract = List.of(start(1, false), start(2, false),
-            start(3, false), start(4, true), start(5, false), start(6, false), start(7, false));
+            start(3, false), start(4, true), start(5, false), start(6, false), start(7, false),
+            start(8, false));
         return new DefinitionRepository.Declared(Mockito.mock(DefinitionVersion.class),
             List.of(), List.of(), List.of(), List.of(value(31L, LOW), value(32L, HIGH)),
             fields, contract);

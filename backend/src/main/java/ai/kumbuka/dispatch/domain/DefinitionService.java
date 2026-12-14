@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -65,13 +66,18 @@ public class DefinitionService {
 
     private final DefinitionRepository definitions;
     private final InstanceRepository instances;
+    private final ControlFieldTypeCheck typeCheck;
+    private final ControlFieldAdditionalStorage additionalStorage;
     private final Clock clock;
 
     @Inject
     DefinitionService(DefinitionRepository definitions, InstanceRepository instances,
-                      Clock clock) {
+                      ControlFieldTypeCheck typeCheck,
+                      ControlFieldAdditionalStorage additionalStorage, Clock clock) {
         this.definitions = definitions;
         this.instances = instances;
+        this.typeCheck = typeCheck;
+        this.additionalStorage = additionalStorage;
         this.clock = clock;
     }
 
@@ -88,12 +94,13 @@ public class DefinitionService {
      * @param enumerations    the enumerations, each with its values in their order
      * @param activities      the activities, each with its labels and result contract
      * @param startContract   the fields a start may or must carry
+     * @param added           the members a build adds to the entries, as they arrived
      */
     public record Define(boolean verdictRequired, boolean outcomeRequired,
                          List<String> outcomeLabels, List<DefinitionView.SchemaField> schema,
                          List<DefinitionView.NamedValues> enumerations,
                          List<DefinitionView.ActivityEntry> activities,
-                         List<DefinitionView.ContractEntry> startContract) {
+                         List<DefinitionView.ContractEntry> startContract, Added added) {
 
         public Define {
             outcomeLabels = List.copyOf(outcomeLabels);
@@ -101,6 +108,50 @@ public class DefinitionService {
             enumerations = List.copyOf(enumerations);
             activities = List.copyOf(activities);
             startContract = List.copyOf(startContract);
+            if (added.fields().size() != schema.size()
+                    || added.activities().size() != activities.size()) {
+                throw new IllegalArgumentException("the added members stand by entry, one map "
+                    + "for each entry of the schema and of the activities");
+            }
+        }
+
+        /** A version whose entries carry no added member. */
+        public Define(boolean verdictRequired, boolean outcomeRequired,
+                      List<String> outcomeLabels, List<DefinitionView.SchemaField> schema,
+                      List<DefinitionView.NamedValues> enumerations,
+                      List<DefinitionView.ActivityEntry> activities,
+                      List<DefinitionView.ContractEntry> startContract) {
+            this(verdictRequired, outcomeRequired, outcomeLabels, schema, enumerations,
+                activities, startContract, Added.none(schema.size(), activities.size()));
+        }
+    }
+
+    /**
+     * The members a build adds to the entries of a version, beyond the ones
+     * the community declares (REA-0027 D22): for each entry of the schema and
+     * of the activities, in their order, the added members that arrived, by
+     * their declared names and with their values as the wire carried them,
+     * unread; empty where an entry carries none. The core names none of them
+     * and writes none of them; the type check of the definition and the
+     * additional store receive them.
+     *
+     * @param fields     the added members of each entry of the schema
+     * @param activities the added members of each entry of the activities
+     */
+    public record Added(List<Map<String, Object>> fields,
+                        List<Map<String, Object>> activities) {
+
+        public Added {
+            fields = fields.stream().<Map<String, Object>>map(Collections::unmodifiableMap)
+                .toList();
+            activities = activities.stream()
+                .<Map<String, Object>>map(Collections::unmodifiableMap).toList();
+        }
+
+        /** No added member at any entry of a schema and activities of the sizes given. */
+        public static Added none(int fields, int activities) {
+            return new Added(Collections.nCopies(fields, Map.of()),
+                Collections.nCopies(activities, Map.of()));
         }
     }
 
@@ -132,13 +183,28 @@ public class DefinitionService {
      * its act of the kind {@code define} (REA-0026 D6, D28). The version takes
      * no mark, and the seed mark its default.
      *
+     * <p>Calls the two parts of the seam at the definition as an act calls
+     * them (REA-0027 D7; REA-0026 D26): the type check once, with the version
+     * as it was sent, before anything is read or written, and the first of
+     * its refusals refuses {@code define} at the path of the entry it names;
+     * the additional store once, after the version, its rows and its act are
+     * written, in the same transaction, whose failure rolls {@code define}
+     * back. A field with a parent is written with the field at that position
+     * as its parent, after it.
+     *
      * @param content what the version declares, its form checked
-     * @throws DispatchException {@code NOT_FOUND} where the scope declares no
-     *                           such selector
+     * @throws DispatchException the first refusal of the type check, by its
+     *                           contract refusal code and the path of its
+     *                           entry; {@code NOT_FOUND} where the scope
+     *                           declares no such selector
      */
     @Transactional
     public DefinitionView define(UUID scopeId, String selector, Define content,
                                  Provenance provenance) {
+        List<DefinitionRefusal> refusals = typeCheck.definitionRefusals(content);
+        if (!refusals.isEmpty()) {
+            throw refused(content, refusals.get(0));
+        }
         Selector declared = instances.lockSelector(scopeId, selector)
             .orElseThrow(DefinitionService::absent);
         int number = definitions.versionsOf(scopeId, declared.id()).stream()
@@ -158,11 +224,19 @@ public class DefinitionService {
                     named.values().get(i), i + 1));
             }
         }
+        List<ControlField> written = new ArrayList<>();
         Map<String, ControlField> fields = new HashMap<>();
         for (DefinitionView.SchemaField field : content.schema()) {
             String enumeration = field.enumeration();
-            fields.put(field.name(), definitions.insert(new ControlField(scopeId, version, field,
-                enumeration == null ? null : enumerations.get(enumeration))));
+            Integer parent = field.parent();
+            ControlField row = definitions.insert(new ControlField(scopeId, version, field,
+                enumeration == null ? null : enumerations.get(enumeration),
+                parent == null ? null : written.get(parent)));
+            written.add(row);
+            if (parent == null) {
+                // A contract names a field without a parent (REA-0027 D22).
+                fields.put(field.name(), row);
+            }
         }
         for (int i = 0; i < content.outcomeLabels().size(); i++) {
             definitions.insert(OutcomeLabel.ofVersion(scopeId, version,
@@ -180,7 +254,32 @@ public class DefinitionService {
 
         definitions.insert(new DefinitionAct(scopeId, version, 1, DefinitionAct.Kind.DEFINE,
             provenance, now()));
-        return viewOf(selector, bound(scopeId, version));
+        DefinitionRepository.Declared stored = bound(scopeId, version);
+        additionalStorage.storeDefinition(stored, content);
+        return viewOf(selector, stored);
+    }
+
+    /**
+     * The refusal of {@code define} for the first refusal of the type check:
+     * its code, the path of its entry, and the rule of its code; never a name
+     * and never a value (REA-0027 D7).
+     */
+    private static DispatchException refused(Define content, DefinitionRefusal refusal) {
+        int entries = refusal.part() == DefinitionRefusal.Part.SCHEMA ? content.schema().size()
+            : content.activities().size();
+        if (refusal.entry() < 0 || refusal.entry() >= entries) {
+            throw new IllegalStateException("a refusal of the type check names an entry of "
+                + "the version");
+        }
+        DispatchException.Reason reason = switch (refusal.code()) {
+            case CONTRACT_FIELD_UNDECLARED -> DispatchException.Reason.CONTRACT_FIELD_UNDECLARED;
+            case CONTRACT_FIELD_MISSING -> DispatchException.Reason.CONTRACT_FIELD_MISSING;
+            case CONTRACT_FIELD_MISTYPED -> DispatchException.Reason.CONTRACT_FIELD_MISTYPED;
+            case CONTRACT_VALUE_UNENUMERATED ->
+                DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED;
+        };
+        return new DispatchException(reason, "the type check of this build does not take this "
+            + "entry of the version.", List.of(refusal.path()));
     }
 
     /**
@@ -288,11 +387,17 @@ public class DefinitionService {
         }
 
         Map<Long, String> fieldNames = new LinkedHashMap<>();
+        Map<Long, Integer> positions = new HashMap<>();
         List<DefinitionView.SchemaField> schema = new ArrayList<>();
         for (ControlField field : declared.fields()) {
             fieldNames.put(field.id(), field.name());
+            // The store keys a parent to a field of the same version, written before it.
+            Integer parent = field.parentFieldId().map(id -> Objects.requireNonNull(
+                positions.get(id), "a parent precedes its member")).orElse(null);
+            positions.put(field.id(), schema.size());
             schema.add(new DefinitionView.SchemaField(field.name(), field.type(),
-                field.enumerationId().map(enumerationNames::get).orElse(null), field.many()));
+                field.enumerationId().map(enumerationNames::get).orElse(null), field.many(),
+                parent));
         }
 
         List<String> versionLabels = new ArrayList<>();

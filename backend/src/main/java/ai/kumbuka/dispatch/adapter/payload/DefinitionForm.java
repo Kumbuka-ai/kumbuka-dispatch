@@ -14,6 +14,7 @@ import ai.kumbuka.dispatch.domain.EnumerationValue;
 import ai.kumbuka.dispatch.surface.AddressParser;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
+import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.Form;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Refusal;
@@ -23,7 +24,9 @@ import ai.kumbuka.dispatch.surface.VerbName;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,26 +34,33 @@ import java.util.Set;
 /**
  * The form check of {@code define} and {@code activate}: their arguments
  * closed against the declaration and read into what the verb surface takes
- * (C1.2), and the content of a version held to the check of the community
- * part of the catalogue (DEC-0060/C1, C5; REA-0026 D29).
+ * (C1.2), and the content of a version held to its form (REA-0026 D29;
+ * REA-0027 D22).
  *
  * <p>A version is written in the form its read answers (D28), so every member
- * is read as {@code read_definition} answers it, and everything a version
- * declares is decidable from the call alone: it is refused here, before the
- * scope is resolved and before the store could refuse it (C1.3). A member the
- * call does not declare -- a rule, an order of activities, a condition -- is
- * refused as unknown, at any depth (DEC-0055, C7.8); a required member that
- * is missing as missing; and every other departure as {@code
- * ARGUMENT_INVALID}: a type outside the catalogue this build carries, the
- * enterprise types among them; a choice without an enumeration, an
- * enumeration on another type, and one the version does not declare; a
- * contract that names a field the version does not declare; a name, a label
- * or a value given twice in its list; a name of a field or an enumeration
- * outside the grammar of the store; a value of an enumeration of a length the
- * store refuses. Each refusal names the element by its path, such as {@code
- * fields.schema[2].type}, and never a value or a name the caller sent
- * (DEC-0043 R18, R19; DEC-0056/C21). JSON {@code null} is a member not sent
- * (C7.4).
+ * is read as {@code read_definition} answers it, and everything of its form
+ * is decidable from the call alone: it is refused here, before the scope is
+ * resolved and before the store could refuse it (C1.3). A member the
+ * declaration of {@code define} in this build does not declare -- a rule, an
+ * order of activities, a condition, a member another build adds -- is refused
+ * as unknown, at any depth (DEC-0055, C7.8); a required member that is
+ * missing as missing; and every other departure as {@code ARGUMENT_INVALID}:
+ * a parent that is no earlier position of the schema; a choice without an
+ * enumeration, an enumeration on another type, and one the version does not
+ * declare; a contract that names a field the version does not declare without
+ * a parent; a name given twice among the fields of one parent, and a name, a
+ * label or a value given twice in every other list; a name of a field or an
+ * enumeration outside the grammar of the store; a value of an enumeration of
+ * a length the store refuses. Each refusal names the element by its path,
+ * such as {@code fields.schema[2].parent}, and never a value or a name the
+ * caller sent (DEC-0043 R18, R19; DEC-0056/C21). JSON {@code null} is a
+ * member not sent (C7.4).
+ *
+ * <p>The type of a field is read as a string and left to the type check of
+ * the definition, which carries the catalogue of the build (REA-0027 D7,
+ * D22; DEC-0060/C11), as are the members the build adds to an entry ({@link
+ * DefinitionMembers}): each that arrived is handed on unread, by its declared
+ * name, and this class names none of them.
  */
 public final class DefinitionForm {
 
@@ -75,6 +85,7 @@ public final class DefinitionForm {
     private static final String MAY_ASK = "may_ask";
     private static final String FIELD = "field";
     private static final String REQUIRED = "required";
+    private static final String PARENT = "parent";
 
     /** The arguments of {@code define}, read: where, and the version it writes. */
     public record Define(String scope, String selector, DefinitionService.Define content) {
@@ -86,14 +97,21 @@ public final class DefinitionForm {
 
     private final ProcessVerb verb;
     private final VerbName call;
+    private final DefinitionMembers added;
 
-    private DefinitionForm(ProcessVerb verb, VerbName call) {
+    private DefinitionForm(ProcessVerb verb, VerbName call, DefinitionMembers added) {
         this.verb = verb;
         this.call = call;
+        this.added = added;
     }
 
-    /** Reads the arguments of {@code define}, or refuses their form. */
-    public static Define define(Surface surface, Map<String, Object> given) {
+    /**
+     * Reads the arguments of {@code define}, or refuses their form.
+     *
+     * @param added the members the build adds to the declaration of {@code define}
+     */
+    public static Define define(Surface surface, Map<String, Object> given,
+                                DefinitionMembers added) {
         ProcessVerb verb = ProcessVerb.DEFINE;
         VerbName call = VerbName.of(verb, surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
@@ -102,7 +120,7 @@ public final class DefinitionForm {
         String selector = CallForm.name(verb, call, present, SELECTOR, Form.SELECTOR,
             AddressParser::selectorOf);
         FieldsForm fields = FieldsForm.read(verb, call, present);
-        return new Define(scope, selector, new DefinitionForm(verb, call).content(fields));
+        return new Define(scope, selector, new DefinitionForm(verb, call, added).content(fields));
     }
 
     /** Reads the arguments of {@code activate}, or refuses their form. */
@@ -143,7 +161,7 @@ public final class DefinitionForm {
         List<String> outcomeLabels = strings(ArgumentPath.of(labels),
             fields.members().get(OUTCOME_LABELS));
 
-        Argument schemaArgument = verb.declaredField(SCHEMA);
+        Argument schemaArgument = verb.declaredField(SCHEMA, added);
         List<Map<String, Object>> schemaEntries = objects(ArgumentPath.of(schemaArgument),
             schemaArgument, fields.members().get(SCHEMA));
         Argument enumerationsArgument = verb.declaredField(ENUMERATIONS);
@@ -155,41 +173,65 @@ public final class DefinitionForm {
         List<DefinitionView.SchemaField> schema = schema(schemaArgument, schemaEntries,
             declaredEnumerations);
         Set<String> declaredFields = new HashSet<>();
-        schema.forEach(field -> declaredFields.add(field.name()));
+        schema.stream().filter(field -> field.parent() == null)
+            .forEach(field -> declaredFields.add(field.name()));
 
-        Argument activitiesArgument = verb.declaredField(ACTIVITIES);
+        Argument activitiesArgument = verb.declaredField(ACTIVITIES, added);
+        List<Map<String, Object>> activityEntries = objects(ArgumentPath.of(activitiesArgument),
+            activitiesArgument, fields.members().get(ACTIVITIES));
         List<DefinitionView.ActivityEntry> activities = activities(activitiesArgument,
-            objects(ArgumentPath.of(activitiesArgument), activitiesArgument,
-                fields.members().get(ACTIVITIES)), declaredFields);
+            activityEntries, declaredFields);
         Argument startArgument = verb.declaredField(START_CONTRACT);
         List<DefinitionView.ContractEntry> startContract = contract(
             ArgumentPath.of(startArgument), startArgument,
             fields.members().get(START_CONTRACT), declaredFields);
 
         return new DefinitionService.Define(verdictRequired, outcomeRequired, outcomeLabels,
-            schema, enumerations, activities, startContract);
+            schema, enumerations, activities, startContract, new DefinitionService.Added(
+                addedOf(schemaEntries, added.field()),
+                addedOf(activityEntries, added.activity())));
     }
 
     /**
-     * The control fields: each name once and in the grammar of the store,
-     * each type one of the catalogue this build carries, and an enumeration
-     * at a choice and only there, one the version declares.
+     * The members the build adds that arrived at each entry, by their declared
+     * names and unread; an empty map for an entry that carries none.
+     */
+    private static List<Map<String, Object>> addedOf(List<Map<String, Object>> entries,
+                                                     List<Argument> members) {
+        List<Map<String, Object>> read = new ArrayList<>();
+        for (Map<String, Object> entry : entries) {
+            Map<String, Object> arrived = new LinkedHashMap<>();
+            for (Argument member : members) {
+                Object value = entry.get(member.name());
+                if (value != null) {
+                    arrived.put(member.name(), value);
+                }
+            }
+            read.add(arrived);
+        }
+        return List.copyOf(read);
+    }
+
+    /**
+     * The control fields: each in the grammar of the store, each name once
+     * among the fields of its parent, a parent at an earlier position, and an
+     * enumeration at a choice and only there, one the version declares. The
+     * type is read as a string; which types the build carries is the type
+     * check's (REA-0027 D22).
      */
     private List<DefinitionView.SchemaField> schema(Argument schema,
                                                     List<Map<String, Object>> entries,
                                                     Set<String> enumerations) {
         Argument.Elements elements = BundleForm.elementsOf(schema);
-        Set<String> names = new HashSet<>();
+        Map<Integer, Set<String>> names = new HashMap<>();
         List<DefinitionView.SchemaField> read = new ArrayList<>();
         for (int i = 0; i < entries.size(); i++) {
             ArgumentPath at = ArgumentPath.of(schema, i);
             Map<String, Object> entry = entries.get(i);
-            String name = name(at.member(elements.member(NAME)), entry.get(NAME), names);
-            ArgumentPath typeAt = at.member(elements.member(TYPE));
-            String type = string(typeAt, entry.get(TYPE));
-            if (!ControlField.COMMUNITY_TYPES.contains(type)) {
-                throw invalid(typeAt, Form.FIELD_TYPE);
-            }
+            Integer parent = parent(at.member(elements.member(PARENT)), entry.get(PARENT), i);
+            String name = name(at.member(elements.member(NAME)), entry.get(NAME),
+                names.computeIfAbsent(parent == null ? -1 : parent, none -> new HashSet<>()));
+            String type = string(at.member(elements.member(TYPE)), entry.get(TYPE));
             ArgumentPath enumerationAt = at.member(elements.member(ENUMERATION));
             String enumeration = optionalString(enumerationAt, entry.get(ENUMERATION));
             if (ControlField.CHOICE.equals(type) && enumeration == null) {
@@ -202,9 +244,26 @@ public final class DefinitionForm {
                 throw invalid(enumerationAt, Form.ENUMERATION_UNDECLARED);
             }
             boolean many = optionalFlag(at.member(elements.member(MANY)), entry.get(MANY));
-            read.add(new DefinitionView.SchemaField(name, type, enumeration, many));
+            read.add(new DefinitionView.SchemaField(name, type, enumeration, many, parent));
         }
         return List.copyOf(read);
+    }
+
+    /**
+     * The parent of the field at a position: absent where none arrived, and
+     * otherwise a whole number from 0 lower than that position (REA-0027 D3,
+     * D22).
+     */
+    private @Nullable Integer parent(ArgumentPath at, @Nullable Object value, int position) {
+        if (value == null) {
+            return null;
+        }
+        if ((value instanceof Integer || value instanceof Long)
+                && value instanceof Number number
+                && number.longValue() >= 0 && number.longValue() < position) {
+            return number.intValue();
+        }
+        throw invalid(at, Form.PARENT_POSITION);
     }
 
     /**
@@ -280,7 +339,7 @@ public final class DefinitionForm {
         return List.copyOf(read);
     }
 
-    /** A contract: each entry a field the version declares, each field once. */
+    /** A contract: each entry a field the version declares without a parent, each field once. */
     private List<DefinitionView.ContractEntry> contract(ArgumentPath path, Argument contract,
                                                         @Nullable Object value,
                                                         Set<String> fields) {

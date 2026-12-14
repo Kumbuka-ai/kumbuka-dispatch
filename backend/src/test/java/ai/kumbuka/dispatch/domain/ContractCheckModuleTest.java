@@ -333,18 +333,18 @@ class ContractCheckModuleTest {
     @Test
     void the_first_refusal_a_type_check_answers_refuses_the_act_by_its_code_and_path() {
         List<Map<String, Object>> asked = new ArrayList<>();
-        ControlFieldTypeCheck refusing = (version, contract, values) -> {
+        ControlFieldTypeCheck refusing = ofValues((version, contract, values) -> {
             asked.add(values);
             return List.of(new FieldRefusal(FieldRefusal.Code.CONTRACT_VALUE_UNENUMERATED, SUMMARY),
                 new FieldRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED, AMOUNT));
-        };
+        });
 
         assertRefused(() -> ContractCheck.startValues(refusing, version(false, false),
                 Map.of(AMOUNT, 1, SUMMARY, MARKED)),
             DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED, List.of(SUMMARY_PATH));
         assertThat(asked).as("asked once, with the contract's fields and the values sent")
             .containsExactly(Map.of(AMOUNT, 1, SUMMARY, MARKED));
-        assertThat(ContractCheck.startValues((version, contract, values) -> List.of(),
+        assertThat(ContractCheck.startValues(ofValues((version, contract, values) -> List.of()),
                 version(false, false), Map.of(AMOUNT, 1, SUMMARY, MARKED)))
             .as("RED STATE, observed: the same values, admitted by a check that answers no "
                 + "refusal, are taken").hasSize(2);
@@ -353,10 +353,10 @@ class ContractCheckModuleTest {
     @Test
     void a_field_the_contract_does_not_name_is_refused_before_the_type_check_is_asked() {
         List<Map<String, Object>> asked = new ArrayList<>();
-        ControlFieldTypeCheck recording = (version, contract, values) -> {
+        ControlFieldTypeCheck recording = ofValues((version, contract, values) -> {
             asked.add(values);
             return List.of();
-        };
+        });
 
         assertRefused(() -> ContractCheck.startValues(recording, version(false, false),
                 Map.of(AMOUNT, 1, MARKED, MARKED)),
@@ -369,14 +369,16 @@ class ContractCheckModuleTest {
 
     @Test
     void a_type_check_that_names_a_field_outside_the_contract_or_admits_what_the_store_cannot_hold_fails() {
-        assertThatThrownBy(() -> ContractCheck.startValues((version, contract, values) -> List.of(
-                    new FieldRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED, MARKED)),
+        assertThatThrownBy(() -> ContractCheck.startValues(ofValues(
+                    (version, contract, values) -> List.of(
+                        new FieldRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED, MARKED))),
                 version(false, false), Map.of(AMOUNT, 1)))
             .as("a refusal that names no field of the contract is a defect of the check, never "
                 + "an answer that could carry a name the caller chose")
             .isInstanceOf(IllegalStateException.class)
             .hasMessageNotContaining(MARKED);
-        assertThatThrownBy(() -> ContractCheck.startValues((version, contract, values) -> List.of(),
+        assertThatThrownBy(() -> ContractCheck.startValues(
+                ofValues((version, contract, values) -> List.of()),
                 version(false, false), Map.of(AMOUNT, MARKED)))
             .as("a value admitted that is not of the type the store holds is a defect of the "
                 + "check, never a row")
@@ -458,7 +460,7 @@ class ContractCheckModuleTest {
      */
     @Test
     void a_type_check_without_the_bound_has_a_list_of_1001_elements_taken() {
-        ControlFieldTypeCheck unbounded = (version, contract, values) -> List.of();
+        ControlFieldTypeCheck unbounded = ofValues((version, contract, values) -> List.of());
         assertThat(ContractCheck.startValues(unbounded, withLists(),
                 Map.of(TAGS, elementsOf(TAGS, 1_001))))
             .as("a start takes all 1,001 elements").singleElement()
@@ -622,5 +624,31 @@ class ContractCheckModuleTest {
         when(label.activityId()).thenReturn(Optional.ofNullable(activity));
         when(label.label()).thenReturn(text);
         return label;
+    }
+
+    /** The check of the values of an act, as a test writes it; the one a type check answers. */
+    private interface ValuesCheck {
+        List<FieldRefusal> refusals(DefinitionRepository.Declared version,
+                                    List<ContractField> contract, Map<String, Object> values);
+    }
+
+    /**
+     * A type check whose check of the values of an act is the one given; the
+     * check of a definition is not asked here and admits every version.
+     */
+    private static ControlFieldTypeCheck ofValues(ValuesCheck check) {
+        return new ControlFieldTypeCheck() {
+            @Override
+            public List<FieldRefusal> refusals(DefinitionRepository.Declared version,
+                                               List<ContractField> contract,
+                                               Map<String, Object> values) {
+                return check.refusals(version, contract, values);
+            }
+
+            @Override
+            public List<DefinitionRefusal> definitionRefusals(DefinitionService.Define version) {
+                return List.of();
+            }
+        };
     }
 }

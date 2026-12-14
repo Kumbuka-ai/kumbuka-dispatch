@@ -169,16 +169,22 @@ public final class CallRefusals {
                     confirmation,
                     refused.reason() == DispatchException.Reason.CONFIRMATION_STALE))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
-            case CONTRACT_FIELD_MISSING -> contract(call, delivers(call, surface)
-                ? RefusalCode.Message.RESULT_FIELD_MISSING
-                : RefusalCode.Message.CONTRACT_FIELD_MISSING, refused);
-            case CONTRACT_FIELD_UNDECLARED -> contract(call, delivers(call, surface)
-                ? RefusalCode.Message.RESULT_FIELD_UNDECLARED
-                : RefusalCode.Message.CONTRACT_FIELD_UNDECLARED, refused);
-            case CONTRACT_FIELD_MISTYPED -> contract(call,
-                RefusalCode.Message.CONTRACT_FIELD_MISTYPED, refused);
-            case CONTRACT_VALUE_UNENUMERATED -> contract(call,
-                RefusalCode.Message.CONTRACT_VALUE_UNENUMERATED, refused);
+            case CONTRACT_FIELD_MISSING -> contract(call, contractRule(call, surface,
+                RefusalCode.Message.DEFINITION_ENTRY_MISSING,
+                RefusalCode.Message.RESULT_FIELD_MISSING,
+                RefusalCode.Message.CONTRACT_FIELD_MISSING), refused);
+            case CONTRACT_FIELD_UNDECLARED -> contract(call, contractRule(call, surface,
+                RefusalCode.Message.DEFINITION_ENTRY_UNDECLARED,
+                RefusalCode.Message.RESULT_FIELD_UNDECLARED,
+                RefusalCode.Message.CONTRACT_FIELD_UNDECLARED), refused);
+            case CONTRACT_FIELD_MISTYPED -> contract(call, contractRule(call, surface,
+                RefusalCode.Message.DEFINITION_ENTRY_MISTYPED,
+                RefusalCode.Message.CONTRACT_FIELD_MISTYPED,
+                RefusalCode.Message.CONTRACT_FIELD_MISTYPED), refused);
+            case CONTRACT_VALUE_UNENUMERATED -> contract(call, contractRule(call, surface,
+                RefusalCode.Message.DEFINITION_ENTRY_UNENUMERATED,
+                RefusalCode.Message.CONTRACT_VALUE_UNENUMERATED,
+                RefusalCode.Message.CONTRACT_VALUE_UNENUMERATED), refused);
             case RETURN_PART_MISSING -> contract(call, delivers(call, surface)
                 ? RefusalCode.Message.DELIVERY_PART_MISSING
                 : RefusalCode.Message.RETURN_PART_MISSING, refused);
@@ -289,6 +295,23 @@ public final class CallRefusals {
     private static Refusal contract(VerbName call, RefusalCode.Message rule,
                                     DispatchException refused) {
         return Refusal.ofContract(call, rule, refused.offenders());
+    }
+
+    /**
+     * The rule a contract refusal code is worded by for the refused call: of
+     * {@code define} against an entry of the version it declares, which the
+     * type check of the definition names by its position (REA-0027 D7, D22);
+     * of {@code deliver} against the result contract; of every other call
+     * against the start contract.
+     */
+    private static RefusalCode.Message contractRule(VerbName call, Surface surface,
+                                                    RefusalCode.Message ofDefine,
+                                                    RefusalCode.Message ofDelivery,
+                                                    RefusalCode.Message ofStart) {
+        if (is(call, surface, ProcessVerb.DEFINE)) {
+            return ofDefine;
+        }
+        return delivers(call, surface) ? ofDelivery : ofStart;
     }
 
     /**

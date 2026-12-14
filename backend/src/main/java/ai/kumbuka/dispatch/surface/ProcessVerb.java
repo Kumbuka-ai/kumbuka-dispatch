@@ -580,12 +580,16 @@ public enum ProcessVerb {
     /**
      * Writes a complete version of the type of a declared selector as a
      * draft, at the next number of the selector: its control fields with
-     * their types, the mark many and their enumerations, its enumerations,
+     * their types, the mark many, their enumerations and the parent of a
+     * member, its enumerations,
      * its activities with their result contracts and outcome labels, its
      * start contract and its outcome labels -- the members the read of a
      * definition answers under fields, without the number, the state and the
      * system enumerations the service assigns. It carries no rule, no order of
-     * activities and no condition (REA-0026 D6, D28; DEC-0055).
+     * activities and no condition (REA-0026 D6, D28; DEC-0055). A build adds
+     * members to an entry of its schema and of its activities by {@link
+     * DefinitionMembers}; {@link #arguments(DefinitionMembers)} declares them
+     * (REA-0027 D22).
      */
     DEFINE("define", DispatchPermission.SCHEMA_MANAGE, EffectClass.COLLECTION_COMPOUND,
         AnswerShape.DEFINITION, () -> Texts.tools().define(),
@@ -598,7 +602,7 @@ public enum ProcessVerb {
                 () -> Texts.arguments().defineOutcomeRequired()),
             Argument.fieldStrings(Name.OUTCOME_LABELS,
                 () -> Texts.arguments().defineOutcomeLabels()),
-            Argument.optionalFieldObjects("schema", List.of(
+            Argument.optionalFieldObjects(Name.SCHEMA, List.of(
                     Argument.member(Name.MEMBER_NAME, Argument.STRING, true,
                         () -> Texts.arguments().defineFieldName()),
                     Argument.member("type", Argument.STRING, true,
@@ -606,7 +610,9 @@ public enum ProcessVerb {
                     Argument.member("enumeration", Argument.STRING, false,
                         () -> Texts.arguments().defineFieldEnumeration()),
                     Argument.member("many", Argument.BOOLEAN, "false",
-                        () -> Texts.arguments().defineFieldMany())),
+                        () -> Texts.arguments().defineFieldMany()),
+                    Argument.member("parent", Argument.INTEGER, Argument.UNSET,
+                        () -> Texts.arguments().defineFieldParent())),
                 () -> Texts.arguments().defineSchema()),
             Argument.optionalFieldObjects("enumerations", List.of(
                     Argument.member(Name.MEMBER_NAME, Argument.STRING, true,
@@ -614,7 +620,7 @@ public enum ProcessVerb {
                     Argument.member(Name.VALUES, Argument.ARRAY, true,
                         () -> Texts.arguments().defineEnumerationValues())),
                 () -> Texts.arguments().defineEnumerations()),
-            Argument.optionalFieldObjects("activities", List.of(
+            Argument.optionalFieldObjects(Name.ACTIVITIES, List.of(
                     Argument.member(Name.MEMBER_NAME, Argument.STRING, true,
                         () -> Texts.arguments().defineActivityName()),
                     Argument.member(Name.VERDICT_REQUIRED, Argument.BOOLEAN, true,
@@ -658,6 +664,8 @@ public enum ProcessVerb {
 
     /** The names of the arguments several calls take, each written once. */
     private static final class Name {
+        static final String SCHEMA = "schema";
+        static final String ACTIVITIES = "activities";
 
         static final String SCOPE = "scope";
         static final String SELECTOR = "selector";
@@ -878,6 +886,27 @@ public enum ProcessVerb {
         return arguments;
     }
 
+    /**
+     * The arguments the call takes in a build, in their declared order: those
+     * of {@link #arguments()}, and for {@code define} the entries of {@code
+     * schema} and {@code activities} with the members the build adds after
+     * the ones declared here (REA-0027 D22).
+     *
+     * @param added the members the build adds to the declaration of {@code define}
+     */
+    public List<Argument> arguments(DefinitionMembers added) {
+        if (this != DEFINE) {
+            return arguments;
+        }
+        return arguments.stream()
+            .map(argument -> switch (argument.name()) {
+                case Name.SCHEMA -> argument.adding(added.field());
+                case Name.ACTIVITIES -> argument.adding(added.activity());
+                default -> argument;
+            })
+            .toList();
+    }
+
     /** The arguments that travel at the top level. */
     public List<Argument> topArguments() {
         return arguments.stream().filter(a -> !a.isField()).toList();
@@ -913,6 +942,18 @@ public enum ProcessVerb {
     public Argument declaredField(String name) {
         return field(name).orElseThrow(() ->
             new IllegalStateException(call() + " declares no fields." + name));
+    }
+
+    /**
+     * The declared argument of this name under {@code fields} in a build, with
+     * the members the build adds ({@link #arguments(DefinitionMembers)}); a
+     * defect where there is none.
+     */
+    public Argument declaredField(String name, DefinitionMembers added) {
+        return arguments(added).stream()
+            .filter(argument -> argument.isField() && argument.name().equals(name))
+            .findFirst()
+            .orElseThrow(() -> new IllegalStateException(call() + " declares no fields." + name));
     }
 
     /**

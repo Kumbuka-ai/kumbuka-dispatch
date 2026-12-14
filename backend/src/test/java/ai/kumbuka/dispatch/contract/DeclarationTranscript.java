@@ -337,7 +337,8 @@ public final class DeclarationTranscript {
      * answering the version as {@code read_definition} answers it. {@code
      * define} takes under {@code fields} the members that read answers there
      * but the three the service assigns, each list entry with the members the
-     * read answers for it and a schema entry with {@code many} beside them;
+     * read answers for it and a schema entry with {@code many} and the
+     * position of its {@code parent} beside them (REA-0027 D22);
      * {@code activate} takes the number of the draft as {@code version}, as
      * {@code read_definition} takes it, and is refused by the state of a
      * version that is or was in force.
@@ -350,7 +351,8 @@ public final class DeclarationTranscript {
             "outcome_required:boolean:FIELDS:required",
             "outcome_labels:array:FIELDS:optional",
             "schema:array:FIELDS:optional{name:string:required;type:string:required;"
-                + "enumeration:string:optional;many:boolean:optional=false}",
+                + "enumeration:string:optional;many:boolean:optional=false;"
+                + "parent:integer:optional}",
             "enumerations:array:FIELDS:optional{name:string:required;values:array:required}",
             "activities:array:FIELDS:optional{name:string:required;"
                 + "verdict_required:boolean:required;outcome_required:boolean:required;"

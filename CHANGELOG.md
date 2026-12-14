@@ -41,6 +41,34 @@ GitHub release. Releases before 0.11.0 are described on the
 - **Rollback.** The image before this release names none of the new columns
   and runs on V11; the migration stays.
 
+### Callers
+
+- **`define` refuses `record` and `versioned_ref` at the entry.** A field of
+  either type, of any type outside the catalogue of the build, and a field with
+  a parent are refused by the type check of the definition as
+  `CONTRACT_FIELD_MISTYPED`, carried on the wire as `ARGUMENT_INVALID` with the
+  message `definitionEntryMistyped` and the path of the entry,
+  `fields.schema[<i>]`, in `data.offenders`; before, the form check refused the
+  type as `ARGUMENT_INVALID` at `fields.schema[<i>].type` (`invalidFieldType`,
+  which is gone). No refusal of `define` names a field or an activity by the
+  name the caller sent (REA-0027 D7, D22).
+- **`parent` on a field.** An entry of `fields.schema` of `define` may carry
+  `parent`, the position of the field it is a member of in the same list, a
+  whole number from 0 lower than its own position; any other value is refused
+  as `ARGUMENT_INVALID` at its path (`invalidParentPosition`). A name repeats
+  among the fields of different parents and stays unique among those of one
+  parent; a contract names fields without a parent only. `read_definition`,
+  and the answers of `define` and `activate`, answer `parent` on a member and
+  on no other field. The community edition refuses every field with a parent,
+  so it writes none.
+- **The seam at the definition.** `define` asks the type check of the build
+  once, before it writes anything, with the version as sent, and calls the
+  additional store once after it has written the version, in its transaction;
+  a build that replaces them sees both called. A build adds members to an entry
+  of the declaration of `define` by its own bean of `DefinitionMembers`; the
+  community edition adds none, and such a member stays an unknown member
+  there.
+
 ## 0.15.0
 
 ### Callers

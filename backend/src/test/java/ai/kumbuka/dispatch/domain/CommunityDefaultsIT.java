@@ -7,6 +7,9 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.surface.CommunityDefinitionMembers;
+import ai.kumbuka.dispatch.surface.DefinitionMembers;
+import ai.kumbuka.dispatch.surface.InstanceWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -15,8 +18,11 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
+import static ai.kumbuka.dispatch.domain.DeliveryFixture.values;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The community build answers with its defaults (DEC-0060/C11; REA-0026 D26):
@@ -35,6 +41,12 @@ class CommunityDefaultsIT {
     @Inject ControlFieldTypeCheck typeCheck;
     @Inject ControlFieldReadFilter readFilter;
     @Inject ControlFieldAdditionalStorage storage;
+    @Inject DefinitionMembers added;
+
+    @Inject InstanceService instances;
+    @Inject TaskService tasks;
+    @Inject HoldingService holdings;
+    @Inject DeliveryService deliveries;
 
     @Test
     void the_parts_injected_are_the_three_community_defaults() {
@@ -45,5 +57,86 @@ class CommunityDefaultsIT {
             .containsExactly(CommunityControlFieldTypeCheck.class,
                 CommunityControlFieldReadFilter.class,
                 CommunityControlFieldAdditionalStorage.class);
+    }
+
+    /**
+     * The members the community build adds to the declaration of {@code
+     * define}: none, by the community bean (REA-0027 D22). The profile of
+     * {@code DefinitionSeamIT} finds its own bean, which adds two.
+     */
+    @Test
+    void the_declaration_of_define_is_the_community_one() {
+        assertThat(ClientProxy.unwrap(added).getClass())
+            .isEqualTo(CommunityDefinitionMembers.class);
+        assertThat(List.of(added.field(), added.activity())).as("no member is added")
+            .containsExactly(List.of(), List.of());
+    }
+
+    /**
+     * A value of a field of the type record or versioned_ref, written by a
+     * start and by a delivery, is refused by the community type check as one
+     * not of its field's type, at {@code fields.values.<field>}, and nothing is
+     * written (REA-0027 D7; S2 acceptance "at every write"). The version is
+     * planted in the store, which admits both types since V11.
+     */
+    @Test
+    void a_value_of_a_record_or_a_versioned_ref_is_refused_at_every_act_writing_values() {
+        DefinitionFixture plant = new DefinitionFixture(InstanceWire.TENANT, InstanceWire.SCOPE);
+        String name = "enterprise-values-" + InstanceWire.suffix();
+        long version = plant.version(plant.selector(name), 1, "active", true, false, false);
+        long nested = plant.field(version, NESTED, "record", null);
+        long pinned = plant.field(version, PINNED, "versioned_ref", null);
+        long amount = plant.field(version, DeliveryFixture.AMOUNT, "number", null);
+        plant.startField(version, nested, false);
+        plant.startField(version, pinned, false);
+        plant.startField(version, amount, false);
+        long review = plant.activity(version, DeliveryFixture.REVIEW, false, false, false, "text",
+            false);
+        plant.resultField(version, review, nested, false);
+        plant.resultField(version, review, pinned, false);
+        plant.resultField(version, review, amount, false);
+        DeliveryFixture.Planted planted = new DeliveryFixture.Planted(name, version, review);
+
+        InstanceAddress instance = DeliveryFixture.started(instances, planted, Map.of());
+        DeliveryFixture.Held held = DeliveryFixture.held(holdings, tasks, planted, instance,
+            List.of(), null);
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+
+        for (Map<String, Object> given : List.of(
+                values(NESTED, Map.of("street", MARKED)),
+                values(PINNED, MARKED),
+                values(PINNED, Map.of("address", MARKED, "version", 1)))) {
+            String field = given.keySet().iterator().next();
+            assertMistyped(field, () -> DeliveryFixture.started(instances, planted, given));
+            assertMistyped(field, () -> DeliveryFixture.deliver(deliveries, held, held.token(),
+                returned(given)));
+        }
+        assertThat(DefinitionFixture.rowCounts()).as("no refused start or delivery wrote "
+            + "anything").isEqualTo(before);
+
+        DeliveryFixture.started(instances, planted, values(DeliveryFixture.AMOUNT, 3));
+        assertThat(DefinitionFixture.rowCounts())
+            .as("RED STATE, observed: the same start with a value of a number is taken")
+            .isNotEqualTo(before);
+    }
+
+    private static final String NESTED = "nested";
+    private static final String PINNED = "pinned";
+    private static final String MARKED = "zz-marked-value-3307";
+
+    private static DeliveryCall.Returned returned(Map<String, Object> values) {
+        return new DeliveryCall.Returned("zz-the-return", null, null, null,
+            DeliveryFixture.none(), values, null);
+    }
+
+    private static void assertMistyped(String field, Runnable call) {
+        assertThatThrownBy(call::run).isInstanceOfSatisfying(DispatchException.class,
+            refused -> {
+                assertThat(refused.reason())
+                    .isEqualTo(DispatchException.Reason.CONTRACT_FIELD_MISTYPED);
+                assertThat(refused.offenders()).as("the path of the field, no value")
+                    .containsExactly("fields.values." + field);
+                assertThat(refused.getMessage()).doesNotContain(MARKED);
+            });
     }
 }
