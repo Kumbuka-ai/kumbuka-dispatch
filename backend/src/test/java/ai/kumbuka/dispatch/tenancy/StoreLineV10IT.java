@@ -168,7 +168,10 @@ class StoreLineV10IT {
             otherPlanted = fill(c, OTHER_TENANT);
             rowsBefore = rows(c);
         }
-        harness.migrateLine(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, new TenantMigrationCallback());
+        // V10 and no further: the state after V10 is what this class holds;
+        // V11 and its changes to these tables are StoreLineV11IT's.
+        harness.migrateLineTo(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, "10",
+            new TenantMigrationCallback());
     }
 
     @AfterAll

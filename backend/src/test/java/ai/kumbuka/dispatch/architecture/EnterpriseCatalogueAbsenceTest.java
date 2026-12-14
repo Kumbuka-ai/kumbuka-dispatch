@@ -35,9 +35,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * be carried. The Java code of the main tree, its comments removed: no string
  * literal names either type, and nothing names {@code versioned_ref} at all.
  * The store's migration line, where the type of a control field is declared:
- * no SQL literal names either type. The texts the declaration is built from,
- * read entry by entry: none names {@code versioned_ref}, and none names
- * {@code record} as a type. Two rules decide where {@code record}, a word of
+ * no SQL literal names either type, its comments removed, but in the checks
+ * of {@link #STRUCTURE_CHECKS}. Those are the structure of a record the
+ * community store carries since V11 (REA-0027 D1, annex A1, ADR-0018/C12):
+ * the type checks that admit both types and the kind of an element. Every
+ * other statement, an index, a key or another check among them, is reported
+ * (D4: no rule of an enterprise type in the community store). The texts the
+ * declaration is built from, read entry by entry: none names
+ * {@code versioned_ref}, and none names {@code record} as a type. Two rules decide where {@code record}, a word of
  * its own in any case, is a type. In the texts that describe the arguments
  * and their values ({@code argument.properties}, {@code value.properties};
  * DEC-0043 R17, R21) every entry says what a caller may send, so the word
@@ -57,6 +62,28 @@ class EnterpriseCatalogueAbsenceTest {
 
     /** A SQL string literal that names an enterprise type. */
     private static final Pattern SQL_LITERAL = Pattern.compile("'(record|versioned_ref)'");
+
+    /** A comment of a line of SQL. */
+    private static final Pattern SQL_COMMENT = Pattern.compile("--[^\n]*");
+
+    /** A statement that adds a check to a table of the store, by table and name. */
+    private static final Pattern ADDED_CHECK = Pattern.compile(
+        "^\\s*ALTER\\s+TABLE\\s+dispatch\\.(\\w+)\\s+ADD\\s+CONSTRAINT\\s+(\\w+)\\s+CHECK\\b",
+        Pattern.CASE_INSENSITIVE);
+
+    /**
+     * The checks that name both types as the structure of a record, by table
+     * and name, as annex A1 of REA-0027 lists them: the type checks, and the
+     * kind of an element, whose kind record is no type.
+     */
+    private static final Set<String> STRUCTURE_CHECKS = Set.of(
+        "control_field ck_control_field_type",
+        "field_value ck_field_value_value_type",
+        "field_value ck_field_value_typed_value",
+        "field_list ck_field_list_value_type",
+        "field_list_element ck_field_list_element_value_type",
+        "field_list_element ck_field_list_element_typed_value",
+        "field_list_element ck_field_list_element_node_kind");
 
     /** The one enterprise type whose name has no other meaning anywhere. */
     private static final String VERSIONED_REF = "versioned_ref";
@@ -129,6 +156,29 @@ class EnterpriseCatalogueAbsenceTest {
             .as("RED STATE, observed: a store that declares the enterprise types is reported")
             .containsExactly("V99__planted.sql names the type record",
                 "V99__planted.sql names the type versioned_ref");
+        assertThat(sqlOffences("V99__planted.sql", """
+                -- The type checks of the structure; this comment says 'record'.
+                ALTER TABLE dispatch.control_field
+                    ADD CONSTRAINT ck_control_field_type
+                        CHECK (type IN ('text', 'record', 'versioned_ref'));
+                ALTER TABLE dispatch.field_list_element
+                    ADD CONSTRAINT ck_field_list_element_node_kind
+                        CHECK (node_kind IN ('value', 'record', 'list'));
+                CREATE UNIQUE INDEX uq_field_list_element_versioned_ref
+                    ON dispatch.field_list_element (field_list_id, text_value)
+                    WHERE value_type = 'versioned_ref';
+                ALTER TABLE dispatch.field_list_element
+                    ADD CONSTRAINT ck_field_list_element_record_member
+                        CHECK (value_type <> 'record' OR member_field_id IS NOT NULL);
+                ALTER TABLE dispatch.field_value
+                    ADD CONSTRAINT ck_control_field_type CHECK (value_type <> 'record');
+                """))
+            .as("RED STATE, observed: the checks of the structure are taken, and an index, "
+                + "another check and a check of the structure's name on another table that "
+                + "name an enterprise type are reported")
+            .containsExactly("V99__planted.sql names the type versioned_ref",
+                "V99__planted.sql names the type record",
+                "V99__planted.sql names the type record");
         assertThat(textOffences("argument.properties", "startValues=a versioned_ref as text"))
             .as("RED STATE, observed: a declared text that names versioned_ref is reported")
             .containsExactly("argument.properties names the type versioned_ref in startValues");
@@ -165,9 +215,21 @@ class EnterpriseCatalogueAbsenceTest {
         return offences;
     }
 
-    /** The enterprise types a migration of the store names as a literal. */
+    /**
+     * The enterprise types a migration of the store names as a literal, its
+     * comments removed, statement by statement, but in the checks of the
+     * structure of a record.
+     */
     private static List<String> sqlOffences(String name, String sql) {
-        return named(name, SQL_LITERAL.matcher(sql));
+        List<String> offences = new ArrayList<>();
+        for (String statement : SQL_COMMENT.matcher(sql).replaceAll("").split(";")) {
+            Matcher check = ADDED_CHECK.matcher(statement);
+            if (check.find() && STRUCTURE_CHECKS.contains(check.group(1) + " " + check.group(2))) {
+                continue;
+            }
+            offences.addAll(named(name, SQL_LITERAL.matcher(statement)));
+        }
+        return offences;
     }
 
     /**
