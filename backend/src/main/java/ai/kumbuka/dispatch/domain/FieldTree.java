@@ -150,21 +150,21 @@ final class FieldTree {
                     ElementKind.VALUE, value.value()));
                 return;
             }
-            if (!(node instanceof CheckedNode.Members record)) {
+            if (!(node instanceof CheckedNode.Members sent)) {
                 throw unfit("members are declared where the tree holds a value or a list");
             }
             List<ControlField> declared = membersOf.getOrDefault(declaration.id(), List.of());
             if (!declared.stream().map(ControlField::name).toList()
-                    .containsAll(record.members().keySet())) {
+                    .containsAll(sent.members().keySet())) {
                 throw unfit("the tree holds a member its record does not declare");
             }
             FieldListElement written = insert.apply(new FieldListElement(scopeId, list,
                 declaration, parent, ordinal, ElementKind.RECORD, null));
             int place = 0;
             for (ControlField member : declared) {
-                CheckedNode sent = record.members().get(member.name());
-                if (sent != null) {
-                    member(member, written, place++, sent);
+                CheckedNode memberSent = sent.members().get(member.name());
+                if (memberSent != null) {
+                    member(member, written, place++, memberSent);
                 }
             }
         }

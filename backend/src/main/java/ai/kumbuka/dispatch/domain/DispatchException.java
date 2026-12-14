@@ -394,13 +394,12 @@ public class DispatchException extends RuntimeException {
     private DispatchException(Reason reason, String message, List<String> offenders,
                               @Nullable String confirmation, @Nullable InstanceView standing,
                               @Nullable TaskView task) {
-        this(reason, message, offenders, confirmation, standing, task, null, false);
+        this(reason, message, offenders, confirmation, standing, task, null);
     }
 
     private DispatchException(Reason reason, String message, List<String> offenders,
                               @Nullable String confirmation, @Nullable InstanceView standing,
-                              @Nullable TaskView task, @Nullable String versionState,
-                              boolean unprojected) {
+                              @Nullable TaskView task, @Nullable String versionState) {
         super(message);
         this.reason = reason;
         this.offenders = List.copyOf(offenders);
@@ -408,7 +407,19 @@ public class DispatchException extends RuntimeException {
         this.standing = standing;
         this.task = task;
         this.versionState = versionState;
-        this.unprojected = unprojected;
+        this.unprojected = false;
+    }
+
+    /** A refusal of a listing's filter under a field of no type the listing compares. */
+    private DispatchException(String message, String path) {
+        super(message);
+        this.reason = Reason.FILTER_VALUE_REFUSED;
+        this.offenders = List.of(path);
+        this.confirmation = null;
+        this.standing = null;
+        this.task = null;
+        this.versionState = null;
+        this.unprojected = true;
     }
 
     /**
@@ -416,7 +427,7 @@ public class DispatchException extends RuntimeException {
      * its read answers it.
      */
     public static DispatchException ofVersion(Reason reason, String message, String state) {
-        return new DispatchException(reason, message, List.of(), null, null, null, state, false);
+        return new DispatchException(reason, message, List.of(), null, null, null, state);
     }
 
     /**
@@ -426,8 +437,7 @@ public class DispatchException extends RuntimeException {
      * (REA-0027 D24).
      */
     public static DispatchException unprojected(String message, String path) {
-        return new DispatchException(Reason.FILTER_VALUE_REFUSED, message, List.of(path), null,
-            null, null, null, true);
+        return new DispatchException(message, path);
     }
 
     public Reason reason() {

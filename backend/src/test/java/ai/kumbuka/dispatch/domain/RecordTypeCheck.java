@@ -80,21 +80,21 @@ public class RecordTypeCheck implements ControlFieldTypeCheck {
 
     private static CheckedNode one(DefinitionRepository.Declared version,
                                    ControlField declaration, Object value) {
-        List<ControlField> members = version.fields().stream()
+        List<ControlField> declared = version.fields().stream()
             .filter(field -> field.parentFieldId().filter(declaration.id()::equals).isPresent())
             .toList();
-        if (members.isEmpty()) {
+        if (declared.isEmpty()) {
             return new CheckedNode.Value(ContractCheck.typed(version, declaration, value)
                 .orElseThrow(() -> new AssertionError("a value the test sends is typed")));
         }
         Map<?, ?> sent = (Map<?, ?>) value;
-        Map<String, CheckedNode> record = new LinkedHashMap<>();
-        for (ControlField member : members) {
+        Map<String, CheckedNode> members = new LinkedHashMap<>();
+        for (ControlField member : declared) {
             Object memberValue = sent.get(member.name());
             if (memberValue != null) {
-                record.put(member.name(), node(version, member, memberValue));
+                members.put(member.name(), node(version, member, memberValue));
             }
         }
-        return new CheckedNode.Members(record);
+        return new CheckedNode.Members(members);
     }
 }
