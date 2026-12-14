@@ -49,11 +49,37 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * parent; the list of a record in force is found by an index on
  * {@code field_list}; {@code instance_field_member} is unchanged; no check,
  * key or index names versioned_ref or record beyond the type checks and the
- * kind of an element. Every probe runs under the runtime role, bound to a
- * tenant, under forced row level security; the other tenant sees none of it.
- * Each refusal is expected with its SQLSTATE; where a refusal could come from
- * somewhere else, the constraint is taken away in a rolled-back transaction
- * and the same row is taken.
+ * kind of an element. Each refusal is expected with its SQLSTATE; where a
+ * refusal could come from somewhere else, the constraint is taken away in a
+ * rolled-back transaction and the same row is taken.
+ *
+ * <p>WHO RUNS WHAT. Three roles take part, each in its own phases.
+ *
+ * <p>The behaviour probes run under the runtime role {@code kumbuka_dispatch},
+ * bound to the first tenant, under row level security, which the probe of the
+ * grants finds enabled and forced on the four tables: what is taken and what
+ * is refused, the reading of a tree, the separation of tenants and the
+ * grants. The probe of the grants reads the forced security, the policies and
+ * the grants as the runtime role itself before it binds the tenant, then
+ * tries an UPDATE and a DELETE. The probe of the separation takes the runtime
+ * role by {@code SET ROLE} on the admin's connection, after the admin has
+ * written the records of both tenants; bound to the first, the role reads no
+ * member and no element of the other and cannot write a member into it; back
+ * as the admin, the probe reads the elements of both.
+ *
+ * <p>The migration runs as the migrator, a role {@code NOSUPERUSER NOBYPASSRLS}
+ * that owns the tables, with the callback that binds the first tenant: to V10
+ * and on to V11 before the probes, and on the empty database and on the
+ * database of the precondition in their own probes.
+ *
+ * <p>The admin is the superuser of the database container, whom no policy
+ * binds. It writes the rows of V10 in both tenants before V11, and the rows of
+ * the first tenant on the database of the precondition. It reads the catalogue
+ * (columns, checks, keys, indexes, the shape of {@code instance_field_member})
+ * and the stock (the history of the line, every row before and after V11),
+ * and so sees both tenants. And it runs every counter-run without a
+ * constraint, in a transaction it rolls back; where such a run binds the
+ * tenant, the binding holds nothing for the admin.
  *
  * <p>NOT HELD BY THE STORE (D6): a member of another record under a record
  * element. The store takes it, and this class records that it does, so a
@@ -64,7 +90,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * nothing. The element is written in the tenant the migration callback does
  * NOT bind: the migrator is the owner of the table under forced row level
  * security, so a precondition that read the rows with a query would see the
- * bound tenant alone and let the element of the other pass.
+ * bound tenant alone and let the element of the other pass. The migrator
+ * writes that tenant's rows and the element itself, bound to that tenant, so
+ * that the policy admits them; the admin checks that the bound tenant holds no
+ * element with a parent, and reads rows and schema before and after the stop.
  */
 class StoreLineV11IT {
 
@@ -962,7 +991,7 @@ class StoreLineV11IT {
 
     // -----------------------------------------------------------------------
 
-    /** The containers name, phones, levels and links under a record element. */
+    /** The containers levels and links under a record element. */
     private record Containers(long levels, long links) {
     }
 

@@ -9,8 +9,8 @@ repository root for the full licence text.
 
 The fields a definition declares, the contracts that name them, and the values acts write for them.
 Model: `../model/control.linkml.yaml`. Physical level: store line V3 (`enumeration`,
-`enumeration_value`, `control_field`, `contract_field`, `field_value`). Diagram:
-`../diagrams/08-control-fields.puml`.
+`enumeration_value`, `control_field`, `contract_field`, `field_value`), changed by V4, V10 and V11 as
+the closing sections say. Diagram: `../diagrams/08-control-fields.puml`.
 
 ## Purpose
 
@@ -37,7 +37,7 @@ that was not accepted never steers (DEC-0056/C9, C10).
 
 | Invariant | Kept by |
 |---|---|
-| A field name and an enumeration name are unique in their version and are identifiers. | `uq_control_field_version_name`, `uq_enumeration_version_name`; the name pattern checks |
+| A field name is unique among the declarations of one parent in its version, an enumeration name in its version; both are identifiers. | `uq_control_field_version_parent_name` (V11; up to V10 `uq_control_field_version_name`, unique in the version), `uq_enumeration_version_name`; the name pattern checks |
 | A choice field has an enumeration of the same version; no other type has one. | `ck_control_field_enumeration`; the foreign key over `(definition_version_id, enumeration_id)` |
 | A contract names a field at most once; activity and field belong to the version of the contract. | two partial unique indexes; foreign keys over `definition_version_id` |
 | A value has exactly one typed column set, the one its type names. | `ck_field_value_one_value`, `ck_field_value_typed_value` |
@@ -163,3 +163,63 @@ show it yet; the model and the diagrams carry V4.
 - **Kept by the service**, as V3 leaves it: that the field of a list is marked `many` and a field
   marked `many` has no `field_value`; that a list hangs on an act of its instance's version; that
   the members of an instance are the elements of its list in force.
+
+## What V11 adds
+
+V11 (`V11__records_structure.sql`, REA-0027 D1 to D5, D21, annex A1) adds the structure of a record:
+a record is held as a tree of elements under a list, and a declaration has a parent. It writes no
+row, adds no table and no grant, and leaves `instance_field_member` unchanged. It is additive with the
+three exceptions REA-0027 D1 admits: the uniqueness of a field name per version is replaced by a
+weaker one per parent; the type and enumeration keys of an element move from `control_field_id` onto
+`typed_field_id`, which equals `control_field_id` on every row an image before V11 writes; three
+predicates on `parent_element_id`, which no image writes, are narrowed. The tables and the diagram of
+this chapter above do not show it yet.
+
+- **The precondition.** Before anything else, V11 adds a check that refuses a parent on
+  `field_list_element` and drops it again. The validation of a check reads every row of the table,
+  whatever the policy and the tenant the migration is bound to; where an element of any tenant has a
+  parent, V11 stops with the application-defined SQLSTATE `KD004`, rolls back and writes nothing.
+- **`control_field.parent_field_id`**, `BIGINT`, nullable: the record a field is a member of, empty
+  at the top. `fk_control_field_control_field_parent` keys it onto a field of the same version
+  (over tenant, scope, `definition_version_id` and `id`); `ck_control_field_parent_before` requires
+  `parent_field_id < id`, so that every chain of parents is finite.
+- **The name per parent.** `uq_control_field_version_name` is dropped; the unique index
+  `uq_control_field_version_parent_name` on tenant, scope, `definition_version_id`,
+  `COALESCE(parent_field_id, 0)` and `name` holds a name once among the declarations of one parent, a
+  missing parent folded to 0, which no identity takes.
+- **The types `record` and `versioned_ref`.** `ck_control_field_type`, `ck_field_list_value_type`
+  and `ck_field_list_element_value_type` take both after the types of V10;
+  `ck_field_value_value_type` takes `versioned_ref` and not `record`, since a record is never a field
+  value but a list (REA-0027 D2). In `ck_field_value_typed_value` and `ck_field_list_element_typed_value` a
+  `versioned_ref` is held in `text_value`.
+- **`idx_field_list_control_field_act`** on `field_list` (tenant, scope, `control_field_id`,
+  `act_id`): the list of a field by its act, the read of the value in force of a record.
+- **`field_list_element.node_kind`**, `TEXT NOT NULL DEFAULT 'value'`, one of `value`, `record` and
+  `list` (`ck_field_list_element_node_kind`). An element of kind `value` holds exactly one value, a
+  record or a list none (`ck_field_list_element_one_value`); the typed value check holds kind `value`
+  alone.
+- **`field_list_element.member_field_id`**, `BIGINT`, nullable: the declaration a nested element is
+  a member of. It is set exactly when the element has a parent
+  (`ck_field_list_element_parent_member`). A parent precedes its child,
+  `parent_element_id < id` (`ck_field_list_element_parent_before`, in place of
+  `ck_field_list_element_parent_other` of V10, which only required the two to differ).
+- **`field_list_element.typed_field_id`**, `BIGINT GENERATED ALWAYS AS (COALESCE(member_field_id,
+  control_field_id)) STORED`: the member where there is one, the field of the list otherwise. The
+  keys of type and enumeration stand on it: `fk_field_list_element_control_field_typed_type` over
+  (tenant, scope, `typed_field_id`, `value_type`) and
+  `fk_field_list_element_control_field_typed_enumeration` over (tenant, scope, `typed_field_id`,
+  `enumeration_id`), both into `control_field`, in place of `fk_field_list_element_control_field_type`
+  and `fk_field_list_element_control_field_enumeration` on `control_field_id`. Every element is of the
+  type of its declaration, whatever its kind.
+- **A choice and a ref once under a parent.** The partial unique indexes
+  `uq_field_list_element_choice_parent` (on `choice_value_id`, where `value_type = 'choice'`) and
+  `uq_field_list_element_ref_parent` (on the SHA-256 digest of `text_value` that V10 uses, where
+  `value_type = 'ref'`) stand on tenant, scope, `field_list_id` and `parent_element_id`, where
+  `parent_element_id IS NOT NULL`, beside the indexes of V10 that hold a choice and a ref once among
+  the elements without a parent.
+- **Kept by the enterprise check, not by the store** (REA-0027 D6): no check, key or index names
+  `record` or `versioned_ref` beyond the type checks, the typed value checks and the kind of an
+  element. That a member belongs
+  to the record of its parent element, that the kind of an element fits its declaration, that a
+  member is declared under the field of its record, that a `versioned_ref` is held once, and the
+  bounds of depth and size are left to the enterprise check before the write.
