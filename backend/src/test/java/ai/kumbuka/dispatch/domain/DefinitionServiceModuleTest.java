@@ -317,12 +317,12 @@ class DefinitionServiceModuleTest {
     @Test
     void the_read_of_a_definition_answers_the_parent_of_a_member_by_its_position() {
         DefinitionVersion version = version();
-        ControlField record = field(41L, "address", "structure", null);
+        ControlField structure = field(41L, "address", "structure", null);
         ControlField member = field(42L, "street", "text", null);
         when(member.parentFieldId()).thenReturn(Optional.of(41L));
         when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(
             new DefinitionRepository.Declared(version, List.of(), List.of(), List.of(),
-                List.of(), List.of(record, member), List.of())));
+                List.of(), List.of(structure, member), List.of())));
 
         assertThat(reader.read(SCOPE, SELECTOR, 2).schema())
             .as("the member names its parent by the parent's position, the field without one "
