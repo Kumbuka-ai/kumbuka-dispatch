@@ -13,6 +13,8 @@ import ai.kumbuka.dispatch.contract.CatalogueWire.Caller;
 import ai.kumbuka.dispatch.contract.CatalogueWire.Stage;
 import ai.kumbuka.dispatch.contract.CatalogueWire.Target;
 import ai.kumbuka.dispatch.domain.AddedDefinitionMembers;
+import ai.kumbuka.dispatch.domain.DefinitionRefusal;
+import ai.kumbuka.dispatch.domain.FieldRefusal;
 import ai.kumbuka.dispatch.domain.ReplacedTypeCheck;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -63,7 +65,7 @@ class DefinitionCheckRefusalsIT {
 
         @Override
         public Set<Class<?>> getEnabledAlternatives() {
-            return Set.of(ReplacedTypeCheck.class);
+            return Set.of(ReplacedTypeCheck.class, AddedDefinitionMembers.class);
         }
     }
 
@@ -107,6 +109,8 @@ class DefinitionCheckRefusalsIT {
     /** {@code definitionEntryMissing}, answered by the double at {@code fields.activities[0]}. */
     @Test
     void an_entry_lacking_what_the_check_requires_is_refused_with_the_message_of_its_key() {
+        typeCheck.armDefinition(new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISSING,
+            DefinitionRefusal.Part.ACTIVITIES, 0));
 
         assertThat(refused(choice(), "ARGUMENT_MISSING", "definitionEntryMissing",
                 "fields.activities[0]"))
@@ -119,6 +123,8 @@ class DefinitionCheckRefusalsIT {
     /** {@code definitionEntryUnenumerated}, answered by the double at {@code fields.schema[0]}. */
     @Test
     void an_entry_whose_enumeration_the_check_does_not_take_is_refused_with_the_message_of_its_key() {
+        typeCheck.armDefinition(new DefinitionRefusal(
+            FieldRefusal.Code.CONTRACT_VALUE_UNENUMERATED, DefinitionRefusal.Part.SCHEMA, 0));
 
         assertThat(refused(choice(), "ARGUMENT_INVALID", "definitionEntryUnenumerated",
                 "fields.schema[0]"))

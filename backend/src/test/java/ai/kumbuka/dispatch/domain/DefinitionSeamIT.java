@@ -178,7 +178,7 @@ class DefinitionSeamIT {
     }
 
     @Test
-    void a_refusal_of_the_type_check_refuses_define_by_its_code_and_path_and_writes_nothing() {
+    void a_refusal_of_the_type_check_is_the_refusal_of_define() {
         Planted planted = planted("seam-refused");
         Map<String, Long> before = DefinitionFixture.rowCounts();
         List<String> wrong = new ArrayList<>();
@@ -265,7 +265,7 @@ class DefinitionSeamIT {
     // =======================================================================
 
     @Test
-    void a_field_with_two_members_is_written_with_their_parent_and_read_back_by_its_position() {
+    void the_parent_of_a_member_survives_the_round_trip_through_the_store() {
         Planted planted = planted("seam-member");
         typeCheck.admitDefinitions(true);
 

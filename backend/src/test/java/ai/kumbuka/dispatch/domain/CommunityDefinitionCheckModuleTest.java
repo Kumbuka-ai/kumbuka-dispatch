@@ -35,7 +35,7 @@ class CommunityDefinitionCheckModuleTest {
         FieldRefusal.Code.CONTRACT_FIELD_UNDECLARED;
 
     @Test
-    void record_versioned_ref_and_a_field_with_a_parent_are_refused_as_mistyped_in_the_order_of_the_entries() {
+    void record_versioned_ref_or_a_parent_is_refused_as_mistyped_by_the_position_of_its_entry() {
         List<DefinitionView.SchemaField> schema = List.of(
             field("summary", "text", null),
             field("address", "record", null),
@@ -60,7 +60,7 @@ class CommunityDefinitionCheckModuleTest {
     }
 
     @Test
-    void a_type_outside_the_community_catalogue_is_refused_as_mistyped_and_each_of_its_types_admitted() {
+    void the_check_at_define_admits_exactly_the_types_of_the_community_catalogue() {
         List<DefinitionView.SchemaField> schema = List.of(field("colour", "colour", null));
         assertThat(CHECK.definitionRefusals(version(schema, List.of())))
             .containsExactly(new DefinitionRefusal(MISTYPED, SCHEMA, 0));
@@ -74,7 +74,7 @@ class CommunityDefinitionCheckModuleTest {
     }
 
     @Test
-    void an_entry_carrying_a_member_a_build_adds_is_refused_as_undeclared_fields_before_activities() {
+    void an_entry_carrying_a_member_a_build_adds_is_refused_as_undeclared_by_its_position() {
         DefinitionService.Define version = new DefinitionService.Define(false, false,
             List.of(), List.of(field("summary", "text", null), field("amount", "number", null)),
             List.of(), List.of(activity("review"), activity("file")), List.of(),

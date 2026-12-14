@@ -358,7 +358,7 @@ class SchemaVersionIT {
      * refused before it is written: no version and no act stand after it.
      */
     @Test
-    void the_community_type_check_refuses_record_versioned_ref_and_a_member_at_define_by_the_entry() {
+    void the_community_type_check_refuses_each_entry_it_does_not_carry_by_its_path() {
         Planted planted = planted("define-community");
         String selector = planted.selector();
         List<Invalid> mistyped = List.of(

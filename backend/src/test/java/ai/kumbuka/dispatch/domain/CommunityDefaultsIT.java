@@ -80,7 +80,7 @@ class CommunityDefaultsIT {
      * planted in the store, which admits both types since V11.
      */
     @Test
-    void a_value_of_a_record_or_a_versioned_ref_is_refused_at_a_start_and_at_a_delivery() {
+    void a_value_of_a_record_or_a_versioned_ref_is_refused_at_every_act_writing_values() {
         DefinitionFixture plant = new DefinitionFixture(InstanceWire.TENANT, InstanceWire.SCOPE);
         String name = "enterprise-values-" + InstanceWire.suffix();
         long version = plant.version(plant.selector(name), 1, "active", true, false, false);

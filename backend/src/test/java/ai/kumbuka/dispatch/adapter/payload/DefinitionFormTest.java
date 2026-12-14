@@ -118,7 +118,7 @@ class DefinitionFormTest {
      * of the name that has no parent.
      */
     @Test
-    void define_reads_the_parent_of_a_member_and_leaves_every_type_to_the_type_check() {
+    void the_form_of_define_leaves_the_types_of_the_fields_to_the_type_check() {
         Map<String, Object> version = minimal();
         version.put("schema", List.of(Map.of(NAME, "address", TYPE, "record"),
             Map.of(NAME, "street", TYPE, "text", PARENT, 0),

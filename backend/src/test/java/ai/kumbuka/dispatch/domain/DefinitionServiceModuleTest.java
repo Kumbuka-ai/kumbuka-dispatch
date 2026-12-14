@@ -218,7 +218,7 @@ class DefinitionServiceModuleTest {
     // -----------------------------------------------------------------------
 
     @Test
-    void define_asks_the_type_check_once_before_anything_is_read_or_written_and_raises_its_first_refusal_at_its_entry() {
+    void define_raises_the_first_refusal_of_the_type_check_before_touching_the_store() {
         DefinitionService.Define content = twoFields();
         when(typeCheck.definitionRefusals(content)).thenReturn(List.of(
             new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED,
