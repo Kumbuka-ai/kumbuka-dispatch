@@ -13,6 +13,34 @@ release. The release workflow puts the section of the tagged version into the
 GitHub release. Releases before 0.11.0 are described on the
 [releases page](https://github.com/Kumbuka-ai/kumbuka-dispatch/releases) only.
 
+## Unreleased
+
+### Upgrade and rollback
+
+- **Store line V11** adds the structure of a record to the community store
+  (REA-0027 D1 to D5): `control_field.parent_field_id`, a member's record,
+  keyed onto a field of the same version declared before it, with the name
+  of a field unique per parent instead of per version; on
+  `field_list_element` the kind of an element (`node_kind`, `value` by
+  default), its member (`member_field_id`) and the declaration whose type and
+  enumeration it carries (`typed_field_id`, generated), with the type and
+  enumeration keys of an element moved onto that column; a choice and a ref
+  unique among the elements of one parent; the types `record` and
+  `versioned_ref` in the type checks; an index on `field_list` for the read of
+  a record in force. No table, no grant and no value is added or changed, and
+  `instance_field_member` is unchanged. The community edition does not use any
+  of it: its check keeps refusing `record` and `versioned_ref`, and it writes
+  no parent and no member.
+- **V11 stops where an element has a parent.** It narrows three predicates on
+  `field_list_element.parent_element_id`, which no image writes, and checks
+  first, across every tenant, that no element has one; otherwise it stops
+  with the SQLSTATE `KD004` and writes nothing, and the new image does not
+  start. The other changes admit every row the store holds: the replaced
+  uniqueness of a field name admits more than before, and the moved keys
+  equal the old ones on every existing row.
+- **Rollback.** The image before this release names none of the new columns
+  and runs on V11; the migration stays.
+
 ## 0.15.0
 
 ### Callers

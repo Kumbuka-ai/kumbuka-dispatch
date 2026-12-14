@@ -103,9 +103,11 @@ class StoreLineIT {
      * appendix, to its task and to its act: 82. V10 adds 2 on field_list, to its act and to its
      * field by type, 5 on field_list_element, to its list, to its parent, to its field by type
      * and by enumeration and to its choice, and 4 on instance_field_member, to its instance,
-     * to its list, to its field by type and to its choice: 93.
+     * to its list, to its field by type and to its choice: 93. V11 adds 1 on control_field, to
+     * its parent, and replaces the 2 keys of field_list_element by type and by enumeration by 2
+     * on typed_field_id: 94.
      */
-    private static final int FOREIGN_KEYS = 93;
+    private static final int FOREIGN_KEYS = 94;
 
     /** The only JSON columns of the schema, both JSONB, as the order names them. */
     private static final List<String> JSON_DOCUMENTS =
@@ -231,8 +233,8 @@ class StoreLineIT {
         try (Connection c = harness.adminConnection(url)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "
                     + "dispatch." + HISTORY + " WHERE success AND version IS NOT NULL"))
-                .as("the line's ten migrations are recorded as applied, V1 to V10 in order")
-                .isEqualTo("1,2,3,4,5,6,7,8,9,10");
+                .as("the line's eleven migrations are recorded as applied, V1 to V11 in order")
+                .isEqualTo("1,2,3,4,5,6,7,8,9,10,11");
         }
         Map<String, Long> expected = new TreeMap<>();
         TABLES.forEach(table -> expected.put(table, 0L));
@@ -288,7 +290,7 @@ class StoreLineIT {
                     JOIN pg_namespace n ON n.oid = k.connamespace
                     WHERE n.nspname = 'dispatch' AND k.contype = 'f'
                     """))
-                .as("the orders name ninety-three keys; a different count is a key missing or one the "
+                .as("the orders name ninety-four keys; a different count is a key missing or one the "
                     + "orders do not name")
                 .isEqualTo(String.valueOf(FOREIGN_KEYS));
         }

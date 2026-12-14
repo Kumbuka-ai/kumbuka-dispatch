@@ -48,7 +48,7 @@ class StoreIndexIT {
     record Index(String name, String table, String columns) {
     }
 
-    /** The non-unique indexes of the store line after V10, written from its migrations. */
+    /** The non-unique indexes of the store line after V11, written from its migrations. */
     static final List<Index> NON_UNIQUE = List.of(
         new Index("idx_act_task_sequence", "act", "tenant_id,scope_id,task_id,sequence"),
         new Index("idx_content_act", "content", "tenant_id,scope_id,act_id"),
@@ -58,6 +58,10 @@ class StoreIndexIT {
             "tenant_id,scope_id,kind,value"),
         new Index("idx_field_value_control_field", "field_value",
             "tenant_id,scope_id,control_field_id"),
+        // V11: the list of a field by its act, the read of a record in force
+        // (REA-0027 D5).
+        new Index("idx_field_list_control_field_act", "field_list",
+            "tenant_id,scope_id,control_field_id,act_id"),
         new Index("idx_holding_task", "holding", "tenant_id,scope_id,task_id"),
         new Index("idx_instance_listing_created", "instance",
             "tenant_id,scope_id,selector_id,created_at,number"),

@@ -855,39 +855,27 @@ class ControlFieldConformanceIT {
      * A selector whose version declares the optional text {@code plain} and
      * the optional field {@code nested} of the type record, which the
      * enterprise part owns and this build does not carry (DEC-0060/C1, C11).
-     * The store's check of the type refuses such a row, so the check is
-     * lifted for the one insert, as the container's superuser in one
-     * transaction, and put back not yet validated; {@link #removeUncarried}
-     * removes the row and validates it again.
+     * The store takes such a row since V11 of its line (REA-0027 D1); it is
+     * written as the container's superuser, past the service, and
+     * {@link #removeUncarried} removes it again.
      */
     private static String plantUncarried() {
         DefinitionFixture plant = new DefinitionFixture(InstanceWire.TENANT, InstanceWire.SCOPE);
         String name = "uncarried-" + InstanceWire.suffix();
         long version = plant.version(plant.selector(name), 1, "active", true, false, false);
         plant.startField(version, plant.field(version, "plain", "text", null, false), false);
-        try (Connection c = InstanceFixture.admin()) {
-            c.setAutoCommit(false);
+        try (Connection c = InstanceFixture.admin();
+             PreparedStatement st = c.prepareStatement("INSERT INTO dispatch.control_field "
+                 + "(tenant_id, scope_id, definition_version_id, name, type) "
+                 + "VALUES (?, ?, ?, 'nested', 'record') RETURNING id")) {
+            st.setObject(1, InstanceWire.TENANT);
+            st.setObject(2, InstanceWire.SCOPE);
+            st.setLong(3, version);
             long field;
-            try (Statement st = c.createStatement()) {
-                st.execute("ALTER TABLE dispatch.control_field DROP CONSTRAINT ck_control_field_type");
+            try (ResultSet rs = st.executeQuery()) {
+                rs.next();
+                field = rs.getLong(1);
             }
-            try (PreparedStatement st = c.prepareStatement("INSERT INTO dispatch.control_field "
-                    + "(tenant_id, scope_id, definition_version_id, name, type) "
-                    + "VALUES (?, ?, ?, 'nested', 'record') RETURNING id")) {
-                st.setObject(1, InstanceWire.TENANT);
-                st.setObject(2, InstanceWire.SCOPE);
-                st.setLong(3, version);
-                try (ResultSet rs = st.executeQuery()) {
-                    rs.next();
-                    field = rs.getLong(1);
-                }
-            }
-            try (Statement st = c.createStatement()) {
-                st.execute("ALTER TABLE dispatch.control_field ADD CONSTRAINT "
-                    + "ck_control_field_type CHECK (type IN ('boolean', 'number', 'date', 'text', "
-                    + "'choice', 'ref', 'secret_ref')) NOT VALID");
-            }
-            c.commit();
             plant.startField(version, field, false);
         } catch (SQLException e) {
             throw new IllegalStateException("the field of a type not carried was not planted", e);
@@ -895,16 +883,14 @@ class ControlFieldConformanceIT {
         return name;
     }
 
-    /** Removes the field of the type record and validates the store's check of the type again. */
+    /** Removes the field of the type record. */
     private static void removeUncarried() {
         try (Connection c = InstanceFixture.admin(); Statement st = c.createStatement()) {
             st.execute("DELETE FROM dispatch.contract_field WHERE control_field_id IN "
                 + "(SELECT id FROM dispatch.control_field WHERE type = 'record')");
             st.execute("DELETE FROM dispatch.control_field WHERE type = 'record'");
-            st.execute("ALTER TABLE dispatch.control_field "
-                + "VALIDATE CONSTRAINT ck_control_field_type");
         } catch (SQLException e) {
-            throw new IllegalStateException("the check of the type was not restored", e);
+            throw new IllegalStateException("the field of a type not carried was not removed", e);
         }
     }
 
