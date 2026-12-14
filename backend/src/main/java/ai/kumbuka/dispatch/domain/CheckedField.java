@@ -10,25 +10,41 @@ package ai.kumbuka.dispatch.domain;
 import java.util.List;
 
 /**
- * A field value of an act, checked and typed: the field it is written for,
- * and its typed values -- the one value of a field not marked many, every
- * element of the list of a field marked many in the order given, none for an
- * empty list.
+ * A field value of an act, checked: the field it is written for, and the
+ * tree the type check admitted for it (REA-0027 D7) -- a value for a field
+ * not marked many, a list of values for one marked many, members for a field
+ * that has members declared under it.
  *
- * @param field  the field of the version the value is written for
- * @param values the typed values, in the order given
+ * @param field the field of the version the value is written for
+ * @param tree  the value as the type check admitted it
  */
-public record CheckedField(ControlField field, List<TypedValue> values) {
+public record CheckedField(ControlField field, CheckedNode tree) {
 
-    public CheckedField {
-        values = List.copyOf(values);
-    }
-
-    /** The one value of a field not marked many. */
+    /** The one value of a field not marked many, where the tree is a value. */
     public TypedValue value() {
-        if (field.many() || values.size() != 1) {
+        if (field.many() || !(tree instanceof CheckedNode.Value one)) {
             throw new IllegalStateException("a field not marked many has one value");
         }
-        return values.get(0);
+        return one.value();
+    }
+
+    /**
+     * The typed values of a field without members: its one value, or every
+     * element of its list in the order given, none for an empty list.
+     */
+    public List<TypedValue> values() {
+        return switch (tree) {
+            case CheckedNode.Value one -> List.of(one.value());
+            case CheckedNode.Items items -> items.items().stream().map(CheckedField::flat).toList();
+            case CheckedNode.Members ignored ->
+                throw new IllegalStateException("a field with members has no flat values");
+        };
+    }
+
+    private static TypedValue flat(CheckedNode item) {
+        if (item instanceof CheckedNode.Value one) {
+            return one.value();
+        }
+        throw new IllegalStateException("a list of values holds values");
     }
 }

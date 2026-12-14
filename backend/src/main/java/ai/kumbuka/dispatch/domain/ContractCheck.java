@@ -45,10 +45,10 @@ import java.util.regex.Pattern;
  * is refused here, first; the values of the fields the contract names are
  * then checked by the type check the build carries ({@link
  * ControlFieldTypeCheck}; DEC-0060/C11, REA-0026 D26), whose first refusal is
- * raised as the refusal of the act. The values it admits are typed here, in
- * the types of the community part of the catalogue, which the store holds; a
- * value of a type the store does not hold is a defect of the check that
- * admitted it, never a row.
+ * raised as the refusal of the act. The check then hands over the tree of
+ * each value it admitted ({@link ControlFieldTypeCheck#checked}), which the
+ * service writes; a value of a type the store does not hold is a defect of
+ * the check that admitted it, never a row.
  *
  * <p>Each check refuses with a typed refusal that names its rule by its
  * reason and the field by its path, and never the value (DEC-0056/C21). A
@@ -177,7 +177,7 @@ final class ContractCheck {
         contract.forEach((name, field) -> {
             Object value = present.get(name);
             if (value != null) {
-                checked.add(new CheckedField(field, stored(declared, field, value)));
+                checked.add(new CheckedField(field, typeCheck.checked(declared, field, value)));
             }
         });
         return List.copyOf(checked);
@@ -209,34 +209,6 @@ final class ContractCheck {
     private static DispatchException refused(DispatchException.Reason reason,
                                              FieldRefusal refusal, String rule) {
         return new DispatchException(reason, rule, List.of(refusal.path()));
-    }
-
-    /**
-     * The values the type check admitted for a field, typed: the one value of
-     * a field not marked many, every element of the list of a field marked
-     * many in the order given. A field marked many whose value is no list is a
-     * defect of that check.
-     */
-    private static List<TypedValue> stored(DefinitionRepository.Declared declared,
-                                           ControlField field, Object value) {
-        if (!field.many()) {
-            return List.of(storedOne(declared, field, value));
-        }
-        if (!(value instanceof List<?> elements)) {
-            throw new IllegalStateException("a value the type check admits for a field marked "
-                + "many is a list");
-        }
-        return elements.stream().map(element -> storedOne(declared, field, element)).toList();
-    }
-
-    /**
-     * A value the type check admitted, in the type of its field as the store
-     * holds it; one the store cannot hold is a defect of that check.
-     */
-    private static TypedValue storedOne(DefinitionRepository.Declared declared, ControlField field,
-                                     Object value) {
-        return typed(declared, field, value).orElseThrow(() -> new IllegalStateException(
-            "a value the type check admits is one the store holds in its field's type"));
     }
 
     /** The fields of a version, by their key. */
