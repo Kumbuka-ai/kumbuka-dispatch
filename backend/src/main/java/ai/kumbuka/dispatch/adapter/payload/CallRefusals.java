@@ -132,7 +132,8 @@ public final class CallRefusals {
             case FILTER_VALUE_REFUSED -> ProcessVerb.byName(surface, call.toString())
                 .flatMap(verb -> verb.argument(Argument.FIELDS))
                 .map(fields -> Refusal.argumentInvalid(call, ArgumentPath.of(fields),
-                    Form.FIELD_VALUE, refused.offenders()))
+                    refused.unprojected() ? Form.FIELD_UNPROJECTED : Form.FIELD_VALUE,
+                    refused.offenders()))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case CLAIM_HELD -> unheld(refused, call, surface, Refusal.Unheld.OTHER);
             case CLAIM_REQUIRED -> unheld(refused, call, surface, Refusal.Unheld.NOBODY);

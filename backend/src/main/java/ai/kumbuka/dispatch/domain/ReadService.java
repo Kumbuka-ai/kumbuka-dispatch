@@ -240,10 +240,11 @@ public class ReadService {
     /**
      * The values in force of an instance: the single values in the order the
      * projection took their fields up, then the list in force of each field
-     * marked many, as a JSON array in the order of its places, an empty list
-     * as an empty one. A field never written has none (DEC-0060/C4). Each
-     * value, and each list as a whole, is answered as the read filter answers
-     * it for the caller.
+     * marked many or with members, as a JSON array in the order of its places,
+     * an empty list as an empty one, and a record as a JSON object of its
+     * members sent by their names (REA-0027 D5, D22). A field never written
+     * has none (DEC-0060/C4). Each value, and each list or record as a whole,
+     * is answered as the read filter answers it for the caller.
      */
     private List<InstanceHeadView.Value> valuesInForce(Actor actor, UUID scopeId,
                                                        Instance instance,
@@ -255,13 +256,13 @@ public class ReadService {
                 rendered(row.written().value(), declared)), row.writtenAt(), row.acceptedAt()));
         });
         List<InstanceRepository.ListRow> lists = instances.listsInForce(scopeId, instance.id);
-        Map<Long, List<Object>> elements = elements(scopeId,
+        Map<Long, Object> trees = trees(scopeId,
             lists.stream().map(InstanceRepository.ListRow::list).toList(), declared);
         lists.forEach(row -> {
             ControlField field = field(declared, row.list().controlFieldId());
             values.add(new InstanceHeadView.Value(field.name(), answered(actor, field,
-                elements.getOrDefault(row.list().id(), List.of())),
-                row.writtenAt(), row.acceptedAt()));
+                Objects.requireNonNull(trees.get(row.list().id()),
+                    "a list is read back")), row.writtenAt(), row.acceptedAt()));
         });
         return List.copyOf(values);
     }
@@ -272,15 +273,24 @@ public class ReadService {
             "the read filter answers a value");
     }
 
-    /** The elements of each list given, by list, rendered in the order of their places. */
-    private Map<Long, List<Object>> elements(UUID scopeId, List<FieldList> lists,
-                                             DefinitionRepository.Declared declared) {
-        Map<Long, List<Object>> elements = new LinkedHashMap<>();
+    /**
+     * The value of each list given, by list, read back as the tree of its
+     * field (REA-0027 D7, D22): the elements of every list in one query,
+     * each list assembled from its own.
+     */
+    private Map<Long, Object> trees(UUID scopeId, List<FieldList> lists,
+                                    DefinitionRepository.Declared declared) {
+        Map<Long, List<FieldListElement>> elements = new LinkedHashMap<>();
         lists.forEach(list -> elements.put(list.id(), new ArrayList<>()));
         instances.elementsOf(scopeId, elements.keySet()).forEach(element -> elements
-            .computeIfAbsent(element.fieldListId(), list -> new ArrayList<>())
-            .add(rendered(element.value(), declared)));
-        return elements;
+            .computeIfAbsent(element.fieldListId(), list -> new ArrayList<>()).add(element));
+        FieldTree tree = new FieldTree(declared);
+        Map<Long, Object> trees = new LinkedHashMap<>();
+        for (FieldList list : lists) {
+            trees.put(list.id(), tree.read(field(declared, list.controlFieldId()),
+                elements.getOrDefault(list.id(), List.of()), value -> rendered(value, declared)));
+        }
+        return trees;
     }
 
     // ======================================================================
@@ -558,8 +568,8 @@ public class ReadService {
 
     /**
      * A delivery by its control: its verdict, its label, its reports and its
-     * values, each value and each list as a whole as the read filter answers
-     * it for the caller.
+     * values, each value and each list or record as a whole as the read
+     * filter answers it for the caller.
      */
     private TaskHeadView.DeliveryHead deliveryHead(Actor actor, UUID scopeId, Act delivered,
                                                    DefinitionRepository.Declared declared) {
@@ -571,11 +581,11 @@ public class ReadService {
             values.put(field.name(), answered(actor, field, rendered(value.value(), declared)));
         }
         List<FieldList> lists = instances.listsWrittenBy(scopeId, delivered.id());
-        Map<Long, List<Object>> elements = elements(scopeId, lists, declared);
+        Map<Long, Object> trees = trees(scopeId, lists, declared);
         lists.forEach(list -> {
             ControlField field = field(declared, list.controlFieldId());
-            values.put(field.name(), answered(actor, field,
-                elements.getOrDefault(list.id(), List.of())));
+            values.put(field.name(), answered(actor, field, Objects.requireNonNull(trees.get(list.id()),
+                "a list is read back")));
         });
         return new TaskHeadView.DeliveryHead(
             row.map(TaskRepository.DeliveryRow::verdict).orElse(null),

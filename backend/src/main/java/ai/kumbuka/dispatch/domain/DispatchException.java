@@ -344,6 +344,11 @@ public class DispatchException extends RuntimeException {
      * refusal of its activation; absent on every other.
      */
     private final transient @Nullable String versionState;
+    /**
+     * Whether a refusal of a listing's filter concerns a field of no type the
+     * listing compares (REA-0027 D24); false on every other refusal.
+     */
+    private final transient boolean unprojected;
 
     public DispatchException(Reason reason, String message) {
         this(reason, message, List.of());
@@ -389,12 +394,13 @@ public class DispatchException extends RuntimeException {
     private DispatchException(Reason reason, String message, List<String> offenders,
                               @Nullable String confirmation, @Nullable InstanceView standing,
                               @Nullable TaskView task) {
-        this(reason, message, offenders, confirmation, standing, task, null);
+        this(reason, message, offenders, confirmation, standing, task, null, false);
     }
 
     private DispatchException(Reason reason, String message, List<String> offenders,
                               @Nullable String confirmation, @Nullable InstanceView standing,
-                              @Nullable TaskView task, @Nullable String versionState) {
+                              @Nullable TaskView task, @Nullable String versionState,
+                              boolean unprojected) {
         super(message);
         this.reason = reason;
         this.offenders = List.copyOf(offenders);
@@ -402,6 +408,7 @@ public class DispatchException extends RuntimeException {
         this.standing = standing;
         this.task = task;
         this.versionState = versionState;
+        this.unprojected = unprojected;
     }
 
     /**
@@ -409,11 +416,30 @@ public class DispatchException extends RuntimeException {
      * its read answers it.
      */
     public static DispatchException ofVersion(Reason reason, String message, String state) {
-        return new DispatchException(reason, message, List.of(), null, null, null, state);
+        return new DispatchException(reason, message, List.of(), null, null, null, state, false);
+    }
+
+    /**
+     * A filter of a listing under the name of a field that every version of
+     * the selector declares with a type the listing does not compare, {@link
+     * Reason#FILTER_VALUE_REFUSED} naming the field by its path and no value
+     * (REA-0027 D24).
+     */
+    public static DispatchException unprojected(String message, String path) {
+        return new DispatchException(Reason.FILTER_VALUE_REFUSED, message, List.of(path), null,
+            null, null, null, true);
     }
 
     public Reason reason() {
         return reason;
+    }
+
+    /**
+     * Whether the refusal of a filter concerns a field of no type a listing
+     * compares, as {@link #unprojected} raises it.
+     */
+    public boolean unprojected() {
+        return unprojected;
     }
 
     /** The state of the definition version the refusal concerns, where it names one. */

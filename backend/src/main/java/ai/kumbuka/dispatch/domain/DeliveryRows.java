@@ -50,9 +50,11 @@ final class DeliveryRows {
      * @param parts    its verdict and the label it names
      * @param reports  its reports, each resolved to its criterion
      * @param values   its values, each typed against its field
+     * @param declared the version of the instance, with everything it declares
      */
     record Checked(DeliveryCall.Returned returned, ContractCheck.Return parts,
-                   List<DeliveryCall.Reported> reports, List<CheckedField> values) {
+                   List<DeliveryCall.Reported> reports, List<CheckedField> values,
+                   DefinitionRepository.Declared declared) {
     }
 
     /**
@@ -76,14 +78,15 @@ final class DeliveryRows {
             commissioned(scopeId, task), activity != null && activity.criteriaRequired());
         List<CheckedField> values = ContractCheck.resultValues(typeCheck, declared, activity,
             returned.values());
-        return new Checked(returned, parts, reports, values);
+        return new Checked(returned, parts, reports, values, declared);
     }
 
     /**
      * Writes the rows of a checked delivery under its act: the delivery with
      * its verdict and label, the return and the basis as content, per report a
      * row with its status and its evidence as content, per value a field
-     * value or, for a field marked many, a list with its elements, and the
+     * value or, for a field marked many or with members, a list with the
+     * elements of its tree, and the
      * free fields; then hands the act with its values to the additional store
      * the build carries, in the same transaction (REA-0026 D26).
      */
@@ -103,9 +106,10 @@ final class DeliveryRows {
                 tasks.insert(Content.evidence(scopeId, act.id(), row.id(), report.evidence()));
             }
         }
+        FieldTree tree = new FieldTree(checked.declared());
         for (CheckedField value : checked.values()) {
-            if (value.field().many()) {
-                instances.writeList(scopeId, act, value);
+            if (tree.heldAsList(value.field())) {
+                instances.writeList(scopeId, act, tree, value);
             } else {
                 tasks.insert(new FieldValue(scopeId, act.id(), value.field(), value.value()));
             }

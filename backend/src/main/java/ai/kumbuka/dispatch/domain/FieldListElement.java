@@ -8,19 +8,25 @@
 package ai.kumbuka.dispatch.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.Immutable;
 import org.jspecify.annotations.Nullable;
 
+import java.util.Optional;
 import java.util.UUID;
 
 /**
- * One element of a list, at its place, in the one typed column its type
- * names: a row of {@code dispatch.field_list_element} of the store line (V10,
- * REA-0026 D3). The community part writes no parent; the column is left to
- * the enterprise part and is not mapped here.
+ * One element of a list, at its place: a row of {@code
+ * dispatch.field_list_element} of the store line (V10, V11; REA-0026 D3,
+ * REA-0027 D2). An element of the kind value holds one value in the typed
+ * column its type names; one of the kind record or list holds none and is
+ * the parent of its children. An element at the top of its list has neither
+ * parent nor member; a nested one has both, its member being the declaration
+ * whose type it carries. The column {@code typed_field_id} the store derives
+ * from these is not mapped.
  *
  * <p>Written with the list of its act and never changed (DEC-0056/C8, C9).
  */
@@ -38,6 +44,18 @@ public class FieldListElement extends RuntimeRow {
     @Column(name = "ordinal", nullable = false, updatable = false)
     private int ordinal;
 
+    @Convert(converter = ElementKindConverter.class)
+    @Column(name = "node_kind", nullable = false, updatable = false)
+    private ElementKind kind;
+
+    /** Absent on an element at the top of its list. */
+    @Column(name = "member_field_id", updatable = false)
+    private @Nullable Long memberFieldId;
+
+    /** Absent on an element at the top of its list. */
+    @Column(name = "parent_element_id", updatable = false)
+    private @Nullable Long parentElementId;
+
     @Column(name = "value_type", nullable = false, updatable = false)
     private String valueType;
 
@@ -45,8 +63,9 @@ public class FieldListElement extends RuntimeRow {
     @Column(name = "enumeration_id", updatable = false)
     private @Nullable Long enumerationId;
 
+    /** Absent on an element of the kind record or list. */
     @Embedded
-    private TypedValue value;
+    private @Nullable TypedValue value;
 
     /** For the persistence provider only. */
     protected FieldListElement() {
@@ -54,18 +73,31 @@ public class FieldListElement extends RuntimeRow {
     }
 
     /**
-     * The element of a list at its place.
+     * An element of a list at its place, of the type and enumeration of its
+     * declaration.
      *
-     * @param ordinal its place in the list, from 0
+     * @param declaration the field of the list for an element at the top, the
+     *                    member it holds for a nested one
+     * @param parent      the element it is a child of, written before it; absent at the top
+     * @param ordinal     its place among the children of its parent, or at the top, from 0
+     * @param value       its value, for the kind value; absent for the other kinds
      */
-    FieldListElement(UUID scopeId, FieldList list, ControlField field, int ordinal,
-                     TypedValue value) {
+    FieldListElement(UUID scopeId, FieldList list, ControlField declaration,
+                     @Nullable FieldListElement parent, int ordinal, ElementKind kind,
+                     @Nullable TypedValue value) {
         super(scopeId);
+        if ((kind == ElementKind.VALUE) != (value != null)) {
+            throw new IllegalStateException("an element of the kind value holds one value, "
+                + "and one of another kind none");
+        }
         this.fieldListId = list.id();
-        this.controlFieldId = field.id();
+        this.controlFieldId = list.controlFieldId();
         this.ordinal = ordinal;
-        this.valueType = field.type();
-        this.enumerationId = field.enumerationId().orElse(null);
+        this.kind = kind;
+        this.memberFieldId = parent == null ? null : declaration.id();
+        this.parentElementId = parent == null ? null : parent.id();
+        this.valueType = declaration.type();
+        this.enumerationId = declaration.enumerationId().orElse(null);
         this.value = value;
     }
 
@@ -79,8 +111,29 @@ public class FieldListElement extends RuntimeRow {
         return ordinal;
     }
 
-    /** The value in its typed column. */
+    /** Its kind: value, record or list. */
+    public ElementKind kind() {
+        return kind;
+    }
+
+    /** The element it is a child of; empty at the top of its list. */
+    public Optional<Long> parentElementId() {
+        return Optional.ofNullable(parentElementId);
+    }
+
+    /**
+     * The member it holds a value of; empty at the top of its list, where the
+     * field of the list is its declaration.
+     */
+    public Optional<Long> memberFieldId() {
+        return Optional.ofNullable(memberFieldId);
+    }
+
+    /** The value in its typed column, of an element of the kind value. */
     public TypedValue value() {
+        if (value == null) {
+            throw new IllegalStateException("an element of the kind value holds a value");
+        }
         return value;
     }
 }

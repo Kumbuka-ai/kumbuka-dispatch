@@ -74,6 +74,7 @@ public enum Form {
     OBJECT_FILTER(RefusalCode.Message.INVALID_OBJECT_FILTER),
     REFERENCE_PAIR(RefusalCode.Message.INVALID_REFERENCE_PAIR),
     FIELD_VALUE(RefusalCode.Message.INVALID_FIELD_VALUE),
+    FIELD_UNPROJECTED(RefusalCode.Message.FILTER_FIELD_UNPROJECTED),
     PART_MEMBER(RefusalCode.Message.INVALID_PART_MEMBER),
     TITLE(RefusalCode.Message.INVALID_TITLE),
     DATE(RefusalCode.Message.INVALID_DATE),

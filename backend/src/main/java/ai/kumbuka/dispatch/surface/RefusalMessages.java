@@ -406,6 +406,9 @@ public interface RefusalMessages {
     String invalidFieldValue(VerbName call, ArgumentPath path);
 
     @Message
+    String filterFieldUnprojected(VerbName call, ArgumentPath path);
+
+    @Message
     String invalidPartMember(VerbName call, ArgumentPath path);
 
     @Message

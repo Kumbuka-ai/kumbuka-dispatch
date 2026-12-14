@@ -125,7 +125,9 @@ class RecordListingIT {
         List<String> wrong = new ArrayList<>();
         for (String member : List.of("street", "place")) {
             for (Refused refused : both(Map.of(OBJECT, INSTANCE, FIELDS, Map.of(member, VALUE)))) {
-                refused.check(wrong, member, UNKNOWN, null);
+                if (!refused.check(wrong, member, UNKNOWN, null)) {
+                    continue;
+                }
                 List<String> accepts = (List<String>) InstanceWire.data(refused.envelope())
                     .get("accepts");
                 if (!List.of("fields.amount", "fields.address", "fields.stops").equals(accepts)) {
@@ -158,12 +160,15 @@ class RecordListingIT {
     private record Refused(String surface, int status, String body,
                            Map<String, Object> envelope) {
 
-        /** Records what is wrong with the refusal, if anything; never a value sent in it. */
-        void check(List<String> wrong, String at, String reason, List<String> offenders) {
+        /**
+         * Records what is wrong with the refusal, if anything, and never a
+         * value sent in it; answers whether it was refused with the reason.
+         */
+        boolean check(List<String> wrong, String at, String reason, List<String> offenders) {
             String where = surface + " " + at + ": ";
             if (!reason.equals(envelope.get(InstanceWire.REASON))) {
                 wrong.add(where + body);
-                return;
+                return false;
             }
             if (status > 0 && status != 400) {
                 wrong.add(where + "status " + status);
@@ -175,6 +180,7 @@ class RecordListingIT {
             if (body.contains(VALUE)) {
                 wrong.add(where + "gives back the value sent");
             }
+            return true;
         }
     }
 

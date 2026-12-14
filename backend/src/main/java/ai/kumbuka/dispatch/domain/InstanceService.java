@@ -170,7 +170,7 @@ public class InstanceService {
         for (String reference : new LinkedHashSet<>(start.references())) {
             refer(scopeId, instance, ExternalReference.Kind.REFERENCE, reference, act);
         }
-        values.write(scopeId, instance, act, checked);
+        values.write(scopeId, instance, act, declared, checked);
         return view(actor, new InstanceAddress(scope, selector, number), instance,
             declared.version().version());
     }
@@ -187,9 +187,12 @@ public class InstanceService {
         values.project(scopeId, instanceId, written, accepting);
     }
 
-    /** Writes the list of a field marked many under the act that writes it (REA-0026 D3, D22). */
-    void writeList(UUID scopeId, Act act, CheckedField checked) {
-        values.writeList(scopeId, act, checked);
+    /**
+     * Writes the list of a field marked many or with members under the act
+     * that writes it (REA-0026 D3, D22; REA-0027 D2, D24, D25).
+     */
+    void writeList(UUID scopeId, Act act, FieldTree tree, CheckedField checked) {
+        values.writeList(scopeId, act, tree, checked);
     }
 
     /**
