@@ -21,8 +21,8 @@ import java.util.List;
  * activities, {@link #ACTIVITY_MEMBER}, named for the test alone (REA-0027
  * D22).
  *
- * <p>An alternative without a priority, enabled only by the profile of
- * {@link DefinitionSeamIT}, as a build enables its own by an alternative with
+ * <p>An alternative without a priority, enabled only by the profiles of
+ * {@link DefinitionSeamIT} and {@code DefinitionCheckRefusalsIT}, as a build enables its own by an alternative with
  * a priority (REA-0026 D26).
  */
 @Alternative
@@ -30,10 +30,10 @@ import java.util.List;
 public class AddedDefinitionMembers implements DefinitionMembers {
 
     /** The member added to an entry of the schema. */
-    static final String FIELD_MEMBER = "test_mark";
+    public static final String FIELD_MEMBER = "test_mark";
 
     /** The member added to an entry of the activities. */
-    static final String ACTIVITY_MEMBER = "test_note";
+    public static final String ACTIVITY_MEMBER = "test_note";
 
     @Override
     public List<Argument> field() {

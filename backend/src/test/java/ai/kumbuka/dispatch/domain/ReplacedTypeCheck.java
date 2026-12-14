@@ -31,8 +31,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * answer (REA-0027 D7, D22).
  *
  * <p>An alternative without a priority, enabled only by the profiles of
- * {@link ReplaceablePartsIT} and {@link DefinitionSeamIT}, so every other test
- * of the suite meets the community default (REA-0026 D26).
+ * {@link ReplaceablePartsIT}, {@link DefinitionSeamIT} and {@code
+ * DefinitionCheckRefusalsIT}, so every other test of the suite meets the
+ * community default (REA-0026 D26).
  */
 @Alternative
 @ApplicationScoped
@@ -89,7 +90,7 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
     }
 
     /** Answers the refusal given to every later definition; none answers as the default. */
-    void armDefinition(@Nullable DefinitionRefusal refusal) {
+    public void armDefinition(@Nullable DefinitionRefusal refusal) {
         armedDefinition = refusal;
     }
 
@@ -119,7 +120,7 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
         admitting = all;
     }
 
-    void reset() {
+    public void reset() {
         calls.clear();
         armed = null;
         admitting = false;

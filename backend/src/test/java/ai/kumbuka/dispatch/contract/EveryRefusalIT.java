@@ -57,7 +57,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * on both surfaces where the surface can carry the fault. Every message the
  * path for versions adds (REA-0026 D29) is raised here by a case of its own,
  * each held to the pattern of its key, and so is every refusal a field marked
- * many adds to a listing (REA-0026 D31, D32).
+ * many adds to a listing (REA-0026 D31, D32). Of the four messages of the type
+ * check of the definition (REA-0027 D7), {@code definitionEntryMistyped} is
+ * raised here, where the community default answers it; {@code
+ * definitionEntryUndeclared}, {@code definitionEntryMissing} and {@code
+ * definitionEntryUnenumerated} need a build that adds members or a type check
+ * other than the community default, and are raised by {@link
+ * DefinitionCheckRefusalsIT} under a profile of its own, so this class runs
+ * without one.
  *
  * <p>The methods of the old class are each a case of {@link CatalogueRefusals}
  * now, but these, dropped with the old kernel: {@code
@@ -381,7 +388,7 @@ class EveryRefusalIT {
      * What one refusal says otherwise than its code, the message of the one
      * key given and the shape of its reason; empty where it says them.
      */
-    private static List<String> ofKey(String code, String key, String verb, Answer answer) {
+    static List<String> ofKey(String code, String key, String verb, Answer answer) {
         List<String> found = new ArrayList<>(offences(code, verb, answer));
         if (found.isEmpty() && !pattern(key).matcher(answer.message()).matches()) {
             found.add(key + " by " + verb + ": the message is not that of " + key + ": "
