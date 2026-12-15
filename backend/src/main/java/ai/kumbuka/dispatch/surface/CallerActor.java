@@ -67,9 +67,7 @@ public class CallerActor {
         if (held.isEmpty()) {
             PlatformLog.tokenWithoutCapacity(
                 PlatformLog.Reason.of(DispatchException.Reason.ACTOR_UNKNOWN));
-            throw new DispatchException(DispatchException.Reason.ACTOR_UNKNOWN,
-                "this identity holds no permission of this service. None is defaulted, "
-                    + "because a permission decided by omission is no permission.");
+            throw new DispatchException(DispatchException.Reason.ACTOR_UNKNOWN);
         }
 
         return new Actor(identity.getPrincipal().getName(), held, kindOf(identity));

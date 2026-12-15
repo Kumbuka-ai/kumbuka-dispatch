@@ -1050,7 +1050,6 @@ public class ReadService {
     }
 
     private static DispatchException absent() {
-        return new DispatchException(DispatchException.Reason.NOT_FOUND,
-            "no task or instance is there at that address.");
+        return new DispatchException(DispatchException.Reason.NOT_FOUND);
     }
 }

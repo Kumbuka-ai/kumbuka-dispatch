@@ -278,8 +278,7 @@ public class DefinitionService {
             case CONTRACT_VALUE_UNENUMERATED ->
                 DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED;
         };
-        return new DispatchException(reason, "the type check of this build does not take this "
-            + "entry of the version.", List.of(refusal.path()));
+        return new DispatchException(reason, List.of(refusal.path()));
     }
 
     /**
@@ -305,8 +304,7 @@ public class DefinitionService {
     public DefinitionView activate(Actor actor, UUID scopeId, String selector, int number,
                                    Provenance provenance) {
         if (!actor.human()) {
-            throw new DispatchException(DispatchException.Reason.IDENTITY_KIND_REFUSED,
-                "a version is put in force by a person.");
+            throw new DispatchException(DispatchException.Reason.IDENTITY_KIND_REFUSED);
         }
         Selector declared = instances.lockSelector(scopeId, selector)
             .orElseThrow(DefinitionService::absent);
@@ -318,7 +316,7 @@ public class DefinitionService {
             .orElseThrow(DefinitionService::absent);
         if (!target.activatable()) {
             throw DispatchException.ofVersion(DispatchException.Reason.VERSION_ACTIVATED,
-                "a version enters force once, from a draft.", target.state());
+                target.state());
         }
 
         Instant at = now();
@@ -365,8 +363,7 @@ public class DefinitionService {
     }
 
     private static DispatchException absent() {
-        return new DispatchException(DispatchException.Reason.NOT_FOUND,
-            "no version of that selector is there.");
+        return new DispatchException(DispatchException.Reason.NOT_FOUND);
     }
 
     /** The answer, built from the rows a version declares and from nothing else. */

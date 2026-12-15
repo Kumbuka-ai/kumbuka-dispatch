@@ -56,9 +56,6 @@ import java.util.UUID;
 @TenantBound
 public class InstanceService {
 
-    /** What holds of every instance the store keeps: the version it is bound to. */
-    private static final String BOUND = "an instance is bound to a version";
-
     private final InstanceRepository instances;
     private final DefinitionRepository definitions;
     private final ActRepository actRows;
@@ -220,7 +217,7 @@ public class InstanceService {
         Instance instance = running(actor, address, scopeId);
         DefinitionRepository.Declared declared = definitions.bound(scopeId,
                 instance.definitionVersionId())
-            .orElseThrow(() -> new IllegalStateException(BOUND));
+            .orElseThrow(InstanceService::unbound);
         int version = declared.version().version();
         requireToken(actor, address, instance, version, closing.conflictToken());
         ContractCheck.Return checked = ContractCheck.closing(declared, closing.verdict(),
@@ -287,7 +284,7 @@ public class InstanceService {
         ExternalReference reference = instances.currentReference(scopeId, instance.id, kind,
                 value)
             .orElseThrow(() -> new DispatchException(DispatchException.Reason.REFERENCE_ABSENT,
-                "the instance carries no such reference.", List.of("fields.value")));
+                List.of("fields.value")));
         Act act = acts.write(scopeId, instance.id, Act.Kind.UNREFER, Act.State.RUNNING, null,
             provenance);
         reference.endBy(act.id());
@@ -303,7 +300,6 @@ public class InstanceService {
             .orElseThrow(InstanceService::absent);
         if (!instance.running()) {
             throw new DispatchException(DispatchException.Reason.INSTANCE_CLOSED,
-                "a closed instance takes no further act.",
                 view(actor, address, instance, versionOf(scopeId, instance)));
         }
         return instance;
@@ -312,13 +308,11 @@ public class InstanceService {
     private void requireToken(Actor actor, InstanceAddress address, Instance instance,
                               int version, @Nullable String presented) {
         if (presented == null) {
-            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_MISSING,
-                "a closing is fenced by the conflict token.");
+            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_MISSING);
         }
         InstanceView standing = view(actor, address, instance, version);
         if (!standing.conflictToken().equals(presented)) {
-            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_STALE,
-                "the instance changed since the token was read.", standing);
+            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_STALE, standing);
         }
     }
 
@@ -338,7 +332,7 @@ public class InstanceService {
         throw new DispatchException(presented == null
                 ? DispatchException.Reason.CONFIRMATION_REQUIRED
                 : DispatchException.Reason.CONFIRMATION_STALE,
-            "the instance has unfinished tasks.", children, expected);
+            children, expected);
     }
 
     private void refer(UUID scopeId, Instance instance, ExternalReference.Kind kind,
@@ -369,13 +363,13 @@ public class InstanceService {
     /** What the version an instance is bound to declares: the contracts a delivery is held to. */
     DefinitionRepository.Declared declared(UUID scopeId, Instance instance) {
         return definitions.bound(scopeId, instance.definitionVersionId())
-            .orElseThrow(() -> new IllegalStateException(BOUND));
+            .orElseThrow(InstanceService::unbound);
     }
 
     private int versionOf(UUID scopeId, Instance instance) {
         return definitions.version(scopeId, instance.definitionVersionId())
             .map(DefinitionVersion::version)
-            .orElseThrow(() -> new IllegalStateException(BOUND));
+            .orElseThrow(InstanceService::unbound);
     }
 
     /** The instance as it stands now, with its conflict token and the calls open to the actor. */
@@ -390,7 +384,14 @@ public class InstanceService {
     }
 
     private static DispatchException absent() {
-        return new DispatchException(DispatchException.Reason.NOT_FOUND,
-            "no instance or version is there at that address.");
+        return new DispatchException(DispatchException.Reason.NOT_FOUND);
+    }
+
+    /**
+     * The internal error of an instance whose version is not there: every
+     * instance the store keeps is bound to a version.
+     */
+    private static IllegalStateException unbound() {
+        return new IllegalStateException("an instance is bound to a version");
     }
 }

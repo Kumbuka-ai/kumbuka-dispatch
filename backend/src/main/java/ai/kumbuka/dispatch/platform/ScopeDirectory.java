@@ -87,11 +87,7 @@ public class ScopeDirectory {
         if (row.isEmpty()) {
             // Reached only with both settings bound, so this genuinely means
             // "no such scope for this subject" and not "nothing was bound".
-            throw new DispatchException(DispatchException.Reason.SCOPE_UNRESOLVED,
-                "no scope '" + slug + "' is open to this subject. The directory answers "
-                    + "for the bound subject only, and existence in its answer is the "
-                    + "permission — so this is a refusal, not a missing row to be "
-                    + "worked around.");
+            throw new DispatchException(DispatchException.Reason.SCOPE_UNRESOLVED);
         }
 
         ScopeAccessRepository.ScopeAccessRow found = row.get();
@@ -130,10 +126,6 @@ public class ScopeDirectory {
     private void requireServedKind(ScopeAccess scope) {
         if (KIND_PRIVATE.equals(scope.kind())) {
             throw new DispatchException(DispatchException.Reason.SCOPE_KIND_UNSUPPORTED,
-                "a private scope is not served by this service. Private scopes are "
-                    + "per-tenant containers for memory content, and a task has no "
-                    + "meaning in one — so this is what the scheme carries, not what "
-                    + "this caller may reach. Name a project or a global scope.",
                 // The kind travels so the surface need not know which kinds are
                 // refused. It is a VALUE for the message pattern and never
                 // reaches `data`: the surface reads it and drops it. Without
@@ -169,19 +161,11 @@ public class ScopeDirectory {
         }
 
         if (scope.locked()) {
-            throw new DispatchException(DispatchException.Reason.SCOPE_LOCKED,
-                "this scope is locked, so it refuses every write over a service channel "
-                    + "whatever the caller's role. Reading it is unaffected. The lock is "
-                    + "the scope's own state and is lifted where it was set, not by "
-                    + "presenting a different token here.");
+            throw new DispatchException(DispatchException.Reason.SCOPE_LOCKED);
         }
 
         if (!scope.canWrite()) {
-            throw new DispatchException(DispatchException.Reason.SCOPE_READ_ONLY,
-                "this caller may read this scope but not write to it over a service "
-                    + "channel. The write right is the platform's answer about the "
-                    + "membership, not this service's about the task — so no verb "
-                    + "here reaches the effect, and the remedy is the membership.");
+            throw new DispatchException(DispatchException.Reason.SCOPE_READ_ONLY);
         }
     }
 
@@ -195,10 +179,10 @@ public class ScopeDirectory {
     private void bindSubject(String subject) {
         if (subject == null || subject.isBlank()) {
             throw new DispatchException(DispatchException.Reason.SESSION_NOT_BOUND,
-                "there is no subject to bind to app.subject. The directory answers for a "
-                    + "subject, so resolving without one would be asking a question with "
-                    + "no asker — and the answer would be zero rows, which reads as "
-                    + "'no such scope'.");
+                new IllegalStateException("there is no subject to bind to app.subject. The "
+                    + "directory answers for a subject, so resolving without one would be "
+                    + "asking a question with no asker, and the answer would be zero rows, "
+                    + "which reads as 'no such scope'."));
         }
         scopes.bindSubject(subject);
     }
@@ -218,12 +202,12 @@ public class ScopeDirectory {
 
         if (tenant == null || subject == null) {
             throw new DispatchException(DispatchException.Reason.SESSION_NOT_BOUND,
-                ("the session contract is not bound (app.tenant_id=%s, app.subject=%s), so "
-                    + "the directory would return zero rows for every scope. That reads as "
-                    + "'no such scope' and invites a repair to the privileges — which is "
-                    + "why this fails here instead of returning nothing.")
-                    .formatted(tenant == null ? "unset" : "set",
-                               subject == null ? "unset" : "set"));
+                new IllegalStateException(("the session contract is not bound "
+                    + "(app.tenant_id=%s, app.subject=%s), so the directory would return zero "
+                    + "rows for every scope. That reads as 'no such scope' and invites a repair "
+                    + "to the privileges, which is why this fails here instead of returning "
+                    + "nothing.").formatted(tenant == null ? "unset" : "set",
+                        subject == null ? "unset" : "set")));
         }
     }
 

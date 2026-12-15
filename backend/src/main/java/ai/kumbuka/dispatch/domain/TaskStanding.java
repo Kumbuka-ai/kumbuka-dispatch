@@ -166,7 +166,6 @@ final class TaskStanding {
             .isPresent();
         if (!matches) {
             throw new DispatchException(DispatchException.Reason.RECEIPT_MISMATCH,
-                "the receipt is not the youngest one of the holding.",
                 view(actor, scopeId, address, task, at, now, null));
         }
         return youngest;
@@ -180,22 +179,18 @@ final class TaskStanding {
                              Situation at, Instant now) {
         TaskView standing = view(actor, scopeId, address, task, at, now, null);
         if (at.holdStands()) {
-            return new DispatchException(DispatchException.Reason.CLAIM_HELD,
-                "another identity holds the task.", standing);
+            return new DispatchException(DispatchException.Reason.CLAIM_HELD, standing);
         }
         if (at.lapsedFor(actor)) {
-            return new DispatchException(DispatchException.Reason.LEASE_LAPSED,
-                "the caller's lease on the task lapsed.", standing);
+            return new DispatchException(DispatchException.Reason.LEASE_LAPSED, standing);
         }
-        return new DispatchException(DispatchException.Reason.CLAIM_REQUIRED,
-            "nobody holds the task.", standing);
+        return new DispatchException(DispatchException.Reason.CLAIM_REQUIRED, standing);
     }
 
     /** The refusal of a call the task's state as it stands does not take. */
     DispatchException refused(Actor actor, UUID scopeId, TaskAddress address, Task task,
                               Situation at, Instant now) {
         return new DispatchException(DispatchException.Reason.TRANSITION_NOT_PERMITTED,
-            "the task's state does not take the call.",
             view(actor, scopeId, address, task, at, now, null));
     }
 
@@ -203,12 +198,10 @@ final class TaskStanding {
     void requireToken(Actor actor, UUID scopeId, TaskAddress address, Task task, Situation at,
                       Instant now, @Nullable String presented) {
         if (presented == null) {
-            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_MISSING,
-                "the call is fenced by the task's conflict token.");
+            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_MISSING);
         }
         if (!token(scopeId, task).equals(presented)) {
             throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_STALE,
-                "the task changed since the token was read.",
                 view(actor, scopeId, address, task, at, now, null));
         }
     }
@@ -347,7 +340,6 @@ final class TaskStanding {
     }
 
     private static DispatchException absent() {
-        return new DispatchException(DispatchException.Reason.NOT_FOUND,
-            "no task is there at that address.");
+        return new DispatchException(DispatchException.Reason.NOT_FOUND);
     }
 }

@@ -190,6 +190,8 @@ public interface RefusalMessages {
 
     @Message
     String invalidIdempotencyKey(VerbName call, ArgumentPath path);
+
+    @Message
     String invalidTagUnknown(VerbName call, ArgumentPath path);
 
     @Message

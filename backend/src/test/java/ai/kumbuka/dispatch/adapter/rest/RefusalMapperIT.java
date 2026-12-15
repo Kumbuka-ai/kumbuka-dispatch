@@ -54,7 +54,7 @@ class RefusalMapperIT {
 
     @Test
     void a_domain_refusal_of_the_not_found_class_answers_not_found_without_data() {
-        Response answer = new RefusalMapper.Domain().toResponse(new DispatchException(
+        Response answer = new RefusalMapper.Domain().toResponse(planted(
             DispatchException.Reason.NOT_FOUND, "nothing at zzmarker7319"));
 
         RefusalPayload refusal = refusalOf(answer, 404);
@@ -65,7 +65,7 @@ class RefusalMapperIT {
 
     @Test
     void any_other_domain_refusal_outside_a_call_is_ours_and_answers_with_a_reference() {
-        Response answer = new RefusalMapper.Domain().toResponse(new DispatchException(
+        Response answer = new RefusalMapper.Domain().toResponse(planted(
             DispatchException.Reason.SCOPE_LOCKED, "the scope zzlocked is locked"));
 
         RefusalPayload refusal = refusalOf(answer, 500);
@@ -149,5 +149,19 @@ class RefusalMapperIT {
         assertThat(answer.getStatus()).as("the status of the code").isEqualTo(status);
         assertThat(answer.getEntity()).isInstanceOf(RefusalPayload.class);
         return (RefusalPayload) answer.getEntity();
+    }
+
+    /**
+     * A domain refusal whose message names what the call carried. The
+     * service's own refusals carry the reason's name alone; the planted
+     * message shows that the answer would not carry one either.
+     */
+    private static DispatchException planted(DispatchException.Reason reason, String message) {
+        return new DispatchException(reason) {
+            @Override
+            public String getMessage() {
+                return message;
+            }
+        };
     }
 }

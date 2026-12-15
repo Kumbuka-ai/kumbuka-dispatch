@@ -248,18 +248,15 @@ public class HoldingService {
         if (Task.OPEN.equals(state)) {
             if (task.notBefore().filter(now::isBefore).isPresent()) {
                 throw new DispatchException(DispatchException.Reason.DEFERRAL_PENDING,
-                    "the task is deferred until an instant that has not come.",
                     standing.view(actor, scopeId, address, task, at, now, null));
             }
             return;
         }
         if (at.holdStands() && !at.heldBy(actor)) {
             throw new DispatchException(DispatchException.Reason.CLAIM_HELD,
-                "another identity holds the task.",
                 standing.view(actor, scopeId, address, task, at, now, null));
         }
         throw new DispatchException(DispatchException.Reason.TRANSITION_NOT_PERMITTED,
-            "a claim takes up an open task.",
             standing.view(actor, scopeId, address, task, at, now, null));
     }
 
@@ -405,11 +402,10 @@ public class HoldingService {
 
     private static DispatchException leaseEndInvalid() {
         return new DispatchException(DispatchException.Reason.LEASE_END_INVALID,
-            "a lease ends before the year 294276.", List.of("duration"));
+            List.of("duration"));
     }
 
     private static DispatchException reused() {
-        return new DispatchException(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED,
-            "the key was spent on another call, or on other arguments.");
+        return new DispatchException(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED);
     }
 }

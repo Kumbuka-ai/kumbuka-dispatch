@@ -73,9 +73,7 @@ public enum SortKey {
                 return key;
             }
         }
-        throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED,
-            "a listing sorts by " + String.join(", ", wireNames())
-                + " and by nothing else.", List.of("sort"));
+        throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED, List.of("sort"));
     }
 
     /** The direction of a sort. */
@@ -109,7 +107,6 @@ public enum SortKey {
                 }
             }
             throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED,
-                "a listing sorts " + String.join(" or ", wireNames()) + ".",
                 List.of("direction"));
         }
     }

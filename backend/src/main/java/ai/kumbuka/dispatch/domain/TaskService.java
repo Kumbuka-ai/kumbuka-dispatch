@@ -263,7 +263,6 @@ public class TaskService {
             }
             if (!instance.running()) {
                 throw new DispatchException(DispatchException.Reason.INSTANCE_CLOSED,
-                    "a closed instance takes no further task.",
                     instanceService.standing(actor, parent, instance));
             }
             return draft(actor, scopeId, instance, parent, create, digest);
@@ -342,8 +341,7 @@ public class TaskService {
 
     /** The refusal of a key spent on other arguments, or on a draft since deleted. */
     private static DispatchException reused() {
-        return new DispatchException(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED,
-            "the key was spent on other arguments, or on a draft since deleted.");
+        return new DispatchException(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED);
     }
 
     // ======================================================================
@@ -438,8 +436,7 @@ public class TaskService {
         Draft draft = drafted(actor, scopeId, address, task);
         requireToken(actor, scopeId, address, task, draft, conflictToken);
         long activity = draft.activityId().orElseThrow(() -> new DispatchException(
-            DispatchException.Reason.DRAFT_INCOMPLETE, "a commission names its activity.",
-            view(actor, scopeId, address, task, draft)));
+            DispatchException.Reason.DRAFT_INCOMPLETE, view(actor, scopeId, address, task, draft)));
 
         Act act = acts.write(scopeId, instance.id, Act.Kind.SEND, Act.State.OPEN, task.id(),
             provenance);
@@ -483,8 +480,7 @@ public class TaskService {
         Sent sent = sent(actor, scopeId, address);
         TagRepository.Tag tag = tag(scopeId, token);
         if (tag.withdrawn()) {
-            throw new DispatchException(DispatchException.Reason.TAG_WITHDRAWN,
-                "a withdrawn tag takes no further task.", List.of(TAG));
+            throw new DispatchException(DispatchException.Reason.TAG_WITHDRAWN, List.of(TAG));
         }
         String value = tag.tagId().toString();
         if (tasks.currentReference(scopeId, sent.task().id(), ExternalReference.Kind.TAG, value)
@@ -526,7 +522,7 @@ public class TaskService {
     private TagRepository.Tag tag(UUID scopeId, String token) {
         return tags.find(scopeId, token).orElseThrow(() -> new DispatchException(
             DispatchException.Reason.TAG_UNKNOWN,
-            "a tag is one the platform declares in the scope of the task.", List.of(TAG)));
+            List.of(TAG)));
     }
 
     /**
@@ -539,7 +535,6 @@ public class TaskService {
         Task task = locked.task();
         if (task.draft()) {
             throw new DispatchException(DispatchException.Reason.TRANSITION_NOT_PERMITTED,
-                "a task takes this call once it was sent.",
                 view(actor, scopeId, address, task, tasks.draft(scopeId, task.id()).orElse(null)));
         }
         Instant now = clock.instant();
@@ -617,7 +612,7 @@ public class TaskService {
         Sent sent = closed(actor, scopeId, address, relate.conflictToken());
         if (relate.target().complete().equals(address.complete())) {
             throw new DispatchException(DispatchException.Reason.CURATION_TARGET_SELF,
-                "a task is curated into another task.", List.of(CURATED_IN));
+                List.of(CURATED_IN));
         }
         InstanceAddress at = relate.target().instance();
         tasks.instance(relate.targetScopeId(), at.selector(), at.number())
@@ -857,7 +852,7 @@ public class TaskService {
     private static void requireLetter(long addenda) {
         if (addenda >= LETTERS) {
             throw new DispatchException(DispatchException.Reason.ADDENDUM_SUFFIX_EXHAUSTED,
-                "the text carries addenda a to z already.", List.of(PART));
+                List.of(PART));
         }
     }
 
@@ -865,15 +860,13 @@ public class TaskService {
     private static DispatchException notTheAuthor(Actor actor, UUID scopeId,
                                                   TaskAddress address, Sent sent) {
         return new DispatchException(DispatchException.Reason.RATIFICATION_NOT_PERMITTED,
-            "an addendum is the call of the identity that wrote the text it supplements.",
             sent.standing().view(actor, scopeId, address, sent.task(), sent.at(), sent.now(),
                 null));
     }
 
     /** The refusal of a part, a criterion or a question the task does not have. */
     private static DispatchException absentPart(String path) {
-        return new DispatchException(DispatchException.Reason.REFERENCE_ABSENT,
-            "the task has no text there for an addendum.", List.of(path));
+        return new DispatchException(DispatchException.Reason.REFERENCE_ABSENT, List.of(path));
     }
 
     /** The digest of an addendum's arguments that an idempotency key is held against. */
@@ -900,7 +893,6 @@ public class TaskService {
     private Draft drafted(Actor actor, UUID scopeId, TaskAddress address, Task task) {
         if (!task.draft()) {
             throw new DispatchException(DispatchException.Reason.TRANSITION_NOT_PERMITTED,
-                "the draft of a task is changed, deleted and sent while it is a draft.",
                 view(actor, scopeId, address, task, null));
         }
         return tasks.lockDraft(scopeId, task.id())
@@ -910,12 +902,10 @@ public class TaskService {
     private void requireToken(Actor actor, UUID scopeId, TaskAddress address, Task task,
                               Draft draft, @Nullable String presented) {
         if (presented == null) {
-            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_MISSING,
-                "a draft is changed, deleted and sent under its conflict token.");
+            throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_MISSING);
         }
         if (!draft.changedAt().toString().equals(presented)) {
             throw new DispatchException(DispatchException.Reason.CONFLICT_TOKEN_STALE,
-                "the draft changed since the token was read.",
                 view(actor, scopeId, address, task, draft));
         }
     }
@@ -968,7 +958,6 @@ public class TaskService {
         List<Activity> declaredActivities = declared.activities();
         if (declaredActivities.size() > 1) {
             throw new DispatchException(DispatchException.Reason.ACTIVITY_MISSING,
-                "the version declares more than one activity, and the task names none.",
                 List.of(ACTIVITY));
         }
         return declaredActivities.isEmpty() ? null : declaredActivities.get(0).id();
@@ -982,7 +971,7 @@ public class TaskService {
             .map(Activity::id)
             .orElseThrow(() -> new DispatchException(
                 DispatchException.Reason.ACTIVITY_UNDECLARED,
-                "an activity is one the version of the instance declares.", List.of(ACTIVITY)));
+                List.of(ACTIVITY)));
     }
 
     /**
@@ -1002,7 +991,7 @@ public class TaskService {
             .map(Task::id)
             .filter(id -> !id.equals(self))
             .orElseThrow(() -> new DispatchException(DispatchException.Reason.CONCERNS_UNRELATED,
-                "a draft concerns another task of its own instance.", List.of(CONCERNS)));
+                List.of(CONCERNS)));
     }
 
     private void writeCriteria(UUID scopeId, Draft draft, List<String> criteria) {
@@ -1186,8 +1175,7 @@ public class TaskService {
     }
 
     private static DispatchException absent() {
-        return new DispatchException(DispatchException.Reason.NOT_FOUND,
-            "no task, instance or version is there at that address.");
+        return new DispatchException(DispatchException.Reason.NOT_FOUND);
     }
 
     /** Whether two values of the caller's document are one. */

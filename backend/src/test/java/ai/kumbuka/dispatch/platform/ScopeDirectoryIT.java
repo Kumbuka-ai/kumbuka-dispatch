@@ -213,7 +213,8 @@ class ScopeDirectoryIT {
                         + "scope. Collapsing them is what makes somebody widen a privilege "
                         + "to fix a forgotten set_config")
                     .isEqualTo(DispatchException.Reason.SESSION_NOT_BOUND);
-                assertThat(e.getMessage()).contains("app.subject");
+                assertThat(e.getCause()).as("the developer's note on the binding")
+                    .hasMessageContaining("app.subject");
             });
 
         assertThatThrownBy(() -> directory.resolve("  ",

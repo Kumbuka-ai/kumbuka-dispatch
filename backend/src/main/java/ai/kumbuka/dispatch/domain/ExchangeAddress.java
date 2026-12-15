@@ -23,8 +23,7 @@ public record ExchangeAddress(String selector, int number, int sub) {
 
     public ExchangeAddress {
         if (selector == null || selector.isBlank()) {
-            throw new DispatchException(DispatchException.Reason.SELECTOR_NOT_DECLARED,
-                "an address must name a selector");
+            throw new DispatchException(DispatchException.Reason.SELECTOR_NOT_DECLARED);
         }
     }
 
