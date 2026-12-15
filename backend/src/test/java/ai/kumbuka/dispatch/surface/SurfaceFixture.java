@@ -150,6 +150,16 @@ public final class SurfaceFixture {
         as(identity, BOTH, CONSOLE_ROLE, EXECUTOR_ROLE);
     }
 
+    /**
+     * Calls as the member whose membership is muted, under both roles: it holds
+     * every permission of the catalogue, so every write passes the check of its
+     * permission and meets the platform's answer about the write right (C8.7,
+     * permission before object rules).
+     */
+    public static void asMutedHoldingEveryPermission(TestIdentityAssociation identity) {
+        as(identity, MUTED, CONSOLE_ROLE, EXECUTOR_ROLE);
+    }
+
     /** Calls as a console identity whose membership is muted. */
     public static void asMutedConsole(TestIdentityAssociation identity) {
         as(identity, MUTED, CONSOLE_ROLE);

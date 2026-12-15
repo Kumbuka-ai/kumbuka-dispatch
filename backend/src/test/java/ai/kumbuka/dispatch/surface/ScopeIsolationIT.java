@@ -219,12 +219,14 @@ class ScopeIsolationIT {
      *
      * <p>Every write of the catalogue is refused, on the collection and at a
      * complete address; every read passes the scope, and the reads that have
-     * an object to read answer it.
+     * an object to read answer it. The member holds both roles, so every write
+     * passes the check of its permission, which comes first (C8.7), and what
+     * refuses it is the write right.
      */
     @Test
     void a_caller_without_the_write_right_is_refused_on_both_rest_forms_and_still_reads() {
         String selector = instanceIn(SubstrateDatabaseResource.SCOPE_ID, "muted");
-        SurfaceFixture.asMutedConsole(identity);
+        SurfaceFixture.asMutedHoldingEveryPermission(identity);
 
         List<ProbeCatalogue.Seen> writes = onRest(ProbeCatalogue.writes(), SurfaceFixture.SCOPE);
         assertThat(offences(writes, READ_ONLY, 403, pattern("scopeReadOnly")))
@@ -244,7 +246,7 @@ class ScopeIsolationIT {
     @Test
     void a_caller_without_the_write_right_is_refused_on_both_process_verb_forms_too() {
         String selector = instanceIn(SubstrateDatabaseResource.SCOPE_ID, "muted");
-        SurfaceFixture.asMutedConsole(identity);
+        SurfaceFixture.asMutedHoldingEveryPermission(identity);
 
         List<ProbeCatalogue.Seen> writes = onMcp(ProbeCatalogue.writes(), SurfaceFixture.SCOPE);
         assertThat(offences(writes, READ_ONLY, 200, pattern("scopeReadOnly")))
@@ -274,10 +276,13 @@ class ScopeIsolationIT {
      * locked scope always arrives with the write right already false. Checking
      * the write right first would answer every locked scope
      * {@code SCOPE_READ_ONLY} and leave {@code SCOPE_LOCKED} unreachable.
-     * This test is what holds the order in place, for every write.
+     * This test is what holds the order in place, for every write. The caller
+     * holds both roles, so every write passes the check of its permission,
+     * which is decided before the lock (C8.7), and meets the lock.
      */
     @Test
     void a_locked_scope_refuses_a_write_with_its_own_code_on_both_rest_forms() {
+        SurfaceFixture.asBoth(identity);
         List<ProbeCatalogue.Seen> writes = onRest(ProbeCatalogue.writes(),
             SurfaceFixture.LOCKED_SCOPE);
 
@@ -293,6 +298,7 @@ class ScopeIsolationIT {
 
     @Test
     void a_locked_scope_refuses_a_write_with_its_own_code_on_both_process_verb_forms() {
+        SurfaceFixture.asBoth(identity);
         List<ProbeCatalogue.Seen> writes = onMcp(ProbeCatalogue.writes(),
             SurfaceFixture.LOCKED_SCOPE);
 
@@ -332,6 +338,7 @@ class ScopeIsolationIT {
         assertSameMessages(onRest(ProbeCatalogue.all(), SurfaceFixture.PRIVATE_SCOPE),
             onMcp(ProbeCatalogue.all(), SurfaceFixture.PRIVATE_SCOPE),
             "the kind refusal names no call, so the two surfaces have nothing to differ about");
+        SurfaceFixture.asBoth(identity);
         assertSameMessages(onRest(ProbeCatalogue.writes(), SurfaceFixture.LOCKED_SCOPE),
             onMcp(ProbeCatalogue.writes(), SurfaceFixture.LOCKED_SCOPE),
             "and neither does the lock");
