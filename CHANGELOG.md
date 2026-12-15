@@ -50,6 +50,11 @@ GitHub release. Releases before 0.11.0 are described on the
 - **`POST /mcp` with a body that is no JSON** is answered in the protocol: the
   JSON-RPC parse error -32700 in a 200, with `id` null and nothing of the body
   repeated, instead of the framework's bare 400 (C7.2).
+- **The permission before the lock.** A write in a locked scope, or in a scope
+  the caller may not write to, by a caller without the permission the call
+  declares is refused for the permission, 403, and no longer `SCOPE_LOCKED` or
+  `SCOPE_READ_ONLY` for the scope; a caller holding the permission still meets
+  `SCOPE_LOCKED` 409 and `SCOPE_READ_ONLY` 403, on REST and MCP alike (C8.7).
 - **`define` refuses `record` and `versioned_ref` at the entry.** A field of
   either type, of any type outside the catalogue of the build, and a field with
   a parent are refused by the type check of the definition as

@@ -225,34 +225,34 @@ public class McpAdapter {
             case START -> {
                 CallForm.Start start = CallForm.start(Surface.MCP, arguments);
                 Actor actor = caller.current();
-                verbs.resolveScopeToWrite(actor, start.scope());
+                verbs.resolveScope(actor, start.scope());
                 yield calls.start(actor, start, Surface.MCP);
             }
             case DEFINE -> {
                 DefinitionForm.Define define = DefinitionForm.define(Surface.MCP, arguments,
                     added);
                 Actor actor = caller.current();
-                verbs.resolveScopeToWrite(actor, define.scope());
+                verbs.resolveScope(actor, define.scope());
                 yield calls.define(actor, define);
             }
             case ACTIVATE -> {
                 DefinitionForm.Activate activate = DefinitionForm.activate(Surface.MCP,
                     arguments);
                 Actor actor = caller.current();
-                verbs.resolveScopeToWrite(actor, activate.scope());
+                verbs.resolveScope(actor, activate.scope());
                 yield calls.activate(actor, activate);
             }
             case CONCLUDE, INSTANCE_WITHDRAW -> {
                 CallForm.Close close = CallForm.close(verb, Surface.MCP, arguments);
                 Actor actor = caller.current();
-                verbs.resolveScopeToWrite(actor, close.address().scope());
+                verbs.resolveScope(actor, close.address().scope());
                 yield verb == ProcessVerb.CONCLUDE ? calls.conclude(actor, close, Surface.MCP)
                     : calls.instanceWithdraw(actor, close, Surface.MCP);
             }
             case REFERENCE_ATTACH, REFERENCE_DETACH -> {
                 CallForm.Refer refer = CallForm.refer(verb, Surface.MCP, arguments);
                 Actor actor = caller.current();
-                verbs.resolveScopeToWrite(actor, refer.address().scope());
+                verbs.resolveScope(actor, refer.address().scope());
                 yield verb == ProcessVerb.REFERENCE_ATTACH
                     ? calls.referenceAttach(actor, refer, Surface.MCP)
                     : calls.referenceDetach(actor, refer, Surface.MCP);
@@ -260,19 +260,19 @@ public class McpAdapter {
             case CREATE -> {
                 CallForm.Create create = CallForm.create(Surface.MCP, arguments);
                 Actor actor = caller.current();
-                verbs.resolveScopeToWrite(actor, create.scope());
+                verbs.resolveScope(actor, create.scope());
                 yield calls.create(actor, create, Surface.MCP);
             }
             case UPDATE -> {
                 CallForm.Update update = CallForm.update(Surface.MCP, arguments);
                 Actor actor = caller.current();
-                verbs.resolveScopeToWrite(actor, update.address().instance().scope());
+                verbs.resolveScope(actor, update.address().instance().scope());
                 yield calls.update(actor, update, Surface.MCP);
             }
             case DELETE, SEND -> {
                 CallForm.OnADraft onADraft = CallForm.onADraft(verb, Surface.MCP, arguments);
                 Actor actor = caller.current();
-                verbs.resolveScopeToWrite(actor, onADraft.address().instance().scope());
+                verbs.resolveScope(actor, onADraft.address().instance().scope());
                 yield verb == ProcessVerb.DELETE ? calls.delete(actor, onADraft)
                     : calls.send(actor, onADraft, Surface.MCP);
             }
@@ -460,7 +460,7 @@ public class McpAdapter {
     /** The caller, once the scope a writing call names is resolved for it. */
     private Actor writer(String scope) {
         Actor actor = caller.current();
-        verbs.resolveScopeToWrite(actor, scope);
+        verbs.resolveScope(actor, scope);
         return actor;
     }
 
