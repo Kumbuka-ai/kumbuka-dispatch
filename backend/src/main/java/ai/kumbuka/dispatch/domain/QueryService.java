@@ -682,11 +682,8 @@ public class QueryService {
      *
      * @throws DispatchException {@code SORT_UNDECLARED} for a field a version
      *         marks many, naming {@code sort} and the field by its path; for a
-     *         field every version declares with a type outside {@link
-     *         ControlField#PROJECTED_TYPES}, naming {@code sort} and the field
-     *         by its path as the sort by an unprojected field (REA-0027 D24);
-     *         for a name no version declares, one declared as text, and one
-     *         declared with two types, naming {@code sort}
+     *         name no version declares, one declared as text, and one declared
+     *         with two types, naming {@code sort}
      */
     private static String sortColumn(Map<String, List<ControlField>> declared, String field) {
         if (markedMany(declared, field)) {
@@ -696,11 +693,6 @@ public class QueryService {
         }
         List<String> types = declared.getOrDefault(field, List.of()).stream()
             .map(ControlField::type).distinct().toList();
-        if (!types.isEmpty() && types.stream().noneMatch(ControlField.PROJECTED_TYPES::contains)) {
-            throw DispatchException.unprojectedSort(
-                "a listing of instances sorts by a control field of one sortable type.",
-                List.of(SORT, FIELDS + field));
-        }
         if (types.size() != 1 || !SORTED_BY.containsKey(types.get(0))) {
             throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED,
                 "a listing of instances sorts by a control field of one sortable type.",

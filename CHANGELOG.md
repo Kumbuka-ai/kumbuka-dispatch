@@ -74,8 +74,7 @@ GitHub release. Releases before 0.11.0 are described on the
   as `ARGUMENT_INVALID` naming the field, `fields.<name>`, in
   `data.offenders`, with the new message `filterFieldUnprojected`, whatever
   the value sent: a value, an object, a list or a null. A sort by such a field
-  stays `SORT_UNDECLARED` and names the field, `fields.<name>`, beside `sort`
-  in `data.offenders`. A listing filters and sorts by the fields of a
+  stays `SORT_UNDECLARED`. A listing filters and sorts by the fields of a
   selector without a parent only: a name declared only as a member of another
   field is refused as a name no version declares (`ARGUMENT_UNKNOWN`), and
   `data.accepts` lists no member. In the community edition no version declares
