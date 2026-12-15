@@ -60,7 +60,6 @@ class ReceiptAndAddressIT {
     private static final String NEXT = "next";
     private static final String WAITING_FOR = "waiting_for";
     private static final String DATA = "data";
-    private static final String PREFIX = "dispatch_";
 
     @Inject TestIdentityAssociation identity;
 
