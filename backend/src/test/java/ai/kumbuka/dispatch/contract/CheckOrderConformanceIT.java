@@ -285,6 +285,19 @@ class CheckOrderConformanceIT {
             "the console holds the permission, and the lock refuses the write");
     }
 
+    /**
+     * The same order for a caller whose permissions are read permissions only
+     * (C8.7, the row {@code SCOPE_READ_ONLY}): in the locked scope its create
+     * is refused for the permission, {@code SCOPE_READ_ONLY} 403, never
+     * {@code SCOPE_LOCKED}. Both surfaces.
+     */
+    @Test
+    void in_a_locked_scope_a_reader_is_refused_scope_read_only_before_the_lock() {
+        SurfaceFixture.asReader(identity);
+        assertRefused(createdInTheLockedScope(), 403, "SCOPE_READ_ONLY",
+            "the reader holds read permissions only, which is decided before the lock");
+    }
+
     /** A create in the locked scope, over REST and over MCP, as the current identity. */
     private static List<Response> createdInTheLockedScope() {
         Map<String, Object> fields = Map.of("title", "created in the locked scope");
