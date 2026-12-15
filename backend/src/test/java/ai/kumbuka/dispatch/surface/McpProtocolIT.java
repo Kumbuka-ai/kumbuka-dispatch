@@ -215,6 +215,25 @@ class McpProtocolIT {
         assertThat(answer.jsonPath().getInt(ERROR_CODE)).isEqualTo(-32602);
     }
 
+    /**
+     * A body that is no JSON is answered in the protocol and not by the
+     * framework: the parse error -32700 of JSON-RPC 2.0, with the member
+     * {@code id} standing as null, since no id could be read, and no member
+     * beside it null (C7.2). The bytes sent are not repeated.
+     */
+    @Test
+    void a_body_that_is_no_json_is_the_parse_error_with_a_null_id() {
+        Response answer = given().contentType(ContentType.JSON)
+            .body("not json " + MARKER).post("/mcp");
+        assertThat(answer.statusCode()).as("an answer of the protocol, not the framework's 400")
+            .isEqualTo(200);
+        assertThat(answer.jsonPath().getMap("$")).containsOnlyKeys("jsonrpc", "id", "error");
+        assertThat(answer.jsonPath().getString("id")).isNull();
+        assertThat(answer.jsonPath().getInt(ERROR_CODE)).isEqualTo(-32700);
+        assertThat(answer.jsonPath().getMap("error")).doesNotContainKey("data");
+        assertThat(answer.asString()).doesNotContain(MARKER);
+    }
+
     /** The version the POM of this module builds, read from the POM. */
     private static String pomVersion() throws IOException {
         Path pom = Files.isRegularFile(Path.of(POM)) ? Path.of(POM)
