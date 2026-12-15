@@ -47,6 +47,9 @@ GitHub release. Releases before 0.11.0 are described on the
   `rule_carrying` at its top level, `["definition"]`: a process definition is
   the one kind of object of this service that carries rules for those who read
   it (C5.8). The version of the declaration changes with it.
+- **`POST /mcp` with a body that is no JSON** is answered in the protocol: the
+  JSON-RPC parse error -32700 in a 200, with `id` null and nothing of the body
+  repeated, instead of the framework's bare 400 (C7.2).
 - **`define` refuses `record` and `versioned_ref` at the entry.** A field of
   either type, of any type outside the catalogue of the build, and a field with
   a parent are refused by the type check of the definition as

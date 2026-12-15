@@ -115,6 +115,7 @@ public class McpAdapter {
     private static final String ADDRESS = "address";
 
     /** JSON-RPC's own codes. Protocol faults only — a refused call is not one. */
+    private static final int PARSE_ERROR = -32700;
     private static final int METHOD_NOT_FOUND = -32601;
     private static final int INVALID_PARAMS = -32602;
 
@@ -129,9 +130,22 @@ public class McpAdapter {
     @ConfigProperty(name = "quarkus.application.version")
     String version;
 
+    /**
+     * One JSON-RPC request. The body is read here and not by the framework, so
+     * that a body that is no JSON is answered in the protocol, as its parse
+     * error with a null id, and not with the framework's bare 400 (C4.1, C7.2).
+     */
     @POST
-    public Response rpc(@Nullable Map<String, Object> request) {
-        if (request == null || !JSONRPC.equals(request.get(KEY_JSONRPC))) {
+    public Response rpc(@Nullable String body) {
+        Object read;
+        try {
+            read = body == null || body.isBlank() ? null : json.readValue(body, Object.class);
+        } catch (JsonProcessingException unreadable) {
+            // The caller's bytes, not a failure of ours: no id could be read,
+            // so the answer carries none (JSON-RPC 2.0, section 5).
+            return error(null, PARSE_ERROR, Texts.protocol().payloadUnreadable(), null);
+        }
+        if (!(read instanceof Map<?, ?> request) || !JSONRPC.equals(request.get(KEY_JSONRPC))) {
             return error(null, INVALID_PARAMS, Texts.protocol().envelopeRequired(), null);
         }
         Object id = request.get(KEY_ID);
