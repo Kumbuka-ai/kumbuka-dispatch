@@ -479,11 +479,12 @@
                     </execution>
                     <!--
                         The probe of the packaged program reads what the build
-                        packed, target/quarkus-app: it runs after package.
+                        packed, target/quarkus-app: it runs in package, after
+                        the Quarkus build, whose plugin is declared above.
                     -->
                     <execution>
                         <id>kumbuka-guards-packaged</id>
-                        <phase>pre-integration-test</phase>
+                        <phase>package</phase>
                         <goals>
                             <goal>test</goal>
                         </goals>
