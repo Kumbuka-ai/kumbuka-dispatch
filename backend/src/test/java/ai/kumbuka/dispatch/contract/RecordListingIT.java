@@ -152,9 +152,9 @@ class RecordListingIT {
      * of a sort by no field of one sortable type, and a member, which is no
      * field a listing names, names {@code sort} alone.
      *
-     * <p>RED STATE, observed in the checks of the commit that changed this
-     * expectation ahead of the change: the sort by {@code fields.address}
-     * named {@code sort} alone.
+     * <p>RED STATE, observed 2026-12-15 in the checks of a commit with this
+     * expectation and without the change: the sort by {@code fields.address}
+     * named {@code sort} alone, on both surfaces.
      */
     @Test
     void a_sort_by_a_field_with_members_or_by_a_member_is_undeclared() {
