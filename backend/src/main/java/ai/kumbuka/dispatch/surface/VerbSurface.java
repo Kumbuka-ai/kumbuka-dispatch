@@ -507,23 +507,17 @@ public class VerbSurface {
      * caller's permission (C1.3). The adapter resolves the scope through here
      * before it makes the call under the call's permission, so that a caller
      * without the permission meets {@code NOT_FOUND} for a scope it may not
-     * see and {@code ROLE_INSUFFICIENT} only for one it may.
+     * see and the permission refusal only for one it may.
+     *
+     * <p>A writing call is resolved here too, for reading: the lock of the
+     * scope and the caller's write right are object rules, decided after the
+     * permission the call declares, by the resolution the call itself makes
+     * for writing (C8.7, "Permission before object rules"). A caller lacking
+     * the permission is refused for it and learns nothing of the lock.
      */
     @Transactional
     public void resolveScope(Actor actor, String scope) {
         resolve(actor, scope, Access.READ);
-    }
-
-    /**
-     * Resolves a scope a writing call names, and makes no call: as {@link
-     * #resolveScope}, and besides refuses a locked scope before the caller's
-     * permission is checked, since a lock is the scope's state and holds for
-     * every caller (C8.7, {@code SCOPE_LOCKED} before {@code
-     * ROLE_INSUFFICIENT}).
-     */
-    @Transactional
-    public void resolveScopeToWrite(Actor actor, String scope) {
-        resolve(actor, scope, Access.WRITE);
     }
 
     /**

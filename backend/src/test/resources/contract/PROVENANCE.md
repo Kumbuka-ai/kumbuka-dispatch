@@ -614,6 +614,16 @@ naming the entry by its path, `fields.schema[<i>]` or `fields.activities[<i>]`, 
 `definitionEntryUnenumerated` under `ARGUMENT_INVALID`. The description of `parent` and the
 messages are the service's proposal, as D22 leaves their wording to it.
 
+## The amendment of 2026-12-15: two permission refusals without the name of the call
+
+From C8.7 and C14.4 of the service contract (platform-specs `code-conventions/service-contract.md`)
+as the conformance kit measures them: a permission refusal answered with and without
+`Kumbuka-Surface: assistant` differs in `data.attempted` alone. The messages `rolePermission`
+under `ROLE_INSUFFICIENT` and `scopeReadOnly` under `SCOPE_READ_ONLY` no longer name the call,
+which `data.attempted` names in the vocabulary of the surface; their wording is otherwise kept.
+`SCOPE_READ_ONLY` now also answers a caller whose permissions of the service are read permissions
+only and who makes a call that declares another (C8.7), with the same message.
+
 # Where `canonical-forms.md` came from
 
 `canonical-forms.md` is the shared table of canonical forms of REA-0026 D23

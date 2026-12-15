@@ -552,7 +552,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `addendumAfterDelivery` | `TRANSITION_REFUSED` | `{call} adds to a task while its work runs, active or on_hold, and this one is delivered: {rework} sends the answer back with a remark.` |
 | `roleAuthor` | `ROLE_INSUFFICIENT` | `{call} is the call of the identity that wrote the text it supplements.` |
 | `roleAppender` | `ROLE_INSUFFICIENT` | `{call} is the call of the identity that sent the commission in force, or of the task's holder.` |
-| `rolePermission` | `ROLE_INSUFFICIENT` | `{call} needs the permission the declaration names for it, and you do not hold it in this scope.` |
+| `rolePermission` | `ROLE_INSUFFICIENT` | `This call needs the permission the declaration names for it, and you do not hold it in this scope.` |
 | `holderOther` | `CLAIM_HELD` | `{call} is the holder's call, and another executor holds this task.` |
 | `holderNobody` | `CLAIM_ABSENT` | `{call} is the holder's call, and nobody holds this task.` |
 | `holderLapsed` | `CLAIM_ABSENT` | `{call} is the holder's call, and your lease on this task ended.` |
@@ -613,7 +613,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `selectorUnknown` | `SELECTOR_UNDECLARED` | `selector names a bracket kind this scope does not declare.` |
 | `selectorWithdrawn` | `SELECTOR_WITHDRAWN` | `selector names a bracket kind this scope has withdrawn.` |
 | `scopeKindUnsupported` | `SCOPE_KIND_UNSUPPORTED` | `The scope named is of a kind this service carries no tasks in; it carries tasks in project and global scopes.` |
-| `scopeReadOnly` | `SCOPE_READ_ONLY` | `{call} writes, and you may read this scope without writing to it. Reading it is unaffected; the write right is granted with the membership.` |
+| `scopeReadOnly` | `SCOPE_READ_ONLY` | `This call writes, and you may read this scope without writing to it. Reading it is unaffected; the write right is granted with the membership.` |
 | `scopeLocked` | `SCOPE_LOCKED` | `This scope is locked, so it refuses every write whatever your role. Reading it is unaffected. The lock is lifted where it was set.` |
 | `idempotencyKeyReused` | `IDEMPOTENCY_KEY_REUSED` | `The idempotency key given was spent on a different call, or with different arguments, in this scope within the last 24 hours.` |
 | `unexpectedFailure` | `UNEXPECTED_FAILURE` | `{call} failed unexpectedly. This is a defect, not a rule. Nothing was changed. Report the reference in data.reference.` |

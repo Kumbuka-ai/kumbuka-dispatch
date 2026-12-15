@@ -164,8 +164,9 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
     /**
      * A call the caller's permission does not reach, refused by the check at
      * {@code DeclaredCalls} before the call was made: {@code
-     * ROLE_INSUFFICIENT}, a refusal of the service in the platform's table and
-     * not the security layer's bare 403. The scope the call names was resolved
+     * ROLE_INSUFFICIENT}, or {@code SCOPE_READ_ONLY} for a caller whose
+     * permissions are read permissions only, a refusal of the service in the
+     * platform's table and not the security layer's bare 403. The scope the call names was resolved
      * before, so a scope the caller may not see has answered {@code NOT_FOUND}
      * already (C1.3). A 403 outside a call is the security layer's and goes
      * back as it is.
@@ -183,9 +184,10 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
             if (route.isEmpty()) {
                 return Response.status(Response.Status.FORBIDDEN).build();
             }
-            PlatformLog.refused(PlatformLog.Reason.of(RefusalCode.ROLE_INSUFFICIENT));
-            return answer(CallRefusals.ofPermission(verbs, caller.current(), route.get().verb(),
-                surface(), address().orElse(null)), null);
+            Refusal refused = CallRefusals.ofPermission(verbs, caller.current(),
+                route.get().verb(), surface(), address().orElse(null));
+            PlatformLog.refused(PlatformLog.Reason.of(refused.code()));
+            return answer(refused, null);
         }
     }
 

@@ -79,6 +79,11 @@ public record Actor(String subject, Set<DispatchPermission> permissions,
         return permissions.contains(permission);
     }
 
+    /** Whether every permission the caller holds is a read permission (C8.7). */
+    public boolean readsOnly() {
+        return permissions.stream().allMatch(DispatchPermission::reads);
+    }
+
     /** Whether the token names the caller a human identity (DEC-0058/C1). */
     public boolean human() {
         return kind == IdentityKind.HUMAN;

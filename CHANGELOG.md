@@ -43,6 +43,29 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Callers
 
+- **The declaration names what carries rules.** `GET /api/declaration` carries
+  `rule_carrying` at its top level, `["definition"]`: a process definition is
+  the one kind of object of this service that carries rules for those who read
+  it (C5.8). The version of the declaration changes with it.
+- **`POST /mcp` with a body that is no JSON** is answered in the protocol: the
+  JSON-RPC parse error -32700 in a 200, with `id` null and nothing of the body
+  repeated, instead of the framework's bare 400 (C7.2).
+- **The permission before the lock.** A write in a locked scope, or in a scope
+  the caller may not write to, by a caller without the permission the call
+  declares is refused for the permission, 403, and no longer `SCOPE_LOCKED` or
+  `SCOPE_READ_ONLY` for the scope; a caller holding the permission still meets
+  `SCOPE_LOCKED` 409 and `SCOPE_READ_ONLY` 403, on REST and MCP alike (C8.7).
+- **`SCOPE_READ_ONLY` for a caller who may only read.** The realm role
+  `dispatch-reader` stands for `dispatch.instance.read` and
+  `dispatch.instance.read-free-fields`; a caller whose permissions of the
+  service are read permissions only is refused every call that declares
+  another with `SCOPE_READ_ONLY` 403 and the call alone under `data`, instead
+  of `ROLE_INSUFFICIENT` with `next` (C8.7).
+- **Permission refusals name no call in their message.** The messages of
+  `ROLE_INSUFFICIENT` (`rolePermission`) and `SCOPE_READ_ONLY`
+  (`scopeReadOnly`) begin with "This call" instead of the call's name, so a
+  refusal answered under `Kumbuka-Surface: assistant` differs from the one
+  without it in `data.attempted` alone (C14.4).
 - **`define` refuses `record` and `versioned_ref` at the entry.** A field of
   either type, of any type outside the catalogue of the build, and a field with
   a parent are refused by the type check of the definition as

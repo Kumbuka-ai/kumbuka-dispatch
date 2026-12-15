@@ -59,6 +59,13 @@ public final class SurfaceDeclaration {
      */
     public static final int DESCRIPTION_BUDGET = 500;
 
+    /**
+     * The kinds of object of this service that carry rules for those who read
+     * them, as the vocabulary spells them (C5.8): a process definition, the
+     * version of the type of a selector a task is written against.
+     */
+    private static final List<String> RULE_CARRYING = List.of("definition");
+
     /** The member that carries a text describing a call, an argument or a value. */
     private static final String DESCRIPTION = "description";
 
@@ -107,6 +114,7 @@ public final class SurfaceDeclaration {
         declaration.put("technical_address_form", "dispatch://<uuid>");
         declaration.put("effect_classes", java.util.Arrays.stream(EffectClass.values())
             .map(Enum::name).toList());
+        declaration.put("rule_carrying", RULE_CARRYING);
         declaration.put("calls", callsAsMaps(added));
         declaration.put("reasons", reasonsAsMaps());
         return declaration;

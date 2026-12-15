@@ -9,6 +9,7 @@ package ai.kumbuka.dispatch.adapter.payload;
 
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchException;
+import ai.kumbuka.dispatch.domain.DispatchPermission;
 import ai.kumbuka.dispatch.domain.InstanceView;
 import ai.kumbuka.dispatch.domain.TaskView;
 import ai.kumbuka.dispatch.surface.Argument;
@@ -76,8 +77,11 @@ public final class CallRefusals {
 
     /**
      * The refusal of a call whose permission the caller does not hold (C8.7,
-     * REA-0010 D45): where the call names an object, with the calls open to
-     * the caller on it as {@code next}, none where the scope holds no such
+     * REA-0010 D45). A caller whose permissions are read permissions only,
+     * refused a call that declares another, is refused {@code SCOPE_READ_ONLY}
+     * with the call alone. Any other caller is refused {@code
+     * ROLE_INSUFFICIENT}: where the call names an object, with the calls open
+     * to the caller on it as {@code next}, none where the scope holds no such
      * object; where it names none, the call alone.
      *
      * @param address the complete address the call names; absent for a call on a collection
@@ -85,6 +89,9 @@ public final class CallRefusals {
     public static Refusal ofPermission(VerbSurface verbs, Actor actor, ProcessVerb verb,
                                        Surface surface, @Nullable Object address) {
         VerbName call = verb.verbName(surface);
+        if (actor.readsOnly() && verb.permissions().stream().noneMatch(DispatchPermission::reads)) {
+            return Refusal.scopeReadOnly(call);
+        }
         if (!ON_AN_OBJECT.contains(verb.effectClass()) || address == null) {
             return Refusal.ofPermission(call);
         }

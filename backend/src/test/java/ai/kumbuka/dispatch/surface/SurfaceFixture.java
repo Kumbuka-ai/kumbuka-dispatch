@@ -77,6 +77,12 @@ public final class SurfaceFixture {
      */
     public static final String BOTH = "probe-both";
 
+    /**
+     * An identity whose permissions of this service are read permissions only:
+     * the realm role {@code dispatch-reader}, a member like the others.
+     */
+    public static final String READER = "probe-reader";
+
     private SurfaceFixture() {
     }
 
@@ -93,7 +99,7 @@ public final class SurfaceFixture {
         PlatformFixture.grantDirectoryAccess();
         declareSelectorInTheOtherScopes();
         for (String subject : new String[] {CONSOLE, OTHER_CONSOLE, EXECUTOR,
-            OTHER_EXECUTOR, BOTH}) {
+            OTHER_EXECUTOR, BOTH, READER}) {
             PlatformFixture.run(
                 "SELECT set_config('app.tenant_id', '"
                     + SubstrateDatabaseResource.TENANT_ID + "', false)",
@@ -110,6 +116,9 @@ public final class SurfaceFixture {
 
     /** The realm role of an executor, as the realm names it. */
     public static final String EXECUTOR_ROLE = "dispatch-executor";
+
+    /** The realm role of a reader, as the realm names it: read permissions only. */
+    public static final String READER_ROLE = "dispatch-reader";
 
     /** Calls as a human-facing console identity. */
     public static void asConsole(TestIdentityAssociation identity) {
@@ -131,9 +140,24 @@ public final class SurfaceFixture {
         as(identity, OTHER_EXECUTOR, EXECUTOR_ROLE);
     }
 
+    /** Calls as the identity whose permissions are read permissions only. */
+    public static void asReader(TestIdentityAssociation identity) {
+        as(identity, READER, READER_ROLE);
+    }
+
     /** Calls as the identity holding both roles. */
     public static void asBoth(TestIdentityAssociation identity) {
         as(identity, BOTH, CONSOLE_ROLE, EXECUTOR_ROLE);
+    }
+
+    /**
+     * Calls as the member whose membership is muted, under both roles: it holds
+     * every permission of the catalogue, so every write passes the check of its
+     * permission and meets the platform's answer about the write right (C8.7,
+     * permission before object rules).
+     */
+    public static void asMutedHoldingEveryPermission(TestIdentityAssociation identity) {
+        as(identity, MUTED, CONSOLE_ROLE, EXECUTOR_ROLE);
     }
 
     /** Calls as a console identity whose membership is muted. */

@@ -21,6 +21,9 @@ public interface ProtocolMessages {
     String envelopeRequired();
 
     @Message
+    String payloadUnreadable();
+
+    @Message
     String methodUnknown();
 
     @Message

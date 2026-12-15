@@ -219,21 +219,24 @@ class ScopeIsolationIT {
      *
      * <p>Every write of the catalogue is refused, on the collection and at a
      * complete address; every read passes the scope, and the reads that have
-     * an object to read answer it.
+     * an object to read answer it. The member holds both roles, so every write
+     * passes the check of its permission, which comes first (C8.7), and what
+     * refuses it is the write right.
      */
     @Test
     void a_caller_without_the_write_right_is_refused_on_both_rest_forms_and_still_reads() {
         String selector = instanceIn(SubstrateDatabaseResource.SCOPE_ID, "muted");
-        SurfaceFixture.asMutedConsole(identity);
+        SurfaceFixture.asMutedHoldingEveryPermission(identity);
 
         List<ProbeCatalogue.Seen> writes = onRest(ProbeCatalogue.writes(), SurfaceFixture.SCOPE);
         assertThat(offences(writes, READ_ONLY, 403, pattern("scopeReadOnly")))
             .as("403 and not 404: this caller can already SEE the scope, so nothing is "
-                + "revealed (the shared code table, SCOPE_READ_ONLY 403). The message names the "
-                + "call that writes and speaks of this scope without naming it (DEC-0043 R18)")
+                + "revealed (the shared code table, SCOPE_READ_ONLY 403). The message names no "
+                + "call, which data.attempted names, and speaks of this scope without naming it "
+                + "(DEC-0043 R18, C14.4)")
             .isEmpty();
-        assertSameAnswerBarTheCall(writes, "the write right is the platform's answer about "
-            + "the membership and does not depend on how the caller spelled the address");
+        assertSameAnswer(writes, "the write right is the platform's answer about the "
+            + "membership and does not depend on how the caller spelled the address");
 
         assertThat(scopeRefusals(onRest(ProbeCatalogue.reads(), SurfaceFixture.SCOPE)))
             .as("no read is refused for the scope: the refusal is about writing")
@@ -244,16 +247,15 @@ class ScopeIsolationIT {
     @Test
     void a_caller_without_the_write_right_is_refused_on_both_process_verb_forms_too() {
         String selector = instanceIn(SubstrateDatabaseResource.SCOPE_ID, "muted");
-        SurfaceFixture.asMutedConsole(identity);
+        SurfaceFixture.asMutedHoldingEveryPermission(identity);
 
         List<ProbeCatalogue.Seen> writes = onMcp(ProbeCatalogue.writes(), SurfaceFixture.SCOPE);
         assertThat(offences(writes, READ_ONLY, 200, pattern("scopeReadOnly")))
-            .as("the vocabulary is this surface's: the message names the call the caller "
-                + "actually made, dispatch_<verb>, and a caller here told to stop making a "
-                + "REST verb has been told about something it cannot reach")
+            .as("the vocabulary is this surface's: data.attempted names the call the caller "
+                + "actually made, dispatch_<verb>, and the message the same as on REST")
             .isEmpty();
-        assertSameAnswerBarTheCall(writes, "the write right does not depend on the address "
-            + "form here either");
+        assertSameAnswer(writes, "the write right does not depend on the address form here "
+            + "either");
 
         assertThat(scopeRefusals(onMcp(ProbeCatalogue.reads(), SurfaceFixture.SCOPE)))
             .as("reading is unaffected: a read that failed too would make a read-only scope "
@@ -274,10 +276,13 @@ class ScopeIsolationIT {
      * locked scope always arrives with the write right already false. Checking
      * the write right first would answer every locked scope
      * {@code SCOPE_READ_ONLY} and leave {@code SCOPE_LOCKED} unreachable.
-     * This test is what holds the order in place, for every write.
+     * This test is what holds the order in place, for every write. The caller
+     * holds both roles, so every write passes the check of its permission,
+     * which is decided before the lock (C8.7), and meets the lock.
      */
     @Test
     void a_locked_scope_refuses_a_write_with_its_own_code_on_both_rest_forms() {
+        SurfaceFixture.asBoth(identity);
         List<ProbeCatalogue.Seen> writes = onRest(ProbeCatalogue.writes(),
             SurfaceFixture.LOCKED_SCOPE);
 
@@ -293,6 +298,7 @@ class ScopeIsolationIT {
 
     @Test
     void a_locked_scope_refuses_a_write_with_its_own_code_on_both_process_verb_forms() {
+        SurfaceFixture.asBoth(identity);
         List<ProbeCatalogue.Seen> writes = onMcp(ProbeCatalogue.writes(),
             SurfaceFixture.LOCKED_SCOPE);
 
@@ -332,6 +338,7 @@ class ScopeIsolationIT {
         assertSameMessages(onRest(ProbeCatalogue.all(), SurfaceFixture.PRIVATE_SCOPE),
             onMcp(ProbeCatalogue.all(), SurfaceFixture.PRIVATE_SCOPE),
             "the kind refusal names no call, so the two surfaces have nothing to differ about");
+        SurfaceFixture.asBoth(identity);
         assertSameMessages(onRest(ProbeCatalogue.writes(), SurfaceFixture.LOCKED_SCOPE),
             onMcp(ProbeCatalogue.writes(), SurfaceFixture.LOCKED_SCOPE),
             "and neither does the lock");
@@ -428,24 +435,6 @@ class ScopeIsolationIT {
         }
     }
 
-    /**
-     * All answers alike, the message after the name of the call it starts
-     * with: {@code SCOPE_READ_ONLY} names the call that writes, and each call
-     * is its own.
-     */
-    private static void assertSameAnswerBarTheCall(List<ProbeCatalogue.Seen> seen, String why) {
-        ProbeCatalogue.Seen first = seen.get(0);
-        for (ProbeCatalogue.Seen one : seen) {
-            assertThat(String.valueOf(one.message())).as("%s: names the call", one.call())
-                .startsWith(one.call() + " ");
-            assertThat(List.of(one.status(), String.valueOf(one.reason()),
-                    afterTheCall(one), beyondTheCall(one)))
-                .as("%s, as %s: %s", why, first.call(), one.call())
-                .isEqualTo(List.of(first.status(), String.valueOf(first.reason()),
-                    afterTheCall(first), beyondTheCall(first)));
-        }
-    }
-
     /** The messages of two runs of the same calls, call for call. */
     private static void assertSameMessages(List<ProbeCatalogue.Seen> rest,
                                            List<ProbeCatalogue.Seen> mcp, String why) {
@@ -455,10 +444,6 @@ class ScopeIsolationIT {
                 .isNotNull()
                 .isEqualTo(rest.get(i).message());
         }
-    }
-
-    private static String afterTheCall(ProbeCatalogue.Seen one) {
-        return String.valueOf(one.message()).substring(one.call().length());
     }
 
     private static String beyondTheCall(ProbeCatalogue.Seen one) {

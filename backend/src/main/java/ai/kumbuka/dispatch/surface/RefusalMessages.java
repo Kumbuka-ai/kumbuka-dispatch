@@ -45,7 +45,7 @@ public interface RefusalMessages {
     String roleAppender(VerbName call);
 
     @Message
-    String rolePermission(VerbName call);
+    String rolePermission();
 
     @Message
     String holderOther(VerbName call);
@@ -226,7 +226,7 @@ public interface RefusalMessages {
     String scopeKindUnsupported();
 
     @Message
-    String scopeReadOnly(VerbName call);
+    String scopeReadOnly();
 
     @Message
     String scopeLocked();
