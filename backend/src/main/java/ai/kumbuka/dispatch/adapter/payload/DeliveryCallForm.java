@@ -40,15 +40,30 @@ public final class DeliveryCallForm {
     }
 
     /** The arguments of {@code deliver}, read. */
-    public record Deliver(TaskAddress address, DeliveryCall.Deliver deliver) {
+    public record Deliver(TaskAddress address, DeliveryCall.Deliver deliver)
+            implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code rework}, read. */
-    public record Rework(TaskAddress address, DeliveryCall.Rework rework) {
+    public record Rework(TaskAddress address, DeliveryCall.Rework rework)
+            implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code accept}, read. */
-    public record Accept(TaskAddress address, DeliveryCall.Accept accept) {
+    public record Accept(TaskAddress address, DeliveryCall.Accept accept)
+            implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**

@@ -149,10 +149,11 @@ settings:
     raised: '\b(?:mcp|recordRaised)\(\s*RefusalCode\.([A-Z_]+)'
     elsewhere: UNEXPECTED_FAILURE=surface/PlantedFailureIT.java
   # Both adapters make a declared call in one method of DeclaredCalls, which
-  # carries the call's one permission (ADR-0053); the catalogue is REA-0010's
-  # and REA-0026's. No role source with the kit's shape: the role half does not
-  # run (surface.InterimRolePermissions is the service's interim reading of the
-  # realm roles, C15.3).
+  # carries the call's one permission over the scope the call addresses, as
+  # domain.ScopePermission over its parameter scope (ADR-0053); the catalogue
+  # is REA-0010's and REA-0026's. No role source with the kit's shape: the role
+  # half does not run (surface.InterimRolePermissions is the service's interim
+  # reading of the realm roles, C15.3).
   PermissionConformanceProbe:
     gates: adapter.payload.DeclaredCalls
     catalogue: DeclaredCalls.readDefinition=dispatch.instance.read, DeclaredCalls.start=dispatch.instance.start, DeclaredCalls.conclude=dispatch.instance.conclude, DeclaredCalls.instanceWithdraw=dispatch.instance.withdraw, DeclaredCalls.referenceAttach=dispatch.instance.refer, DeclaredCalls.referenceDetach=dispatch.instance.refer, DeclaredCalls.create=dispatch.task.commission, DeclaredCalls.update=dispatch.task.commission, DeclaredCalls.delete=dispatch.task.commission, DeclaredCalls.send=dispatch.task.commission, DeclaredCalls.claim=dispatch.task.execute, DeclaredCalls.release=dispatch.task.execute, DeclaredCalls.defer=dispatch.task.execute, DeclaredCalls.renew=dispatch.task.execute, DeclaredCalls.ask=dispatch.task.execute, DeclaredCalls.answer=dispatch.task.decide, DeclaredCalls.hold=dispatch.task.execute, DeclaredCalls.resume=dispatch.task.execute, DeclaredCalls.deliver=dispatch.task.execute, DeclaredCalls.rework=dispatch.task.confirm, DeclaredCalls.accept=dispatch.task.confirm, DeclaredCalls.reject=dispatch.task.execute, DeclaredCalls.fail=dispatch.task.execute, DeclaredCalls.withdraw=dispatch.task.withdraw, DeclaredCalls.annotate=dispatch.task.commission, DeclaredCalls.relate=dispatch.task.commission, DeclaredCalls.unrelate=dispatch.task.commission, DeclaredCalls.tagAttach=dispatch.task.tag, DeclaredCalls.tagDetach=dispatch.task.tag, DeclaredCalls.read=dispatch.instance.read, DeclaredCalls.readText=dispatch.instance.read-text, DeclaredCalls.readOwnText=dispatch.instance.read-text-own, DeclaredCalls.readFreeFields=dispatch.instance.read-free-fields, DeclaredCalls.readTrace=dispatch.instance.read, DeclaredCalls.query=dispatch.instance.read, DeclaredCalls.appendixAttach=dispatch.task.appendix-attach, DeclaredCalls.readAppendices=dispatch.instance.read-text, DeclaredCalls.define=dispatch.schema.manage, DeclaredCalls.activate=dispatch.schema.manage

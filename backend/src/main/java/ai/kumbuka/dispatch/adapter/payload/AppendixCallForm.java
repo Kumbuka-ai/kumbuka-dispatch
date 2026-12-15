@@ -36,7 +36,12 @@ public final class AppendixCallForm {
     }
 
     /** The arguments of {@code appendix_attach}, read: the task, and what it appends. */
-    public record AppendixAttach(TaskAddress address, AppendixService.Attach attach) {
+    public record AppendixAttach(TaskAddress address, AppendixService.Attach attach)
+            implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**

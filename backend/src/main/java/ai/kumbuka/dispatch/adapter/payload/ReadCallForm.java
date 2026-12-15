@@ -81,23 +81,44 @@ public final class ReadCallForm {
     }
 
     /** The arguments of {@code read} or {@code read_free_fields}, read. */
-    public record Read(Target target) {
+    public record Read(Target target) implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return target.scope();
+        }
     }
 
     /** The arguments of {@code read_text}, read. */
-    public record ReadText(Target target, TextPart part) {
+    public record ReadText(Target target, TextPart part) implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return target.scope();
+        }
     }
 
     /** The arguments of {@code read_own_text}, read. */
-    public record ReadOwnText(TaskAddress address, TextPart part) {
+    public record ReadOwnText(TaskAddress address, TextPart part) implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code read_trace}, read. */
-    public record ReadTrace(InstanceAddress address, PageRequest page) {
+    public record ReadTrace(InstanceAddress address, PageRequest page) implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.scope();
+        }
     }
 
     /** The arguments of {@code read_appendices}, read. */
-    public record ReadAppendices(TaskAddress address, PageRequest page) {
+    public record ReadAppendices(TaskAddress address, PageRequest page)
+            implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**

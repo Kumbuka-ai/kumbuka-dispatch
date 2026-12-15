@@ -102,7 +102,8 @@ public final class QueryCallForm {
     }
 
     /** The arguments of {@code query}, read: where it lists, and what. */
-    public record Query(String scope, String selector, Listing.Query query) {
+    public record Query(String scope, String selector, Listing.Query query)
+            implements CallForm.InScope {
     }
 
     /**
