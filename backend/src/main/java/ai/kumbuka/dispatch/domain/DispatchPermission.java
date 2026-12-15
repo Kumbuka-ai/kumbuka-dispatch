@@ -86,4 +86,17 @@ public enum DispatchPermission {
     public String wireName() {
         return wireName;
     }
+
+    /**
+     * Whether this is a read permission, {@code dispatch.instance.read} or one
+     * of the reads beside it: a caller holding these alone is refused a call
+     * that declares another with {@code SCOPE_READ_ONLY} (C8.7).
+     */
+    public boolean reads() {
+        return switch (this) {
+            case INSTANCE_READ, INSTANCE_READ_FREE_FIELDS, INSTANCE_READ_TEXT,
+                 INSTANCE_READ_TEXT_OWN -> true;
+            default -> false;
+        };
+    }
 }

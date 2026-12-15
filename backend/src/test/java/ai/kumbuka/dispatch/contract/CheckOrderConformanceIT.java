@@ -268,6 +268,55 @@ class CheckOrderConformanceIT {
     }
 
     /**
+     * The permission before the lock (C8.7, "Permission before object rules"):
+     * in the locked scope, which both callers see, a create by the executor,
+     * who does not hold the permission a create declares, is refused for the
+     * permission, {@code ROLE_INSUFFICIENT} 403, and learns nothing of the
+     * lock; a create by the console, which holds it, is refused by the lock,
+     * {@code SCOPE_LOCKED} 409. Both surfaces; neither code is unreachable.
+     */
+    @Test
+    void in_a_locked_scope_the_permission_is_decided_before_the_lock() {
+        SurfaceFixture.asExecutor(identity);
+        assertRefused(createdInTheLockedScope(), 403, "ROLE_INSUFFICIENT",
+            "the executor lacks the permission of a create, which is decided before the lock");
+        SurfaceFixture.asConsole(identity);
+        assertRefused(createdInTheLockedScope(), 409, "SCOPE_LOCKED",
+            "the console holds the permission, and the lock refuses the write");
+    }
+
+    /**
+     * The same order for a caller whose permissions are read permissions only
+     * (C8.7, the row {@code SCOPE_READ_ONLY}): in the locked scope its create
+     * is refused for the permission, {@code SCOPE_READ_ONLY} 403, never
+     * {@code SCOPE_LOCKED}. Both surfaces.
+     */
+    @Test
+    void in_a_locked_scope_a_reader_is_refused_scope_read_only_before_the_lock() {
+        SurfaceFixture.asReader(identity);
+        assertRefused(createdInTheLockedScope(), 403, "SCOPE_READ_ONLY",
+            "the reader holds read permissions only, which is decided before the lock");
+    }
+
+    /** A create in the locked scope, over REST and over MCP, as the current identity. */
+    private static List<Response> createdInTheLockedScope() {
+        Map<String, Object> fields = Map.of("title", "created in the locked scope");
+        Response rest = given().contentType(ContentType.JSON).body(Map.of("fields", fields))
+            .post("/api/" + SurfaceFixture.LOCKED_SCOPE + "/" + SurfaceFixture.SELECTOR);
+        Response mcp = Mcp.call("dispatch_create", Map.of("scope", SurfaceFixture.LOCKED_SCOPE,
+            "selector", SurfaceFixture.SELECTOR, "fields", fields));
+        return List.of(rest, mcp);
+    }
+
+    private static void assertRefused(List<Response> answers, int status, String code,
+                                      String why) {
+        Response rest = answers.get(0);
+        assertThat(rest.statusCode()).as("REST: %s; %s", why, rest.asString()).isEqualTo(status);
+        assertThat(rest.jsonPath().getString(REASON)).as("REST: %s", why).isEqualTo(code);
+        assertThat(Mcp.reason(answers.get(1))).as("MCP: %s", why).isEqualTo(code);
+    }
+
+    /**
      * A route the service does not carry answers in the envelope (C3.3, C8.3):
      * the framework's 404 as {@code NOT_FOUND} without {@code data}, its 405 as
      * {@code VERB_NOT_CARRIED} with {@code Allow} and {@code data.accepts}. The

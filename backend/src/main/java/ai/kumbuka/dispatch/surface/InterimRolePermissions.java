@@ -23,7 +23,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * The interim source of this service's permissions: it reads the two realm
+ * The interim source of this service's permissions: it reads the three realm
  * roles of the caller's token and hands the identity the permissions each of
  * them stands for today. The one place in the service that names a role.
  *
@@ -35,8 +35,8 @@ import java.util.Set;
  * see which source filled it.
  *
  * <p>It grants exactly what the roles admit today, nothing wider and nothing
- * narrower: a token with both roles holds the union, a token with neither
- * holds no permission of this service.
+ * narrower: a token with several roles holds the union, a token with none of
+ * them holds no permission of this service.
  */
 @ApplicationScoped
 public class InterimRolePermissions implements SecurityIdentityAugmentor {
@@ -49,6 +49,13 @@ public class InterimRolePermissions implements SecurityIdentityAugmentor {
 
     /** The realm role of an executor: taking tasks up and working them. */
     static final String EXECUTOR_ROLE = "dispatch-executor";
+
+    /**
+     * The realm role of a reader: reading tasks and instances, their heads and
+     * their free fields, and nothing else. A caller holding it alone is refused
+     * every other call with {@code SCOPE_READ_ONLY} (C8.7).
+     */
+    static final String READER_ROLE = "dispatch-reader";
 
     /** What each role stands for. */
     private static final Map<String, Set<DispatchPermission>> GRANTED = Map.of(
@@ -73,7 +80,10 @@ public class InterimRolePermissions implements SecurityIdentityAugmentor {
             DispatchPermission.TASK_APPENDIX_ATTACH,
             DispatchPermission.INSTANCE_READ,
             DispatchPermission.INSTANCE_READ_FREE_FIELDS,
-            DispatchPermission.INSTANCE_READ_TEXT_OWN));
+            DispatchPermission.INSTANCE_READ_TEXT_OWN),
+        READER_ROLE, EnumSet.of(
+            DispatchPermission.INSTANCE_READ,
+            DispatchPermission.INSTANCE_READ_FREE_FIELDS));
 
     @Override
     public Uni<SecurityIdentity> augment(SecurityIdentity identity,

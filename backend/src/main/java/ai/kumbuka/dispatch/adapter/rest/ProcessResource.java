@@ -72,12 +72,15 @@ import java.util.regex.Pattern;
  * the path (the scope, the selector and the instance), the query, the body
  * and the {@code If-Match} header, handed as one map to the same form check
  * the assistant surface uses ({@link CallForm}), and made through {@link
- * DeclaredCalls}, which checks the one permission the call names. Before it is
- * made, the scope it names is resolved through {@link VerbSurface}, so that a
- * caller without the permission meets {@code NOT_FOUND} for a scope it may not
- * see (C1.3), and a call that writes meets a locked scope before its
- * permission. It catches nothing: a refusal travels to {@link RefusalMapper},
- * which reads the call from the request (C8.2).
+ * DeclaredCalls}, which checks the one permission the call names. The checks
+ * come in this order: first the scope it names is resolved for reading through
+ * {@link VerbSurface}, so that a caller meets {@code NOT_FOUND} for a scope it
+ * may not see, with or without the permission (C1.3); then the permission of
+ * the call; and only then, for a call that writes, the lock of the scope and
+ * the caller's write right, decided by the resolution for writing the call
+ * itself makes (C8.7). A caller without the permission learns nothing of the
+ * lock. It catches nothing: a refusal travels to {@link RefusalMapper}, which
+ * reads the call from the request (C8.2).
  *
  * <p>A call names calls in the vocabulary of the surface its caller came
  * through: without the {@code Kumbuka-Surface} header that is this one; with
@@ -330,7 +333,7 @@ public class ProcessResource {
             once(verb, call, arguments, SELECTOR, at[0]);
             CallForm.Create create = CallForm.create(surface, arguments);
             actor = caller.current();
-            verbs.resolveScopeToWrite(actor, create.scope());
+            verbs.resolveScope(actor, create.scope());
             TaskPayload created = calls.create(actor, create, surface);
             return Response.created(URI.create(path(created.address())))
                 .tag(created.conflictToken())
@@ -345,7 +348,7 @@ public class ProcessResource {
 
         CallForm.Start start = CallForm.start(surface, arguments);
         actor = caller.current();
-        verbs.resolveScopeToWrite(actor, start.scope());
+        verbs.resolveScope(actor, start.scope());
         InstancePayload started = calls.start(actor, start, surface);
         return Response.created(URI.create("/api/" + start.scope() + "/" + start.selector()
                 + "/" + started.fields().get("number")))
@@ -364,12 +367,12 @@ public class ProcessResource {
         if (verb == ProcessVerb.DEFINE) {
             DefinitionForm.Define define = DefinitionForm.define(surface, arguments, added);
             Actor actor = caller.current();
-            verbs.resolveScopeToWrite(actor, define.scope());
+            verbs.resolveScope(actor, define.scope());
             return calls.define(actor, define);
         }
         DefinitionForm.Activate activate = DefinitionForm.activate(surface, arguments);
         Actor actor = caller.current();
-        verbs.resolveScopeToWrite(actor, activate.scope());
+        verbs.resolveScope(actor, activate.scope());
         return calls.activate(actor, activate);
     }
 
@@ -396,7 +399,7 @@ public class ProcessResource {
 
         CallForm.Update update = CallForm.update(surface, arguments);
         Actor actor = caller.current();
-        verbs.resolveScopeToWrite(actor, update.address().instance().scope());
+        verbs.resolveScope(actor, update.address().instance().scope());
         TaskPayload updated = calls.update(actor, update, surface);
         return Response.ok(updated).tag(updated.conflictToken()).build();
     }
@@ -423,7 +426,7 @@ public class ProcessResource {
 
         CallForm.OnADraft delete = CallForm.onADraft(verb, surface, arguments);
         Actor actor = caller.current();
-        verbs.resolveScopeToWrite(actor, delete.address().instance().scope());
+        verbs.resolveScope(actor, delete.address().instance().scope());
         return calls.delete(actor, delete);
     }
 
@@ -458,7 +461,7 @@ public class ProcessResource {
                 address(scope, selector, at[0]), body, http, uri);
             CallForm.OnADraft send = CallForm.onADraft(verb, surface, arguments);
             Actor actor = caller.current();
-            verbs.resolveScopeToWrite(actor, send.address().instance().scope());
+            verbs.resolveScope(actor, send.address().instance().scope());
             TaskPayload sent = calls.send(actor, send, surface);
             return Response.ok(sent).tag(sent.conflictToken()).build();
         }
@@ -481,13 +484,13 @@ public class ProcessResource {
         InstancePayload answered = switch (verb) {
             case CONCLUDE, INSTANCE_WITHDRAW -> {
                 CallForm.Close close = CallForm.close(verb, surface, arguments);
-                verbs.resolveScopeToWrite(actor, close.address().scope());
+                verbs.resolveScope(actor, close.address().scope());
                 yield verb == ProcessVerb.CONCLUDE ? calls.conclude(actor, close, surface)
                     : calls.instanceWithdraw(actor, close, surface);
             }
             case REFERENCE_ATTACH, REFERENCE_DETACH -> {
                 CallForm.Refer refer = CallForm.refer(verb, surface, arguments);
-                verbs.resolveScopeToWrite(actor, refer.address().scope());
+                verbs.resolveScope(actor, refer.address().scope());
                 yield verb == ProcessVerb.REFERENCE_ATTACH
                     ? calls.referenceAttach(actor, refer, surface)
                     : calls.referenceDetach(actor, refer, surface);
@@ -614,7 +617,7 @@ public class ProcessResource {
     /** The caller, once the scope of the task a writing call names is resolved for it. */
     private Actor writer(TaskAddress task) {
         Actor actor = caller.current();
-        verbs.resolveScopeToWrite(actor, task.instance().scope());
+        verbs.resolveScope(actor, task.instance().scope());
         return actor;
     }
 

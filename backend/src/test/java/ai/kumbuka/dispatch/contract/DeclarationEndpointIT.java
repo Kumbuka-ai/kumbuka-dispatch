@@ -165,6 +165,17 @@ class DeclarationEndpointIT {
         assertThat(declaredMessages).isEqualTo(messages.size());
     }
 
+    /**
+     * The kinds of object that carry rules for those who read them, at the top
+     * level (C5.8): of this service, a process definition, the version of the
+     * type of a selector a task is written against, spelled as the calls that
+     * read and write it spell it ({@code read_definition}, {@code define}).
+     */
+    @Test
+    void the_declaration_names_the_definition_as_rule_carrying() {
+        assertThat(read()).containsEntry("rule_carrying", List.of("definition"));
+    }
+
     @Test
     void the_declaration_carries_its_version() {
         Response rest = given().get("/api/declaration");

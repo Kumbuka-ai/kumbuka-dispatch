@@ -27,9 +27,12 @@ import jakarta.inject.Inject;
  * the scope it names; it is the part of the adapter both surfaces share, as
  * the form check is (C1.2, C27.1). A caller without the permission is refused
  * before the call is made, with the security layer's exception, which the
- * adapter's edge answers as {@code ROLE_INSUFFICIENT}: the scope is resolved
- * by then, so a scope the caller may not see has already answered {@code
- * NOT_FOUND} (C1.3).
+ * adapter's edge answers through {@link CallRefusals#ofPermission}: as {@code
+ * SCOPE_READ_ONLY} where the caller holds read permissions only and the call
+ * declares another, and as {@code ROLE_INSUFFICIENT} for every other caller
+ * (C8.7). The scope is resolved by then, so a scope the caller may not see has
+ * already answered {@code NOT_FOUND} (C1.3); the lock of the scope and the
+ * write right are decided only after this check, by the call itself.
  *
  * <p>An act on an instance answers the instance, and a call on a task the
  * task, each with the calls open on it named on the surface the caller came

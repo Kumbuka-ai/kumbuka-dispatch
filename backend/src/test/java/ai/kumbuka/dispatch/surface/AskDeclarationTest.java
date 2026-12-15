@@ -192,6 +192,7 @@ class AskDeclarationTest {
         declaration.put("scheme", "thing");
         declaration.put("address_form", "thing://<scope>/<selector>/<id>");
         declaration.put("effect_classes", List.of("ITEM_TRANSITION"));
+        declaration.put("rule_carrying", List.of());
         declaration.put("calls", new ArrayList<>(List.of(call)));
         declaration.put("reasons", List.of(Map.of("reason", "NOT_FOUND")));
         return declaration;

@@ -255,7 +255,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
      * call alone (C8.7).
      */
     public static Refusal ofPermission(VerbName call) {
-        return of(Message.ROLE_PERMISSION, Texts.refusals().rolePermission(call),
+        return of(Message.ROLE_PERMISSION, Texts.refusals().rolePermission(),
             Data.attempted(call));
     }
 
@@ -266,7 +266,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
      * (C8.7, REA-0010 D45). The message is the one of a call without an object.
      */
     public static Refusal ofPermission(VerbName call, List<NextList.Step> next) {
-        return of(Message.ROLE_PERMISSION, Texts.refusals().rolePermission(call),
+        return of(Message.ROLE_PERMISSION, Texts.refusals().rolePermission(),
             Data.attempted(call).next(next));
     }
 
@@ -677,7 +677,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
      * nothing beyond it (C8.7).
      */
     public static Refusal scopeReadOnly(VerbName call) {
-        return of(Message.SCOPE_READ_ONLY, Texts.refusals().scopeReadOnly(call),
+        return of(Message.SCOPE_READ_ONLY, Texts.refusals().scopeReadOnly(),
             Data.attempted(call));
     }
 
