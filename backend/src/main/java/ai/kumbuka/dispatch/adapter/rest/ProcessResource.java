@@ -72,12 +72,15 @@ import java.util.regex.Pattern;
  * the path (the scope, the selector and the instance), the query, the body
  * and the {@code If-Match} header, handed as one map to the same form check
  * the assistant surface uses ({@link CallForm}), and made through {@link
- * DeclaredCalls}, which checks the one permission the call names. Before it is
- * made, the scope it names is resolved through {@link VerbSurface}, so that a
- * caller without the permission meets {@code NOT_FOUND} for a scope it may not
- * see (C1.3), and a call that writes meets a locked scope before its
- * permission. It catches nothing: a refusal travels to {@link RefusalMapper},
- * which reads the call from the request (C8.2).
+ * DeclaredCalls}, which checks the one permission the call names. The checks
+ * come in this order: first the scope it names is resolved for reading through
+ * {@link VerbSurface}, so that a caller meets {@code NOT_FOUND} for a scope it
+ * may not see, with or without the permission (C1.3); then the permission of
+ * the call; and only then, for a call that writes, the lock of the scope and
+ * the caller's write right, decided by the resolution for writing the call
+ * itself makes (C8.7). A caller without the permission learns nothing of the
+ * lock. It catches nothing: a refusal travels to {@link RefusalMapper}, which
+ * reads the call from the request (C8.2).
  *
  * <p>A call names calls in the vocabulary of the surface its caller came
  * through: without the {@code Kumbuka-Surface} header that is this one; with
