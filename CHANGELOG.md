@@ -49,7 +49,9 @@ GitHub release. Releases before 0.11.0 are described on the
   it (C5.8). The version of the declaration changes with it.
 - **`POST /mcp` with a body that is no JSON** is answered in the protocol: the
   JSON-RPC parse error -32700 in a 200, with `id` null and nothing of the body
-  repeated, instead of the framework's bare 400 (C7.2).
+  repeated, instead of the framework's bare 400 (C7.2). Its message reads
+  "the request has to be JSON text; send a JSON-RPC 2.0 envelope as JSON"
+  (C12.5).
 - **The permission before the lock.** A write in a locked scope, or in a scope
   the caller may not write to, by a caller without the permission the call
   declares is refused for the permission, 403, and no longer `SCOPE_LOCKED` or
