@@ -1,7 +1,7 @@
 {
-  "$comment": "The shape of a service declaration, rules C5.3 and C5.4 of the platform service contract (platform-specs code-conventions/service-contract.md, commit 37f4d6e, round 3; C5.3 and C5.4 unchanged since df81898). Held in the test tree so the expectation does not come from the declaration it checks. Read by DeclarationShapeTest. 'description' per argument and 'value_descriptions' are admitted beyond C5.4: the bundles ArgumentDescriptions and ValueDescriptions of C12.2 publish them through the declaration.",
+  "$comment": "The shape of a service declaration, rules C5.3 and C5.4 of the platform service contract (platform-specs code-conventions/service-contract.md, commit 37f4d6e, round 3; C5.3 and C5.4 unchanged since df81898), and C5.8 as amended 2026-12-14: the list rule_carrying at the top level. Held in the test tree so the expectation does not come from the declaration it checks. Read by DeclarationShapeTest. 'description' per argument and 'value_descriptions' are admitted beyond C5.4: the bundles ArgumentDescriptions and ValueDescriptions of C12.2 publish them through the declaration.",
   "type": "object",
-  "required": ["version", "shape_version", "service", "scheme", "address_form", "effect_classes", "calls", "reasons"],
+  "required": ["version", "shape_version", "service", "scheme", "address_form", "effect_classes", "calls", "reasons", "rule_carrying"],
   "additionalProperties": false,
   "properties": {
     "version": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
@@ -11,6 +11,7 @@
     "address_form": {"type": "string"},
     "technical_address_form": {"type": "string"},
     "effect_classes": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "rule_carrying": {"type": "array", "items": {"type": "string"}},
     "calls": {
       "type": "array",
       "minItems": 1,

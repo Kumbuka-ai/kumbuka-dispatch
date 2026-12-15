@@ -115,6 +115,13 @@ public class DeclarationShapeTest {
         assertThat(violations(otherShape))
             .as("RED STATE, observed: a shape version other than the one C5.5 names")
             .containsExactly("$.shape_version: '2' is not '3'");
+
+        Map<String, Object> noRuleCarrying = conforming();
+        noRuleCarrying.remove("rule_carrying");
+        assertThat(violations(noRuleCarrying))
+            .as("RED STATE, observed: no rule_carrying at the top level, which C5.8 asks of "
+                + "every service, as an empty list where none of its kinds carries rules")
+            .containsExactly("$: missing 'rule_carrying'");
     }
 
     // ======================================================================
@@ -256,6 +263,7 @@ public class DeclarationShapeTest {
         declaration.put("scheme", "thing");
         declaration.put("address_form", "thing://<scope>/<selector>/<id>");
         declaration.put("effect_classes", List.of("ITEM_TRANSITION"));
+        declaration.put("rule_carrying", List.of());
         declaration.put("calls", new ArrayList<>(List.of(call)));
         declaration.put("reasons", List.of(Map.of("reason", "NOT_FOUND")));
         return declaration;
