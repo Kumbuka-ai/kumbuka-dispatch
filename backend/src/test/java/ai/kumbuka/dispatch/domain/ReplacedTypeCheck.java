@@ -73,6 +73,12 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
     }
 
     @Override
+    public CheckedNode checked(DefinitionRepository.Declared version, ControlField field,
+                               Object value) {
+        return community.checked(version, field, value);
+    }
+
+    @Override
     public List<DefinitionRefusal> definitionRefusals(DefinitionService.Define version) {
         UUID scope = watchedScope;
         definitionCalls.add(new DefinitionCall(version, scope == null ? -1

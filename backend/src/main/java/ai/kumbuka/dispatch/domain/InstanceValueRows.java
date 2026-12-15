@@ -55,13 +55,18 @@ final class InstanceValueRows {
     /**
      * Writes the checked values of a start under its act and puts each in
      * force for the instance: a single value with its row of the projection,
-     * a list with the members of its field; then hands the act with its
-     * values to the additional store, in the same transaction.
+     * a list -- of a field marked many or with members -- with the members of
+     * its field where it is projected; then hands the act with its values to
+     * the additional store, in the same transaction.
+     *
+     * @param declared the version of the instance, with everything it declares
      */
-    void write(UUID scopeId, Instance instance, Act act, List<CheckedField> values) {
+    void write(UUID scopeId, Instance instance, Act act, DefinitionRepository.Declared declared,
+               List<CheckedField> values) {
+        FieldTree tree = new FieldTree(declared);
         for (CheckedField checked : values) {
-            if (checked.field().many()) {
-                FieldList list = writeList(scopeId, act, checked);
+            if (tree.heldAsList(checked.field())) {
+                FieldList list = writeList(scopeId, act, tree, checked);
                 putListInForce(scopeId, instance, checked.field(), list);
             } else {
                 FieldValue written = instances.insert(new FieldValue(scopeId, act.id(),
@@ -104,18 +109,16 @@ final class InstanceValueRows {
     }
 
     /**
-     * Writes the list of a field marked many under the act that writes it:
-     * one row for the list, also when it is empty, and one per element at its
-     * place, from 0, in the order given; no element carries a parent
-     * (REA-0026 D3, D22).
+     * Writes the list of a field marked many or with members under the act
+     * that writes it: one row for the list, also when it is empty, and the
+     * elements of its tree, as {@link FieldTree#write} places them against
+     * the declaration (REA-0026 D3, D22; REA-0027 D2, D24, D25).
+     *
+     * @throws IllegalStateException where the tree does not fit the declaration
      */
-    FieldList writeList(UUID scopeId, Act act, CheckedField checked) {
+    FieldList writeList(UUID scopeId, Act act, FieldTree tree, CheckedField checked) {
         FieldList list = instances.insert(new FieldList(scopeId, act.id(), checked.field()));
-        List<TypedValue> elements = checked.values();
-        for (int ordinal = 0; ordinal < elements.size(); ordinal++) {
-            instances.insert(new FieldListElement(scopeId, list, checked.field(), ordinal,
-                elements.get(ordinal)));
-        }
+        tree.write(scopeId, list, checked.field(), checked.tree(), instances::insert);
         return list;
     }
 
@@ -136,13 +139,14 @@ final class InstanceValueRows {
             .orElseThrow(() -> new IllegalStateException("a list is put in force for its "
                 + "instance"));
         DefinitionRepository.Declared declared = declaredOf.apply(instance);
+        FieldTree tree = new FieldTree(declared);
         for (FieldList list : lists) {
             ControlField field = declared.fields().stream()
                 .filter(candidate -> candidate.id().equals(list.controlFieldId()))
                 .findFirst()
-                .filter(ControlField::many)
+                .filter(tree::heldAsList)
                 .orElseThrow(() -> new IllegalStateException("a list belongs to a field marked "
-                    + "many of the version of its instance"));
+                    + "many or with members of the version of its instance"));
             putListInForce(scopeId, instance, field, list);
         }
     }
@@ -151,13 +155,21 @@ final class InstanceValueRows {
      * Replaces the members of a field of an instance by the elements of the
      * list put in force, as a set: the old members are removed and one is
      * written per element, with the copies of its instance and field. An
-     * empty list leaves no member (REA-0026 D4).
+     * empty list leaves no member (REA-0026 D4). Only an element without a
+     * parent of a field of a projected type becomes a member (REA-0027 D5,
+     * D25): a field outside {@link ControlField#PROJECTED_TYPES} keeps none,
+     * and no element of a record is read for it.
      */
     private void putListInForce(UUID scopeId, Instance instance, ControlField field,
                                 FieldList list) {
         instances.removeMembers(scopeId, instance.id, field.id());
+        if (!ControlField.PROJECTED_TYPES.contains(field.type())) {
+            return;
+        }
         for (FieldListElement element : instances.elementsOf(scopeId, List.of(list.id()))) {
-            instances.insert(new InstanceFieldMember(scopeId, instance, field, element));
+            if (element.parentElementId().isEmpty()) {
+                instances.insert(new InstanceFieldMember(scopeId, instance, field, element));
+            }
         }
     }
 

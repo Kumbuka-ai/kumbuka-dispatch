@@ -45,6 +45,15 @@ public class ControlField extends DefinitionRow {
         "text", CHOICE, "ref", "secret_ref");
 
     /**
+     * The types whose values the core projects for a listing to compare
+     * (REA-0027 D5, D24, D25): an element of a list is projected only where
+     * it has no parent and its declaration is of one of these, and a listing
+     * filters and sorts by a field only where a declaration of it is. The
+     * core decides by this set and by no list of the types it leaves out.
+     */
+    public static final Set<String> PROJECTED_TYPES = COMMUNITY_TYPES;
+
+    /**
      * The grammar of the name of a control field and of an enumeration, as
      * the store's checks hold it (V3, {@code ck_control_field_name} and {@code
      * ck_enumeration_name}).

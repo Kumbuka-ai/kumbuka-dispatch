@@ -805,6 +805,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             case OBJECT_FILTER -> refusals.invalidObjectFilter(call, at);
             case REFERENCE_PAIR -> refusals.invalidReferencePair(call, at);
             case FIELD_VALUE -> refusals.invalidFieldValue(call, at);
+            case FIELD_UNPROJECTED -> refusals.filterFieldUnprojected(call, at);
             case PART_MEMBER -> refusals.invalidPartMember(call, at);
             case TITLE -> refusals.invalidTitle(call, at, Bound.APPENDIX_TITLE_MAX);
             case DATE -> refusals.invalidDate(call, at);

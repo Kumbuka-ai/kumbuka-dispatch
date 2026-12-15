@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.repository.InstanceRepository;
+import ai.kumbuka.dispatch.surface.RefusalCode;
 import org.assertj.core.api.ThrowableAssert;
 import org.junit.jupiter.api.Test;
 
@@ -45,6 +46,9 @@ class ListingRefusalsTest {
     private static final String LABEL = "label";
     private static final String TAGS = "tags";
     private static final String COUNTS = "counts";
+    private static final String PLACE = "place";
+    private static final String STREET = "street";
+    private static final long PLACE_ID = 31L;
     private static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-00000000a11c");
     private static final long SELECTOR_ID = 7L;
     private static final long ENUMERATION_ID = 11L;
@@ -144,6 +148,85 @@ class ListingRefusalsTest {
             .containsExactly("sort", "fields." + COUNTS);
     }
 
+    /**
+     * A filter under a field every version declares with a type outside the
+     * projected set is refused naming the field before the form of its value
+     * is read -- a value, a list or an object, and a null alike -- as the
+     * refusal of an unprojected field; a name declared only as a member of a
+     * record is no field a listing names, and the declared ones it is told
+     * are the fields without a parent (REA-0027 D24). The message of the
+     * refusal names every projected type and the word for no other.
+     *
+     * <p>RED STATE, observed 2026-12-14: with the check of an unprojected
+     * field and the restriction to fields without a parent taken out of the
+     * core, this test failed.
+     */
+    @Test
+    void a_filter_under_an_unprojected_field_names_the_field_before_the_form_of_its_value() {
+        for (DispatchException e : List.of(
+                catchThrowableOfType(DispatchException.class,
+                    () -> listedRecords(Map.of(PLACE, VALUE), List.of(), List.of())),
+                catchThrowableOfType(DispatchException.class,
+                    () -> listedRecords(Map.of(), List.of(PLACE), List.of())),
+                catchThrowableOfType(DispatchException.class,
+                    () -> listedRecords(Map.of(), List.of(), List.of(PLACE))))) {
+            new Refused(e).names(DispatchException.Reason.FILTER_VALUE_REFUSED,
+                "fields." + PLACE, VALUE);
+            assertThat(e.unprojected()).as("refused as the filter of an unprojected field")
+                .isTrue();
+        }
+        DispatchException member = catchThrowableOfType(DispatchException.class,
+            () -> listedRecords(Map.of(STREET, VALUE), List.of(), List.of()));
+        assertThat(member).as("refused").isNotNull();
+        assertThat(member.reason()).isEqualTo(DispatchException.Reason.FILTER_FIELD_UNKNOWN);
+        assertThat(member.offenders()).as("the fields without a parent, and no member")
+            .containsExactly("fields." + ESTIMATE, "fields." + LABEL, "fields." + PLACE);
+
+        DispatchException typed = catchThrowableOfType(DispatchException.class,
+            () -> listed(Map.of(ESTIMATE, VALUE)));
+        assertThat(typed.unprojected()).as("a value a projected field cannot take is no "
+            + "refusal of an unprojected field").isFalse();
+
+        List<String> projected = List.of("boolean", "number", "date", "text", "choice", "ref",
+            "secret_ref");
+        assertThat(ControlField.PROJECTED_TYPES).as("the projected types are those of D24")
+            .containsExactlyInAnyOrderElementsOf(projected);
+        String message = RefusalCode.Message.FILTER_FIELD_UNPROJECTED.template();
+        assertThat(message).as("the message names every projected type")
+            .contains(projected);
+        assertThat(message).as("and no other").doesNotContainPattern("\\brecord\\b");
+    }
+
+    /**
+     * A sort by a field every version declares with a type outside the
+     * projected set stays SORT_UNDECLARED and names {@code sort} and the
+     * field by its path, as a refusal of an unprojected field; a sort by a
+     * name declared only as a member names {@code sort} alone (REA-0027 D24).
+     *
+     * <p>RED STATE, observed 2026-12-15 in the checks of the commit that added
+     * this case ahead of the change: the sort by {@code place} named {@code
+     * sort} alone.
+     */
+    @Test
+    void a_sort_by_an_unprojected_field_names_sort_and_the_field() {
+        DispatchException sorted = catchThrowableOfType(DispatchException.class,
+            () -> sortedRecords(PLACE));
+        assertThat(sorted).as("refused").isNotNull();
+        assertThat(sorted.reason()).isEqualTo(DispatchException.Reason.SORT_UNDECLARED);
+        assertThat(sorted.offenders()).as("the argument and the field, by their paths")
+            .containsExactly("sort", "fields." + PLACE);
+        assertThat(sorted.unprojected()).as("refused as the sort by an unprojected field")
+            .isTrue();
+
+        DispatchException member = catchThrowableOfType(DispatchException.class,
+            () -> sortedRecords(STREET));
+        assertThat(member).as("refused").isNotNull();
+        assertThat(member.reason()).isEqualTo(DispatchException.Reason.SORT_UNDECLARED);
+        assertThat(member.offenders()).as("a member is no field a listing names")
+            .containsExactly("sort");
+        assertThat(member.unprojected()).isFalse();
+    }
+
     // -----------------------------------------------------------------------
 
     private record Refused(DispatchException e) {
@@ -198,6 +281,67 @@ class ListingRefusalsTest {
                 new PageRequest(PageRequest.DEFAULT_PAGE_SIZE,
                     sortField == null ? SortKey.ID : SortKey.FIELD, SortKey.Direction.ASC,
                     Optional.empty()), sortField));
+    }
+
+    /**
+     * A listing of the instances of the selector of {@link #listed} whose
+     * versions declare besides {@code place}, a field of a type outside the
+     * projected set with the member {@code street}, with the names given sent
+     * with a value, with a list or an object, and with a null.
+     */
+    private static Page<Listing.Entry> listedRecords(Map<String, Object> fields,
+                                                     List<String> composite,
+                                                     List<String> unset) {
+        QueryService service = new QueryService(null, new Records(), null, null, null,
+            Clock.systemUTC());
+        return service.query(new Actor("probe-console", DispatchPermission.INSTANCE_READ),
+            "probe", SCOPE, "sprint", new Listing.Query(Listing.Listed.INSTANCE,
+                Listing.TaskFilter.none(), new Listing.InstanceFilter(null, null, null, fields,
+                    composite, unset),
+                new PageRequest(PageRequest.DEFAULT_PAGE_SIZE, SortKey.ID,
+                    SortKey.Direction.ASC, Optional.empty()), null));
+    }
+
+    /**
+     * A listing of the instances of the selector of {@link #listedRecords},
+     * sorted by the field given.
+     */
+    private static Page<Listing.Entry> sortedRecords(String sortField) {
+        QueryService service = new QueryService(null, new Records(), null, null, null,
+            Clock.systemUTC());
+        return service.query(new Actor("probe-console", DispatchPermission.INSTANCE_READ),
+            "probe", SCOPE, "sprint", new Listing.Query(Listing.Listed.INSTANCE,
+                Listing.TaskFilter.none(), new Listing.InstanceFilter(null, null, null, Map.of()),
+                new PageRequest(PageRequest.DEFAULT_PAGE_SIZE, SortKey.FIELD,
+                    SortKey.Direction.ASC, Optional.empty()), sortField));
+    }
+
+    /** The store of {@link Declared}, whose versions declare a field with a member besides. */
+    private static final class Records extends Declared {
+
+        @Override
+        public List<ControlField> declaredFields(UUID scopeId, long selectorId) {
+            List<ControlField> fields = new java.util.ArrayList<>(super.declaredFields(scopeId,
+                selectorId));
+            fields.add(field(PLACE, "zz_unprojected", null, false));
+            fields.add(new ControlField() {
+                @Override
+                public String name() {
+                    return STREET;
+                }
+
+                @Override
+                public String type() {
+                    return "text";
+                }
+
+                @Override
+                public Optional<Long> parentFieldId() {
+                    return Optional.of(PLACE_ID);
+                }
+            });
+            return fields;
+        }
     }
 
     /** The store of {@link Declared}, whose versions mark two fields many besides. */

@@ -24,8 +24,11 @@ import java.util.Map;
  * <p>The service asks the check once for every act that writes field values,
  * a start and a delivery, after it has refused a field the contract does not
  * name and before anything is written; it raises the first refusal answered
- * as the refusal of the act and admits the act when the list is empty.
- * Turning an admitted value into stored rows stays with the service.
+ * as the refusal of the act and admits the act when the list is empty. For
+ * an admitted act it then asks the check for the tree of each value sent
+ * ({@link #checked}); turning that tree into stored rows stays with the
+ * service, which places it against the declaration of the version and stops
+ * the act where it does not fit (REA-0027 D7, D24).
  *
  * <p>It asks the check once for every {@code define}, with the version as the
  * caller sent it and the form check read it, before anything is written; it
@@ -48,6 +51,20 @@ public interface ControlFieldTypeCheck {
      */
     List<FieldRefusal> refusals(DefinitionRepository.Declared version,
                                 List<ContractField> contract, Map<String, Object> values);
+
+    /**
+     * The value of a field of an admitted act, as the tree the service
+     * writes (REA-0027 D7, D25): a value for a field not marked many, the
+     * list of its values or records for a field marked many, and the members
+     * by their declared names for a field or member that has members
+     * declared under it. Asked once per field the act sends a value for,
+     * after {@link #refusals} answered none for the act.
+     *
+     * @param version the version of the act's object, with everything it declares
+     * @param field   the field of the contract the value is sent for
+     * @param value   the value as {@link #refusals} received it
+     */
+    CheckedNode checked(DefinitionRepository.Declared version, ControlField field, Object value);
 
     /**
      * The refusals of a version {@code define} would write, in the order

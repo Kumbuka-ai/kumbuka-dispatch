@@ -420,6 +420,7 @@ public enum RefusalCode {
         INVALID_OBJECT_FILTER(RefusalCode.ARGUMENT_INVALID, "invalidObjectFilter"),
         INVALID_REFERENCE_PAIR(RefusalCode.ARGUMENT_INVALID, "invalidReferencePair"),
         INVALID_FIELD_VALUE(RefusalCode.ARGUMENT_INVALID, "invalidFieldValue"),
+        FILTER_FIELD_UNPROJECTED(RefusalCode.ARGUMENT_INVALID, "filterFieldUnprojected"),
         INVALID_PART_MEMBER(RefusalCode.ARGUMENT_INVALID, "invalidPartMember"),
         INVALID_TITLE(RefusalCode.ARGUMENT_INVALID, "invalidTitle"),
         INVALID_DATE(RefusalCode.ARGUMENT_INVALID, "invalidDate"),

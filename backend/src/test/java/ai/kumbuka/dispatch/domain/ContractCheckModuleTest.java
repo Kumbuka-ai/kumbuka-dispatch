@@ -634,7 +634,8 @@ class ContractCheckModuleTest {
 
     /**
      * A type check whose check of the values of an act is the one given; the
-     * check of a definition is not asked here and admits every version.
+     * tree of an admitted value is the community check's, and the check of a
+     * definition is not asked here and admits every version.
      */
     private static ControlFieldTypeCheck ofValues(ValuesCheck check) {
         return new ControlFieldTypeCheck() {
@@ -643,6 +644,12 @@ class ContractCheckModuleTest {
                                                List<ContractField> contract,
                                                Map<String, Object> values) {
                 return check.refusals(version, contract, values);
+            }
+
+            @Override
+            public CheckedNode checked(DefinitionRepository.Declared version, ControlField field,
+                                       Object value) {
+                return new CommunityControlFieldTypeCheck().checked(version, field, value);
             }
 
             @Override

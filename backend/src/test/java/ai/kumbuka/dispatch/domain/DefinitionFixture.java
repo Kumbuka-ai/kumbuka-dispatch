@@ -94,6 +94,17 @@ public final class DefinitionFixture {
             version, name, type, enumeration, many);
     }
 
+    /**
+     * A control field of a version's schema declared as a member of another
+     * field of the same version, written after it (V11, REA-0027 D1, D22).
+     */
+    public long member(long version, long parent, String name, String type, boolean many) {
+        return insert("INSERT INTO dispatch.control_field (tenant_id, scope_id, "
+                + "definition_version_id, name, type, many, parent_field_id) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            version, name, type, many, parent);
+    }
+
     /** An activity of a version, what a delivery of its tasks needs, and its input. */
     public long activity(long version, String name, boolean verdictRequired,
                          boolean outcomeRequired, boolean criteriaRequired, String inputKind,

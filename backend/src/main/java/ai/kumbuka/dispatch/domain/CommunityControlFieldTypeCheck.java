@@ -32,7 +32,9 @@ import java.util.Optional;
  * the bound with it. A required field marked many takes at least one
  * element; a list of the type choice or ref takes no value twice. A value of a type the community build does not
  * carry is refused as one not of its field's type. Each field answers at
- * most one refusal, the first its value meets.
+ * most one refusal, the first its value meets. The tree of an admitted value
+ * is a value, or a list of values for a field marked many: this check admits
+ * no field with members.
  *
  * <p>At {@code define} it admits the community part of the catalogue and
  * nothing beyond it (REA-0027 D7, D22): in the order of the entries, a field
@@ -74,6 +76,25 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
             refused.ifPresent(code -> refusals.add(new FieldRefusal(code, field.name())));
         }
         return List.copyOf(refusals);
+    }
+
+    /**
+     * The value admitted for a field, typed: a value for a field not marked
+     * many, a list of values in the order given for one marked many. A value
+     * this check did not admit is a defect of its caller.
+     */
+    @Override
+    public CheckedNode checked(DefinitionRepository.Declared version, ControlField field,
+                               Object value) {
+        if (!field.many()) {
+            return new CheckedNode.Value(typedOne(version, field, value));
+        }
+        if (!(value instanceof List<?> elements)) {
+            throw new IllegalStateException("a value admitted for a field marked many is a list");
+        }
+        return new CheckedNode.Items(elements.stream()
+            .<CheckedNode>map(element -> new CheckedNode.Value(typedOne(version, field, element)))
+            .toList());
     }
 
     @Override
@@ -132,6 +153,14 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
             return Optional.of(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED);
         }
         return Optional.empty();
+    }
+
+    /** A value this check admitted, in the type of its field as the store holds it. */
+    private static TypedValue typedOne(DefinitionRepository.Declared version, ControlField field,
+                                       Object value) {
+        return ContractCheck.typed(version, field, value).orElseThrow(() ->
+            new IllegalStateException("a value the type check admits is one the store holds in "
+                + "its field's type"));
     }
 
     /** The refusal of the one value of a field not marked many, if any. */

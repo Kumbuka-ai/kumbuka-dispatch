@@ -452,11 +452,15 @@ public class QueryService {
     /**
      * The control fields the versions of the selector declare, by name, each
      * with every declaration of the name: one per version that declares it.
+     * Only the fields without a parent, as a contract names them: a member of
+     * a record is no field a listing filters or sorts by (REA-0027 D22, D24).
      */
     private Map<String, List<ControlField>> declaredFields(Located at) {
         Map<String, List<ControlField>> declared = new LinkedHashMap<>();
         for (ControlField field : instances.declaredFields(at.scopeId(), at.selectorId())) {
-            declared.computeIfAbsent(field.name(), name -> new ArrayList<>()).add(field);
+            if (field.parentFieldId().isEmpty()) {
+                declared.computeIfAbsent(field.name(), name -> new ArrayList<>()).add(field);
+            }
         }
         return declared;
     }
@@ -470,7 +474,10 @@ public class QueryService {
      *
      * @throws DispatchException {@code FILTER_FIELD_UNKNOWN} for a name no
      *         version declares, naming the declared ones; {@code
-     *         FILTER_VALUE_REFUSED} for a value that fits none of its types,
+     *         FILTER_VALUE_REFUSED} for any value under the name of a field
+     *         every version declares with a type outside {@link
+     *         ControlField#PROJECTED_TYPES}, naming the field before the form
+     *         of the value is read; for a value that fits none of its types,
      *         and for a list, an object or a null under the name of a field a
      *         version marks many, each naming the field; and for a list or an
      *         object under any other name, naming {@code fields} as the form
@@ -479,6 +486,7 @@ public class QueryService {
     private List<InstanceRepository.FieldMatch> matches(UUID scopeId,
                                                        Listing.InstanceFilter filter,
                                                        Map<String, List<ControlField>> declared) {
+        refuseUnprojected(filter, declared);
         refuseUnreadable(filter, declared);
         List<InstanceRepository.FieldMatch> matches = new ArrayList<>();
         for (Map.Entry<String, Object> given : filter.fields().entrySet()) {
@@ -486,6 +494,27 @@ public class QueryService {
                 declaredOrUnknown(declared, given.getKey())));
         }
         return matches;
+    }
+
+    /**
+     * Refuses the first name sent -- with a value, with a list or an object,
+     * or with a null, in that order -- whose field every version of the
+     * selector declares with a type the listing does not compare, naming the
+     * field by its path (REA-0027 D24). The form of the value is not read.
+     */
+    private static void refuseUnprojected(Listing.InstanceFilter filter,
+                                          Map<String, List<ControlField>> declared) {
+        List<String> names = new ArrayList<>(filter.fields().keySet());
+        names.addAll(filter.composite());
+        names.addAll(filter.unset());
+        for (String name : names) {
+            List<ControlField> fields = declared.get(name);
+            if (fields != null && fields.stream()
+                    .noneMatch(field -> ControlField.PROJECTED_TYPES.contains(field.type()))) {
+                throw DispatchException.unprojected("a listing compares only the values of the "
+                    + "types it projects.", FIELDS + name);
+            }
+        }
     }
 
     /**
@@ -653,8 +682,11 @@ public class QueryService {
      *
      * @throws DispatchException {@code SORT_UNDECLARED} for a field a version
      *         marks many, naming {@code sort} and the field by its path; for a
-     *         name no version declares, one declared as text, and one declared
-     *         with two types, naming {@code sort}
+     *         field every version declares with a type outside {@link
+     *         ControlField#PROJECTED_TYPES}, naming {@code sort} and the field
+     *         by its path as the sort by an unprojected field (REA-0027 D24);
+     *         for a name no version declares, one declared as text, and one
+     *         declared with two types, naming {@code sort}
      */
     private static String sortColumn(Map<String, List<ControlField>> declared, String field) {
         if (markedMany(declared, field)) {
@@ -664,6 +696,11 @@ public class QueryService {
         }
         List<String> types = declared.getOrDefault(field, List.of()).stream()
             .map(ControlField::type).distinct().toList();
+        if (!types.isEmpty() && types.stream().noneMatch(ControlField.PROJECTED_TYPES::contains)) {
+            throw DispatchException.unprojectedSort(
+                "a listing of instances sorts by a control field of one sortable type.",
+                List.of(SORT, FIELDS + field));
+        }
         if (types.size() != 1 || !SORTED_BY.containsKey(types.get(0))) {
             throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED,
                 "a listing of instances sorts by a control field of one sortable type.",

@@ -68,6 +68,18 @@ GitHub release. Releases before 0.11.0 are described on the
   of the declaration of `define` by its own bean of `DefinitionMembers`; the
   community edition adds none, and such a member stays an unknown member
   there.
+- **`query` compares only the types the core projects.** A filter under a
+  control field that every version of the selector declares with a type
+  outside boolean, number, date, text, choice, ref and secret_ref is refused
+  as `ARGUMENT_INVALID` naming the field, `fields.<name>`, in
+  `data.offenders`, with the new message `filterFieldUnprojected`, whatever
+  the value sent: a value, an object, a list or a null. A sort by such a field
+  stays `SORT_UNDECLARED` and names the field, `fields.<name>`, beside `sort`
+  in `data.offenders`. A listing filters and sorts by the fields of a
+  selector without a parent only: a name declared only as a member of another
+  field is refused as a name no version declares (`ARGUMENT_UNKNOWN`), and
+  `data.accepts` lists no member. In the community edition no version declares
+  such a field, so nothing changes there (REA-0027 D24).
 
 ## 0.15.0
 

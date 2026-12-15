@@ -344,6 +344,11 @@ public class DispatchException extends RuntimeException {
      * refusal of its activation; absent on every other.
      */
     private final transient @Nullable String versionState;
+    /**
+     * Whether a refusal of a listing's filter or sort concerns a field of no
+     * type the listing compares (REA-0027 D24); false on every other refusal.
+     */
+    private final transient boolean unprojected;
 
     public DispatchException(Reason reason, String message) {
         this(reason, message, List.of());
@@ -402,6 +407,20 @@ public class DispatchException extends RuntimeException {
         this.standing = standing;
         this.task = task;
         this.versionState = versionState;
+        this.unprojected = false;
+    }
+
+    /** A refusal of a listing's filter or sort by a field of no type the listing compares. */
+    private DispatchException(Reason reason, String message, List<String> offenders,
+                              boolean unprojected) {
+        super(message);
+        this.reason = reason;
+        this.offenders = List.copyOf(offenders);
+        this.confirmation = null;
+        this.standing = null;
+        this.task = null;
+        this.versionState = null;
+        this.unprojected = unprojected;
     }
 
     /**
@@ -412,8 +431,36 @@ public class DispatchException extends RuntimeException {
         return new DispatchException(reason, message, List.of(), null, null, null, state);
     }
 
+    /**
+     * A filter of a listing under the name of a field that every version of
+     * the selector declares with a type the listing does not compare, {@link
+     * Reason#FILTER_VALUE_REFUSED} naming the field by its path and no value
+     * (REA-0027 D24).
+     */
+    public static DispatchException unprojected(String message, String path) {
+        return new DispatchException(Reason.FILTER_VALUE_REFUSED, message, List.of(path), true);
+    }
+
+    /**
+     * A sort of a listing by a field every version of the selector declares
+     * with a type the listing does not compare, {@link Reason#SORT_UNDECLARED}
+     * naming {@code sort} and the field by its path (REA-0027 D24).
+     */
+    public static DispatchException unprojectedSort(String message, List<String> offenders) {
+        return new DispatchException(Reason.SORT_UNDECLARED, message, offenders, true);
+    }
+
     public Reason reason() {
         return reason;
+    }
+
+    /**
+     * Whether the refusal of a filter or a sort concerns a field of no type a
+     * listing compares, as {@link #unprojected} and {@link #unprojectedSort}
+     * raise it.
+     */
+    public boolean unprojected() {
+        return unprojected;
     }
 
     /** The state of the definition version the refusal concerns, where it names one. */
