@@ -108,6 +108,9 @@ public interface RefusalMessages {
     String methodNotCarried();
 
     @Message
+    String addressTruncated();
+
+    @Message
     String argumentMissing(VerbName call, ArgumentPath path);
 
     @Message

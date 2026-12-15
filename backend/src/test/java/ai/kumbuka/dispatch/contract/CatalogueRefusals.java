@@ -132,6 +132,8 @@ public final class CatalogueRefusals {
             CatalogueRefusals::wrongSurface));
         cases.add(rest("VERB_NOT_CARRIED", "send", "a verb at an address that does not carry it",
             CatalogueRefusals::notCarried));
+        cases.add(rest("ADDRESS_TRUNCATED", "update", "a write of a task at the address of its "
+            + "collection", CatalogueRefusals::truncated));
         cases.add(both("CONFLICT_TOKEN_MISSING", WITHDRAW, "a fenced call without its token",
             stage -> made(on(stage, WITHDRAW, Caller.CONSOLE).without(CatalogueWire.TOKEN)
                 .withField(CatalogueWire.REMARK, CatalogueWire.MARKER))));
@@ -221,6 +223,14 @@ public final class CatalogueRefusals {
         return raw(rest -> given().contentType(ContentType.JSON)
             .queryParam(CatalogueWire.REMARK, CatalogueWire.MARKER)
             .post("/api/" + SurfaceFixture.SCOPE + "/" + stage.selector() + ":send"),
+            CatalogueWire.MARKER);
+    }
+
+    private static Made truncated(Stage stage) {
+        stage.as(Caller.CONSOLE);
+        return raw(rest -> given().contentType(ContentType.JSON)
+            .body(Map.of(CatalogueWire.FIELDS, Map.of(CatalogueWire.TEXT, CatalogueWire.MARKER)))
+            .patch("/api/" + SurfaceFixture.SCOPE + "/" + stage.selector()),
             CatalogueWire.MARKER);
     }
 
@@ -355,9 +365,6 @@ public final class CatalogueRefusals {
 
     private static Map<String, String> unraised() {
         Map<String, String> unraised = new LinkedHashMap<>();
-        unraised.put("ADDRESS_TRUNCATED", "not a code of this service: a write to a collection "
-            + "without an identifier is the plain POST of create or a colon verb the collection "
-            + "does not carry, VERB_NOT_CARRIED");
         unraised.put("VALUE_UNDECLARED", "not a code of this service: a value outside the "
             + "scope's vocabulary, a tag the platform does not declare or a value outside an "
             + "enumeration, is ARGUMENT_INVALID with its path in data.offenders");

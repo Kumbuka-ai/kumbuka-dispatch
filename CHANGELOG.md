@@ -43,6 +43,14 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Callers
 
+- **`ADDRESS_TRUNCATED` for a write at the address of a collection.** A
+  `PATCH` or a `DELETE` sent to `/api/{scope}/{selector}`, which names no task
+  and no instance, is refused with `ADDRESS_TRUNCATED` 405, the message
+  `addressTruncated`, the calls the collection carries under `data.accepts`
+  and the route's methods in `Allow`, instead of `VERB_NOT_CARRIED`; every
+  write of the declaration names the code among its refusals, and the version
+  of the declaration changes with it. A method no address takes, such as
+  `PUT`, stays `VERB_NOT_CARRIED` (C8.7).
 - **The declaration names what carries rules.** `GET /api/declaration` carries
   `rule_carrying` at its top level, `["definition"]`: a process definition is
   the one kind of object of this service that carries rules for those who read

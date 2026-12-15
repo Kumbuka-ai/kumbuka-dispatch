@@ -701,6 +701,18 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     }
 
     /**
+     * A write the address of a task or an instance takes, sent to the address
+     * of a collection, which lacks the identifier (C8.7). Decided where the
+     * framework found the route and not the method, as {@link
+     * #methodNotCarried} is: no call is known, so it names none, and it lists
+     * the calls the collection carries under {@code data.accepts}.
+     */
+    public static Refusal addressTruncated(List<VerbName> accepts) {
+        return of(Message.ADDRESS_TRUNCATED, Texts.refusals().addressTruncated(),
+            Data.attempted(null).accepts(accepts));
+    }
+
+    /**
      * {@code Kumbuka-Surface} arrived with a value it cannot take, or twice.
      * Decided before the call is known, so it names none, and carries no data.
      */

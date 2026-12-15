@@ -24,6 +24,9 @@ public interface RefusalRemedies {
     String addressMalformed();
 
     @Message
+    String addressTruncated();
+
+    @Message
     String argumentUnknown();
 
     @Message

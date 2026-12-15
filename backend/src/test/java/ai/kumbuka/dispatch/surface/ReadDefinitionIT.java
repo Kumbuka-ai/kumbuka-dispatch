@@ -293,6 +293,17 @@ class ReadDefinitionIT {
             .isEqualTo(405);
         assertThat(method.jsonPath().getList("data.accepts"))
             .containsExactly(CALL, "query", "start", "define", "activate", "create");
+        assertThat(reason(method)).isEqualTo("VERB_NOT_CARRIED");
+        Response patched = given().contentType("application/json").body(Map.of())
+            .patch(collection(SLUG, selector));
+        for (Response truncated : List.of(patched, given().delete(collection(SLUG, selector)))) {
+            assertThat(truncated.statusCode()).as("a write of an object at the address of the "
+                + "collection, which lacks the identifier (C8.7)").isEqualTo(405);
+            assertThat(reason(truncated)).isEqualTo("ADDRESS_TRUNCATED");
+            assertThat(truncated.jsonPath().getList("data.accepts"))
+                .containsExactly(CALL, "query", "start", "define", "activate", "create");
+            assertThat(truncated.jsonPath().getString("data.attempted")).isNull();
+        }
 
         assertThat(mcpReason(Map.of(SELECTOR_ARG, selector))).as("a scope missing")
             .isEqualTo("ARGUMENT_MISSING");

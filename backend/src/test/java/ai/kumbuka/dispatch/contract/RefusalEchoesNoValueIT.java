@@ -111,6 +111,7 @@ class RefusalEchoesNoValueIT {
         Set<RefusalCode> recorded = EnumSet.noneOf(RefusalCode.class);
         recordRaised(RefusalCode.PAYLOAD_MALFORMED, marked, recorded);
         recordRaised(RefusalCode.ADDRESS_MALFORMED, marked, recorded);
+        recordRaised(RefusalCode.ADDRESS_TRUNCATED, marked, recorded);
         recordRaised(RefusalCode.ARGUMENT_UNKNOWN, marked, recorded);
         recordRaised(RefusalCode.ARGUMENT_MISSING, marked, recorded);
         recordRaised(RefusalCode.ARGUMENT_INVALID, marked, recorded);
