@@ -105,7 +105,7 @@ public final class ReadCallForm {
      * refuses their form: an address in neither form.
      */
     public static Read read(ProcessVerb verb, Surface surface, Map<String, Object> given) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         return new Read(target(verb, call, present));
     }
@@ -117,7 +117,7 @@ public final class ReadCallForm {
      */
     public static ReadText readText(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_TEXT;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         Target target = target(verb, call, present);
         TextPart part = part(verb, call, present);
@@ -135,7 +135,7 @@ public final class ReadCallForm {
      */
     public static ReadOwnText readOwnText(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_OWN_TEXT;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         Target target = target(verb, call, present);
         if (!(target instanceof OnATask task)) {
@@ -153,7 +153,7 @@ public final class ReadCallForm {
      */
     public static ReadTrace readTrace(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_TRACE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         Target target = target(verb, call, present);
         if (!(target instanceof OnAnInstance instance)) {
@@ -179,7 +179,7 @@ public final class ReadCallForm {
      */
     public static ReadAppendices readAppendices(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_APPENDICES;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         Target target = target(verb, call, present);
         if (!(target instanceof OnATask task)) {

@@ -84,7 +84,7 @@ public final class CallRefusals {
      */
     public static Refusal ofPermission(VerbSurface verbs, Actor actor, ProcessVerb verb,
                                        Surface surface, @Nullable Object address) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         if (!ON_AN_OBJECT.contains(verb.effectClass()) || address == null) {
             return Refusal.ofPermission(call);
         }
@@ -151,12 +151,12 @@ public final class CallRefusals {
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case DRAFT_INCOMPLETE -> refused.task()
                 .map(task -> Refusal.draftIncomplete(call, NextList.situation(task, surface),
-                    VerbName.of(ProcessVerb.UPDATE, surface)))
+                    ProcessVerb.UPDATE.verbName(surface)))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case IDEMPOTENCY_KEY_REUSED -> Refusal.idempotencyKeyReused(call);
             case VERSION_ACTIVATED -> refused.versionState()
                 .map(state -> Refusal.versionActivated(call, state,
-                    VerbName.of(ProcessVerb.DEFINE, surface)))
+                    ProcessVerb.DEFINE.verbName(surface)))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case IDENTITY_KIND_REFUSED -> Refusal.ofPerson(call);
             case ACTIVITY_MISSING -> Refusal.ofDraft(call, RefusalCode.Message.ACTIVITY_MISSING,
@@ -231,7 +231,7 @@ public final class CallRefusals {
         Refusal.Situation at = NextList.situation(task, surface);
         if (is(call, surface, ProcessVerb.ANNOTATE) && "delivered".equals(task.state())) {
             return Refusal.addendumAfterDelivery(call, at,
-                VerbName.of(ProcessVerb.REWORK, surface));
+                ProcessVerb.REWORK.verbName(surface));
         }
         return Refusal.ofState(call, at, task.closed());
     }

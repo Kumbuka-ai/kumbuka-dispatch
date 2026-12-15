@@ -32,13 +32,13 @@ public final class NextList {
     public static List<Step> of(List<InstanceCall> open, Surface surface) {
         NextStepTexts texts = Texts.next();
         return open.stream().map(call -> switch (call) {
-            case CONCLUDE -> new Step(VerbName.of(ProcessVerb.CONCLUDE, surface),
+            case CONCLUDE -> new Step(ProcessVerb.CONCLUDE.verbName(surface),
                 texts.conclude());
-            case INSTANCE_WITHDRAW -> new Step(VerbName.of(ProcessVerb.INSTANCE_WITHDRAW, surface),
+            case INSTANCE_WITHDRAW -> new Step(ProcessVerb.INSTANCE_WITHDRAW.verbName(surface),
                 texts.instanceWithdraw());
-            case REFERENCE_ATTACH -> new Step(VerbName.of(ProcessVerb.REFERENCE_ATTACH, surface),
+            case REFERENCE_ATTACH -> new Step(ProcessVerb.REFERENCE_ATTACH.verbName(surface),
                 texts.referenceAttach());
-            case REFERENCE_DETACH -> new Step(VerbName.of(ProcessVerb.REFERENCE_DETACH, surface),
+            case REFERENCE_DETACH -> new Step(ProcessVerb.REFERENCE_DETACH.verbName(surface),
                 texts.referenceDetach());
         }).toList();
     }
@@ -47,40 +47,40 @@ public final class NextList {
     public static List<Step> ofTask(List<TaskCall> open, Surface surface) {
         NextStepTexts texts = Texts.next();
         return open.stream().map(call -> switch (call) {
-            case UPDATE -> new Step(VerbName.of(ProcessVerb.UPDATE, surface), texts.update());
-            case DELETE -> new Step(VerbName.of(ProcessVerb.DELETE, surface), texts.delete());
-            case SEND -> new Step(VerbName.of(ProcessVerb.SEND, surface), texts.send());
-            case CLAIM -> new Step(VerbName.of(ProcessVerb.CLAIM, surface), texts.claim());
-            case RENEW -> new Step(VerbName.of(ProcessVerb.RENEW, surface), texts.renew());
-            case RELEASE -> new Step(VerbName.of(ProcessVerb.RELEASE, surface), texts.release());
-            case DEFER -> new Step(VerbName.of(ProcessVerb.DEFER, surface), texts.defer());
-            case HOLD -> new Step(VerbName.of(ProcessVerb.HOLD, surface), texts.hold());
-            case ASK -> new Step(VerbName.of(ProcessVerb.ASK, surface), texts.ask());
-            case ANSWER -> new Step(VerbName.of(ProcessVerb.ANSWER, surface), texts.answer());
-            case RESUME -> new Step(VerbName.of(ProcessVerb.RESUME, surface), texts.resume());
-            case DELIVER -> new Step(VerbName.of(ProcessVerb.DELIVER, surface), texts.deliver());
-            case REWORK -> new Step(VerbName.of(ProcessVerb.REWORK, surface), texts.rework());
-            case ACCEPT -> new Step(VerbName.of(ProcessVerb.ACCEPT, surface), texts.accept());
-            case FAIL -> new Step(VerbName.of(ProcessVerb.FAIL, surface), texts.fail());
-            case REJECT -> new Step(VerbName.of(ProcessVerb.REJECT, surface), texts.reject());
-            case WITHDRAW -> new Step(VerbName.of(ProcessVerb.WITHDRAW, surface),
+            case UPDATE -> new Step(ProcessVerb.UPDATE.verbName(surface), texts.update());
+            case DELETE -> new Step(ProcessVerb.DELETE.verbName(surface), texts.delete());
+            case SEND -> new Step(ProcessVerb.SEND.verbName(surface), texts.send());
+            case CLAIM -> new Step(ProcessVerb.CLAIM.verbName(surface), texts.claim());
+            case RENEW -> new Step(ProcessVerb.RENEW.verbName(surface), texts.renew());
+            case RELEASE -> new Step(ProcessVerb.RELEASE.verbName(surface), texts.release());
+            case DEFER -> new Step(ProcessVerb.DEFER.verbName(surface), texts.defer());
+            case HOLD -> new Step(ProcessVerb.HOLD.verbName(surface), texts.hold());
+            case ASK -> new Step(ProcessVerb.ASK.verbName(surface), texts.ask());
+            case ANSWER -> new Step(ProcessVerb.ANSWER.verbName(surface), texts.answer());
+            case RESUME -> new Step(ProcessVerb.RESUME.verbName(surface), texts.resume());
+            case DELIVER -> new Step(ProcessVerb.DELIVER.verbName(surface), texts.deliver());
+            case REWORK -> new Step(ProcessVerb.REWORK.verbName(surface), texts.rework());
+            case ACCEPT -> new Step(ProcessVerb.ACCEPT.verbName(surface), texts.accept());
+            case FAIL -> new Step(ProcessVerb.FAIL.verbName(surface), texts.fail());
+            case REJECT -> new Step(ProcessVerb.REJECT.verbName(surface), texts.reject());
+            case WITHDRAW -> new Step(ProcessVerb.WITHDRAW.verbName(surface),
                 texts.withdraw());
-            case ANNOTATE -> new Step(VerbName.of(ProcessVerb.ANNOTATE, surface),
+            case ANNOTATE -> new Step(ProcessVerb.ANNOTATE.verbName(surface),
                 texts.annotate());
-            case RELATE -> new Step(VerbName.of(ProcessVerb.RELATE, surface), texts.relate());
-            case UNRELATE -> new Step(VerbName.of(ProcessVerb.UNRELATE, surface),
+            case RELATE -> new Step(ProcessVerb.RELATE.verbName(surface), texts.relate());
+            case UNRELATE -> new Step(ProcessVerb.UNRELATE.verbName(surface),
                 texts.unrelate());
-            case TAG_ATTACH -> new Step(VerbName.of(ProcessVerb.TAG_ATTACH, surface),
+            case TAG_ATTACH -> new Step(ProcessVerb.TAG_ATTACH.verbName(surface),
                 texts.tagAttach());
-            case APPENDIX_ATTACH -> new Step(VerbName.of(ProcessVerb.APPENDIX_ATTACH, surface),
+            case APPENDIX_ATTACH -> new Step(ProcessVerb.APPENDIX_ATTACH.verbName(surface),
                 texts.appendixAttach());
-            case READ_COMMISSION -> new Step(VerbName.of(ProcessVerb.READ_TEXT, surface),
+            case READ_COMMISSION -> new Step(ProcessVerb.READ_TEXT.verbName(surface),
                 texts.readTheCommission());
-            case READ_OWN_COMMISSION -> new Step(VerbName.of(ProcessVerb.READ_OWN_TEXT, surface),
+            case READ_OWN_COMMISSION -> new Step(ProcessVerb.READ_OWN_TEXT.verbName(surface),
                 texts.readTheCommission());
-            case READ_RETURN -> new Step(VerbName.of(ProcessVerb.READ_TEXT, surface),
+            case READ_RETURN -> new Step(ProcessVerb.READ_TEXT.verbName(surface),
                 texts.readTheAnswer());
-            case READ_OWN_RETURN -> new Step(VerbName.of(ProcessVerb.READ_OWN_TEXT, surface),
+            case READ_OWN_RETURN -> new Step(ProcessVerb.READ_OWN_TEXT.verbName(surface),
                 texts.readTheAnswer());
         }).toList();
     }

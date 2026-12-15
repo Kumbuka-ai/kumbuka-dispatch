@@ -62,7 +62,7 @@ public final class DeliveryCallForm {
      */
     public static Deliver deliver(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.DELIVER;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         TaskAddress address = CallForm.task(verb, call, present);
         String receipt = CallForm.receipt(verb, call, present);
@@ -82,7 +82,7 @@ public final class DeliveryCallForm {
     /** Reads the arguments of {@code rework}, or refuses their form: its remark is required. */
     public static Rework rework(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.REWORK;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         TaskAddress address = CallForm.task(verb, call, present);
         String conflictToken = CallForm.optionalTop(verb, call, present, CONFLICT_TOKEN);
@@ -93,7 +93,7 @@ public final class DeliveryCallForm {
     /** Reads the arguments of {@code accept}, or refuses their form: its address and its token. */
     public static Accept accept(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.ACCEPT;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         TaskAddress address = CallForm.task(verb, call, present);
         return new Accept(address, new DeliveryCall.Accept(

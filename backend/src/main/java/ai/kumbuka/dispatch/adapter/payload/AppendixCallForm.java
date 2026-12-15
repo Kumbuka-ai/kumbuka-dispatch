@@ -47,7 +47,7 @@ public final class AppendixCallForm {
      */
     public static AppendixAttach appendixAttach(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.APPENDIX_ATTACH;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         TaskAddress address = CallForm.task(verb, call, present);
         IdempotencyKey key = IdempotencyKey.of(CallForm.idempotencyKey(verb, call, present));

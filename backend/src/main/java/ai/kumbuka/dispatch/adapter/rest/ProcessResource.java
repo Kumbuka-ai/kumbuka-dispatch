@@ -164,7 +164,7 @@ public class ProcessResource {
                 at[1])
             .orElseThrow(() -> notHere(surface, CustomMethod.Depth.COLLECTION));
         ProcessVerb verb = route.verb();
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
 
         Map<String, Object> arguments = new LinkedHashMap<>();
         arguments.put(SCOPE, scope);
@@ -238,7 +238,7 @@ public class ProcessResource {
         ProcessVerb verb = route.verb();
         Map<String, Object> arguments = new LinkedHashMap<>();
         arguments.put(ADDRESS, address(scope, selector, at[0]));
-        queried(verb, VerbName.of(verb, surface), arguments, uri);
+        queried(verb, verb.verbName(surface), arguments, uri);
         return switch (verb) {
             case READ, READ_FREE_FIELDS -> {
                 ReadCallForm.Read read = ReadCallForm.read(verb, surface, arguments);
@@ -318,7 +318,7 @@ public class ProcessResource {
         CustomMethod route = CustomMethod.find(HttpMethod.POST, CustomMethod.Depth.COLLECTION, at[1])
             .orElseThrow(() -> notHere(surface, CustomMethod.Depth.COLLECTION));
         ProcessVerb verb = route.verb();
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
 
         Map<String, Object> arguments = body(call, body);
         closedOutsideTheBody(verb, call, arguments, uri);
@@ -467,7 +467,7 @@ public class ProcessResource {
                 body, http, uri);
             return Response.ok(answered).tag(answered.conflictToken()).build();
         }
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
 
         Map<String, Object> arguments = body(call, body);
         closedOutsideTheBody(verb, call, arguments, uri);
@@ -506,7 +506,7 @@ public class ProcessResource {
     private TaskPayload onASentTask(ProcessVerb verb, Surface surface, String address,
                                     @Nullable String body, HttpHeaders http, UriInfo uri) {
         Map<String, Object> arguments = onATask(verb, surface, address, body, http, uri);
-        key(VerbName.of(verb, surface), verb, http.getRequestHeader(IDEMPOTENCY_KEY_HEADER))
+        key(verb.verbName(surface), verb, http.getRequestHeader(IDEMPOTENCY_KEY_HEADER))
             .ifPresent(key -> arguments.put(IDEMPOTENCY_KEY, key));
         return switch (verb) {
             case CLAIM -> {
@@ -626,7 +626,7 @@ public class ProcessResource {
      */
     private Map<String, Object> onATask(ProcessVerb verb, Surface surface, String address,
                                         @Nullable String body, HttpHeaders http, UriInfo uri) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> arguments = body(call, body);
         closedOutsideTheBody(verb, call, arguments, uri);
         once(verb, call, arguments, ADDRESS, address);

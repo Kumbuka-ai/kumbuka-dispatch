@@ -184,7 +184,7 @@ public final class CallForm {
      */
     public static Ask ask(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.ASK;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -209,7 +209,7 @@ public final class CallForm {
      */
     public static Answer answer(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.ANSWER;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
@@ -225,7 +225,7 @@ public final class CallForm {
     /** Reads the arguments of {@code hold}, or refuses their form: a reason outside its set. */
     public static Hold hold(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.HOLD;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -241,7 +241,7 @@ public final class CallForm {
      */
     public static Resume resume(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.RESUME;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -252,7 +252,7 @@ public final class CallForm {
     /** Reads the arguments of {@code fail}, or refuses their form: its remark is required. */
     public static Fail fail(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.FAIL;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -264,7 +264,7 @@ public final class CallForm {
     /** Reads the arguments of {@code reject}, or refuses their form: its remark is required. */
     public static Reject reject(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.REJECT;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
@@ -275,7 +275,7 @@ public final class CallForm {
     /** Reads the arguments of {@code withdraw} of a task, or refuses their form. */
     public static Withdraw withdraw(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.WITHDRAW;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
@@ -289,7 +289,7 @@ public final class CallForm {
      */
     public static Claim claim(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.CLAIM;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         Duration duration = duration(verb, call, present);
@@ -300,7 +300,7 @@ public final class CallForm {
     /** Reads the arguments of {@code renew}, or refuses their form. */
     public static Renew renew(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.RENEW;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -311,7 +311,7 @@ public final class CallForm {
     /** Reads the arguments of {@code release}, or refuses their form. */
     public static Release release(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.RELEASE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -327,7 +327,7 @@ public final class CallForm {
      */
     public static Defer defer(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.DEFER;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -340,7 +340,7 @@ public final class CallForm {
     /** Reads the arguments of {@code read_definition}, or refuses their form. */
     public static ReadDefinition readDefinition(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_DEFINITION;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         String scope = name(verb, call, present, SCOPE, Form.SCOPE, AddressParser::scopeOf);
         String selector = name(verb, call, present, SELECTOR, Form.SELECTOR,
@@ -352,7 +352,7 @@ public final class CallForm {
     /** Reads the arguments of {@code start}, or refuses their form. */
     public static Start start(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.START;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         String scope = name(verb, call, present, SCOPE, Form.SCOPE, AddressParser::scopeOf);
         String selector = name(verb, call, present, SELECTOR, Form.SELECTOR,
@@ -365,7 +365,7 @@ public final class CallForm {
 
     /** Reads the arguments of {@code conclude} or {@code instance_withdraw}, or refuses their form. */
     public static Close close(ProcessVerb verb, Surface surface, Map<String, Object> given) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         InstanceAddress address = address(verb, call, present);
         FieldsForm fields = FieldsForm.read(verb, call, present);
@@ -378,7 +378,7 @@ public final class CallForm {
 
     /** Reads the arguments of {@code reference_attach} or {@code reference_detach}. */
     public static Refer refer(ProcessVerb verb, Surface surface, Map<String, Object> given) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         InstanceAddress address = address(verb, call, present);
         FieldsForm fields = FieldsForm.read(verb, call, present);
@@ -395,7 +395,7 @@ public final class CallForm {
      */
     public static Create create(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.CREATE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         String scope = name(verb, call, present, SCOPE, Form.SCOPE, AddressParser::scopeOf);
         String selector = name(verb, call, present, SELECTOR, Form.SELECTOR,
@@ -427,7 +427,7 @@ public final class CallForm {
      */
     public static Update update(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.UPDATE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         Set<TaskService.Clearable> clear = clear(verb, call, present);
@@ -448,7 +448,7 @@ public final class CallForm {
 
     /** Reads the arguments of {@code delete}, {@code send} or {@code unrelate}, or refuses them. */
     public static OnADraft onADraft(ProcessVerb verb, Surface surface, Map<String, Object> given) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         return new OnADraft(task(verb, call, present),
             optionalTop(verb, call, present, CONFLICT_TOKEN));
@@ -460,7 +460,7 @@ public final class CallForm {
 
     /** Reads the arguments of {@code tag_attach} or {@code tag_detach}, or refuses their form. */
     public static Tag tag(ProcessVerb verb, Surface surface, Map<String, Object> given) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         return new Tag(address, FieldsForm.read(verb, call, present).text(TAG));
@@ -478,7 +478,7 @@ public final class CallForm {
      */
     public static Annotate annotate(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.ANNOTATE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
@@ -512,7 +512,7 @@ public final class CallForm {
      */
     public static Relate relate(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.RELATE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);

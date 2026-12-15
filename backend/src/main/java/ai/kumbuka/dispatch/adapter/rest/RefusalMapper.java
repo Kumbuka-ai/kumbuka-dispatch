@@ -101,7 +101,7 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
             }
             Surface surface = surfaceOf(http);
             return CustomMethod.of(request.getMethod(), uri.getPath())
-                .map(route -> VerbName.of(route.verb(), surface));
+                .map(route -> route.verb().verbName(surface));
         }
 
         /** The route the request took; empty where it took none. */

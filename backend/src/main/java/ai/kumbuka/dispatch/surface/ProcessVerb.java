@@ -855,6 +855,16 @@ public enum ProcessVerb {
     }
 
     /**
+     * The call as {@code surface} names it, as a text addressed to a caller or
+     * a log line may carry it (C12.3, C13.2): the one way from a declared verb
+     * to a {@link VerbName}, so that a name no call declares has no way into a
+     * message, a refusal or a step of {@code next}.
+     */
+    public VerbName verbName(Surface surface) {
+        return VerbName.of(on(surface));
+    }
+
+    /**
      * The permission this call checks about its caller, and nothing else
      * about the caller: exactly one (ADR-0053/C10).
      */

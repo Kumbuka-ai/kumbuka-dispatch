@@ -14,7 +14,6 @@ import ai.kumbuka.dispatch.domain.TaskView;
 import ai.kumbuka.dispatch.platform.ScopeDirectory;
 import org.jboss.logging.Logger;
 
-import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -250,25 +249,6 @@ public final class PlatformLog {
         }
     }
 
-    /** How many members a collection the service holds has. */
-    public static final class Count {
-
-        private final int size;
-
-        private Count(int size) {
-            this.size = size;
-        }
-
-        public static Count of(Collection<?> members) {
-            return new Count(members.size());
-        }
-
-        @Override
-        public String toString() {
-            return Integer.toString(size);
-        }
-    }
-
     /**
      * What a start was refused for, without a value: the configuration value
      * that was wrong stays in the exception, out of the line.
@@ -279,6 +259,12 @@ public final class PlatformLog {
         PRINCIPAL_CLAIM_NOT_SUBJECT,
 
         /** No audience is configured, so none would be validated. */
-        AUDIENCE_NOT_SET
+        AUDIENCE_NOT_SET,
+
+        /** This deployment's own scope is not set, or set to a blank value. */
+        SCOPE_NOT_SET,
+
+        /** This deployment's own scope holds something that is not a uuid. */
+        SCOPE_NOT_A_UUID
     }
 }

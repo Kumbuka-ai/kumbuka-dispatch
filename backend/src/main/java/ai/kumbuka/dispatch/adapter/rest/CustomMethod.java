@@ -229,7 +229,7 @@ public enum CustomMethod {
     public static List<VerbName> accepts(Depth depth, Surface surface) {
         return Arrays.stream(values())
             .filter(r -> r.depth == depth)
-            .map(r -> VerbName.of(r.verb(), surface))
+            .map(r -> r.verb().verbName(surface))
             .toList();
     }
 

@@ -385,7 +385,7 @@ public final class CatalogueRefusals {
         unraised.put("CHILDREN_PRESENT", "no call raises it: delete takes a draft task, and no "
             + "task stands under another");
         unraised.put("UNEXPECTED_FAILURE", "no rule a caller can break raises it; it is observed "
-            + "in UnexpectedFailureIT, under a failure the test plants");
+            + "in PlantedFailureIT, under a failure the test plants");
         return java.util.Collections.unmodifiableMap(unraised);
     }
 }

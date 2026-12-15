@@ -285,7 +285,7 @@ class CallPayloadIT {
 
     @Test
     void the_refusals_of_the_page_name_their_one_argument() {
-        VerbName q = VerbName.of(ProcessVerb.QUERY, Surface.MCP);
+        VerbName q = ProcessVerb.QUERY.verbName(Surface.MCP);
         assertThat(Wire.data(Refusal.pageSizeRejected(q, List.of(path(PAGE_SIZE)))))
             .containsEntry(OFFENDERS, List.of(PAGE_SIZE));
         assertThat(Wire.data(Refusal.cursorMalformed(q, q, List.of(path("after")))))

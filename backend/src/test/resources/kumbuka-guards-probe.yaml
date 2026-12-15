@@ -1,0 +1,178 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The probe fixture of the dispatch service (the kit's README, "The probe
+# fixture" and "The database probes"): which calls of the image play which
+# role, the scopes the writer of the kit realm does and does not see and the
+# locked one, the SQL a deployment lays down before the service starts and the
+# directory, the declarations and the seed after it, and the table privileges
+# of the runtime role.
+#
+# The object the probes create is a task in draft, the first of the instance
+# the create starts; remove is its delete, the one call that takes a draft
+# away. A task is addressed dispatch://<scope>/<selector>/<number>.<sub>, its
+# REST path is /api/<scope>/<selector>/<number>.<sub>, and the REST and the MCP
+# form of a role are the same call with the same arguments.
+scopes:
+  visible: probe-dispatch     # tenant A; every member of the kit realm sees it
+  invisible: other-dispatch   # tenant B; its member sees it, no member of A does
+  locked: locked-dispatch     # tenant A, locked; the writer and the reader see it
+addresses:
+  absent: dispatch://probe-dispatch/sprint/999999.1
+  invisible: dispatch://other-dispatch/sprint/1.1
+database:
+  # As the superuser of the database, before the image starts: what a
+  # deployment provisions. The platform's runtime role; the platform chain of
+  # kumbuka-server, file for file as the release ships it (unpacked by the
+  # build, see pom.xml; the integration tests stage the same contract); the
+  # owner sweep of a deployment; the migrator and the provider role of this
+  # service's schema, as tenancy/SubstrateDatabaseResource creates them.
+  before:
+    - probe/platform-role.sql
+    - probe/platform-chain/db/migration/V1__init.sql
+    - probe/platform-chain/db/migration/V2__scope_settings_source.sql
+    - probe/platform-chain/db/migration/V3__tenancy_rls.sql
+    - probe/platform-chain/db/migration/V4__team_settings_surrogate_pk.sql
+    - probe/platform-chain/db/migration/V6__scope_stats_projection.sql
+    - probe/platform-chain/db/migration/V7__team_alias.sql
+    - probe/platform-chain/db/migration/V8__memory_reference.sql
+    - probe/platform-chain/db/migration/V9__user_account_muted.sql
+    - probe/platform-chain/db/migration/V10__memory_content_length.sql
+    - probe/platform-chain/db/migration/V11__user_account_locale.sql
+    - probe/platform-chain/db/migration/V12__memory_protected.sql
+    - probe/platform-chain/db/migration/V13__backfill_owner_subject_to_sub.sql
+    - probe/platform-chain/db/migration/V14__governance_audit.sql
+    - probe/platform-chain/db/migration/V15__user_account_onboarding.sql
+    - probe/platform-chain/db/migration/V16__contentunit_mnemonic_head.sql
+    - probe/platform-chain/db/migration/V17__user_account_first_mcp_connected_at.sql
+    - probe/platform-chain/db/migration/V18__user_account_settings.sql
+    - probe/platform-chain/db/migration/V19__content_unit_channel_and_deleted_flag.sql
+    - probe/platform-chain/db/migration/V20__drop_protected_delete_block.sql
+    - probe/platform-chain/db/migration/V21__platform_tenancy_directory.sql
+    - probe/platform-chain/db/migration/V22__memory_service_directory_reader.sql
+    - probe/platform-chain/db/migration/V23__relocate_to_platform.sql
+    - probe/platform-chain/db/migration/V24__platform_read_contract.sql
+    - probe/platform-chain/db/migration/V25__core_runtime_role_executes_alias_resolution.sql
+    - probe/platform-chain/db/migration/V26__platform_tag_vocabulary.sql
+    - probe/platform-owners.sql
+    - probe/dispatch-roles.sql
+  # As the superuser, once the image has migrated: the teams, scopes and
+  # members of both tenants, the selector of the probe scopes with tenant B's
+  # object, and rows of both tenants in every tenant-bound table.
+  after:
+    - probe/directory.sql
+    - probe/declarations.sql
+    - probe/seed.sql
+  # The table privileges of kumbuka_dispatch, as V1 to V11 of the store line
+  # grant them (the UPDATE the line grants on named columns alone is no table
+  # privilege and is held by boundary/ColumnPrivilegeIT), and its read of the
+  # platform's contract (V21, V24 and V26 of the platform chain).
+  grants:
+    dispatch.act: SELECT, INSERT
+    dispatch.activity: SELECT, INSERT
+    dispatch.appendix: SELECT, INSERT
+    dispatch.commission: SELECT, INSERT
+    dispatch.commission_criterion: SELECT, INSERT
+    dispatch.content: SELECT, INSERT
+    dispatch.contract_field: SELECT, INSERT
+    dispatch.control_field: SELECT, INSERT
+    dispatch.definition_act: SELECT, INSERT
+    dispatch.definition_tag: SELECT, INSERT
+    dispatch.definition_version: SELECT, INSERT
+    dispatch.delivery: SELECT, INSERT
+    dispatch.delivery_criterion: SELECT, INSERT
+    dispatch.draft: SELECT, INSERT, DELETE
+    dispatch.draft_criterion: SELECT, INSERT, DELETE
+    dispatch.draft_free_fields: SELECT, INSERT, DELETE
+    dispatch.draft_text: SELECT, INSERT, DELETE
+    dispatch.elicitation_answer: SELECT, INSERT
+    dispatch.elicitation_answer_option: SELECT, INSERT
+    dispatch.elicitation_content: SELECT, INSERT
+    dispatch.elicitation_option: SELECT, INSERT
+    dispatch.elicitation_question: SELECT, INSERT
+    dispatch.enumeration: SELECT, INSERT
+    dispatch.enumeration_value: SELECT, INSERT
+    dispatch.external_reference: SELECT, INSERT
+    dispatch.field_list: SELECT, INSERT
+    dispatch.field_list_element: SELECT, INSERT
+    dispatch.field_value: SELECT, INSERT
+    dispatch.free_fields: SELECT, INSERT
+    dispatch.holding: SELECT, INSERT
+    dispatch.idempotency_key: SELECT, INSERT, DELETE
+    dispatch.instance: SELECT, INSERT
+    dispatch.instance_field_member: SELECT, INSERT, DELETE
+    dispatch.instance_field_value: SELECT, INSERT
+    dispatch.instance_return: SELECT, INSERT
+    dispatch.lease: SELECT, INSERT
+    dispatch.outcome_label: SELECT, INSERT
+    dispatch.receipt: SELECT, INSERT
+    dispatch.selector: SELECT, INSERT
+    dispatch.task: SELECT, INSERT, DELETE
+    platform.scope_access: SELECT
+    platform.tag_access: SELECT
+calls:
+  create:
+    rest:
+      method: POST
+      path: /api/{scope}/sprint
+      body:
+        fields:
+          title: probe {unique}
+          apparatus: code
+    mcp:
+      tool: dispatch_create
+      arguments:
+        scope: "{scope}"
+        selector: sprint
+        fields:
+          title: probe {unique}
+          apparatus: code
+  read:
+    rest:
+      method: GET
+      path: "{path}"
+    mcp:
+      tool: dispatch_read
+      arguments:
+        address: "{address}"
+  update:
+    rest:
+      method: PATCH
+      path: "{path}"
+      body:
+        fields:
+          title: changed {unique}
+    mcp:
+      tool: dispatch_update
+      arguments:
+        address: "{address}"
+        fields:
+          title: changed {unique}
+  list:
+    rest:
+      method: GET
+      path: /api/{scope}/sprint
+    mcp:
+      tool: dispatch_query
+      arguments:
+        scope: "{scope}"
+        selector: sprint
+  remove:
+    rest:
+      method: DELETE
+      path: "{path}"
+    mcp:
+      tool: dispatch_delete
+      arguments:
+        address: "{address}"
+# The members of a task's answer the service assigns itself, which differ
+# between two otherwise equal creates: the number of the instance a create
+# starts, the selector's counter moved on (domain/Selector.java), and the sub of
+# the task, the instance's counter moved on (domain/Instance.java). Neither is
+# an argument of the create or the update.
+assigned:
+  - fields.number
+  - fields.sub

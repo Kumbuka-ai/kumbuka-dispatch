@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class IdempotencyKeyHeaderTest {
 
-    private static final VerbName CREATE = VerbName.of(ProcessVerb.CREATE, Surface.REST);
+    private static final VerbName CREATE = ProcessVerb.CREATE.verbName(Surface.REST);
 
     @Test
     void an_empty_header_is_an_empty_key_on_create() {
@@ -51,7 +51,7 @@ class IdempotencyKeyHeaderTest {
         assertThat(ProcessResource.key(CREATE, ProcessVerb.CREATE, null))
             .as("nor does one whose headers name it not at all")
             .isEqualTo(Optional.empty());
-        assertThat(ProcessResource.key(VerbName.of(ProcessVerb.SEND, Surface.REST),
+        assertThat(ProcessResource.key(ProcessVerb.SEND.verbName(Surface.REST),
                 ProcessVerb.SEND, List.of("")))
             .as("a call that takes no key does not read the header")
             .isEqualTo(Optional.empty());
@@ -59,7 +59,7 @@ class IdempotencyKeyHeaderTest {
 
     @Test
     void an_empty_header_is_an_empty_key_on_claim() {
-        VerbName claim = VerbName.of(ProcessVerb.CLAIM, Surface.REST);
+        VerbName claim = ProcessVerb.CLAIM.verbName(Surface.REST);
         for (String sent : List.of("", " ")) {
             assertThat(ProcessResource.key(claim, ProcessVerb.CLAIM, List.of(sent)))
                 .as("an empty Idempotency-Key header on claim is an empty key, for the form "
@@ -68,7 +68,7 @@ class IdempotencyKeyHeaderTest {
         }
         assertThat(ProcessResource.key(claim, ProcessVerb.CLAIM, List.of("claim-once")))
             .contains("claim-once");
-        assertThat(ProcessResource.key(VerbName.of(ProcessVerb.RENEW, Surface.REST),
+        assertThat(ProcessResource.key(ProcessVerb.RENEW.verbName(Surface.REST),
                 ProcessVerb.RENEW, List.of("")))
             .as("a holder's call takes no key and does not read the header")
             .isEqualTo(Optional.empty());
@@ -76,7 +76,7 @@ class IdempotencyKeyHeaderTest {
 
     @Test
     void an_empty_header_is_an_empty_key_on_annotate() {
-        VerbName annotate = VerbName.of(ProcessVerb.ANNOTATE, Surface.REST);
+        VerbName annotate = ProcessVerb.ANNOTATE.verbName(Surface.REST);
         for (String sent : List.of("", " ")) {
             assertThat(ProcessResource.key(annotate, ProcessVerb.ANNOTATE, List.of(sent)))
                 .as("an empty Idempotency-Key header on annotate is an empty key, for the form "
@@ -88,7 +88,7 @@ class IdempotencyKeyHeaderTest {
         assertThat(ProcessResource.key(annotate, ProcessVerb.ANNOTATE, List.of()))
             .as("an addendum without the header sends no key")
             .isEqualTo(Optional.empty());
-        assertThat(ProcessResource.key(VerbName.of(ProcessVerb.RELATE, Surface.REST),
+        assertThat(ProcessResource.key(ProcessVerb.RELATE.verbName(Surface.REST),
                 ProcessVerb.RELATE, List.of("")))
             .as("a call beside the work that takes no key does not read the header")
             .isEqualTo(Optional.empty());

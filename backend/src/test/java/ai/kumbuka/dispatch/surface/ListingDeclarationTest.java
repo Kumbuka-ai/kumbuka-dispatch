@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * pattern and no enumeration for {@code sort}, an enumeration for every other
  * closed set -- is held here on the two members of the declaration the schema
  * is read from: {@link Argument#itemPattern()} and {@link Argument#values()}.
- * The served schema is held by {@code McpProtocolIT}.
+ * The served schema is held by the conformance kit's {@code McpProtocolProbe}.
  */
 class ListingDeclarationTest {
 

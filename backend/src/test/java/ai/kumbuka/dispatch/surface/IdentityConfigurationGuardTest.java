@@ -13,9 +13,6 @@ import io.smallrye.config.SmallRyeConfigBuilder;
 import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,33 +39,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>The memory service and the core carry the same guard, under the same
  * name.
  *
- * <h2>Why the shipped file is read as well</h2>
+ * <h2>Where the shipped file is read</h2>
  *
  * The test profile disables the bearer tenant, so the guard stands down when
- * the suite boots and the shipped values are never exercised by it. Reading
- * the artefact is what closes that gap: the running configuration cannot
- * answer a question about the file a deployment ships.
+ * the suite boots and the shipped values are never exercised by it. The
+ * shipped file is read by the conformance kit's
+ * {@code IdentityConfigurationGuardProbe}, which holds the principal claim and
+ * the audience variable in every profile of it; what stays here is the
+ * guard's own behaviour on a configuration the test assembles.
  */
 class IdentityConfigurationGuardTest {
-
-    private static final Path SHIPPED = Path.of("src/main/resources/application.properties");
-
-    @Test
-    void the_shipped_configuration_pins_the_principal_and_names_an_audience()
-            throws IOException {
-        String shipped = Files.readString(SHIPPED);
-
-        assertThat(shipped)
-            .as("the acting identity is derived from the token's stable subject, never "
-                + "from a display name: Quarkus falls through upn -> preferred_username -> "
-                + "sub for a service application unless it is pinned")
-            .contains(IdentityConfigurationGuard.PRINCIPAL_CLAIM_KEY + "="
-                + IdentityConfigurationGuard.EXPECTED_PRINCIPAL_CLAIM);
-        assertThat(shipped)
-            .as("and the platform's one audience (ADR-0034) is configured, with the "
-                + "environment variable a deployment overrides it with")
-            .contains(IdentityConfigurationGuard.AUDIENCE_KEY + "=${DISPATCH_OIDC_AUDIENCE:");
-    }
 
     /**
      * The refusal stands in a log line of its own: the log format carries no

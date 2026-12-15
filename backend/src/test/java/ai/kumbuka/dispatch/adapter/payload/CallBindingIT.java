@@ -19,7 +19,6 @@ import ai.kumbuka.dispatch.surface.Refusal;
 import ai.kumbuka.dispatch.surface.RefusalCode;
 import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.UnexpectedFailures;
-import ai.kumbuka.dispatch.surface.VerbName;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -418,13 +417,13 @@ class CallBindingIT {
      * The one code no caller can raise on the wire, held to DEC-0042 here: a
      * kernel that fails with the caller's value in its own message, under a
      * call that carries it, answers with neither. The wire half is {@code
-     * UnexpectedFailureIT}.
+     * PlantedFailureIT}.
      */
     @Test
     void an_unexpected_failure_gives_back_no_value_the_call_carried() {
         String marker = "zzecho7319";
         Refusal refused = UnexpectedFailures.refuse(
-            VerbName.of(ProcessVerb.CREATE, Surface.MCP),
+            ProcessVerb.CREATE.verbName(Surface.MCP),
             new IllegalStateException("broke on " + marker));
 
         assertThat(refused.code()).isEqualTo(RefusalCode.UNEXPECTED_FAILURE);

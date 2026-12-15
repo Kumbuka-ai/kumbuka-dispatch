@@ -110,7 +110,7 @@ public final class QueryCallForm {
      */
     public static Query query(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.QUERY;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         String scope = CallForm.name(verb, call, present, "scope", Form.SCOPE,
             AddressParser::scopeOf);

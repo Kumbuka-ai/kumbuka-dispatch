@@ -170,7 +170,7 @@ public class McpAdapter {
                 new RpcErrorDataPayload(McpTools.names()));
         }
         ProcessVerb verb = named.get();
-        VerbName call = VerbName.of(verb, Surface.MCP);
+        VerbName call = verb.verbName(Surface.MCP);
         Map<String, Object> arguments = arguments(params.get(KEY_ARGUMENTS));
         try {
             return result(id, content(make(verb, arguments), false));

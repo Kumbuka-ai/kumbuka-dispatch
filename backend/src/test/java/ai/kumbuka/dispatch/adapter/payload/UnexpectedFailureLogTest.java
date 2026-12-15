@@ -12,7 +12,6 @@ import ai.kumbuka.dispatch.fixture.LogLines;
 import ai.kumbuka.dispatch.surface.PlatformLog;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Surface;
-import ai.kumbuka.dispatch.surface.VerbName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -42,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * message bundles of the running service, which a plain test does not build:
  * the line is written before the refusal is worded, and the capture keeps it
  * whatever the wording then throws. The words the caller is answered with are
- * held by {@code UnexpectedFailureIT} on the wire.
+ * held by {@code PlantedFailureIT} on the wire.
  */
 class UnexpectedFailureLogTest {
 
@@ -57,7 +56,7 @@ class UnexpectedFailureLogTest {
         failure.initCause(new IllegalStateException("the statement on " + ADDRESS + " broke"));
 
         List<LogRecord> lines = LogLines.of(PlatformLog.class, () -> CallRefusals.of(failure,
-            VerbName.of(ProcessVerb.READ, Surface.MCP), Surface.MCP));
+            ProcessVerb.READ.verbName(Surface.MCP), Surface.MCP));
 
         assertThat(lines).singleElement().satisfies(line -> {
             String text = LogLines.text(line);

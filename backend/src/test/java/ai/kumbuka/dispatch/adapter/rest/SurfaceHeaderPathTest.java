@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * HEADER_INVALID} before anything else, as on every path below it. The filter
  * once tested for the prefix {@code api/} and so let {@code /api} through to
  * the route, where it was answered as a missing route. The wire half is
- * {@code SurfaceHeaderIT}.
+ * the conformance kit's {@code SurfaceHeaderProbe}.
  */
 class SurfaceHeaderPathTest {
 

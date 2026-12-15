@@ -30,7 +30,7 @@ public class RefusalCatalogueGuard {
 
     void onStart(@Observes StartupEvent event) {
         requireComplete(RefusalCode.catalogue());
-        PlatformLog.catalogueComplete(PlatformLog.Count.of(List.of(RefusalCode.values())));
+        PlatformLog.catalogueComplete(Count.of(List.of(RefusalCode.values())));
     }
 
     /**
