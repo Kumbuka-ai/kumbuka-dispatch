@@ -301,6 +301,60 @@ class SurfaceHeaderIT {
         assertThat(WireStore.fingerprint()).as("none wrote").isEqualTo(before);
     }
 
+    /**
+     * A permission refusal under the header differs from the one without it
+     * in {@code data.attempted} alone (C14.4, C6.2): the same status, the
+     * same code, the same message, which names no call, and the same {@code
+     * data} beside the name. Held for a create by the executor, refused
+     * {@code ROLE_INSUFFICIENT}, and for a create, an update and a delete by a
+     * caller with read permissions only, refused {@code SCOPE_READ_ONLY}.
+     */
+    @Test
+    void a_permission_refusal_under_the_header_differs_in_the_name_of_the_call_alone() {
+        List<String> differing = new ArrayList<>();
+        InstanceWire.as(identity, InstanceWire.EXECUTOR);
+        differing.addAll(apartFromTheName(List.of("create"), "ROLE_INSUFFICIENT"));
+        InstanceWire.as(identity, SurfaceFixture.READER_ROLE);
+        differing.addAll(apartFromTheName(List.of("create", "update", "delete"),
+            "SCOPE_READ_ONLY"));
+        assertThat(differing).as("the header changes the name under data.attempted and "
+            + "nothing else of a permission refusal").isEmpty();
+    }
+
+    /** The calls named, each with and without the header: what differs beyond the name. */
+    private List<String> apartFromTheName(List<String> verbs, String code) {
+        List<String> differing = new ArrayList<>();
+        for (WireCatalogue.Call call : WireCatalogue.CALLS) {
+            if (!verbs.contains(call.verb())) {
+                continue;
+            }
+            Response without = WireRest.call(given(), call, staged.place(),
+                WireCatalogue.complete(call, staged.place()));
+            Response with = WireRest.call(assistant(), call, staged.place(),
+                WireCatalogue.complete(call, staged.place()));
+            if (without.statusCode() != 403 || !code.equals(without.jsonPath().getString(REASON))
+                    || with.statusCode() != 403 || !code.equals(with.jsonPath().getString(REASON))
+                    || !call.verb().equals(without.jsonPath().getString(ATTEMPTED))
+                    || !call.tool().equals(with.jsonPath().getString(ATTEMPTED))
+                    || !withoutTheName(body(with)).equals(withoutTheName(body(without)))) {
+                differing.add(call.verb() + ": " + with.asString() + " / " + without.asString());
+            }
+        }
+        return differing;
+    }
+
+    /** A refusal without the name of its call under {@code data.attempted}. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> withoutTheName(Map<String, Object> refusal) {
+        Map<String, Object> copy = new LinkedHashMap<>(refusal);
+        if (copy.get("data") instanceof Map<?, ?> data) {
+            Map<String, Object> rest = new LinkedHashMap<>((Map<String, Object>) data);
+            rest.remove("attempted");
+            copy.put("data", rest);
+        }
+        return copy;
+    }
+
     // -----------------------------------------------------------------------
 
     private static RequestSpecification assistant() {
