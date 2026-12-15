@@ -2,7 +2,7 @@
 type: contract-copy
 title: "The dispatch service's verb surface: thirty-nine calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-12-14
+amended: 2026-12-15
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -25,6 +25,7 @@ sources:
   - "REA-0026 S4 with D6, D7, D17 and D27 to D29 as the order of 2026-12-11 carries them: define and activate join the catalogue, thirty-nine calls, under the permission dispatch.schema.manage; read_definition answers many on every entry of its schema and reads the version in force by its marks; the descriptions, the messages invalidFieldType, invalidEnumerationMissing, invalidEnumerationOnType, invalidEnumerationUndeclared, invalidFieldUndeclared, invalidNameRepeated, invalidNameForm, invalidEnumerationValue, versionActivated and rolePerson are the service's proposal"
   - "REA-0027 step S2a with D7 and D22 (platform-specs cf16c48) as the order of 2026-12-14 carries them: define carries parent at an entry of its schema; the type of a field is the type check's, so invalidFieldType leaves the table and invalidParentPosition joins it; the refusals of the type check of the definition are worded by definitionEntryMissing, definitionEntryUndeclared, definitionEntryMistyped and definitionEntryUnenumerated, each naming the entry by its position; the description of parent and the messages are the service's proposal"
   - "REA-0027 step S2b with D24 (platform-specs b5a217e): query compares only the types the core projects; a filter under a field every version declares with another type is refused at the field with the message filterFieldUnprojected, and a member of a record is no field a listing names"
+  - "code-conventions/service-contract.md C8.7 (platform-specs), the row of a write to an address without identifier, as the shared code table of the conformance kit kumbuka-guards 0.1.5 binds it for every service: ADDRESS_TRUNCATED 405 with accepts; the message addressTruncated and its remedy are the service's proposal"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -489,7 +490,10 @@ reference in `data.reference`. `ROLE_INSUFFICIENT` on a call that names an objec
 open to the caller on it in `data.next`, as its read names them; on a call that names none,
 `attempted` alone. `VERB_NOT_CARRIED` lists the calls the address carries under
 `data.accepts`; a method a route does not take is answered the same way, with the route's methods
-in `Allow` and no `attempted`, and a route the service does not have is `NOT_FOUND`. A body that
+in `Allow` and no `attempted`, and a route the service does not have is `NOT_FOUND`. A write the
+address of a task or an instance takes, sent to the address of a collection, is
+`ADDRESS_TRUNCATED`, answered as such a method is: the calls of the collection under
+`data.accepts`, the route's methods in `Allow`, and no `attempted`. A body that
 does not parse is `PAYLOAD_MALFORMED` with `attempted` alone: it has one possible offender and
 names none. Every refusal that falls once the route stands carries `attempted`;
 `HEADER_INVALID` and a path below a reserved name fall before it and carry no `data`.
@@ -535,6 +539,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `IDEMPOTENCY_KEY_REUSED` | Choose a new key. |
 | `PAYLOAD_MALFORMED` | Send the body as one JSON object. |
 | `ADDRESS_MALFORMED` | Write the address in the form the declaration names for it. |
+| `ADDRESS_TRUNCATED` | Send the call to the address of the task or the instance it is for. |
 | `VERB_NOT_CARRIED` | Send one of the calls in data.accepts, on the route the message names. |
 | `CLAIM_ABSENT` | Claim the task where it is open, then repeat the call with the new receipt. |
 | `CLAIM_HELD` | Wait until its holder gives the task back, or take up another task. |
@@ -575,6 +580,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `argumentUnknownUnderFields` | `ARGUMENT_UNKNOWN` | `{call} takes these arguments under fields: {#each accepts}{it}{#if it_hasNext}, {/if}{/each}.` |
 | `callUnknown` | `VERB_NOT_CARRIED` | `This service takes these calls: {#each accepts}{it}{#if it_hasNext}, {/if}{/each}.` |
 | `methodNotCarried` | `VERB_NOT_CARRIED` | `This route takes other methods: the Allow header names them, and data.accepts the calls at this address.` |
+| `addressTruncated` | `ADDRESS_TRUNCATED` | `This address names a collection; the method writes to a task or an instance, whose address ends in its number.` |
 | `argumentMissing` | `ARGUMENT_MISSING` | `{call} needs {path}.` |
 | `conflictTokenMissing` | `CONFLICT_TOKEN_MISSING` | `{call} is fenced by the conflict token, and it arrived without one.` |
 | `invalidFieldsObject` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it carries the values this call writes, and is an object.` |

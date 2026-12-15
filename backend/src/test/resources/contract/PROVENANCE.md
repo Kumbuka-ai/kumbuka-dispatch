@@ -624,6 +624,16 @@ which `data.attempted` names in the vocabulary of the surface; their wording is 
 `SCOPE_READ_ONLY` now also answers a caller whose permissions of the service are read permissions
 only and who makes a call that declares another (C8.7), with the same message.
 
+## The amendment of 2026-12-15, second: a write at the address of a collection
+
+From the row "write to an address without identifier" of C8.7 of the service contract
+(platform-specs `code-conventions/service-contract.md`), as the shared code table of the
+conformance kit kumbuka-guards 0.1.5 binds it for every service: `ADDRESS_TRUNCATED` 405 with
+`data.accepts`. A `PATCH` or a `DELETE` sent to the address of a collection, which the address
+of a task or an instance takes, is refused with it instead of `VERB_NOT_CARRIED`; a method no
+address takes stays `VERB_NOT_CARRIED`. Every write declares the code. The message
+`addressTruncated` and the remedy are the service's proposal.
+
 # Where `canonical-forms.md` came from
 
 `canonical-forms.md` is the shared table of canonical forms of REA-0026 D23
