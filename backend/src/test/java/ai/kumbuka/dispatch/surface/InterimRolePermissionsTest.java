@@ -21,8 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The interim source of the permissions: which permissions a token with the
- * realm roles {@code dispatch-console} and {@code dispatch-executor} holds
- * once the source has seen it.
+ * realm roles {@code dispatch-console}, {@code dispatch-executor} and {@code
+ * dispatch-reader} holds once the source has seen it.
  *
  * <p>The expectation is the table "The interim mapping of step 2" of
  * REA-0010, written here name by name, and read back from the identity the
@@ -68,9 +68,27 @@ class InterimRolePermissionsTest {
         "dispatch.instance.read", "dispatch.instance.read-free-fields",
         "dispatch.instance.read-text-own");
 
+    /**
+     * The reader's role stands for reading a task or an instance, its head and
+     * its free fields, and for nothing else: a caller holding it alone holds
+     * read permissions only, the row {@code SCOPE_READ_ONLY} of C8.7.
+     */
+    private static final Set<String> READER = Set.of(
+        "dispatch.instance.read", "dispatch.instance.read-free-fields");
+
     @Test
     void the_console_role_stands_for_the_consoles_permissions() {
         assertThat(held("dispatch-console")).containsExactlyInAnyOrderElementsOf(CONSOLE);
+    }
+
+    @Test
+    void the_reader_role_stands_for_reading_alone() {
+        assertThat(held("dispatch-reader")).containsExactlyInAnyOrderElementsOf(READER);
+        Set<String> union = new TreeSet<>(CONSOLE);
+        union.addAll(READER);
+        assertThat(held("dispatch-console", "dispatch-reader"))
+            .as("beside another role it adds nothing the other lacks")
+            .containsExactlyInAnyOrderElementsOf(union);
     }
 
     @Test
