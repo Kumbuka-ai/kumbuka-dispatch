@@ -83,6 +83,19 @@ exceptions:
     target: ACTOR_DELEGATED not carried
     reason: No call of the community core is reserved for a person acting directly.
 
+  # --- Fixed values the specification of the calls spells with an underscore
+  # --- (C7.6 asks for a hyphen). Reported for a decision: the two texts
+  # --- disagree, and the store holds the values.
+  - guard: VocabularyFormProbe
+    target: "dispatch_ask questions.free_text: 'not_allowed'"
+    reason: REA-0010 D35 and the concept of questions and return values (section 4, free_text allowed | not_allowed) fix the value as written; renaming it changes the surface of ask and read against the specification, which is a decision of the specification, not of the service.
+  - guard: VocabularyFormProbe
+    target: "dispatch_deliver criteria.status: 'not_met'"
+    reason: REA-0010 D35, REA-0011 and the data model of dispatch fix met, not_met and not_applicable, and the store line holds them in the CHECK ck_delivery_criterion_status of delivery_criterion (V1); a hyphenated value needs a migration and a change of the specification, neither of which this service decides.
+  - guard: VocabularyFormProbe
+    target: "dispatch_deliver criteria.status: 'not_applicable'"
+    reason: As not_met; the CHECK of V1 of the store line and REA-0010 D35 hold the value as written.
+
   # --- Classes of the test tree under the name of a guard a probe of the kit
   # --- replaces, kept on purpose (ADR-0027 C11; CopiedProbeProbe admits a
   # --- class the service keeps, declared with its reason). Each measures what
