@@ -61,6 +61,11 @@ GitHub release. Releases before 0.11.0 are described on the
   service are read permissions only is refused every call that declares
   another with `SCOPE_READ_ONLY` 403 and the call alone under `data`, instead
   of `ROLE_INSUFFICIENT` with `next` (C8.7).
+- **Permission refusals name no call in their message.** The messages of
+  `ROLE_INSUFFICIENT` (`rolePermission`) and `SCOPE_READ_ONLY`
+  (`scopeReadOnly`) begin with "This call" instead of the call's name, so a
+  refusal answered under `Kumbuka-Surface: assistant` differs from the one
+  without it in `data.attempted` alone (C14.4).
 - **`define` refuses `record` and `versioned_ref` at the entry.** A field of
   either type, of any type outside the catalogue of the build, and a field with
   a parent are refused by the type check of the definition as
