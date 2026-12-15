@@ -283,7 +283,7 @@ public class McpAdapter {
                 read(verb, arguments);
             case QUERY -> {
                 QueryCallForm.Query query = QueryCallForm.query(Surface.MCP, arguments);
-                yield calls.query(reader(query.scope()), query, Surface.MCP);
+                yield calls.query(seeing(query.scope()), query, Surface.MCP);
             }
             case ANNOTATE, RELATE, UNRELATE, TAG_ATTACH, TAG_DETACH, APPENDIX_ATTACH ->
                 besideTheWork(verb, arguments);
@@ -298,29 +298,29 @@ public class McpAdapter {
         return switch (verb) {
             case ANNOTATE -> {
                 CallForm.Annotate annotate = CallForm.annotate(Surface.MCP, arguments);
-                yield calls.annotate(writer(annotate.address().instance().scope()), annotate,
+                yield calls.annotate(seeing(annotate.address().instance().scope()), annotate,
                     Surface.MCP);
             }
             case RELATE -> {
                 CallForm.Relate relate = CallForm.relate(Surface.MCP, arguments);
-                yield calls.relate(writer(relate.address().instance().scope()), relate,
+                yield calls.relate(seeing(relate.address().instance().scope()), relate,
                     Surface.MCP);
             }
             case UNRELATE -> {
                 CallForm.OnADraft unrelate = CallForm.onADraft(verb, Surface.MCP, arguments);
-                yield calls.unrelate(writer(unrelate.address().instance().scope()), unrelate,
+                yield calls.unrelate(seeing(unrelate.address().instance().scope()), unrelate,
                     Surface.MCP);
             }
             case TAG_ATTACH, TAG_DETACH -> {
                 CallForm.Tag tag = CallForm.tag(verb, Surface.MCP, arguments);
-                Actor actor = writer(tag.address().instance().scope());
+                Actor actor = seeing(tag.address().instance().scope());
                 yield verb == ProcessVerb.TAG_ATTACH ? calls.tagAttach(actor, tag, Surface.MCP)
                     : calls.tagDetach(actor, tag, Surface.MCP);
             }
             case APPENDIX_ATTACH -> {
                 AppendixCallForm.AppendixAttach attach =
                     AppendixCallForm.appendixAttach(Surface.MCP, arguments);
-                yield calls.appendixAttach(writer(attach.address().instance().scope()), attach,
+                yield calls.appendixAttach(seeing(attach.address().instance().scope()), attach,
                     Surface.MCP);
             }
             default -> throw new IllegalArgumentException(verb.call() + " stands in the work");
@@ -336,35 +336,39 @@ public class McpAdapter {
         return switch (verb) {
             case READ -> {
                 ReadCallForm.Read read = ReadCallForm.read(verb, Surface.MCP, arguments);
-                yield calls.read(reader(read.target().scope()), read, Surface.MCP);
+                yield calls.read(seeing(read.target().scope()), read, Surface.MCP);
             }
             case READ_TEXT -> {
                 ReadCallForm.ReadText read = ReadCallForm.readText(Surface.MCP, arguments);
-                yield calls.readText(reader(read.target().scope()), read);
+                yield calls.readText(seeing(read.target().scope()), read);
             }
             case READ_OWN_TEXT -> {
                 ReadCallForm.ReadOwnText read = ReadCallForm.readOwnText(Surface.MCP, arguments);
-                yield calls.readOwnText(reader(read.address().instance().scope()), read);
+                yield calls.readOwnText(seeing(read.address().instance().scope()), read);
             }
             case READ_FREE_FIELDS -> {
                 ReadCallForm.Read read = ReadCallForm.read(verb, Surface.MCP, arguments);
-                yield calls.readFreeFields(reader(read.target().scope()), read, Surface.MCP);
+                yield calls.readFreeFields(seeing(read.target().scope()), read, Surface.MCP);
             }
             case READ_TRACE -> {
                 ReadCallForm.ReadTrace read = ReadCallForm.readTrace(Surface.MCP, arguments);
-                yield calls.readTrace(reader(read.address().scope()), read);
+                yield calls.readTrace(seeing(read.address().scope()), read);
             }
             case READ_APPENDICES -> {
                 ReadCallForm.ReadAppendices read = ReadCallForm.readAppendices(Surface.MCP,
                     arguments);
-                yield calls.readAppendices(reader(read.address().instance().scope()), read);
+                yield calls.readAppendices(seeing(read.address().instance().scope()), read);
             }
             default -> throw new IllegalArgumentException(verb.call() + " reads no object");
         };
     }
 
-    /** The caller, once the scope a read names is resolved for it. */
-    private Actor reader(String scope) {
+    /**
+     * The caller, once the scope a call names is resolved for it, for reading:
+     * a writing call decides the lock and the write right itself, after the
+     * check of its permission (C8.7).
+     */
+    private Actor seeing(String scope) {
         Actor actor = caller.current();
         verbs.resolveScope(actor, scope);
         return actor;
@@ -376,17 +380,17 @@ public class McpAdapter {
             case DELIVER -> {
                 DeliveryCallForm.Deliver deliver = DeliveryCallForm.deliver(Surface.MCP,
                     arguments);
-                yield calls.deliver(writer(deliver.address().instance().scope()), deliver,
+                yield calls.deliver(seeing(deliver.address().instance().scope()), deliver,
                     Surface.MCP);
             }
             case REWORK -> {
                 DeliveryCallForm.Rework rework = DeliveryCallForm.rework(Surface.MCP, arguments);
-                yield calls.rework(writer(rework.address().instance().scope()), rework,
+                yield calls.rework(seeing(rework.address().instance().scope()), rework,
                     Surface.MCP);
             }
             case ACCEPT -> {
                 DeliveryCallForm.Accept accept = DeliveryCallForm.accept(Surface.MCP, arguments);
-                yield calls.accept(writer(accept.address().instance().scope()), accept,
+                yield calls.accept(seeing(accept.address().instance().scope()), accept,
                     Surface.MCP);
             }
             default -> throw new IllegalArgumentException(verb.call() + " delivers no task");
@@ -398,34 +402,34 @@ public class McpAdapter {
         return switch (verb) {
             case HOLD -> {
                 CallForm.Hold hold = CallForm.hold(Surface.MCP, arguments);
-                yield calls.hold(writer(hold.address().instance().scope()), hold, Surface.MCP);
+                yield calls.hold(seeing(hold.address().instance().scope()), hold, Surface.MCP);
             }
             case RESUME -> {
                 CallForm.Resume resume = CallForm.resume(Surface.MCP, arguments);
-                yield calls.resume(writer(resume.address().instance().scope()), resume,
+                yield calls.resume(seeing(resume.address().instance().scope()), resume,
                     Surface.MCP);
             }
             case FAIL -> {
                 CallForm.Fail fail = CallForm.fail(Surface.MCP, arguments);
-                yield calls.fail(writer(fail.address().instance().scope()), fail, Surface.MCP);
+                yield calls.fail(seeing(fail.address().instance().scope()), fail, Surface.MCP);
             }
             case REJECT -> {
                 CallForm.Reject reject = CallForm.reject(Surface.MCP, arguments);
-                yield calls.reject(writer(reject.address().instance().scope()), reject,
+                yield calls.reject(seeing(reject.address().instance().scope()), reject,
                     Surface.MCP);
             }
             case WITHDRAW -> {
                 CallForm.Withdraw withdraw = CallForm.withdraw(Surface.MCP, arguments);
-                yield calls.withdraw(writer(withdraw.address().instance().scope()), withdraw,
+                yield calls.withdraw(seeing(withdraw.address().instance().scope()), withdraw,
                     Surface.MCP);
             }
             case ASK -> {
                 CallForm.Ask ask = CallForm.ask(Surface.MCP, arguments);
-                yield calls.ask(writer(ask.address().instance().scope()), ask, Surface.MCP);
+                yield calls.ask(seeing(ask.address().instance().scope()), ask, Surface.MCP);
             }
             case ANSWER -> {
                 CallForm.Answer answer = CallForm.answer(Surface.MCP, arguments);
-                yield calls.answer(writer(answer.address().instance().scope()), answer,
+                yield calls.answer(seeing(answer.address().instance().scope()), answer,
                     Surface.MCP);
             }
             default -> throw new IllegalArgumentException(verb.call()
@@ -438,30 +442,23 @@ public class McpAdapter {
         return switch (verb) {
             case CLAIM -> {
                 CallForm.Claim claim = CallForm.claim(Surface.MCP, arguments);
-                yield calls.claim(writer(claim.address().instance().scope()), claim, Surface.MCP);
+                yield calls.claim(seeing(claim.address().instance().scope()), claim, Surface.MCP);
             }
             case RENEW -> {
                 CallForm.Renew renew = CallForm.renew(Surface.MCP, arguments);
-                yield calls.renew(writer(renew.address().instance().scope()), renew, Surface.MCP);
+                yield calls.renew(seeing(renew.address().instance().scope()), renew, Surface.MCP);
             }
             case RELEASE -> {
                 CallForm.Release release = CallForm.release(Surface.MCP, arguments);
-                yield calls.release(writer(release.address().instance().scope()), release,
+                yield calls.release(seeing(release.address().instance().scope()), release,
                     Surface.MCP);
             }
             case DEFER -> {
                 CallForm.Defer defer = CallForm.defer(Surface.MCP, arguments);
-                yield calls.defer(writer(defer.address().instance().scope()), defer, Surface.MCP);
+                yield calls.defer(seeing(defer.address().instance().scope()), defer, Surface.MCP);
             }
             default -> throw new IllegalArgumentException(verb.call() + " holds no task");
         };
-    }
-
-    /** The caller, once the scope a writing call names is resolved for it. */
-    private Actor writer(String scope) {
-        Actor actor = caller.current();
-        verbs.resolveScope(actor, scope);
-        return actor;
     }
 
     /** The arguments of a tool call; none where the envelope carries no object. */
