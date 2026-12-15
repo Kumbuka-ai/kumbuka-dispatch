@@ -301,7 +301,10 @@ class ListingRefusalsTest {
                     SortKey.Direction.ASC, Optional.empty()), null));
     }
 
-    /** A listing of the instances of the selector of {@link #listedRecords}, sorted by the field given. */
+    /**
+     * A listing of the instances of the selector of {@link #listedRecords},
+     * sorted by the field given.
+     */
     private static Page<Listing.Entry> sortedRecords(String sortField) {
         QueryService service = new QueryService(null, new Records(), null, null, null,
             Clock.systemUTC());
