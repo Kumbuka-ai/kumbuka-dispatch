@@ -55,6 +55,12 @@ GitHub release. Releases before 0.11.0 are described on the
   declares is refused for the permission, 403, and no longer `SCOPE_LOCKED` or
   `SCOPE_READ_ONLY` for the scope; a caller holding the permission still meets
   `SCOPE_LOCKED` 409 and `SCOPE_READ_ONLY` 403, on REST and MCP alike (C8.7).
+- **`SCOPE_READ_ONLY` for a caller who may only read.** The realm role
+  `dispatch-reader` stands for `dispatch.instance.read` and
+  `dispatch.instance.read-free-fields`; a caller whose permissions of the
+  service are read permissions only is refused every call that declares
+  another with `SCOPE_READ_ONLY` 403 and the call alone under `data`, instead
+  of `ROLE_INSUFFICIENT` with `next` (C8.7).
 - **`define` refuses `record` and `versioned_ref` at the entry.** A field of
   either type, of any type outside the catalogue of the build, and a field with
   a parent are refused by the type check of the definition as

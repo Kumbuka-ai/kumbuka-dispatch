@@ -34,7 +34,6 @@ import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.PlatformLog;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Refusal;
-import ai.kumbuka.dispatch.surface.RefusalCode;
 import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.SurfaceException;
 import ai.kumbuka.dispatch.surface.Texts;
@@ -192,9 +191,10 @@ public class McpAdapter {
             // The scope was resolved before the call was made under its
             // permission, so the caller sees it (C1.3); the form was checked,
             // so an address the call names is in the grammar.
-            PlatformLog.refused(PlatformLog.Reason.of(RefusalCode.ROLE_INSUFFICIENT));
-            return refusal(id, CallRefusals.ofPermission(verbs, caller.current(), verb,
-                Surface.MCP, arguments.get(ADDRESS)));
+            Refusal refused = CallRefusals.ofPermission(verbs, caller.current(), verb,
+                Surface.MCP, arguments.get(ADDRESS));
+            PlatformLog.refused(PlatformLog.Reason.of(refused.code()));
+            return refusal(id, refused);
         } catch (SurfaceException refused) {
             PlatformLog.refused(PlatformLog.Reason.of(refused.refusal().code()));
             return refusal(id, refused.refusal());
