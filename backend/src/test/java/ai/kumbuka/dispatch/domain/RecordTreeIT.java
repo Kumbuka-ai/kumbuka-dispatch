@@ -20,10 +20,17 @@ import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -50,10 +57,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Four probes: the tree of a start and of an accepted delivery written
  * against D2 and read back as D22 gives it, in one query of the elements for
- * all lists in force (R1); a tree that does not fit its declaration stops the
- * act with an internal error that carries no value and leaves no row (R2); no
- * element of a record and no field of an unprojected type in the projection
- * (R3).
+ * all lists in force, and the three values of a member marked many read as
+ * the runtime role reads them with the tenant bound (R1); a tree that does
+ * not fit its declaration stops the act with an internal error that carries
+ * no value and leaves no row (R2); no element of a record and no field of an
+ * unprojected type in the projection (R3).
  */
 @QuarkusTest
 @TestProfile(RecordTreeIT.RecordsAdmitted.class)
@@ -134,8 +142,9 @@ class RecordTreeIT {
                 "contacts list phones 0 1 text -",
                 "contacts value phones 2 0 text 1",
                 "contacts value phones 2 1 text 2",
+                "contacts value phones 2 2 text 3",
                 "contacts record - - 1 record -",
-                "contacts value name 5 0 text Bob",
+                "contacts value name 6 0 text Bob",
                 "site record - - 0 record -",
                 "site value label 0 0 text HQ",
                 "site record location 0 1 record -",
@@ -154,14 +163,71 @@ class RecordTreeIT {
             .containsEntry(SUMMARY, "a record probe")
             .containsEntry(TAGS, List.of("x", "y"))
             .containsEntry(ADDRESS, Map.of(STREET, "Main 1", CITY, "Berlin"))
-            .containsEntry(CONTACTS, List.of(Map.of(NAME, "Ada", PHONES, List.of("1", "2")),
-                Map.of(NAME, "Bob")))
+            .containsEntry(CONTACTS, List.of(Map.of(NAME, "Ada", PHONES,
+                List.of("1", "2", "3")), Map.of(NAME, "Bob")))
             .containsEntry(SITE, Map.of(LABEL, "HQ", LOCATION, Map.of(LAT, 52, LON, 13),
                 VISITS, List.of(Map.of(DAY, "2026-12-01"))));
         assertThat(read.elementQueries())
             .as("the elements of the four lists in force are read in one query, so in no "
                 + "more than one per list")
             .isEqualTo(1);
+    }
+
+    /**
+     * A member marked many sent with three values is one element of the kind
+     * list and three elements of the kind value under it, at the ordinals 0,
+     * 1 and 2, each of the member and of the value type of its declaration,
+     * as the service's runtime role reads them with the tenant bound; without
+     * the tenant bound the forced row level security leaves it no row. The
+     * read answers the three values in this order (REA-0027 D2, D25).
+     */
+    @Test
+    void three_values_of_a_member_marked_many_are_a_list_of_three_value_elements() {
+        String selector = defined("record-many");
+        String instance = ListWire.started(selector, startValues());
+        long act = actOf(instance, "start");
+        String sql = "SELECT e.id, e.node_kind, m.name AS member, e.parent_element_id, "
+            + "e.ordinal, e.value_type, d.type AS declared, e.text_value "
+            + "FROM dispatch.field_list_element e "
+            + "JOIN dispatch.field_list l ON l.id = e.field_list_id "
+            + "JOIN dispatch.control_field f ON f.id = l.control_field_id "
+            + "JOIN dispatch.control_field m ON m.id = e.member_field_id "
+            + "JOIN dispatch.control_field d ON d.id = e.typed_field_id "
+            + "WHERE l.act_id = ? AND f.name = ? AND m.name = ? ORDER BY e.id";
+
+        List<Map<String, Object>> rows = asRuntimeRole(true, sql, act, CONTACTS, PHONES);
+        List<String> lines = new ArrayList<>();
+        Object list = null;
+        for (Map<String, Object> row : rows) {
+            Object parent = row.get("parent_element_id");
+            String kind = String.valueOf(row.get("node_kind"));
+            if ("list".equals(kind)) {
+                list = row.get("id");
+                lines.add(String.join(" ", kind, String.valueOf(row.get("member")),
+                    String.valueOf(row.get("ordinal")), String.valueOf(row.get("value_type")),
+                    String.valueOf(row.get("declared"))));
+            } else {
+                lines.add(String.join(" ", kind, String.valueOf(row.get("member")),
+                    parent != null && parent.equals(list) ? "under-the-list" : "elsewhere",
+                    String.valueOf(row.get("ordinal")), String.valueOf(row.get("value_type")),
+                    String.valueOf(row.get("declared")), String.valueOf(row.get("text_value"))));
+            }
+        }
+        assertThat(lines)
+            .as("the member marked many, as the runtime role reads it with the tenant bound")
+            .containsExactly(
+                "list phones 1 text text",
+                "value phones under-the-list 0 text text 1",
+                "value phones under-the-list 1 text text 2",
+                "value phones under-the-list 2 text text 3");
+        assertThat(asRuntimeRole(false, sql, act, CONTACTS, PHONES))
+            .as("without the tenant bound, the forced row level security leaves no row")
+            .isEmpty();
+
+        assertThat(read(instance).values().get(CONTACTS))
+            .as("the read answers the three values in the order sent")
+            .isEqualTo(List.of(Map.of(NAME, "Ada", PHONES, List.of("1", "2", "3")),
+                Map.of(NAME, "Bob")));
     }
 
     /**
@@ -379,7 +445,7 @@ class RecordTreeIT {
         values.put(SUMMARY, "a record probe");
         values.put(TAGS, List.of("x", "y"));
         values.put(ADDRESS, Map.of(STREET, "Main 1", CITY, "Berlin"));
-        values.put(CONTACTS, List.of(Map.of(NAME, "Ada", PHONES, List.of("1", "2")),
+        values.put(CONTACTS, List.of(Map.of(NAME, "Ada", PHONES, List.of("1", "2", "3")),
             Map.of(NAME, "Bob")));
         values.put(SITE, Map.of(LABEL, "HQ", LOCATION, Map.of(LAT, 52, LON, 13),
             VISITS, List.of(Map.of(DAY, "2026-12-01"))));
@@ -460,6 +526,45 @@ class RecordTreeIT {
             ids.add(id);
         }
         return lines;
+    }
+
+    /**
+     * Every row a statement answers, each by its column names, as the
+     * service's runtime role, with the tenant of the calls bound or not.
+     */
+    private static List<Map<String, Object>> asRuntimeRole(boolean bound, String sql,
+                                                           Object... values) {
+        try (Connection c = DriverManager.getConnection(
+                ConfigProvider.getConfig().getValue("test.db.url", String.class),
+                SubstrateDatabaseResource.SERVICE_ROLE,
+                SubstrateDatabaseResource.SERVICE_PASSWORD)) {
+            if (bound) {
+                try (PreparedStatement st = c.prepareStatement(
+                        "SELECT set_config('app.tenant_id', ?, false)")) {
+                    st.setString(1, InstanceWire.TENANT.toString());
+                    st.execute();
+                }
+            }
+            try (PreparedStatement st = c.prepareStatement(sql)) {
+                for (int i = 0; i < values.length; i++) {
+                    st.setObject(i + 1, values[i]);
+                }
+                List<Map<String, Object>> rows = new ArrayList<>();
+                try (ResultSet rs = st.executeQuery()) {
+                    ResultSetMetaData meta = rs.getMetaData();
+                    while (rs.next()) {
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        for (int i = 1; i <= meta.getColumnCount(); i++) {
+                            row.put(meta.getColumnLabel(i), rs.getObject(i));
+                        }
+                        rows.add(row);
+                    }
+                }
+                return rows;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("the rows could not be read as the runtime role", e);
+        }
     }
 
     /** The values in force of a read by field, and the queries of the elements it issued. */

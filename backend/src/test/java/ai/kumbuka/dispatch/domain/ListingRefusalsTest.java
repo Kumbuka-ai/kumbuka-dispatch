@@ -187,10 +187,43 @@ class ListingRefusalsTest {
         assertThat(typed.unprojected()).as("a value a projected field cannot take is no "
             + "refusal of an unprojected field").isFalse();
 
+        List<String> projected = List.of("boolean", "number", "date", "text", "choice", "ref",
+            "secret_ref");
+        assertThat(ControlField.PROJECTED_TYPES).as("the projected types are those of D24")
+            .containsExactlyInAnyOrderElementsOf(projected);
         String message = RefusalCode.Message.FILTER_FIELD_UNPROJECTED.template();
         assertThat(message).as("the message names every projected type")
-            .contains(ControlField.PROJECTED_TYPES);
+            .contains(projected);
         assertThat(message).as("and no other").doesNotContainPattern("\\brecord\\b");
+    }
+
+    /**
+     * A sort by a field every version declares with a type outside the
+     * projected set stays SORT_UNDECLARED and names {@code sort} and the
+     * field by its path, as a refusal of an unprojected field; a sort by a
+     * name declared only as a member names {@code sort} alone (REA-0027 D24).
+     *
+     * <p>RED STATE, observed in the checks of the commit that added this case
+     * ahead of the change: the sort by {@code place} named {@code sort} alone.
+     */
+    @Test
+    void a_sort_by_an_unprojected_field_names_sort_and_the_field() {
+        DispatchException sorted = catchThrowableOfType(DispatchException.class,
+            () -> sortedRecords(PLACE));
+        assertThat(sorted).as("refused").isNotNull();
+        assertThat(sorted.reason()).isEqualTo(DispatchException.Reason.SORT_UNDECLARED);
+        assertThat(sorted.offenders()).as("the argument and the field, by their paths")
+            .containsExactly("sort", "fields." + PLACE);
+        assertThat(sorted.unprojected()).as("refused as the sort by an unprojected field")
+            .isTrue();
+
+        DispatchException member = catchThrowableOfType(DispatchException.class,
+            () -> sortedRecords(STREET));
+        assertThat(member).as("refused").isNotNull();
+        assertThat(member.reason()).isEqualTo(DispatchException.Reason.SORT_UNDECLARED);
+        assertThat(member.offenders()).as("a member is no field a listing names")
+            .containsExactly("sort");
+        assertThat(member.unprojected()).isFalse();
     }
 
     // -----------------------------------------------------------------------
@@ -266,6 +299,17 @@ class ListingRefusalsTest {
                     composite, unset),
                 new PageRequest(PageRequest.DEFAULT_PAGE_SIZE, SortKey.ID,
                     SortKey.Direction.ASC, Optional.empty()), null));
+    }
+
+    /** A listing of the instances of the selector of {@link #listedRecords}, sorted by the field given. */
+    private static Page<Listing.Entry> sortedRecords(String sortField) {
+        QueryService service = new QueryService(null, new Records(), null, null, null,
+            Clock.systemUTC());
+        return service.query(new Actor("probe-console", DispatchPermission.INSTANCE_READ),
+            "probe", SCOPE, "sprint", new Listing.Query(Listing.Listed.INSTANCE,
+                Listing.TaskFilter.none(), new Listing.InstanceFilter(null, null, null, Map.of()),
+                new PageRequest(PageRequest.DEFAULT_PAGE_SIZE, SortKey.FIELD,
+                    SortKey.Direction.ASC, Optional.empty()), sortField));
     }
 
     /** The store of {@link Declared}, whose versions declare a field with a member besides. */

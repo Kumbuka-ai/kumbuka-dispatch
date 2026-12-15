@@ -42,7 +42,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * value is read, so a value, an object and a list are refused alike. A name
  * declared only as a member is a name no version declares, and the fields
  * the refusal accepts are the three without a parent. A sort by a field with
- * members stays SORT_UNDECLARED.
+ * members stays SORT_UNDECLARED, naming the field.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -64,6 +64,13 @@ class RecordListingIT {
     /** What the message of a filter under an unprojected field says, with the compared types. */
     private static final String COMPARED = "a listing compares the values of control fields of "
         + "the types boolean, number, date, text, choice, ref and secret_ref";
+
+    /** What the message of a sort by no field of one sortable type says. */
+    private static final String ONE_SORTABLE_TYPE = "of a control field the versions of the "
+        + "selector declare with one type of number, date, choice or boolean";
+
+    /** What the message of a sort by a field a version marks many says. */
+    private static final String NO_VALUE_OF_A_LIST = "a list has no value to sort by";
 
     @Inject TestIdentityAssociation identity;
 
@@ -138,12 +145,22 @@ class RecordListingIT {
         assertThat(wrong).as("a member is unknown, and accepts lists no member").isEmpty();
     }
 
-    /** A sort by a field with members, or by a member, stays SORT_UNDECLARED. */
+    /**
+     * A sort by a field with members, or by a member, stays SORT_UNDECLARED;
+     * a sort by a field with members names the field beside {@code sort}
+     * (REA-0026 D32, REA-0027 D24), the one not marked many under the message
+     * of a sort by no field of one sortable type, and a member, which is no
+     * field a listing names, names {@code sort} alone.
+     *
+     * <p>RED STATE, observed in the checks of the commit that changed this
+     * expectation ahead of the change: the sort by {@code fields.address}
+     * named {@code sort} alone.
+     */
     @Test
     void a_sort_by_a_field_with_members_or_by_a_member_is_undeclared() {
         List<String> wrong = new ArrayList<>();
         Map<String, List<String>> sorts = new LinkedHashMap<>();
-        sorts.put("fields.address", List.of(SORT));
+        sorts.put("fields.address", List.of(SORT, "fields.address"));
         sorts.put("fields.stops", List.of(SORT, "fields.stops"));
         sorts.put("fields.street", List.of(SORT));
         sorts.forEach((sort, offenders) -> {
@@ -151,6 +168,12 @@ class RecordListingIT {
                 refused.check(wrong, sort, SORT_UNDECLARED, offenders);
             }
         });
+        for (Refused refused : both(Map.of(OBJECT, INSTANCE, SORT, "fields.address"))) {
+            String message = String.valueOf(refused.envelope().get("message"));
+            if (!message.contains(ONE_SORTABLE_TYPE) || message.contains(NO_VALUE_OF_A_LIST)) {
+                wrong.add(refused.surface() + " fields.address: " + message);
+            }
+        }
         assertThat(wrong).as("each sort refused as undeclared").isEmpty();
     }
 
