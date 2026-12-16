@@ -16,17 +16,17 @@ import java.util.Optional;
 /**
  * The kind of the identity that makes a call: human, technical or internal,
  * fixed when the identity is created and named by the access token in its
- * claim {@code identity_kind} (DEC-0058/C1, DEC-0059/C17).
+ * claim {@code identity_kind}.
  *
  * <p>Read from the verified token alone, never from a request. The service
  * reads it where a call is reserved for a person: {@code activate} admits a
- * human identity only (REA-0026 D7, D29).
+ * human identity only.
  */
 public enum IdentityKind {
 
     HUMAN, TECHNICAL, INTERNAL;
 
-    /** The claim of the access token that names the kind (DEC-0058/C1). */
+    /** The claim of the access token that names the kind. */
     public static final String CLAIM = "identity_kind";
 
     /** The kind as the token names it. */

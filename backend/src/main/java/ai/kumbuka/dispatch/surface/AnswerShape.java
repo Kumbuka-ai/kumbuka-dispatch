@@ -16,7 +16,7 @@ import java.util.List;
  *
  * <p>The members are this service's, as the records of {@code adapter.payload}
  * write them. A name a router does not know yet is the router's to take up
- * when it binds the declaration (ADR-0039).
+ * when it binds the declaration.
  */
 public enum AnswerShape {
 
@@ -107,18 +107,18 @@ public enum AnswerShape {
     FREE_FIELDS(List.of(Member.ADDRESS, Member.FIELDS, Member.CONFLICT_TOKEN, Member.NEXT,
         Member.WAITING_FOR), List.of("commission", "start", "return")),
 
-    /** One page of the acts of an instance (ADR-0049, C9.2): the acts and the next cursor. */
+    /** One page of the acts of an instance (C9.2): the acts and the next cursor. */
     TRACE(List.of(Member.OBJECTS, Member.NEXT_CURSOR), List.of()),
 
     /**
-     * One page of the appendices of a task (ADR-0049, C9.2, D46): the
+     * One page of the appendices of a task (C9.2, D46): the
      * appendices, each with its ordinal, title, body, media type, the time
      * and the author of its act, and the next cursor.
      */
     APPENDICES(List.of(Member.OBJECTS, Member.NEXT_CURSOR), List.of()),
 
     /**
-     * One page of a listing (ADR-0049, C9.2): the objects and the next
+     * One page of a listing (C9.2): the objects and the next
      * cursor. Each object is an entry of C6.1 with the head a call on it
      * answers -- a task with its tags and its due date (D47), an instance
      * with its title -- and no

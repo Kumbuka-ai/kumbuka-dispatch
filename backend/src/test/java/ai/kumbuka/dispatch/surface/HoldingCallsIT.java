@@ -36,12 +36,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * answers, and what the log keeps of them.
  *
  * <p>Every expectation is written here from the order and the interim mapping
- * of REA-0010: the executor's realm role holds {@code dispatch.task.execute}
+ * of the design of the service: the executor's realm role holds {@code dispatch.task.execute}
  * and the console's does not; the tool list and the declaration name first
  * the fourteen calls of T2 to T5, the four of T5 custom
  * methods on a task; {@code claim} answers the receipt beside the task and the
  * end of the lease under {@code fields}; and no log line carries a receipt, a
- * remark, a title or a role (DEC-0051).
+ * remark, a title or a role.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

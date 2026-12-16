@@ -50,26 +50,25 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The conformance probe of the control fields of the dispatch service
- * (REA-0026 D8, step S2): the whole catalogue of the community part
- * (DEC-0060/C1), each type as a single field and as a field marked many
+ * (step S2): the whole catalogue of the core part,
+ * each type as a single field and as a field marked many
  * (C2), written whole with the act that writes it (C3), checked against the
- * version of its instance (C5, DEC-0056/C8), with every number read exactly
+ * version of its instance (C5), with every number read exactly
  * (C7, C12) and every text stored as it was sent (C7); and the members of a
- * list in force replaced as a set by the act that puts it in force
- * (REA-0026 D4, D22; DEC-0056/C10).
+ * list in force replaced as a set by the act that puts it in force.
  *
  * <p>Runs against a real PostgreSQL, the service under its runtime role
  * {@code kumbuka_dispatch} with forced row-level security, through REST and
  * through the assistant surface, with the log of the whole service captured.
  * The versions are planted by the fixtures, since no call defines one yet.
  * Every expectation is a literal of this class, written from the order and
- * from DEC-0060; nothing is read from the production code.
+ * from the control field catalogue; nothing is read from the production code.
  *
- * <p>Every refusal case of DEC-0060/C5 the community part can meet is made
+ * <p>Every refusal case of the control field catalogue the core part can meet is made
  * here, on both surfaces, and recorded red on every build: the refusal is
  * expected by its code, its rule and the path of its field, and neither the
  * answer nor a captured log line carries the value sent. The four codes are
- * those of REA-0026 D21: a value not of its field's type is {@code
+ * those of the design of the service: a value not of its field's type is {@code
  * ARGUMENT_INVALID} by the rule of the mistyped field, a choice outside its
  * enumeration {@code ARGUMENT_INVALID} by the rule of the enumeration, a
  * required field that is absent or an empty required list {@code
@@ -83,7 +82,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @CounterProbe
 class ControlFieldConformanceIT {
 
-    /** The seven types of the community part of the catalogue, in the order of DEC-0060/C1. */
+    /** The seven types of the core part of the catalogue, in the order of the control field catalogue. */
     private static final List<String> TYPES = List.of("boolean", "number", "date", "text",
         "choice", "ref", "secret_ref");
 
@@ -139,7 +138,7 @@ class ControlFieldConformanceIT {
     }
 
     // =======================================================================
-    // The refusal cases of DEC-0060/C5, each on both surfaces
+    // The refusal cases of the control field catalogue, each on both surfaces
     // =======================================================================
 
     @Test
@@ -382,11 +381,11 @@ class ControlFieldConformanceIT {
     }
 
     // =======================================================================
-    // Exact numbers and texts as sent (DEC-0060/C7, C12; REA-0026 D9, D23)
+    // Exact numbers and texts as sent
     // =======================================================================
 
     /**
-     * The bound of a list in the community build (REA-0026 D34): a list of
+     * The bound of a list in the core build: a list of
      * 1,001 elements, of texts and of numbers, is refused at a start and at a
      * delivery on both surfaces as a value not of its field's type, by the path
      * of its field, with no value and no element in the answer or a log line,
@@ -498,7 +497,7 @@ class ControlFieldConformanceIT {
     }
 
     // =======================================================================
-    // Lists (DEC-0060/C2, C3, C4)
+    // Lists
     // =======================================================================
 
     @Test
@@ -854,8 +853,8 @@ class ControlFieldConformanceIT {
     /**
      * A selector whose version declares the optional text {@code plain} and
      * the optional field {@code nested} of the type record, which the
-     * enterprise part owns and this build does not carry (DEC-0060/C1, C11).
-     * The store takes such a row since V11 of its line (REA-0027 D1); it is
+     * reserved part owns and this build does not carry.
+     * The store takes such a row since V11 of its line; it is
      * written as the container's superuser, past the service, and
      * {@link #removeUncarried} removes it again.
      */

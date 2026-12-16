@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * The canonical form of the value of a control field (DEC-0060/C6): the
+ * The canonical form of the value of a control field: the
  * RFC 8785 serialisation of its JSON form, in which a boolean is a JSON
  * boolean; a number a JSON string that holds the value exactly, without
  * trailing zeros and with 0 for a negative zero; a date the string
@@ -28,9 +28,9 @@ import java.util.stream.Collectors;
  * backslash, the letter u and four small hex digits, and every other
  * character as it stands.
  *
- * <p>Only the form of a commitment (DEC-0060/C12): no path of the service
- * calls it before the audit hooks, and nothing stores, salts or commits it
- * (REA-0026 D23). The text it normalises is stored as it was sent.
+ * <p>Only the form of a commitment: no path of the service
+ * calls it before the audit hooks, and nothing stores, salts or commits it.
+ * The text it normalises is stored as it was sent.
  */
 final class CanonicalForm {
 

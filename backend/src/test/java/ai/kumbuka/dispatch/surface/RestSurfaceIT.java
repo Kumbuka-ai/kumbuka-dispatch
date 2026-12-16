@@ -26,8 +26,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The REST surface over the wire: it carries every call of the catalogue of
- * REA-0010 step 5 under its name, in the HTTP expression of each, and closes
+ * The REST surface over the wire: it carries every call of the catalogue of calls step 5 under its name, in the HTTP expression of each, and closes
  * each against undeclared arguments.
  *
  * <p>Each of the thirty-seven calls, with an invented argument in the query
@@ -40,8 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Every expectation is written here or in {@link WireCatalogue}: the
  * thirty-seven calls, their forms and the calls an address of a task carries
- * from the catalogue and ADR-0039, the arguments of {@code query} from D40 to
- * D42 and the pagination frame of ADR-0049, those of {@code create} from the
+ * from the catalogue and the declaration rules, the arguments of {@code query} from D40 to
+ * D42 and the platform's pagination frame, those of {@code create} from the
  * catalogue with D15 ({@code free_fields}, no {@code metadata}).
  */
 @QuarkusTest

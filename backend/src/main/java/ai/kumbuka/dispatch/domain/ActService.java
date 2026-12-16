@@ -44,7 +44,7 @@ import java.util.UUID;
  * permission among them, as it is handed; which acts a call may write, and who
  * may make the call, are the calls' to decide.
  *
- * <p>Logs nothing (DEC-0051, C4).
+ * <p>Logs nothing.
  */
 @ApplicationScoped
 @TenantBound

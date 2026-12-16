@@ -13,9 +13,9 @@ import java.util.Objects;
 /**
  * Where in a call an argument stands: {@code title} at the top, {@code
  * fields.title} under {@code fields}, and {@code apparatus[2]} for the third
- * value of a list, counted from zero (DEC-0043 R19).
+ * value of a list, counted from zero.
  *
- * <p>A placeholder type of DEC-0043 R18, and what {@code data.offenders} and
+ * <p>A placeholder type of the message rules, and what {@code data.offenders} and
  * {@code data.accepts} carry. Built only from a declared {@link Argument} --
  * a member of the elements of a list of objects among them -- and the
  * declared container {@code fields}. Never a transport location of a request:

@@ -19,10 +19,9 @@ import java.util.UUID;
 
 /**
  * An act on a definition version: a row of {@code dispatch.definition_act} of
- * the store line, appended by {@code define} and by {@code activate}, one each
- * (REA-0026 D28).
+ * the store line, appended by {@code define} and by {@code activate}, one each.
  *
- * <p>Carries the provenance an act on an instance carries (DEC-0053): who made
+ * <p>Carries the provenance an act on an instance carries: who made
  * the call, on whose behalf, by which permission, by which path and at which
  * authentication level, derived by the server and never accepted from a
  * caller. Written once, at the insert, and never changed: the runtime role

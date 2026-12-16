@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # Group 2: instance and task
 
 One run of a declared process and the tasks within it. Model: `../model/run.linkml.yaml`. Physical
@@ -6,7 +13,7 @@ level: store line V1 (`instance`, `task`). Diagram: `../diagrams/02-instance-and
 ## Purpose
 
 An instance is one numbered run of a process a selector declares; a task is one execution of one
-activity within it (TAR-0004 2.3, 2.4). Both are the objects the verb surface addresses:
+activity within it. Both are the objects the verb surface addresses:
 `dispatch://<scope>/<selector>/<number>` names an instance, `.../<number>.<sub>` a task. Everything the
 service knows about them is written as acts (group 3); the columns here that change are projections of
 those acts, kept so that a read and the gate need not fold the trace on every call.
@@ -50,7 +57,7 @@ those acts, kept so that a read and the gate need not fold the trace on every ca
 - **One task table for all activities.** Activities are declared data (group 1), not types; a table
   per activity would turn a definition into a migration.
 - **`concerns_task` on the task, not only on the commission.** It is the one edge between tasks the
-  rules evaluate (the review concerns the code, TAR-0004 2.4); held on the task it is read without a
+  rules evaluate (the review concerns the code); held on the task it is read without a
   join through the commission.
 - **The trigger task as a column, other triggers as references.** A task of the same scope can be
   held by a foreign key; anything outside the service is an opaque value (group 7).
@@ -66,18 +73,17 @@ assessment says so.
   different states, different addresses and different acts; one table would carry two state machines
   behind nullable columns.
 
-## What the next wave adds here
+## What is still to come here
 
-Derived fields of an instance and the process selection (TAR-0004 2.2, 2.3) attach by reference; the
+Derived fields of an instance and the process selection attach by reference; the
 tables here change only by addition.
 
 ## Assessed, and what V4 changes
 
-Assessment: `../assessments/2026-11-20-assessment.md`; decisions: `../assessments/2026-11-20-decisions.md`.
 The tables above describe V1 to V3; the model and the diagram carry V4.
 
 - **A task under `.0`.** `ck_task_sub` admits 0 from V4, for the task a bracket of the bracket store
-  is copied from (REA-0010 S4). The counter of the instance still starts at 1: a new instance has no
+  is copied from. The counter of the instance still starts at 1: a new instance has no
   task under `.0`, its first task is `.1`, and the instance itself carries no sub-number.
 - **The title of an instance.** A nullable column, set by `start` and never changed; for a copied
   bracket the title of its task under `.0`. Without it a new instance had no name in a listing.

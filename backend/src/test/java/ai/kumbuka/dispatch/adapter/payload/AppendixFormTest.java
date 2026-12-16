@@ -30,11 +30,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The form of the two calls of the appendices where it is taken (REA-0010
- * D46), and their answers as the wire writes them: {@code appendix_attach}
+ * The form of the two calls of the appendices where it is taken, and their answers as the wire writes them: {@code appendix_attach}
  * reads the task, the title, the body and the idempotency key, a title of
  * 200 characters counted as the store counts them, by code point; {@code
- * read_appendices} reads the task and the paging of ADR-0049, 50 where no
+ * read_appendices} reads the task and the platform's paging, 50 where no
  * page size is given. JSON {@code null} is an argument not sent (C7.4). Every
  * expectation is written here from the order.
  *

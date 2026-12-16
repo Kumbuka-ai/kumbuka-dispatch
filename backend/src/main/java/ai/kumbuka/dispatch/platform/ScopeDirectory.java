@@ -51,7 +51,7 @@ import java.util.UUID;
 public class ScopeDirectory {
 
     /*
-     * Logs nothing (DEC-0051, C4). Each refusal below is a typed exception,
+     * Logs nothing. Each refusal below is a typed exception,
      * and the surface that catches it writes its line, by its code: a slug is
      * a scope name the caller wrote, and a line never carries one.
      */

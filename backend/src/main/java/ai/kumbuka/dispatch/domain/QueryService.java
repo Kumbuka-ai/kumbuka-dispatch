@@ -36,8 +36,7 @@ import java.util.UUID;
 
 /**
  * The listing of the tasks or the instances of a selector, {@code query}
- * (REA-0010, catalogue "Calls that are not transitions"; D40, D41, D42;
- * ADR-0049; TAR-0004 2.2, 2.9).
+ * (catalogue "Calls that are not transitions"; D40, D41, D42).
  *
  * <p><strong>A page is cut in the store.</strong> Each statement reads by
  * keyset one row more than the page holds, along the index of its order
@@ -53,7 +52,7 @@ import java.util.UUID;
  * projection and then the number (D18), and then those without one, by their
  * number along the index of the address (D41). A filter by a field a version
  * marks many asks whether the list in force holds the value, from the
- * projection of the members and the index of its type (REA-0026 D4, D31); such
+ * projection of the members and the index of its type; such
  * a field sorts nothing (D32).
  *
  * <p><strong>An entry is the object as a call on it answers it</strong>
@@ -65,9 +64,9 @@ import java.util.UUID;
  *
  * <p><strong>A cursor continues its own listing.</strong> It is bound to the
  * scope, the selector, the object listed, every filter, the sort and the
- * direction (ADR-0049), and a cursor of another listing is refused as foreign.
+ * direction, and a cursor of another listing is refused as foreign.
  *
- * <p>Reads only: no act, no row, no lock. Logs nothing (DEC-0051, C4).
+ * <p>Reads only: no act, no row, no lock. Logs nothing.
  */
 @ApplicationScoped
 @TenantBound
@@ -453,7 +452,7 @@ public class QueryService {
      * The control fields the versions of the selector declare, by name, each
      * with every declaration of the name: one per version that declares it.
      * Only the fields without a parent, as a contract names them: a member of
-     * a record is no field a listing filters or sorts by (REA-0027 D22, D24).
+     * a record is no field a listing filters or sorts by.
      */
     private Map<String, List<ControlField>> declaredFields(Located at) {
         Map<String, List<ControlField>> declared = new LinkedHashMap<>();
@@ -470,7 +469,7 @@ public class QueryService {
      * instances narrows by, each compared in every type a version declares its
      * field with that the value fits (D42): by equality with the value in
      * force for a declaration of one value, by membership in the list in force
-     * for one marked many (REA-0026 D31).
+     * for one marked many.
      *
      * @throws DispatchException {@code FILTER_FIELD_UNKNOWN} for a name no
      *         version declares, naming the declared ones; {@code
@@ -500,7 +499,7 @@ public class QueryService {
      * Refuses the first name sent -- with a value, with a list or an object,
      * or with a null, in that order -- whose field every version of the
      * selector declares with a type the listing does not compare, naming the
-     * field by its path (REA-0027 D24). The form of the value is not read.
+     * field by its path. The form of the value is not read.
      */
     private static void refuseUnprojected(Listing.InstanceFilter filter,
                                           Map<String, List<ControlField>> declared) {
@@ -603,7 +602,7 @@ public class QueryService {
      * A value as one declaration of its field compares it: in the column of
      * the field's type, of that column's Java type; empty where it fits the
      * type of that declaration in no way. A secret reference is compared as
-     * its name, like a ref (REA-0026 D31).
+     * its name, like a ref.
      */
     private Optional<InstanceRepository.Typed> typedFor(UUID scopeId, ControlField field,
                                                         Object value) {
@@ -634,7 +633,7 @@ public class QueryService {
 
     /**
      * A number, as JSON carries it -- an exact decimal or an integer, as the
-     * wire's mapper reads it (REA-0026 D9) -- or as a query carries it, as text.
+     * wire's mapper reads it -- or as a query carries it, as text.
      */
     private static Optional<BigDecimal> number(Object value) {
         if (value instanceof BigDecimal exact) {
@@ -678,13 +677,13 @@ public class QueryService {
     /**
      * The typed column a listing sorts by the field named, where every
      * version declares it with one sortable type (D41, D42) and none marks it
-     * many: a list has no value to sort by (REA-0026 D32).
+     * many: a list has no value to sort by.
      *
      * @throws DispatchException {@code SORT_UNDECLARED} for a field a version
      *         marks many, naming {@code sort} and the field by its path; for a
      *         field every version declares with a type outside {@link
      *         ControlField#PROJECTED_TYPES}, naming {@code sort} and the field
-     *         by its path as the sort by an unprojected field (REA-0027 D24);
+     *         by its path as the sort by an unprojected field;
      *         for a name no version declares, one declared as text, and one
      *         declared with two types, naming {@code sort}
      */

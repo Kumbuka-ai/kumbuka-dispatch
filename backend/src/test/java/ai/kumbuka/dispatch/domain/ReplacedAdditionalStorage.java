@@ -28,7 +28,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the version it was handed; armed, it fails with {@link #FAILURE}.
  *
  * <p>An alternative without a priority, enabled only by the profiles of
- * {@link ReplaceablePartsIT} and {@link DefinitionSeamIT} (REA-0026 D26).
+ * {@link ReplaceablePartsIT} and {@link DefinitionSeamIT}.
  */
 @Alternative
 @ApplicationScoped

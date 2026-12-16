@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The effective state of a task, the derivation of the order row by row, with
  * literals: the stored state, the holdings and the instant of the check go in,
- * the state a reader is told comes out (ADR-0002, C11.2, data model A.5).
+ * the state a reader is told comes out (C11.2, data model A.5).
  *
  * <p>The rows, as the order states them and written here from it:
  * <ul>

@@ -17,10 +17,10 @@ import java.util.UUID;
 /**
  * The list an act writes for one control field marked many, also when it
  * holds no element: a row of {@code dispatch.field_list} of the store line
- * (V10, REA-0026 D3, D22). An empty list is a row without elements, which a
- * field never written is not (DEC-0060/C4).
+ * (V10). An empty list is a row without elements, which a
+ * field never written is not.
  *
- * <p>Written with its act and never changed (DEC-0056/C8, C9); the store
+ * <p>Written with its act and never changed; the store
  * takes at most one list per act and field.
  */
 @Entity

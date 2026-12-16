@@ -12,7 +12,7 @@ import io.quarkus.qute.i18n.MessageBundle;
 
 /**
  * What a task waits for, where nothing is open to the caller: a notice,
- * which states a fact and may state it in the negative (DEC-0043 R21).
+ * which states a fact and may state it in the negative.
  */
 @MessageBundle("notice")
 public interface Notices {

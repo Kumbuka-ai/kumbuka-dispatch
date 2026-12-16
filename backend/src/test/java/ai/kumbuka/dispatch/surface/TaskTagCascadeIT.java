@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A draft takes no tag, and deleting a draft leaves the tags of other tasks
- * standing (REA-0010 D5, D29).
+ * standing.
  *
  * <p>On the store line a tag is a reference of a task set by an act, and a
  * draft has no act: a tag is taken from the first send on, so the delete of

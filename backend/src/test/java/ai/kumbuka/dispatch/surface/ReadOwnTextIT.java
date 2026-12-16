@@ -23,7 +23,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code read_own_text} on both surfaces (REA-0010 D17, D39): whom its
+ * {@code read_own_text} on both surfaces: whom its
  * admission lets read after its permission, and whom it refuses, and why.
  *
  * <p>Every expectation is written here from the order: the executor's realm

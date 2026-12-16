@@ -10,8 +10,7 @@ package ai.kumbuka.dispatch.domain;
 /**
  * A refusal the type check answers for an entry of a version {@code define}
  * would write: one of the four contract refusal codes and the position of the
- * entry, never a name and never a value the caller sent (REA-0027 D7, D22;
- * DEC-0043 R18, R19; DEC-0056/C21).
+ * entry, never a name and never a value the caller sent.
  *
  * <p>The service raises the first refusal of a check as the refusal of
  * {@code define}, with the path {@code fields.schema[<i>]} or {@code

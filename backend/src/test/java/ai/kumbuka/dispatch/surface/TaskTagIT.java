@@ -26,7 +26,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The tags of a task (ADR-0054; REA-0010 D5, D22, D29, D40): {@code
+ * The tags of a task: {@code
  * tag_attach}, {@code tag_detach}, the member {@code tags} of a read and of an
  * entry of {@code query}, and the filter {@code tag}.
  *

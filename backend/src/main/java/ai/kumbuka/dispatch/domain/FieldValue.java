@@ -19,7 +19,7 @@ import java.util.UUID;
 /**
  * The value an act writes for one control field: a row of {@code
  * dispatch.field_value} of the store line, anchored to its act and never
- * changed (DEC-0056/C8). The type it names and, for a choice, the enumeration
+ * changed. The type it names and, for a choice, the enumeration
  * are the field's, which the store holds by its keys. Insert-only.
  */
 @Entity

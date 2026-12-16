@@ -9,7 +9,7 @@ package ai.kumbuka.dispatch.surface;
 
 /**
  * The effect class of a call: the form an HTTP request takes for it, drawn
- * from the platform's closed set (ADR-0039).
+ * from the platform's closed set.
  *
  * <p>The names are the router's, character for character: {@code
  * Kumbuka-ai/platform}, {@code main}, {@code

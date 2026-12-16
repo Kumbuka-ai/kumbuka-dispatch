@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * A claim repeated under its idempotency key (TAR-0004 2.8, C10.4, D30).
+ * A claim repeated under its idempotency key (C10.4, D30).
  *
  * <p>While the caller holds the task by the holding the first claim opened,
  * under a running lease, the repeat answers the same task with a new receipt:

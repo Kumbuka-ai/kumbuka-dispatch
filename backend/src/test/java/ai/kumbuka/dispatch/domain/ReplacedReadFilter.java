@@ -19,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * named {@link #FIELD}, every other value unchanged.
  *
  * <p>An alternative without a priority, enabled only by the profile of
- * {@link ReplaceablePartsIT} (REA-0026 D26).
+ * {@link ReplaceablePartsIT}.
  */
 @Alternative
 @ApplicationScoped

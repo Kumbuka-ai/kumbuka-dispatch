@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The fill the service runs under the tenant of a call is the statement of
- * V10 section 6 with the predicate of REA-0026 D27 and the predicates of D35
+ * V10 section 6 with the predicate of the design of the service and the predicates of D35
  * and nothing else (D17, D27, D35): V10 is the source outside the service,
  * and every difference from it is named here, each with the decision that
  * admits it.

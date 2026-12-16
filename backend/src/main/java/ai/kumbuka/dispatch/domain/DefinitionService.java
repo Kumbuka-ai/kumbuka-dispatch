@@ -31,9 +31,8 @@ import java.util.UUID;
 
 /**
  * The definitions of the selectors of a scope: the read of a version with
- * everything it declares (DEC-0056/C6), and the path on which a person writes
- * a new version and puts it in force, {@code define} and {@code activate}
- * (REA-0026 D6, D27 to D29).
+ * everything it declares, and the path on which a person writes
+ * a new version and puts it in force, {@code define} and {@code activate}.
  *
  * <p>Which version of a selector is in force is decided by the marks of its
  * versions alone (D27): the one with a mark of activation and no mark of
@@ -53,12 +52,12 @@ import java.util.UUID;
  * takes the version in force before it out of force, keeping the state of
  * both in step with their marks. Both run under the lock of the selector's
  * row, so that the two calls of one selector are serialized, and each
- * appends one act of its kind with the provenance it is handed. Neither declares a selector (ADR-0012). The form of what {@code
+ * appends one act of its kind with the provenance it is handed. Neither declares a selector. The form of what {@code
  * define} hands in is checked before it reaches this class; nothing here
  * checks the caller's permission, which the call checked before it was made.
  * {@code activate} admits a human identity alone (D7, D29).
  *
- * <p>Logs nothing (DEC-0051, C4).
+ * <p>Logs nothing.
  */
 @ApplicationScoped
 @TenantBound
@@ -85,7 +84,7 @@ public class DefinitionService {
      * What {@code define} hands in: a complete version of the type of a
      * selector, in the members the read of a definition answers, without what
      * the service assigns -- the number, the state and the enumerations of
-     * the system fields (REA-0026 D28).
+     * the system fields.
      *
      * @param verdictRequired whether a return of an instance needs a verdict
      * @param outcomeRequired whether a return of an instance needs an outcome label
@@ -128,7 +127,7 @@ public class DefinitionService {
 
     /**
      * The members a build adds to the entries of a version, beyond the ones
-     * the community declares (REA-0027 D22): for each entry of the schema and
+     * the core declares: for each entry of the schema and
      * of the activities, in their order, the added members that arrived, by
      * their declared names and with their values as the wire carried them,
      * unread; empty where an entry carries none. The core names none of them
@@ -180,11 +179,11 @@ public class DefinitionService {
     /**
      * {@code define}: writes a complete version of the type of a declared
      * selector as a draft, at the next number of the selector, and appends
-     * its act of the kind {@code define} (REA-0026 D6, D28). The version takes
+     * its act of the kind {@code define}. The version takes
      * no mark, and the seed mark its default.
      *
      * <p>Calls the two parts of the seam at the definition as an act calls
-     * them (REA-0027 D7; REA-0026 D26): the type check once, with the version
+     * them: the type check once, with the version
      * as it was sent, before anything is read or written, and the first of
      * its refusals refuses {@code define} at the path of the entry it names;
      * the additional store once, after the version, its rows and its act are
@@ -234,7 +233,7 @@ public class DefinitionService {
                 parent == null ? null : written.get(parent)));
             written.add(row);
             if (parent == null) {
-                // A contract names a field without a parent (REA-0027 D22).
+                // A contract names a field without a parent.
                 fields.put(field.name(), row);
             }
         }
@@ -262,7 +261,7 @@ public class DefinitionService {
     /**
      * The refusal of {@code define} for the first refusal of the type check:
      * its code, the path of its entry, and the rule of its code; never a name
-     * and never a value (REA-0027 D7).
+     * and never a value.
      */
     private static DispatchException refused(Define content, DefinitionRefusal refusal) {
         int entries = refusal.part() == DefinitionRefusal.Part.SCHEMA ? content.schema().size()
@@ -285,7 +284,7 @@ public class DefinitionService {
     /**
      * {@code activate}: puts a draft of a selector in force and takes the
      * version in force before it out of force, at one instant, and appends its
-     * act of the kind {@code activate} (REA-0026 D6, D27, D29). The version
+     * act of the kind {@code activate}. The version
      * leaving force is set to {@code retired} before the draft is set to
      * {@code active}, so that the unique index of the store on the active
      * version of a selector holds at every statement; a version whose state

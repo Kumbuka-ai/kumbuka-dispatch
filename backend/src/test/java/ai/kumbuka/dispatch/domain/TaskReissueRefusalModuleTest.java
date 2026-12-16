@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>The kernel refuses it as C10.4 has every repeat refused whose first result
  * is gone: with {@code IDEMPOTENCY_KEY_REUSED}, writes nothing, and names no
- * address it does not have (REA-0010 D30). The ledger keeps a key after its
+ * address it does not have. The ledger keeps a key after its
  * draft is deleted with an empty task, which the store sets itself. A
  * repeated claim whose key names an act whose holding is gone is refused the
  * same way, before it writes an act.

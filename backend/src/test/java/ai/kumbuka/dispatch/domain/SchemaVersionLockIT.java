@@ -24,11 +24,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The lock of {@code define} and {@code activate} on the row of their
- * selector under concurrency (REA-0026 D28): the two calls of one selector
+ * selector under concurrency: the two calls of one selector
  * are serialized, so that two versions written at once take different numbers
  * without a gap, and two activations of two drafts at once are both taken
- * and leave exactly one version in force, the one activated last (REA-0026
- * D6), which the unique index of the store on the active version of a
+ * and leave exactly one version in force, the one activated last, which the unique index of the store on the active version of a
  * selector guards besides (D27).
  *
  * <p>Two transactions meet in each case, as in {@code TaskDraftLockIT}: the

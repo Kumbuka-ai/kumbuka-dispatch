@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * one.
  *
  * <p>The fifteen transitions and the eleven situations are those of {@link
- * TransitionMatrixTest}, the catalogue "Transitions of a task" of REA-0010.
+ * TransitionMatrixTest}, the catalogue "Transitions of a task" of the catalogue of calls.
  * Each situation is reached through the calls that lead there ({@link
  * MatrixWire#situation}); the callers are the commissioner C, the executor H
  * that holds or held the task, another executor K, and D, an identity holding
@@ -57,7 +57,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The order of the checks, pair by pair in {@link
  * #a_call_that_breaks_two_checks_is_refused_by_the_earlier_one}, is written
  * from the order the check-order statement names (state, condition,
- * relation, proof, payload) and from C1.3 and ADR-0053/C10 for the
+ * relation, proof, payload) and from C1.3 and the permission rule for the
  * permission, which the surface checks before the call is made and so
  * before any of them. One pair stays out of it, named here as an open
  * question: the holder's calls and {@code claim} name the identity that holds

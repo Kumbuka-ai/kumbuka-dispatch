@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 
 /**
  * The calls on a task this service carries so far, each with the one
- * permission it needs (REA-0010, catalogues "Calls that are not transitions"
+ * permission it needs (catalogues "Calls that are not transitions"
  * and "Transitions of a task").
  *
  * <p>Which of them are open to a caller is decided here, from the task's
@@ -29,7 +29,7 @@ import java.util.stream.Stream;
  * {@code answer} to a task on hold for a question, and {@code rework} and
  * {@code accept} to a delivered task, for whoever holds their permission;
  * and {@code withdraw} to every task that is sent and not closed. After the
- * transitions stand the calls that are none (REA-0010, catalogue "Calls that
+ * transitions stand the calls that are none (catalogue "Calls that
  * are not transitions"): {@code annotate} on an active task and a task on
  * hold, for the identity that sent its commission alone; {@code
  * appendix_attach} on an open, active, on-hold or delivered task, for the

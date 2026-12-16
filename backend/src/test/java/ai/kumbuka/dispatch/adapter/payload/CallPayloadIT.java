@@ -41,8 +41,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
  * How the arguments of a call are read, and how each refused one is named in
- * {@code offenders}, by its declared path and never by its value (DEC-0043
- * R17 to R19, ADR-0049).
+ * {@code offenders}, by its declared path and never by its value.
  *
  * <p><strong>A whole number.</strong> The argument is {@code page_size}, the
  * whole number of a page of {@code query} and {@code read_trace}. The
@@ -50,7 +49,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
  * a JSON integer becomes a whole number of the parser's, an {@code Integer}
  * or a {@code Long}, and one past a {@code long} a {@code BigInteger}; a
  * fraction, a text, a flag stay what they are. A page size is a whole number
- * from 1 to 200 (ADR-0049), and every other value, a fraction and a text among
+ * from 1 to 200, and every other value, a fraction and a text among
  * them, and one out of its bounds alike, is refused as {@code
  * PAGE_SIZE_REJECTED} naming the argument and not its value. The REST surface
  * carries every argument of a listing in the query, as text, and hands the
@@ -63,7 +62,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
  * update} accept are written here from D40 to D42 and D15.
  *
  * <p><strong>{@code null}.</strong> JSON {@code null} is an argument not sent,
- * at every name and every depth (DEC-0043 R17, C7.4).
+ * at every name and every depth (C7.4).
  *
  * <p>The texts a call answers with come from the message bundles, which the
  * running application builds, so this runs with it; the form check is called
@@ -92,7 +91,7 @@ class CallPayloadIT {
     private static final String QUERY = "dispatch_query";
     private static final String TASK = "dispatch://probe-scope/sprint/1.1";
 
-    /** What {@code query} takes at its top level, D40 to D42 and ADR-0049. */
+    /** What {@code query} takes at its top level, D40 to D42 and the platform's paging rules. */
     private static final List<String> QUERY_ACCEPTS = List.of("scope", "selector", "object",
         "state", "apparatus", "bracket", "address", "tag", "activity", "verdict", "outcome",
         "due_until", "overdue", "reference", "reference_kind", FIELDS, PAGE_SIZE, "after", "sort",
@@ -197,7 +196,7 @@ class CallPayloadIT {
 
     // ======================================================================
     // offenders: the arguments a refusal concerns, by name and never by value;
-    // an undeclared name is answered with the declared ones (DEC-0043 R19)
+    // an undeclared name is answered with the declared ones
     // ======================================================================
 
     @Test
@@ -330,7 +329,7 @@ class CallPayloadIT {
     }
 
     // ======================================================================
-    // null is an argument not sent (DEC-0043 R17)
+    // null is an argument not sent
     // ======================================================================
 
     @Test

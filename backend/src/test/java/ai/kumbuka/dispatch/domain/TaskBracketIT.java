@@ -26,7 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Closing an instance with unfinished tasks (TAR-0004 2.3, REA-0010 S5, and
+ * Closing an instance with unfinished tasks (and
  * the operator's answer of 2026-11-24), rebuilt from the bracket of the old
  * kernel onto the instance: the first {@code conclude} or {@code instance_withdraw} is
  * refused with every unfinished task named and a confirmation computed from

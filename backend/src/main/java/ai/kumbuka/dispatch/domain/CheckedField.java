@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * A field value of an act, checked: the field it is written for, and the
- * tree the type check admitted for it (REA-0027 D7) -- a value for a field
+ * tree the type check admitted for it -- a value for a field
  * not marked many, a list of values for one marked many, members for a field
  * that has members declared under it.
  *

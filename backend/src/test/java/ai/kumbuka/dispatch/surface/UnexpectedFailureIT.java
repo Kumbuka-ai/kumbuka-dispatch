@@ -33,7 +33,7 @@ import static org.mockito.Mockito.mock;
 
 /**
  * A failure that is ours, on both surfaces, for every call, and in the log
- * (C8.3, DEC-0051).
+ * (C8.3).
  *
  * <p>Each adapter has a catch-all: everything that is no refusal and no
  * answer of the framework is {@code UNEXPECTED_FAILURE} with {@code
@@ -47,7 +47,7 @@ import static org.mockito.Mockito.mock;
  * <p>The verb surface is replaced for the run by one whose every method fails
  * with a caller's value in its message, so the failure is provoked where a
  * real one would arise, below the adapter, for each of the thirty-seven calls
- * of the catalogue of REA-0010 ({@link ProbeCatalogue}): each is made with
+ * of the catalogue of calls ({@link ProbeCatalogue}): each is made with
  * arguments that pass its form check, so that the first thing it reaches
  * beyond its adapter is the verb surface. The answer is read for that value,
  * and held against the shared code table ({@code UNEXPECTED_FAILURE} 500,
@@ -85,7 +85,7 @@ class UnexpectedFailureIT {
             // Nothing to release.
         }
     };
-    /** The category every line of the surface is written under (DEC-0051, C4). */
+    /** The category every line of the surface is written under. */
     private final Logger watched = Logger.getLogger(PlatformLog.class.getName());
 
     @BeforeEach

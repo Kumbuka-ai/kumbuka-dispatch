@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # Group 10: draft workspace
 
 The only changeable place of the store. Model: `../model/draft.linkml.yaml`. Physical level: store line
@@ -9,7 +16,7 @@ V2 (`draft`, `draft_criterion`, `draft_free_fields`, `draft_text`). Diagram:
 A task is written before it is sent: as a draft after create, or again after a recall. Until it is sent
 its commission is work in progress and may change. The workspace holds that work in progress; a send
 writes it out to the insert-only tables (commission, criteria, content, free fields) under the send
-act, and empties the workspace (TAR-0004 2.4).
+act, and empties the workspace.
 
 ## Concepts
 
@@ -53,22 +60,20 @@ assessment says so.
 - **The draft as one JSON document.** Rejected: criteria and texts would be unchecked until the send,
   and the send would parse.
 - **Writing the commission at create and correcting it by addenda.** Rejected: a commission is frozen
-  at send (TAR-0004 2.4); before that it is not a record.
+  at send; before that it is not a record.
 
-## What the next wave adds here
+## What is still to come here
 
 Draft field values for the start and result contracts, if the console edits control fields of a draft
-(TAR-0004 2.7); they would follow the same pattern.
+; they would follow the same pattern.
 
 ## Assessed, and what V4 changes
 
-Assessment: `../assessments/2026-11-20-assessment.md`; decisions: `../assessments/2026-11-20-decisions.md`.
 
 - **The addressed role** arrives on the draft, where it changes freely until `send`.
-- The workspace duplicates four shapes of the record; the operator waived the assessment of that
-  under L2.
+- The workspace duplicates four shapes of the record; its assessment under L2 is waived.
 - `draft_free_fields` is also where the free metadata of a copied bracket-store draft lands
-  (REA-0010 S4).
+.
 
 ## Columns the text above does not name
 

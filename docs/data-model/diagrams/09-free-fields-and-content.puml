@@ -1,7 +1,7 @@
 @startuml 09-free-fields-and-content
 ' 09-free-fields-and-content (docs/data-model/groups/09-free-fields-and-content.md), generated from model/payload.linkml.yaml.
 ' Every table carries tenant_id and scope_id and a unique key (tenant_id, scope_id, id); every foreign
-' key runs over tenant, scope and id (ADR-0042). Left out below. Tables of other groups are drawn grey.
+' key runs over tenant, scope and id. Left out below. Tables of other groups are drawn grey.
 skinparam shadowing false
 skinparam roundcorner 0
 skinparam classAttributeIconSize 0

@@ -12,9 +12,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 
 /**
- * The members the community build adds to the declaration of {@code define}:
+ * The members the core build adds to the declaration of {@code define}:
  * none. A member beyond the ones {@link ProcessVerb#DEFINE} declares is an
- * unknown member here, refused by the form check (DEC-0055; REA-0027 D22).
+ * unknown member here, refused by the form check.
  */
 @ApplicationScoped
 public class CommunityDefinitionMembers implements DefinitionMembers {

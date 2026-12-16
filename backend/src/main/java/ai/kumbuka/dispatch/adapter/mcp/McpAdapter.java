@@ -79,7 +79,7 @@ import java.util.Optional;
  *
  * A fault of the protocol is a JSON-RPC error: an unknown method is -32601;
  * an unknown tool is -32602 with the declared tool names under {@code
- * data.accepts} and no part of the name that arrived (C4.3, DEC-0043 R19). A
+ * data.accepts} and no part of the name that arrived (C4.3). A
  * refused call is a call that was made and answered: a tool result with {@code
  * isError: true} carrying the envelope of every refusal (C4.4).
  *
@@ -162,7 +162,7 @@ public class McpAdapter {
             case "ping" -> result(id, new EmptyPayload());
             case "tools/list" -> result(id, new ToolListPayload(McpTools.declared(added)));
             case "tools/call" -> call(id, request.get(KEY_PARAMS));
-            // The method that arrived is the caller's and stays with it (DEC-0043 R19).
+            // The method that arrived is the caller's and stays with it.
             default -> error(id, METHOD_NOT_FOUND, Texts.protocol().methodUnknown(), null);
         };
     }
@@ -178,7 +178,7 @@ public class McpAdapter {
         Optional<ProcessVerb> named = name == null ? Optional.empty()
             : ProcessVerb.byName(Surface.MCP, name.toString());
         if (named.isEmpty()) {
-            // The name that arrived is the caller's and stays with it (DEC-0043 R19).
+            // The name that arrived is the caller's and stays with it.
             return error(id, INVALID_PARAMS, Texts.protocol().toolUnknown(),
                 new RpcErrorDataPayload(McpTools.names()));
         }

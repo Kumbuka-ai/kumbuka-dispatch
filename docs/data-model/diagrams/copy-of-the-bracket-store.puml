@@ -1,5 +1,10 @@
+' Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+' SPDX-License-Identifier: AGPL-3.0-only
+' This file is part of Kumbuka and is licensed under the GNU Affero
+' General Public License v3.0 only. See the LICENSE file in the
+' repository root for the full licence text.
 @startuml copy-of-the-bracket-store
-' Copy of the bracket store into the store of wave 2 (REA-0010 S4, revised 2026-11-20).
+' Copy of the bracket store into the new store at the cut-over.
 ' Left: the renamed schema dispatch_legacy as the service runs it today (migration line V1 to V25).
 ' Right: the targets in the new schema dispatch. exchange is a remnant of the line before V17 and is not read.
 skinparam shadowing false

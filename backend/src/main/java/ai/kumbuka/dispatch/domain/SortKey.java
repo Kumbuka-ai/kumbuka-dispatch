@@ -20,8 +20,7 @@ import java.util.List;
  * takes the address as its second key, so two objects created in the same
  * microsecond still stand in one order. A listing of instances sorts besides
  * by the value in force of one of its control fields, named {@code
- * fields.<name>}, with the address again as its last key (ADR-0049/C20, D41,
- * D42); which field is the listing's, and a key names none. Never the
+ * fields.<name>}, with the address again as its last key; which field is the listing's, and a key names none. Never the
  * technical identity: a UUID orders nothing a caller can name.
  */
 public enum SortKey {

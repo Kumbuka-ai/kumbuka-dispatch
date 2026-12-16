@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * what the log keeps of them.
  *
  * <p>Every expectation is written here from the order and the interim mapping
- * of REA-0010: the console's realm role holds the permission of each of the
+ * of the design of the service: the console's realm role holds the permission of each of the
  * five calls and the executor's holds none of them; the tool list and the
  * declaration name first the fourteen calls of T2 to T5, the closing of an
  * instance as {@code instance_withdraw}; every act

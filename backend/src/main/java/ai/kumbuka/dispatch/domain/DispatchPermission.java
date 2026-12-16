@@ -9,7 +9,7 @@ package ai.kumbuka.dispatch.domain;
 
 /**
  * The permissions of this service: what a call checks about its caller, and
- * the only thing it checks (DEC-0052).
+ * the only thing it checks.
  *
  * <p>Each is named {@code dispatch.<object>.<act>} and says nothing of a role:
  * a role is the platform's way of granting a set of these, and which role
@@ -19,15 +19,14 @@ package ai.kumbuka.dispatch.domain;
  * <p>{@code instance.start}, {@code instance.conclude}, {@code
  * instance.withdraw} and {@code instance.refer} are checked by the acts on an
  * instance: its start, its two closings, and the setting and ending of its
- * references (REA-0010, catalogue "Acts on an instance"). {@code
+ * references (catalogue "Acts on an instance"). {@code
  * instance.read}, {@code instance.read-free-fields}, {@code
  * instance.read-text} and {@code instance.read-text-own} are checked by the
  * reads (catalogue "Calls that are not transitions", D15, D39). {@code
  * task.appendix-attach} is checked by {@code appendix_attach}, the appendix
  * the commissioner or the holder of a task appends to it (D46). {@code
  * schema.manage} is checked by {@code define} and {@code activate}, which
- * write a version of the type of a selector and put it in force (REA-0026 D6,
- * D28, D29).
+ * write a version of the type of a selector and put it in force.
  */
 public enum DispatchPermission {
 

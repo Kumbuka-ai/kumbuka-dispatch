@@ -34,8 +34,8 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The declaration on the REST surface, held against the transcript
- * (ADR-0039): for every call its identity, effect class, arguments with
+ * The declaration on the REST surface, held against the transcript:
+ * for every call its identity, effect class, arguments with
  * names, types, requiredness, defaults and closed sets of values each
  * described, the shape of its answer, the reasons it may be refused for and
  * its texts; for every reason its messages and remedy; and a version over the

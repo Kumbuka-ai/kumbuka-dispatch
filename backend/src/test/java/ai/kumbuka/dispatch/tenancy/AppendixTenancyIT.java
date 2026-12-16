@@ -48,7 +48,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The appendices of a task and their act {@code appendix_attach} are the
- * caller's tenant's alone (REA-0010 D46): an appendix of another tenant is
+ * caller's tenant's alone: an appendix of another tenant is
  * neither counted for the next ordinal, nor read, nor counted by the read of
  * the task, nor written, by each of the two layers on its own, each with its
  * red state observed on every build (the form of {@code ListingTenancyIT}).

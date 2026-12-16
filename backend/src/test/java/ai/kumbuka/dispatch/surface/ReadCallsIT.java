@@ -29,8 +29,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code read} on both surfaces, and what the five reads share (REA-0010 D39;
- * TAR-0004 2.9; C6.1, C6.5; DEC-0042, DEC-0051, D23): the head of a task in
+ * {@code read} on both surfaces, and what the five reads share (C6.1, C6.5): the head of a task in
  * each of its states and of an instance running and closed, member by member;
  * who may make each read; the read {@code next} names after a claim and on a
  * delivered task; what the tool list and the declaration name; how a read of
@@ -39,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Every expectation is written here from the order: the members of the
  * head and their values, the roles and the permissions of the interim mapping
- * of REA-0010, the thirty-seven calls, the sentence of the contract's section 4.
+ * of the design of the service, the thirty-seven calls, the sentence of the contract's section 4.
  * Every text, free field and reference the calls send carries the marker
  * {@code zz-}, and no answer of a read but {@code read_text}'s may carry one,
  * nor a uuid, a subject or a mark of self-acceptance.
@@ -87,7 +86,7 @@ class ReadCallsIT {
 
     /**
      * The thirty-nine calls, in their order: the twenty-nine of T10, the six of T11, the
-     * two of T14, then define and activate of REA-0026 (D28).
+     * two of T14, then define and activate .
      */
     private static final List<String> TOOLS = List.of("dispatch_read_definition",
         "dispatch_start", "dispatch_conclude", "dispatch_instance_withdraw",

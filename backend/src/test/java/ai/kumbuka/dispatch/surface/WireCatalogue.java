@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The thirty-seven calls of the catalogue of REA-0010 step 5, written by hand:
+ * The thirty-seven calls of the catalogue of calls step 5, written by hand:
  * the name of each, the HTTP form it takes on REST, what its path names, and
  * the arguments a complete call of it carries. What the surface tests of the
  * calls on the wire hold the service to, and never read from the declaration
@@ -24,8 +24,8 @@ import java.util.Map;
  * <p>The calls stand in the order of the catalogue: the fifteen transitions
  * of a task, the five acts on an instance, the nine calls on a task or a
  * selector that are no transition, the eight reads, and the two calls of the
- * versions of the type of a selector (REA-0026 D28). The form of each follows
- * ADR-0039: a call that is the plain read, write or delete of what its path
+ * versions of the type of a selector. The form of each follows
+ * the declaration rules: a call that is the plain read, write or delete of what its path
  * names takes the plain method; every other is a custom method in colon
  * notation on the task, the instance or the selector it acts on.
  *

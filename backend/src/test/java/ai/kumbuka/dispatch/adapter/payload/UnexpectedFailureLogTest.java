@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The one log line of an unexpected failure carries the platform's words only
- * (C8.3, C13.2, C13.3, DEC-0051).
+ * (C8.3, C13.2, C13.3).
  *
  * <p>The line names the call, the reference and the class names of the
  * exception chain. It carries no exception object, no exception message and no
@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * write out of the log.
  *
  * <p>The line is written under the category of {@code PlatformLog}, the one
- * logger of the packages that serve a caller (DEC-0051, C4);
+ * logger of the packages that serve a caller;
  * {@code UnexpectedFailures} mints the reference and hands it there.
  *
  * <p>The failure is the one the adapters' edge meets: a refusal of the kernel

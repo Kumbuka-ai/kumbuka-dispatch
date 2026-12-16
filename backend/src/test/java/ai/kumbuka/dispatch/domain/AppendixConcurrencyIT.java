@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Two appendices to one task at once take the ordinals n and n + 1, and never
- * the same one (REA-0010 D46, C11.1).
+ * the same one (C11.1).
  *
  * <p>The ordinal is read under the lock of the task's row, taken after its
  * instance's and refreshed under it, and written in the transaction that holds

@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * One page of the appendices of a task, and exactly that (ADR-0049, C9.2,
+ * One page of the appendices of a task, and exactly that (C9.2,
  * D46): the appendices, and the cursor of the next page, absent on the last,
  * which is the only sign that it is the last.
  *

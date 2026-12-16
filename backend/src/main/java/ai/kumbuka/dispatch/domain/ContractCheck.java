@@ -26,11 +26,10 @@ import java.util.regex.Pattern;
 
 /**
  * The checks of what a call hands in against the version of its instance:
- * the field values of a start against the start contract and the schema
- * (DEC-0056/C7), the return of a closing against what the version requires
+ * the field values of a start against the start contract and the schema,
+ * the return of a closing against what the version requires
  * of it, and the return of a delivery with its field values against the
- * result contract of the activity of the task's commission (DEC-0056 C7, C21;
- * TAR-0004 2.4; REA-0010 D9, D38).
+ * result contract of the activity of the task's commission.
  *
  * <p>One check of the values and one of the return serve all three: the
  * values are checked against the fields of the contract they are given for,
@@ -44,14 +43,14 @@ import java.util.regex.Pattern;
  * <p>The values are checked in two steps. A field the contract does not name
  * is refused here, first; the values of the fields the contract names are
  * then checked by the type check the build carries ({@link
- * ControlFieldTypeCheck}; DEC-0060/C11, REA-0026 D26), whose first refusal is
+ * ControlFieldTypeCheck}), whose first refusal is
  * raised as the refusal of the act. The check then hands over the tree of
  * each value it admitted ({@link ControlFieldTypeCheck#checked}), which the
  * service writes; a value of a type the store does not hold is a defect of
  * the check that admitted it, never a row.
  *
  * <p>Each check refuses with a typed refusal that names its rule by its
- * reason and the field by its path, and never the value (DEC-0056/C21). A
+ * reason and the field by its path, and never the value. A
  * field the contract does not name is not repeated either, since its name is
  * the caller's: the refusal names the fields the contract names instead. The
  * checks read the declaration of the version and nothing else; they write
@@ -70,14 +69,14 @@ final class ContractCheck {
      * A value of the type ref: the complete address of an object of the
      * platform, of the scheme dispatch, worklist or document, and a rest of at
      * least one character without whitespace. The form alone is checked; the
-     * address is never resolved (TAR-0004 2.2, REA-0010 D47).
+     * address is never resolved.
      */
     private static final Pattern REF = Pattern.compile("(dispatch|worklist|document)://\\S+");
 
     /**
      * A value of the type secret_ref: the name of a secret, 1 to 255
      * characters of ASCII letters, digits, dot, underscore, slash, colon and
-     * hyphen (DEC-0060/C8). The name is never resolved and a prefix means
+     * hyphen. The name is never resolved and a prefix means
      * nothing to the service.
      */
     private static final Pattern SECRET_REF = Pattern.compile("[A-Za-z0-9._/:-]{1,255}");
@@ -85,7 +84,7 @@ final class ContractCheck {
     /**
      * The most digits before the decimal point and after it that the store's
      * {@code NUMERIC} holds: a number beyond either is one the store cannot
-     * hold (REA-0026 D21).
+     * hold.
      */
     private static final int NUMERIC_INTEGER_DIGITS = 131_072;
     private static final int NUMERIC_FRACTION_DIGITS = 16_383;
@@ -227,8 +226,7 @@ final class ContractCheck {
     /**
      * One value in the type of its field, as the store holds it; empty where
      * the value is not of that type, where a choice names no value of its
-     * field's enumeration, and for a type the build does not carry (REA-0026
-     * D21, DEC-0060/C11).
+     * field's enumeration, and for a type the build does not carry.
      */
     static Optional<TypedValue> typed(DefinitionRepository.Declared declared, ControlField field,
                                       Object value) {
@@ -252,7 +250,7 @@ final class ContractCheck {
     /**
      * Whether a text holds at most {@link TypedValue#TEXT_BOUND} characters,
      * counted as Unicode code points, as the store's {@code char_length}
-     * counts them (REA-0026 D21).
+     * counts them.
      */
     private static boolean bounded(String text) {
         return text.codePointCount(0, text.length()) <= TypedValue.TEXT_BOUND;
@@ -260,7 +258,7 @@ final class ContractCheck {
 
     /**
      * A number as an exact decimal, as the wire's mapper reads every JSON
-     * number from its literal (REA-0026 D9): never through a binary floating
+     * number from its literal: never through a binary floating
      * point value, which is refused like any other value not of the type, and
      * only one the store's {@code NUMERIC} can hold.
      */

@@ -20,7 +20,7 @@ import java.util.Map;
 import static io.restassured.RestAssured.given;
 
 /**
- * The audience binding (C15.1, C15.2, F-0358): a token from the tenant realm,
+ * The audience binding (C15.1, C15.2): a token from the tenant realm,
  * valid in every other respect, is refused when the service is configured for
  * another audience than the one the token names.
  *

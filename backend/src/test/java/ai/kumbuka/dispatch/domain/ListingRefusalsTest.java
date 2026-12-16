@@ -24,8 +24,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
  * The kernel's refusals of a listing carry no value the caller sent, neither
- * in the message nor in what they name; they name the declared argument
- * (DEC-0042, DEC-0043 R18).
+ * in the message nor in what they name; they name the declared argument.
  *
  * <p>The surface used to rebuild these refusals from its own texts, so a value
  * the kernel named never reached a caller. The surface now maps the kernel's
@@ -114,11 +113,11 @@ class ListingRefusalsTest {
 
     /**
      * A list, an object and a null under the name of a field a version marks
-     * many are refused naming the field by its path (REA-0026 D31); a list or
+     * many are refused naming the field by its path; a list or
      * an object under any other name, declared or not, names {@code fields}
      * as the form always did, and never the name sent; a null there is a value
      * not sent (C7.4). A sort by a field a version marks many names {@code
-     * sort} and the field (REA-0026 D32).
+     * sort} and the field.
      *
      * <p>RED STATE, observed 2026-12-12 with the change taken out piece by
      * piece: without the check of a composite value the list under {@code
@@ -154,7 +153,7 @@ class ListingRefusalsTest {
      * is read -- a value, a list or an object, and a null alike -- as the
      * refusal of an unprojected field; a name declared only as a member of a
      * record is no field a listing names, and the declared ones it is told
-     * are the fields without a parent (REA-0027 D24). The message of the
+     * are the fields without a parent. The message of the
      * refusal names every projected type and the word for no other.
      *
      * <p>RED STATE, observed 2026-12-14: with the check of an unprojected
@@ -201,7 +200,7 @@ class ListingRefusalsTest {
      * A sort by a field every version declares with a type outside the
      * projected set stays SORT_UNDECLARED and names {@code sort} and the
      * field by its path, as a refusal of an unprojected field; a sort by a
-     * name declared only as a member names {@code sort} alone (REA-0027 D24).
+     * name declared only as a member names {@code sort} alone.
      *
      * <p>RED STATE, observed 2026-12-15 in the checks of the commit that added
      * this case ahead of the change: the sort by {@code place} named {@code

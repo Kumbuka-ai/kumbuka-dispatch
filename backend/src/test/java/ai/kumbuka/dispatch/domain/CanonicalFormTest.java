@@ -23,9 +23,9 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The canonical form of a value (DEC-0060/C6) against the shared table of
- * canonical forms, row by row and byte for byte (REA-0026 D23). The table is
- * the copy in the test tree, {@code contract/canonical-forms.md}, as REA-0026
+ * The canonical form of a value against the shared table of
+ * canonical forms, row by row and byte for byte. The table is
+ * the copy in the test tree, {@code contract/canonical-forms.md}, as the design of the service
  * gives it; this class only reads it.
  *
  * <p>An input that is one code span is the JSON form of the value, read by

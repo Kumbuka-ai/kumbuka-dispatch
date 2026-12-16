@@ -23,7 +23,7 @@ import java.util.UUID;
  *
  * <p>{@code claim} writes the first; a repeated {@code claim} under its key
  * writes another on the same holding, and the youngest is the one a holder's
- * call must present (data model A.5 "Holding", TAR-0004 2.8).
+ * call must present (data model A.5 "Holding").
  */
 @Entity
 @Immutable

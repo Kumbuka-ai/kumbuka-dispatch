@@ -22,10 +22,10 @@ import java.util.UUID;
  * dispatch.definition_version} of the store line.
  *
  * <p>A version enters the store as a seed, by the copy of the cut-over or by a
- * migration of the installation, or as a draft written by {@code define}
- * (REA-0026 D6, D28). Which version of a selector is in force is decided by
+ * migration of the installation, or as a draft written by {@code define}.
+ * Which version of a selector is in force is decided by
  * its two marks alone: a version is in force while it carries a mark of
- * activation and no mark of leaving force (REA-0026 D27). The seed mark of the
+ * activation and no mark of leaving force. The seed mark of the
  * copy is no part of that decision and is not mapped: {@code define} leaves
  * it at the store's default.
  *
@@ -91,7 +91,7 @@ public class DefinitionVersion extends DefinitionRow {
 
     /**
      * A draft of a selector at the number {@code define} assigned it, without
-     * a mark (REA-0026 D27, D28).
+     * a mark.
      */
     static DefinitionVersion draft(UUID scopeId, long selectorId, int version,
                                    boolean verdictRequired, boolean outcomeRequired) {
@@ -131,7 +131,7 @@ public class DefinitionVersion extends DefinitionRow {
 
     /**
      * Whether the version is a draft that was never in force, the one kind of
-     * version {@code activate} puts in force (REA-0026 D6, D29).
+     * version {@code activate} puts in force.
      */
     boolean activatable() {
         return STATE_DRAFT.equals(state) && activatedAt == null && leftForceAt == null;
@@ -143,7 +143,7 @@ public class DefinitionVersion extends DefinitionRow {
         this.state = STATE_ACTIVE;
     }
 
-    /** Whether the version is in force: activated and not yet out of force (REA-0026 D27). */
+    /** Whether the version is in force: activated and not yet out of force. */
     boolean inForce() {
         return activatedAt != null && leftForceAt == null;
     }

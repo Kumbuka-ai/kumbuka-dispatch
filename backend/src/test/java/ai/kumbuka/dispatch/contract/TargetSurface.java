@@ -15,22 +15,20 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The surface the catalogue of REA-0010 fixes, as fixed values.
+ * The surface the catalogue of calls fixes, as fixed values.
  *
- * <p>Written by hand from {@code platform-specs}: the thirty-seven calls of the
- * catalogue of REA-0010 ("Transitions of a task", "Acts on an instance",
- * "Calls that are not transitions") and the two of the path for versions of
- * REA-0026 (D28), and what each call takes from the
+ * <p>Written by hand from the design of the service: the thirty-seven calls of the catalogue of calls ("Transitions of a task", "Acts on an instance",
+ * "Calls that are not transitions") and the two of the path for versions , and what each call takes from the
  * realization decisions that fix its arguments: D15 for the free fields, D30 for the trigger and the
  * references of the short form of {@code create}, D34 for the bundle of
  * {@code ask}, D36 for the answer, D38 for {@code deliver}, {@code rework} and
  * {@code accept}, D39 for the five reads, D32 for the two withdrawals, D46
  * for the two calls of the appendices, and
- * DEC-0041 C1 for the conflict token every write on an existing object takes
+ * the conflict-token rules C1 for the conflict token every write on an existing object takes
  * but {@code claim} and {@code release}, whose receipt is the proof of hold.
  * The filters of {@code query} are the ones the description of the call in the
  * contract copy names, and its page is the request of the platform's
- * pagination frame (ADR-0049). Never read from the declaration: a test whose
+ * pagination frame. Never read from the declaration: a test whose
  * expectation comes from the thing it checks asserts that one copy equals
  * itself.
  */
@@ -70,19 +68,19 @@ public final class TargetSurface {
     private static final String TAG = "tag";
 
     /**
-     * The fifteen transitions of a task, REA-0010 catalogue "Transitions of a
+     * The fifteen transitions of a task, the catalogue "Transitions of a
      * task", in its order.
      */
     public static final List<String> TRANSITIONS = List.of(
         "send", "claim", "release", "defer", "renew", "ask", "answer",
         "hold", "resume", "deliver", "rework", "accept", "reject", "fail", "withdraw");
 
-    /** The five acts on an instance, REA-0010 catalogue "Acts on an instance". */
+    /** The five acts on an instance, the catalogue "Acts on an instance". */
     public static final List<String> INSTANCE_ACTS = List.of(
         "start", "conclude", "instance_withdraw", "reference_attach", "reference_detach");
 
     /**
-     * The calls that are not transitions and write, REA-0010 catalogue "Calls
+     * The calls that are not transitions and write, the catalogue "Calls
      * that are not transitions", in its order, but the two on the tags.
      */
     public static final List<String> OTHERS = List.of(
@@ -103,14 +101,14 @@ public final class TargetSurface {
     public static final List<String> APPENDICES = List.of("appendix_attach", "read_appendices");
 
     /**
-     * The two calls of the versions of the type of a selector (REA-0026 D28):
+     * The two calls of the versions of the type of a selector:
      * the one that writes a draft, and the one that puts it in force.
      */
     public static final List<String> VERSIONS = List.of("define", "activate");
 
     /**
-     * Every call on REST, the thirty-seven of the catalogue of REA-0010 and
-     * the two of REA-0026.
+     * Every call on REST, the thirty-seven of the catalogue of calls and
+     * the two of the design of the service.
      */
     public static final List<String> REST = concat(TRANSITIONS, INSTANCE_ACTS, OTHERS, TAGS,
         READS, APPENDICES, VERSIONS);
@@ -135,7 +133,7 @@ public final class TargetSurface {
     private static Map<String, Arguments> arguments() {
         Map<String, Arguments> table = new LinkedHashMap<>();
         // Transitions of a task. A holder's call carries its receipt, and every
-        // one but release the conflict token (DEC-0041 C1); claim takes neither.
+        // one but release the conflict token; claim takes neither.
         table.put("send", top(ADDRESS, TOKEN));
         table.put("claim", top(ADDRESS, DURATION, KEY));
         table.put("release", new Arguments(List.of(ADDRESS, RECEIPT), List.of(REMARK)));
@@ -199,11 +197,11 @@ public final class TargetSurface {
         table.put("read_own_text", top(ADDRESS, PART));
         table.put("read_definition", top(SCOPE, SELECTOR, "version"));
         // The appendices (D46): an append takes a key and no token, and writes
-        // its title and body under fields; the read pages as ADR-0049 has it.
+        // its title and body under fields; the read pages as the platform's paging rules has it.
         table.put("appendix_attach", new Arguments(List.of(ADDRESS, KEY),
             List.of(TITLE, "body")));
         table.put("read_appendices", top(ADDRESS, PAGE_SIZE, AFTER));
-        // The versions of the type of a selector (REA-0026 D28): define writes
+        // The versions of the type of a selector: define writes
         // under fields what the read of a definition answers there but the
         // three the service assigns; activate names the draft by its number.
         table.put("define", new Arguments(List.of(SCOPE, SELECTOR),
@@ -217,7 +215,7 @@ public final class TargetSurface {
     public static final List<String> REMARK_REQUIRED = List.of("fail", "reject", "rework");
 
     /**
-     * Concept section 3.5, worded positively under DEC-0043 R21 (the concept
+     * Concept section 3.5, worded positively under the message rules (the concept
      * follows this wording), with the sentence about the text of D39. The line
      * breaks and the paragraphs of the document's code blocks are its layout:
      * the words are compared, whitespace collapsed, as the contract copy's are.

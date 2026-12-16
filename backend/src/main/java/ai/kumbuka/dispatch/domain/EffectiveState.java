@@ -14,8 +14,8 @@ import java.util.List;
 
 /**
  * The state of a task as a reader is told it at an instant: its stored
- * projection with the lapses of its holdings laid over it (ADR-0002, C11.2,
- * data model A.5 "Lapses" and "Holding", TAR-0004 2.5).
+ * projection with the lapses of its holdings laid over it (C11.2,
+ * data model A.5 "Lapses" and "Holding").
  *
  * <p>A pure function of the stored projection, the task's holdings and the
  * instant of the check. A lapse is derived, never written: no reading and no
@@ -46,7 +46,7 @@ import java.util.List;
 public record EffectiveState(String state, @Nullable String holdReason, boolean parked,
                              int lapses, Youngest youngest) {
 
-    /** The lapse that parks a task: the third (REA-0010, parameters of the wave). */
+    /** The lapse that parks a task: the third (parameters of the wave). */
     public static final int PARKING_LAPSE = 3;
 
     /** The hold reason of a parked task. */

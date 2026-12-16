@@ -26,7 +26,7 @@ import static org.assertj.core.groups.Tuple.tuple;
  * the criterion its identifier names, in the order the reports came, with its
  * status and its evidence; a report on no criterion at all is taken where the
  * activity requires none; and JSON {@code null} is a member not sent (C7.4).
- * Every expectation is written here from REA-0010 D38; the refusals of a
+ * Every expectation is written here from the design of the service; the refusals of a
  * report out of its place speak through the message bundles of the running
  * service and are held by {@code DeliverCallsIT}.
  */

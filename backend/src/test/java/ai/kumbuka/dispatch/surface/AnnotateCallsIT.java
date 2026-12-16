@@ -29,8 +29,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code annotate} on both surfaces (REA-0010 D17, D30, D37, D40, D42;
- * TAR-0004 2.5): an addendum to the commission in force, to one of its
+ * {@code annotate} on both surfaces: an addendum to the commission in force, to one of its
  * criteria, and to the commissioner's own answer, with a text and without one,
  * where it supplements the text of the question the answer answered.
  *

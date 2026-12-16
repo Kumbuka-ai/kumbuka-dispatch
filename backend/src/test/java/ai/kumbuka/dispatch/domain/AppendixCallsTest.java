@@ -14,7 +14,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Where {@code appendix_attach} is open to a caller (REA-0010 D46): from
+ * Where {@code appendix_attach} is open to a caller: from
  * {@code open} to {@code delivered}, for the commissioner of the commission in
  * force and for the holder, and only with the permission; it stands beside the
  * work, so a task on which it alone is open still waits. And where the head of

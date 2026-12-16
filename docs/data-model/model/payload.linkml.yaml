@@ -1,3 +1,8 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
 id: https://kumbuka.ai/model/dispatch/payload
 name: dispatch_payload
 title: Dispatch data model - group "free fields and content"
@@ -69,7 +74,6 @@ classes:
         - act
     annotations:
       table: free_fields
-      source: DEC-0056
       mutable: never
   Content:
     is_a: TenantScoped
@@ -125,5 +129,4 @@ classes:
     - description: One text per commission criterion and per delivery criterion (partial unique indexes).
     annotations:
       table: content
-      source: TAR-0004 2.4, ADR-0042
       mutable: never

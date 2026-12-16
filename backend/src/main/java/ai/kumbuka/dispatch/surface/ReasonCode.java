@@ -12,7 +12,7 @@ import java.util.Objects;
 /**
  * A declared refusal reason as a text names it.
  *
- * <p>A placeholder type of DEC-0043 R18, built only from a declared {@link
+ * <p>A placeholder type of the message rules, built only from a declared {@link
  * RefusalCode}.
  */
 public final class ReasonCode {

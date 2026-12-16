@@ -1,12 +1,16 @@
+' Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+' SPDX-License-Identifier: AGPL-3.0-only
+' This file is part of Kumbuka and is licensed under the GNU Affero
+' General Public License v3.0 only. See the LICENSE file in the
+' repository root for the full licence text.
 @startuml store-overview
-' Store of dispatch wave 2 (REA-0010 S3 and S4): store line V1 to V3 on wave-2 at be20877,
-' plus the V4 of step 4 (seed mark, external reference kind item).
+' Store of the dispatch service: store line V1 to V3,
+' plus V4 (seed mark, external reference kind item).
 ' Every table carries tenant_id and scope_id, a unique key (tenant_id, scope_id, id) and foreign keys
-' over tenant, scope and id (ADR-0042); the primary key is id alone. Tenant and scope are left out below.
+' over tenant, scope and id; the primary key is id alone. Tenant and scope are left out below.
 ' Status: overview drawn for a review; it leaves out ids, unique constraints and some
 ' columns and keys (review answer A.1). It is replaced by the diagrams of the groups under groups/.
-' Stereotypes <<system>>, <<control>>, <<free>> and <<content>> give the kind of data under
-' DEC-0056/C1; <<draft>> marks the draft workspace, a stage of the lifecycle and not a kind of data:
+' Stereotypes <<system>>, <<control>>, <<free>> and <<content>> give the kind of data; <<draft>> marks the draft workspace, a stage of the lifecycle and not a kind of data:
 '   <<system>>  system fields: defined and written by the platform alone
 '   <<control>> control fields: declared by a customer in the schema of a definition version
 '   <<free>>    free fields: stored with an act, never evaluated

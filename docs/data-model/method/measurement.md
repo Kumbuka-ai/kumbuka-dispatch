@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # How the data model is measured
 
 The criteria of the physical level (P1 to P6) and the reconciliation (R1) are measured, not judged. This
@@ -32,15 +39,15 @@ repeated measurement runs on the same data.
 | next acts | the acts the gate would admit on one task: the projection of its state from the trace |
 | `read_trace` | one instance's trace, first page and a page behind its cursor |
 | write one act | one `claim`, one `deliver` with a return and field values, one `start` with references |
-| gate | the check of one act against the rules of its version (from the wave that builds the rules) |
+| gate | the check of one act against the rules of its version (once the process rules are built) |
 
 Each path is a file under `scripts/data-model/hot-paths/`, run with `EXPLAIN (ANALYZE, BUFFERS,
 FORMAT JSON)` five times after one warm-up run; the median is recorded.
 
 ## Budget
 
-TAR-0004 (quality section, "The gate is deterministic") leaves the latency budget to the realization
-that builds the rules. Until that realization sets it, a measurement records times and plans and states
+The service leaves the latency budget of the gate to the build of the process rules. Until that
+build sets it, a measurement records times and plans and states
 no verdict on them; it does name every sequential scan over a table of the stock and every path whose
 cost grows with the size of the scope rather than of the instance.
 
@@ -69,17 +76,14 @@ and every concept without a table. It exits non-zero on any such report.
 
 ## Recording
 
-An assessment writes its results to `../assessments/<date>-assessment.md`, naming the commit of the
+An assessment writes its results to a dated report, naming the commit of the
 store line, of this file and of the catalogue it applied, the PostgreSQL version and the seed of the
 dataset.
 
 ## State
 
-2026-11-20: `catalogue-checks.sql` (P1, P2, L5), `reconcile.py` (R1), `seed-volume.sql`,
-`run-hot-paths.sh` with the files under `hot-paths/`, and `generate-dbml.sh` exist. The first
-assessment is `../assessments/2026-11-20-assessment.md`. The model carries V4 as decided on 2026-11-20
-(`../assessments/2026-11-20-decisions.md`); `reconcile.py` reports 17 differences against the store
-of V1 to V3, each a change V4 makes, and none against a database migrated through V4 (measured
-2026-11-21 on pull request #62). The dataset
-is sized by an estimate of the steering corpus; a count from the production store is still to be
-taken. The write paths are measured with `psql` timing and `pgbench`, not with `EXPLAIN`.
+`catalogue-checks.sql` (P1, P2, L5), `reconcile.py` (R1), `seed-volume.sql`, `run-hot-paths.sh`
+with the files under `hot-paths/`, and `generate-dbml.sh` exist. The model carries V4;
+`reconcile.py` reports 17 differences against the store of V1 to V3, each a change V4 makes, and
+none against a database migrated through V4. The dataset is sized by an estimate of a real stock;
+a count from a production store is still to be taken. The write paths are measured with `psql` timing and `pgbench`, not with `EXPLAIN`.

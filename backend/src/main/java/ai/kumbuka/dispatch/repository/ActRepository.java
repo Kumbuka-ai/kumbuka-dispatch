@@ -228,7 +228,7 @@ public class ActRepository {
 
     /**
      * One page of the acts of an instance, in the order and after the
-     * position the page names (ADR-0049, C9.3): one act more than the page
+     * position the page names (C9.3): one act more than the page
      * holds, whose presence says that another page follows.
      *
      * @param after the position the page continues after; absent for the first page

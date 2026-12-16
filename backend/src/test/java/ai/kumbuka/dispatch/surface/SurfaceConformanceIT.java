@@ -31,8 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the surface's refusal of a verb the address does not carry, which would
  * mean the form is named and no route reaches its call.
  *
- * <p>The thirty-seven forms are written in {@link WireCatalogue}, from the
- * catalogue of REA-0010 step 5 and the forms of ADR-0039, and never read from
+ * <p>The thirty-seven forms are written in {@link WireCatalogue}, from the catalogue of calls step 5 and the forms of the declaration rules, and never read from
  * the declaration or the routes this class checks. Each is called at a task,
  * an instance or a selector this class plants, with the arguments a complete
  * call carries, as the probing member holding both realm roles, so that no

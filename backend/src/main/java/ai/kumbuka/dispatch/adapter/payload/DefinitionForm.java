@@ -34,8 +34,7 @@ import java.util.Set;
 /**
  * The form check of {@code define} and {@code activate}: their arguments
  * closed against the declaration and read into what the verb surface takes
- * (C1.2), and the content of a version held to its form (REA-0026 D29;
- * REA-0027 D22).
+ * (C1.2), and the content of a version held to its form.
  *
  * <p>A version is written in the form its read answers (D28), so every member
  * is read as {@code read_definition} answers it, and everything of its form
@@ -43,7 +42,7 @@ import java.util.Set;
  * resolved and before the store could refuse it (C1.3). A member the
  * declaration of {@code define} in this build does not declare -- a rule, an
  * order of activities, a condition, a member another build adds -- is refused
- * as unknown, at any depth (DEC-0055, C7.8); a required member that is
+ * as unknown, at any depth (C7.8); a required member that is
  * missing as missing; and every other departure as {@code ARGUMENT_INVALID}:
  * a parent that is no earlier position of the schema; a choice without an
  * enumeration, an enumeration on another type, and one the version does not
@@ -53,12 +52,11 @@ import java.util.Set;
  * enumeration outside the grammar of the store; a value of an enumeration of
  * a length the store refuses. Each refusal names the element by its path,
  * such as {@code fields.schema[2].parent}, and never a value or a name the
- * caller sent (DEC-0043 R18, R19; DEC-0056/C21). JSON {@code null} is a
+ * caller sent. JSON {@code null} is a
  * member not sent (C7.4).
  *
  * <p>The type of a field is read as a string and left to the type check of
- * the definition, which carries the catalogue of the build (REA-0027 D7,
- * D22; DEC-0060/C11), as are the members the build adds to an entry ({@link
+ * the definition, which carries the catalogue of the build, as are the members the build adds to an entry ({@link
  * DefinitionMembers}): each that arrived is handed on unread, by its declared
  * name, and this class names none of them.
  */
@@ -217,7 +215,7 @@ public final class DefinitionForm {
      * among the fields of its parent, a parent at an earlier position, and an
      * enumeration at a choice and only there, one the version declares. The
      * type is read as a string; which types the build carries is the type
-     * check's (REA-0027 D22).
+     * check's.
      */
     private List<DefinitionView.SchemaField> schema(Argument schema,
                                                     List<Map<String, Object>> entries,
@@ -251,8 +249,7 @@ public final class DefinitionForm {
 
     /**
      * The parent of the field at a position: absent where none arrived, and
-     * otherwise a whole number from 0 lower than that position (REA-0027 D3,
-     * D22).
+     * otherwise a whole number from 0 lower than that position.
      */
     private @Nullable Integer parent(ArgumentPath at, @Nullable Object value, int position) {
         if (value == null) {

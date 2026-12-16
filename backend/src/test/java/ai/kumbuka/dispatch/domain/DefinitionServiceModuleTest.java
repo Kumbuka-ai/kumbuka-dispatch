@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
  * rows a version declares into the answer, that it fills the marks of the
  * tenant before it reads the version in force and not before a read by
  * number, and that it answers {@code NOT_FOUND} where the repository finds no
- * version (REA-0026 D27); and the refusals and the order of {@code activate}
+ * version; and the refusals and the order of {@code activate}
  * (D29): a caller the token does not name human is refused before anything
  * is read or written, a version that is or was in force is refused with its
  * state, and the version leaving force is retired before the draft is put in
@@ -214,7 +214,7 @@ class DefinitionServiceModuleTest {
     }
 
     // -----------------------------------------------------------------------
-    // define and the seam at the definition (REA-0027 D7, D22; REA-0026 D26)
+    // define and the seam at the definition
     // -----------------------------------------------------------------------
 
     @Test

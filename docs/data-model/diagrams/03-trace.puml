@@ -1,7 +1,7 @@
 @startuml 03-trace
 ' 03-trace (docs/data-model/groups/03-trace.md), generated from model/trace.linkml.yaml.
 ' Every table carries tenant_id and scope_id and a unique key (tenant_id, scope_id, id); every foreign
-' key runs over tenant, scope and id (ADR-0042). Left out below. Tables of other groups are drawn grey.
+' key runs over tenant, scope and id. Left out below. Tables of other groups are drawn grey.
 skinparam shadowing false
 skinparam roundcorner 0
 skinparam classAttributeIconSize 0

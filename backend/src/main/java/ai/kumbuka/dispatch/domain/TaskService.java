@@ -34,7 +34,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The draft and the commission of a task (REA-0010, catalogues "Calls that
+ * The draft and the commission of a task (catalogues "Calls that
  * are not transitions" and "Transitions of a task"): {@code create} writes a
  * task in draft, {@code update} changes its draft, {@code delete} deletes it,
  * and {@code send} makes the draft the task's commission. Beside them stand
@@ -66,9 +66,9 @@ import java.util.UUID;
  * row, the act {@code send}, the commission with its criteria, the free fields
  * and the texts of the commission and its criteria as content, each anchored
  * at the act; it sets the task's projection from the commission, empties the
- * draft workspace and opens the task (DEC-0014). What the draft does not carry,
+ * draft workspace and opens the task. What the draft does not carry,
  * the commission does not carry either. {@code delete} removes the task and
- * its draft outright (DEC-0015).
+ * its draft outright.
  *
  * <p>An idempotency key of {@code create} belongs to its caller, holds for
  * twenty-four hours from its first use, and hangs on the task (C10.4, D30): a
@@ -88,7 +88,7 @@ import java.util.UUID;
  * it was made, and the provenance it hands in names it. The actor is read for
  * the calls the answer names as open, and as the owner of a key.
  *
- * <p>Logs nothing (DEC-0051, C4).
+ * <p>Logs nothing.
  */
 @ApplicationScoped
 @TenantBound
@@ -396,7 +396,7 @@ public class TaskService {
     }
 
     /**
-     * Deletes a task in draft outright, with its draft (DEC-0015). An
+     * Deletes a task in draft outright, with its draft. An
      * idempotency key that names it keeps its row and lets go of the task.
      *
      * @return the task as it stood before it was deleted, for its address
@@ -603,8 +603,7 @@ public class TaskService {
      * which sets a reference of the kind {@code curation} with the target's
      * complete address and ends a curation that held before, so a task
      * carries one at most. The same target once more writes nothing. Open to
-     * every caller with the permission, whoever commissioned the task
-     * (ADR-0053/C10).
+     * every caller with the permission, whoever commissioned the task.
      *
      * @throws DispatchException {@code NOT_FOUND} for a task or a target the
      *         caller cannot see, {@code TRANSITION_NOT_PERMITTED} outside

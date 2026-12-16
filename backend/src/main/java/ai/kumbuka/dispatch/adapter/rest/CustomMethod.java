@@ -57,7 +57,7 @@ public enum CustomMethod {
 
     /**
      * The two calls of the versions of the type of a selector, custom methods
-     * on the collection as {@code start} is (REA-0026 D28).
+     * on the collection as {@code start} is.
      */
     DEFINE("define", HttpMethod.POST, Depth.COLLECTION, true),
     ACTIVATE("activate", HttpMethod.POST, Depth.COLLECTION, true),

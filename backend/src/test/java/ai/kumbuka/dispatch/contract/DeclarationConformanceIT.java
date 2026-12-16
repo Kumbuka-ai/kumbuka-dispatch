@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The declaration against the catalogue of REA-0010 and the contract copy.
+ * The declaration against the catalogue of calls and the contract copy.
  *
  * <p>Every expected value here is a fixed value written from the
  * specification ({@link TargetSurface}) or read from the contract copy

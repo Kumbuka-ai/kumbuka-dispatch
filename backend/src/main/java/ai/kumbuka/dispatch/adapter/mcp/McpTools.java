@@ -22,8 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The tools of the assistant surface, generated from the declaration (C4.2,
- * ADR-0039): one per declared call, and none while no call is bound.
+ * The tools of the assistant surface, generated from the declaration (C4.2): one per declared call, and none while no call is bound.
  *
  * <p><strong>Generated, not written.</strong> Names, descriptions and schemas
  * are a projection of {@link ProcessVerb} into the shape {@code tools/list}

@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * confirm it. A caller with neither permission is offered no read, and the
  * other calls stand as they stood.
  *
- * <p>The callers hold the permissions of the interim mapping as REA-0010
+ * <p>The callers hold the permissions of the interim mapping as the design of the service
  * lists them for the two roles, written in {@link PermissionFixture}.
  */
 class ReadStepsTest {

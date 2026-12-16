@@ -23,7 +23,7 @@ import java.util.UUID;
  * dispatch.draft_free_fields} of the store line, at most one per draft.
  *
  * <p>Stored and returned, and never evaluated: the keys and values are the
- * caller's (DEC-0056/C15). An update that changes the free fields deletes the
+ * caller's. An update that changes the free fields deletes the
  * row and writes the new one; a row is never changed.
  */
 @Entity

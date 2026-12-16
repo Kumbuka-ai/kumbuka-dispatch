@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The holder's {@code ask} and a {@code withdraw} of the same task at once
  * decide on the task's row as it stands under the lock (C11.1), each under the
- * token both read before (DEC-0041 C1, D29).
+ * token both read before.
  *
  * <p>The ask is held open in the test thread while the withdraw runs on a
  * thread of its own, and the ask commits only once the database reports the

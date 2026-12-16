@@ -29,8 +29,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Who is admitted to the six calls of T11, on both surfaces (ADR-0053/C10;
- * REA-0010 D5, D37, D40): {@code query} for the console and the executor, and
+ * Who is admitted to the six calls of T11, on both surfaces: {@code query} for the console and the executor, and
  * for a token without a role of the service not even the scope; {@code
  * tag_attach} and {@code tag_detach} for both roles; {@code annotate}, {@code
  * relate} and {@code unrelate} for the console, the executor refused for its

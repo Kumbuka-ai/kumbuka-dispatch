@@ -20,15 +20,14 @@ import java.util.UUID;
 
 /**
  * One element of a list, at its place: a row of {@code
- * dispatch.field_list_element} of the store line (V10, V11; REA-0026 D3,
- * REA-0027 D2). An element of the kind value holds one value in the typed
+ * dispatch.field_list_element} of the store line (V10, V11). An element of the kind value holds one value in the typed
  * column its type names; one of the kind record or list holds none and is
  * the parent of its children. An element at the top of its list has neither
  * parent nor member; a nested one has both, its member being the declaration
  * whose type it carries. The column {@code typed_field_id} the store derives
  * from these is not mapped.
  *
- * <p>Written with the list of its act and never changed (DEC-0056/C8, C9).
+ * <p>Written with the list of its act and never changed.
  */
 @Entity
 @Immutable

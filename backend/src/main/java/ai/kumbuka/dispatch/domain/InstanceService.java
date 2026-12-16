@@ -24,7 +24,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The acts on an instance (REA-0010, catalogue "Acts on an instance"): {@code
+ * The acts on an instance (catalogue "Acts on an instance"): {@code
  * start} creates one, {@code conclude} and {@code instance_withdraw} close it with its
  * return, and {@code reference_attach} and {@code reference_detach} set and
  * end a reference of a running one.
@@ -42,7 +42,7 @@ import java.util.UUID;
  * withdraw} that refers to the closing act, ends the hold that stands on the
  * task as a {@code withdraw} of the task ends it (D27) and closes the task as
  * withdrawn, and then closes the instance, all in one transaction and under the
- * permission of the closing call (TAR-0004 2.3; the operator's answer of
+ * permission of the closing call (the operator's answer of
  * 2026-11-24). The closing act comes first because the store refers to it by
  * key. No closed instance holds an unfinished task.
  *
@@ -50,7 +50,7 @@ import java.util.UUID;
  * it was made, and the provenance it hands in names it. The actor is read for
  * the calls the answer names as open.
  *
- * <p>Logs nothing (DEC-0051, C4).
+ * <p>Logs nothing.
  */
 @ApplicationScoped
 @TenantBound
@@ -127,13 +127,12 @@ public class InstanceService {
      * and its field values, and the projection of those values, in one
      * transaction. The values are checked by the type check the build
      * carries, and the act with its values is handed to the additional store
-     * the build carries after its rows are written, in the same transaction
-     * (REA-0026 D26).
+     * the build carries after its rows are written, in the same transaction.
      *
      * @param scope    the scope's name, for the address
      * @param scopeId  the scope as the directory resolved it
      * <p>The version in force is the one the marks of its selector name, read
-     * after the fill of the marks of the bound tenant (REA-0026 D17, D27, D35): a
+     * after the fill of the marks of the bound tenant: a
      * start made after an activation is bound to the version it put in force,
      * one made before keeps its own.
      *
@@ -189,7 +188,7 @@ public class InstanceService {
 
     /**
      * Writes the list of a field marked many or with members under the act
-     * that writes it (REA-0026 D3, D22; REA-0027 D2, D24, D25).
+     * that writes it.
      */
     void writeList(UUID scopeId, Act act, FieldTree tree, CheckedField checked) {
         values.writeList(scopeId, act, tree, checked);
@@ -197,7 +196,7 @@ public class InstanceService {
 
     /**
      * Puts every list an accepted delivery wrote in force for its instance,
-     * in the transaction of the accepting act (REA-0026 D4, D22).
+     * in the transaction of the accepting act.
      */
     void projectLists(UUID scopeId, long instanceId, Act accepted) {
         values.projectLists(scopeId, instanceId, accepted,

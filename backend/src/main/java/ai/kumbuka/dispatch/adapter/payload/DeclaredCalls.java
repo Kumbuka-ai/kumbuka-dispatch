@@ -18,7 +18,7 @@ import jakarta.inject.Inject;
 
 /**
  * The declared calls, one method each, and the one permission each checks
- * about its caller (DEC-0052, ADR-0053/C10): the method makes its call only
+ * about its caller: the method makes its call only
  * for a caller holding it, and checks nothing else about the caller.
  *
  * <p>One method per call rather than one for all, because the permission is
@@ -260,7 +260,7 @@ public class DeclaredCalls {
     /**
      * {@code query}, under {@code dispatch.instance.read}: the listing itself
      * holds the control of the instances it answers, so a filter or a sort
-     * by a control field asks for nothing more (DEC-0056/C23 in this wave).
+     * by a control field asks for nothing more (the separation of the kinds of data in this wave).
      */
     @PermissionsAllowed(DispatchPermission.Name.INSTANCE_READ)
     public ListingPayload query(Actor actor, QueryCallForm.Query call, Surface surface) {

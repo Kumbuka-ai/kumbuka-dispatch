@@ -17,11 +17,11 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * The declaration this service must publish, transcribed by hand (ADR-0039).
+ * The declaration this service must publish, transcribed by hand.
  *
  * <p>The counter-probe, never the source. The thirty-nine calls are those of
- * the catalogue of REA-0010, the two of the appendices (D46) among them, and
- * the two of the path for versions of REA-0026 (D28); the effect classes are the router's names as
+ * the catalogue of calls, the two of the appendices (D46) among them, and
+ * the two of the path for versions ; the effect classes are the router's names as
  * contract copy section 6 lists them, with {@code COLLECTION_READ_CALL} for
  * {@code read_definition} (D33) and {@code ITEM_READ_CALL} for the reads in
  * colon notation (D39); the members of each answer are those contract copy
@@ -30,7 +30,7 @@ import java.util.TreeSet;
  * requiredness, defaults and closed sets of values come from the realization
  * decisions that fix them (D15, D16, D25, D30, D32, D34, D36, D38, D39, D40 to
  * D42, D47), from the parameters of the wave (a hold of thirty minutes) and from
- * the pagination frame of ADR-0049; and the reasons each call may be refused
+ * the platform's pagination frame; and the reasons each call may be refused
  * for are the conditions contract copy section 5 and the platform's code
  * table (service contract C8.7) name, applied to what the call is. It imports
  * nothing from the production packages, so a declaration that changes is
@@ -145,7 +145,7 @@ public final class DeclarationTranscript {
     /** The members of an answer about an instance: an act on it leaves calls open or ends it. */
     private static final List<String> INSTANCE = List.of("address", "fields", "conflict_token",
         "next");
-    /** The members of a page (C9.2, ADR-0049). */
+    /** The members of a page (C9.2). */
     private static final List<String> PAGED = List.of("objects", "next_cursor");
     /** The members of an answer of a read of text (D39). */
     private static final List<String> TEXTS = List.of("address", "part", "texts", "addenda");
@@ -201,7 +201,7 @@ public final class DeclarationTranscript {
         return Collections.unmodifiableMap(calls);
     }
 
-    /** REA-0010 catalogue "Transitions of a task". */
+    /** the catalogue "Transitions of a task". */
     private static void transitions(Map<String, Call> calls) {
         put(calls, "send", task(), reasons(WRITE, TOKEN, STATE), ADDRESS, TOKEN_ARGUMENT);
         put(calls, "claim", new Shape(TRANSITION, "CLAIMED", with(OBJECT, "receipt")),
@@ -243,7 +243,7 @@ public final class DeclarationTranscript {
             REMARK);
     }
 
-    /** REA-0010 catalogue "Acts on an instance". */
+    /** the catalogue "Acts on an instance". */
     private static void instanceActs(Map<String, Call> calls) {
         Shape instance = new Shape(TRANSITION, "INSTANCE", INSTANCE);
         put(calls, "start", new Shape("COLLECTION_COMPOUND", "INSTANCE", INSTANCE),
@@ -261,7 +261,7 @@ public final class DeclarationTranscript {
         }
     }
 
-    /** REA-0010 catalogue "Calls that are not transitions", the writes. */
+    /** the catalogue "Calls that are not transitions", the writes. */
     private static void others(Map<String, Call> calls) {
         String apparatus = "apparatus:string:FIELDS:optional";
         String activity = "activity:string:FIELDS:optional";
@@ -332,13 +332,12 @@ public final class DeclarationTranscript {
     }
 
     /**
-     * The two calls of the versions of the type of a selector (REA-0026 D28,
-     * D29): custom methods on the collection, as {@code start} is, each
+     * The two calls of the versions of the type of a selector: custom methods on the collection, as {@code start} is, each
      * answering the version as {@code read_definition} answers it. {@code
      * define} takes under {@code fields} the members that read answers there
      * but the three the service assigns, each list entry with the members the
      * read answers for it and a schema entry with {@code many} and the
-     * position of its {@code parent} beside them (REA-0027 D22);
+     * position of its {@code parent} beside them;
      * {@code activate} takes the number of the draft as {@code version}, as
      * {@code read_definition} takes it, and is refused by the state of a
      * version that is or was in force.

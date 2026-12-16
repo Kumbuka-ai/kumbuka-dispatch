@@ -41,7 +41,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The decisions of {@code query} on their own, against mocked repositories
- * (D40, D41, D42; ADR-0049): which stored states a state filter reads, how a
+ * (D40, D41, D42): which stored states a state filter reads, how a
  * pattern of a role becomes a {@code LIKE}, how a page of tasks reads on in
  * the store until the derivation has admitted a full page and one more, how a
  * tag or an activity the scope does not declare lists nothing, which control
@@ -333,7 +333,7 @@ class QueryServiceModuleTest {
     /**
      * A field a version marks many is compared by membership in the list in
      * force; a name one version declares single and another marks many by
-     * either; a secret reference like a ref (REA-0026 D31).
+     * either; a secret reference like a ref.
      *
      * <p>RED STATE, observed 2026-12-12 with the change taken out piece by
      * piece: without the mark a list field was compared with a value in force
@@ -367,7 +367,7 @@ class QueryServiceModuleTest {
 
     /**
      * A sort by a field one version declares single and another marks many
-     * is refused naming {@code sort} and the field (REA-0026 D32).
+     * is refused naming {@code sort} and the field.
      *
      * <p>RED STATE, observed 2026-12-12 without the check of the mark: the
      * sort by the number was taken and raised nothing.

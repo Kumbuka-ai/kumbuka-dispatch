@@ -19,7 +19,7 @@ import java.util.UUID;
 
 /**
  * Every log line of the packages that serve a caller, and the only logger
- * they hold (DEC-0051, C4; C13.1 to C13.3).
+ * they hold (C13.1 to C13.3).
  *
  * <p>A line carries the platform's vocabulary and nothing else: the call, the
  * reason code, a count, the reference and the class names of an unforeseen
@@ -123,7 +123,7 @@ public final class PlatformLog {
     /**
      * INFO, one line per completed write (C13.3): the call, the object's
      * technical address and the scope's id. Never the scope's name, the
-     * selector, a title, a label, a value or a text (DEC-0051 C1, C7; D23).
+     * selector, a title, a label, a value or a text (D23).
      */
     public static void written(VerbName call, TechnicalAddress object, ScopeId scope) {
         LOG.infof("written: %s on %s in scope %s", call, object, scope);

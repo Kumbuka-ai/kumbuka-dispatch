@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The answer to the bundle of an {@code ask} (REA-0010 D25, D36, D37; data
+ * The answer to the bundle of an {@code ask} (data
  * model A.5 "Question and answer"): {@code answered} with an entry per question
  * answered, or {@code declined} with none.
  *

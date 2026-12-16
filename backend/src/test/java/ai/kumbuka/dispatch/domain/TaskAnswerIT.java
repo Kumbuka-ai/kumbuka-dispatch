@@ -30,8 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * {@code answer} against a running database under the service role (REA-0010
- * D25, D26, D36, D37; data model A.5 "Question and answer" and A.11;
+ * {@code answer} against a running database under the service role (data model A.5 "Question and answer" and A.11;
  * catalogue "Transitions of a task"): what it writes into the act trail, the
  * elicitation complex and the lease, every refusal by the state and the token,
  * which writes nothing and lets no answer be checked, the second round of

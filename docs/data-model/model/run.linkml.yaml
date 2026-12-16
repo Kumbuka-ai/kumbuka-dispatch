@@ -1,3 +1,8 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
 id: https://kumbuka.ai/model/dispatch/run
 name: dispatch_run
 title: Dispatch data model - group "instance and task"
@@ -16,7 +21,7 @@ imports:
 
 enums:
   InstanceState:
-    description: The two states of an instance (DEC-0046).
+    description: The two states of an instance.
     permissible_values:
       running:
         description: Open for acts.
@@ -30,7 +35,7 @@ enums:
       withdrawn:
         description: Closed by withdraw.
   TaskState:
-    description: The seven states of a task (TAR-0004 2.4).
+    description: The seven states of a task.
     permissible_values:
       draft:
         description: Written, not sent.
@@ -134,7 +139,6 @@ classes:
         definition_version) into a unique key of the version (V4); a rebind stays inside the selector.'
     annotations:
       table: instance
-      source: TAR-0004 2.3, DEC-0046
       mutable: projection columns next_sub, definition_version, state, resolution; written by the service
         from the acts
   Task:
@@ -225,5 +229,4 @@ classes:
         fk_task_task_concerns).
     annotations:
       table: task
-      source: TAR-0004 2.4, 2.5
       mutable: projection columns after sub; DELETE only of a task without an act (a draft never sent)

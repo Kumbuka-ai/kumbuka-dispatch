@@ -15,16 +15,16 @@ import java.util.Objects;
 
 /**
  * The value of one field as the type check admitted it: a tree the core
- * writes as the elements of a list (REA-0027 D2, D7, D25).
+ * writes as the elements of a list.
  *
  * <p>Three shapes, the structure of a value and no type of the catalogue: a
  * value, the members of one record by their declared names, and an ordered
- * list of nodes. The community type check hands over a value for a field not
+ * list of nodes. The core type check hands over a value for a field not
  * marked many and a list of values for one marked many; a check that carries
  * fields with members hands over the members as well.
  *
  * <p>The core places each node against the declaration of the version and
- * stops the act where it does not fit (REA-0027 D24); the shape alone decides
+ * stops the act where it does not fit; the shape alone decides
  * nothing.
  */
 public sealed interface CheckedNode {

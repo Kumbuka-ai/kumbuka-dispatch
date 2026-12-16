@@ -19,8 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A filter by membership of a text, a ref or a secret reference compares the
- * digest in the very text of the expression the indexes of V10 are built over
- * (REA-0026 D19, D31): the planner matches the expression of an index by its
+ * digest in the very text of the expression the indexes of V10 are built over:
+ * the planner matches the expression of an index by its
  * text, so a digest written otherwise -- md5, the cast without the doubled
  * backslash, another function -- would compare the same values and walk no
  * index.

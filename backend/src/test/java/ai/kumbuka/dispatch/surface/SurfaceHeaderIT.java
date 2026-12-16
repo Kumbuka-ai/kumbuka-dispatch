@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The REST surface with {@code Kumbuka-Surface: assistant}: it answers in the
  * vocabulary of the assistant surface, and that is all the header changes --
- * held for each of the thirty-seven calls of the catalogue of REA-0010 step 5.
+ * held for each of the thirty-seven calls of the catalogue of calls step 5.
  *
  * <p>Each comparison is a JSON value against a JSON value -- the body of the
  * REST answer against {@code structuredContent} of the service's own MCP
@@ -49,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The thirty-seven calls and their forms are written in {@link
  * WireCatalogue}; the prefix {@code dispatch_} is the assistant surface's of
- * TAR-0004 section 3; the header and its one value are C14.4's.
+ * the design of the service; the header and its one value are C14.4's.
  *
  * <p>Red probes, observed: with the header unread and the surface fixed to
  * REST, {@link #with_the_header_rest_answers_what_the_assistant_surface_answers}
@@ -80,7 +80,7 @@ class SurfaceHeaderIT {
     /**
      * The calls whose permission the console's realm role does not hold: the
      * catalogue's {@code task.execute} and {@code instance.read-text-own},
-     * against the console's permissions in the interim source of REA-0010.
+     * against the console's permissions in the interim source of the design of the service.
      */
     private static final List<String> CONSOLE_LACKS = List.of("claim", "release", "defer",
         "renew", "ask", "hold", "resume", "deliver", "fail", "reject", "read_own_text");
@@ -90,7 +90,7 @@ class SurfaceHeaderIT {
      * {@code task.commission}, {@code task.decide}, {@code task.confirm},
      * {@code task.withdraw}, the four of an instance, {@code
      * instance.read-text}, which the read of the appendices checks too, and
-     * {@code schema.manage} of the versions of a selector (REA-0026 D29).
+     * {@code schema.manage} of the versions of a selector.
      */
     private static final List<String> EXECUTOR_LACKS = List.of("send", "answer", "rework",
         "accept", "withdraw", "start", "conclude", "instance_withdraw", "reference_attach",

@@ -8,7 +8,7 @@
 package ai.kumbuka.dispatch.domain;
 
 /**
- * The kind of an element of a list, the structure of REA-0027 D2 and no type
+ * The kind of an element of a list, the structure of a record and no type
  * of the catalogue: an element holding one value, one holding the members of
  * a record as its children, and one holding the values or records of a member
  * marked many as its children (D25). Held in {@code node_kind} by {@link

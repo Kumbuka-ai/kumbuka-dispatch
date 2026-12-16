@@ -23,7 +23,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code dispatch_read_free_fields} (REA-0010 D15; C6.1): the documents of
+ * {@code dispatch_read_free_fields} (C6.1): the documents of
  * free fields of one task or one instance, as they were given. A task answers
  * under {@code commission} the document of its draft while it is one and of
  * its commission once sent, and under {@code return} the document of the

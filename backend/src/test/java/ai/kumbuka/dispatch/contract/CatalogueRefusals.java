@@ -282,8 +282,7 @@ public final class CatalogueRefusals {
 
     /**
      * {@code activate} of the version the stage planted, which the fill of
-     * the marks puts in force at the first call that asks for it (REA-0026
-     * D17, D27): a version that is in force enters force no second time.
+     * the marks puts in force at the first call that asks for it: a version that is in force enters force no second time.
      */
     private static Made versionInForce(Stage stage) {
         Target drafted = stage.target(ACTIVATE, Caller.CONSOLE);

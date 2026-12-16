@@ -29,7 +29,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The idempotency key of {@code create}, on the surface (C10.4, REA-0010 D30,
+ * The idempotency key of {@code create}, on the surface (C10.4,
  * data model "Idempotency keys").
  *
  * <p>The key travels as the transport of each surface carries it: on MCP the

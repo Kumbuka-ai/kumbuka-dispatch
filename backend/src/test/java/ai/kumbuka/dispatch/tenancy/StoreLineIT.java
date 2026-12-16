@@ -176,7 +176,7 @@ class StoreLineIT {
     /** The columns the runtime role may update, per table; every other table has none. */
     private static final Map<String, Set<String>> PROJECTION = Map.ofEntries(
         Map.entry("selector", Set.of("next_number")),
-        // V10 adds the two marks of activation, which S4 sets (REA-0026 D17).
+        // V10 adds the two marks of activation, which S4 sets.
         Map.entry("definition_version", Set.of("state", "activated_at", "left_force_at")),
         Map.entry("instance", Set.of("next_sub", "definition_version_id", "state", "resolution")),
         // V9 adds due_date, which an update of a draft changes.
@@ -184,7 +184,7 @@ class StoreLineIT {
             "hold_reason", "resolution", "not_before", "parked", "addressed_role", "due_date")),
         Map.entry("holding", Set.of("ended_by_act_id")),
         Map.entry("external_reference", Set.of("ended_by_act_id")),
-        // V6 adds changed_at, the conflict token of a draft (REA-0010 D29).
+        // V6 adds changed_at, the conflict token of a draft.
         Map.entry("draft", Set.of("title", "activity_id", "concerns_task_id", "bound_task_id",
             "addressed_role", "changed_at")),
         Map.entry("draft_criterion", Set.of("identifier", "ordinal")),
@@ -536,7 +536,7 @@ class StoreLineIT {
         DRAFT_WORKSPACE.forEach(t -> expectedTables.get(t).add("DELETE"));
         // V6: the expired keys of a caller are deleted when it next writes one (D30).
         expectedTables.get("idempotency_key").add("DELETE");
-        // V10: the members of a list in force are replaced as a set (REA-0026 D4).
+        // V10: the members of a list in force are replaced as a set.
         expectedTables.get("instance_field_member").add("DELETE");
         assertThat(tablePrivileges)
             .as("SELECT and INSERT on every table, DELETE on task, the four tables of the "

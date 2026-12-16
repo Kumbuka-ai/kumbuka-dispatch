@@ -152,7 +152,7 @@ public final class MatrixWire {
      * The arguments of one well-formed call of a transition on a staged task:
      * its address, the holder's receipt where the call takes one, the token
      * given where the call is fenced by one -- every transition but {@code
-     * claim} and {@code release} (DEC-0041 C1) -- and a payload the form takes.
+     * claim} and {@code release} -- and a payload the form takes.
      */
     public static Map<String, Object> wellFormed(String transition, Staged staged,
                                                  String token) {

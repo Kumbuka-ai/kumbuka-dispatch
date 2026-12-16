@@ -36,8 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * The build test of the seam at the definition (REA-0027 D7, D22, step S2a;
- * REA-0026 D26): the type check and the additional store replaced at {@code
+ * The build test of the seam at the definition (step S2a): the type check and the additional store replaced at {@code
  * define} by their test doubles, and the declaration of {@code define}
  * extended by a build with one member of an entry of the schema and one of an
  * entry of the activities ({@link AddedDefinitionMembers}).

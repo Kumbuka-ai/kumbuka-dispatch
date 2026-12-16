@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Who may list: {@code query} checks {@code dispatch.instance.read} and
  * nothing else, on both surfaces, with and without a filter of control fields
- * (REA-0010 D40, D42; C1.3; REQ-0017; DEC-0056/C23 in this wave).
+ * (C1.3; the separation of the kinds of data in this wave).
  *
  * <p>Three callers are held apart: a token that carries no permission of this
  * service sees no scope, so its listing is {@code NOT_FOUND}, as an address

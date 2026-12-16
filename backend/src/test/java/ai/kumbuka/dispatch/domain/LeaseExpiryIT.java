@@ -21,8 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * A lease expires lazily, on read; nothing writes an expiry back (C11.2,
- * ADR-0002).
+ * A lease expires lazily, on read; nothing writes an expiry back (C11.2).
  *
  * <p>A lease is let run out as the clock would, with a write of its end into
  * the past. Every read after that answers the task as open without a holder,

@@ -26,7 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * No read writes (REA-0010, catalogue "Calls that are not transitions"): each
+ * No read writes (catalogue "Calls that are not transitions"): each
  * of the five reads -- {@code dispatch_read} of a task, an instance and a
  * draft, {@code dispatch_read_text} of every part of a task and of an
  * instance, {@code dispatch_read_own_text} by the holder, {@code

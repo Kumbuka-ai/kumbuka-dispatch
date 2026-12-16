@@ -19,7 +19,7 @@ import java.time.LocalDate;
  * number as a decimal, a date as a calendar day, a text of at most 4,096
  * characters, or a choice as a value of the field's enumeration. Exactly one
  * of the five is set; the store holds that by a check. A value of the type
- * ref is a text, the address as it was given (V9, REA-0010 D47).
+ * ref is a text, the address as it was given (V9).
  *
  * <p>Embedded in the field value an act writes and in the projection of the
  * value in force, which repeats it so that a listing can filter by it (D18).

@@ -1,9 +1,14 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
 id: https://kumbuka.ai/model/dispatch/core
 name: dispatch_core
 title: Dispatch data model - shared definitions
 description: >-
-  Shared definitions of the data model of the dispatch service: prefixes, the kinds of data under
-  DEC-0056/C1, types, enumerations used by several groups, and the tenant-scoped base class.
+  Shared definitions of the data model of the dispatch service: prefixes, the four kinds of data,
+  types, enumerations used by several groups, and the tenant-scoped base class.
 prefixes:
   linkml: https://w3id.org/linkml/
   kd: https://kumbuka.ai/model/dispatch/
@@ -14,17 +19,17 @@ imports:
 
 subsets:
   system:
-    description: System field - defined and written by the platform alone (DEC-0056/C1).
+    description: System field - defined and written by the platform alone.
   control:
-    description: Control field - declared by a customer in the schema of a definition version (DEC-0056/C1).
+    description: Control field - declared by a customer in the schema of a definition version.
   free:
-    description: Free field - stored with an act and never evaluated (DEC-0056/C1).
+    description: Free field - stored with an act and never evaluated.
   content:
-    description: The text of the work (DEC-0056/C1).
+    description: The text of the work.
 
 enums:
   DefinitionVersionState:
-    description: The lifecycle of a definition version (TAR-0004 2.2).
+    description: The lifecycle of a definition version.
     permissible_values:
       draft:
         description: Written by define, not in force.
@@ -33,38 +38,38 @@ enums:
       retired:
         description: Replaced by the activation of a later version; still readable.
   DefinitionActKind:
-    description: The kinds of act on a definition version (TAR-0004 2.2).
+    description: The kinds of act on a definition version.
     permissible_values:
       define:
         description: Writes a version as a draft.
       activate:
         description: Puts a version in force and retires the one before.
   InputKind:
-    description: What a task of the activity takes as input (TAR-0004 2.2).
+    description: What a task of the activity takes as input.
     permissible_values:
       text: {description: Prose in the commission.}
       bound: {description: The return of a task of the bound activity.}
       parameters: {description: Values of the fields of the input contract.}
       none: {description: Nothing beyond the title.}
   Path:
-    description: The way an act came by (TAR-0004 B5).
+    description: The way an act came by.
     permissible_values:
       interface: {description: The verb surface (MCP or REST).}
       console: {description: The interactive web console.}
 
 slots:
   tenant:
-    description: The tenant the row belongs to; taken from the validated identity, never from a parameter (DEC-0049).
+    description: The tenant the row belongs to; taken from the validated identity, never from a parameter.
     range: uuidtype
     required: true
     in_subset: [system]
-    annotations: {column: tenant_id, source: "ADR-0042"}
+    annotations: {column: tenant_id}
   scope:
     description: The scope of the tenant the row belongs to.
     range: uuidtype
     required: true
     in_subset: [system]
-    annotations: {column: scope_id, source: "ADR-0042"}
+    annotations: {column: scope_id}
 
 types:
   uuidtype:
@@ -80,5 +85,4 @@ classes:
     annotations:
       rls: "enabled and forced; policy <table>_tenant_isolation"
       tenant_key: "UNIQUE (tenant_id, scope_id, id); every foreign key over (tenant_id, scope_id, <column>)"
-      source: "ADR-0042"
 

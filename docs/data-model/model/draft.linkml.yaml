@@ -1,3 +1,8 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
 id: https://kumbuka.ai/model/dispatch/draft
 name: dispatch_draft
 title: Dispatch data model - group "draft workspace"
@@ -66,7 +71,6 @@ classes:
     - description: 'Not checked by the store: that its task is in draft or recalled (service).'
     annotations:
       table: draft
-      source: TAR-0004 2.4
       mutable: title, activity, concerns_task, bound_task, addressed_role; DELETE
   DraftCriterion:
     is_a: TenantScoped
@@ -98,7 +102,6 @@ classes:
         - identifier
     annotations:
       table: draft_criterion
-      source: TAR-0004 2.4
       mutable: identifier, ordinal; DELETE
   DraftFreeFields:
     is_a: TenantScoped
@@ -124,7 +127,6 @@ classes:
         - draft
     annotations:
       table: draft_free_fields
-      source: DEC-0056, REA-0010 S4
       mutable: document; DELETE
   DraftText:
     is_a: TenantScoped
@@ -162,5 +164,4 @@ classes:
     - description: One commission text per draft and one text per criterion (partial unique indexes).
     annotations:
       table: draft_text
-      source: TAR-0004 2.4
       mutable: media_type, body; DELETE

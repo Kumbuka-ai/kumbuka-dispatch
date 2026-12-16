@@ -337,7 +337,7 @@ public record PageCursor(Binding binding, @Nullable Position position,
 
     /**
      * The refusal names the argument and not the cursor sent: a refusal
-     * repeats nothing the caller sent (DEC-0042, DEC-0043 R18).
+     * repeats nothing the caller sent.
      */
     static DispatchException malformed() {
         return new DispatchException(DispatchException.Reason.CURSOR_MALFORMED,

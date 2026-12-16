@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The check of the values of a start against the whole catalogue of the
- * community part (DEC-0060/C1, C2, C4, C5, C7, C8; REA-0026 D9, D21), on a
+ * core part, on a
  * version built of mocked rows: the type secret_ref, every type as a field
  * marked many, a text counted in code points, a number as the exact decimal
  * the wire reads, and a type the build does not carry. Each refusal names the
@@ -39,14 +39,14 @@ import static org.mockito.Mockito.when;
  * low, high, the optional ref list {@code links}, the optional text list
  * {@code words}, an optional field {@code nested} of the type record and an
  * optional field {@code pinned} of the type versioned_ref, neither of which
- * the build carries (REA-0027 D7). Every expectation is written here.
+ * the build carries. Every expectation is written here.
  */
 class ControlFieldCatalogueModuleTest {
 
     /** A value the caller sends that no refusal may give back. */
     private static final String MARKED = "zz-marked-8521";
 
-    /** The type check of the community build, which these probes hold (REA-0026 D26). */
+    /** The type check of the core build, which these probes hold. */
     private static final ControlFieldTypeCheck TYPE_CHECK = new CommunityControlFieldTypeCheck();
 
     private static final String SECRET = "secret";
@@ -65,7 +65,7 @@ class ControlFieldCatalogueModuleTest {
     private static final String GRINNING = new String(Character.toChars(0x1F600));
 
     // -----------------------------------------------------------------------
-    // secret_ref (DEC-0060/C8)
+    // secret_ref
     // -----------------------------------------------------------------------
 
     @Test
@@ -92,7 +92,7 @@ class ControlFieldCatalogueModuleTest {
     }
 
     // -----------------------------------------------------------------------
-    // Lists (DEC-0060/C2, C4)
+    // Lists
     // -----------------------------------------------------------------------
 
     @Test
@@ -162,7 +162,7 @@ class ControlFieldCatalogueModuleTest {
     }
 
     // -----------------------------------------------------------------------
-    // Text and number (DEC-0060/C7, REA-0026 D9, D21)
+    // Text and number
     // -----------------------------------------------------------------------
 
     @Test
@@ -202,7 +202,7 @@ class ControlFieldCatalogueModuleTest {
     }
 
     // -----------------------------------------------------------------------
-    // A type the build does not carry (DEC-0060/C11)
+    // A type the build does not carry
     // -----------------------------------------------------------------------
 
     @Test

@@ -39,7 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The expectation is the call: every value checked in the store is one
  * this test handed in, and every refusal is held to the rule it names and to
- * the value it must not give back (DEC-0056/C7, C21).
+ * the value it must not give back.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

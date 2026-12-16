@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Every code a call of the catalogue raises, raised on the wire, on REST with
  * the status and on both surfaces with the members of {@code data} the shared
- * code table fixes (C8.7, the table in force as REA-0010 D45 cites it).
+ * code table fixes (C8.7, the table in force as the design of the service cites it).
  *
  * <p>The expectation is the copy of the shared table in the test tree, {@code
  * contract/shared-code-table.md}, read here row by row: the status of each code
@@ -70,7 +70,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * CatalogueRefusals#UNRAISED} with its reason, and this class holds that every
  * other code of both is raised.
  *
- * <p>Two rows are held further than by their members (REA-0010 D45). A stale
+ * <p>Two rows are held further than by their members. A stale
  * token carries {@code state}, {@code next} and {@code waiting_for} as the
  * caller's own {@code read} of the object answers them, {@code waiting_for}
  * included where the read answers one and absent where it does not. A call

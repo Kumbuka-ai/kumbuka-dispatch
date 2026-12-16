@@ -26,14 +26,13 @@ import java.util.UUID;
  * in the draft workspace until it is sent (data model A.7). {@code send} sets
  * the projection -- its title, its activity, the task it concerns and the role
  * it is addressed to (D16) -- from the commission it writes, and moves the
- * task to {@code open}. A draft is deleted outright (DEC-0015). Its due date
+ * task to {@code open}. A draft is deleted outright. Its due date
  * is no part of the draft workspace: it stands on the row from the create
  * on, and an update changes it while the task is a draft (V9).
  *
  * <p>Read besides to tell the unfinished tasks of an instance -- every task
  * whose state is not {@code closed} -- and changed by the {@code withdraw} that
- * closing an instance with unfinished tasks writes for each of them (TAR-0004
- * 2.3). The projection columns that withdrawing empties go with it, so that
+ * closing an instance with unfinished tasks writes for each of them. The projection columns that withdrawing empties go with it, so that
  * the closed task meets the checks of its table: a closed task has no hold
  * reason, no deferral and is not parked. The update names the changed columns
  * alone, since the runtime role holds {@code UPDATE} on the projection only.
@@ -140,7 +139,7 @@ public class Task extends RuntimeRow {
     private boolean parked;
 
     /**
-     * The calendar day the task is due (V9, REA-0010 D47): written with its
+     * The calendar day the task is due (V9): written with its
      * create and changed by an update of its draft; absent where none was
      * named. The service never derives one.
      */

@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # Group 1: definition
 
 The tables that declare a process. Model: `../model/definition.linkml.yaml`. Physical level: store
@@ -8,7 +15,7 @@ line V1 (`selector`, `definition_version`, `definition_act`, `definition_tag`, `
 
 A scope declares what kinds of work it runs and how. The declaration is versioned: a version is
 written as a draft, put in force by an activation, and retired by the activation of a later one. Every
-instance binds to the version in force at its start and keeps it (TAR-0004 2.2, P7 of the process
+instance binds to the version in force at its start and keeps it (P7 of the process
 concept), so that the rules an instance ran under can always be read again.
 
 ## Concepts
@@ -53,10 +60,10 @@ recorded for the assessment under F3.
 - **The version, not the selector, carries the declaration.** A change to a running process would
   otherwise change the rules under instances already running (P7).
 - **Definition acts in a table of their own, apart from the acts of instances.** A definition has no
-  instance; its trace answers different questions (who may write and who may put in force, REQ-0184)
+  instance; its trace answers different questions (who may write and who may put in force)
   and must not mix with the trace of the work.
 - **One table for outcome labels with two possible owners.** Labels of a task and of an instance have
-  the same shape and the same rule (a closed set, DEC-0056/C5); two tables would duplicate the shape.
+  the same shape and the same rule (a closed set); two tables would duplicate the shape.
   The cost is a nullable pair and a check that exactly one is set.
 
 ## Rejected alternatives
@@ -69,20 +76,19 @@ assessment says so.
 - **Activities shared between versions.** Rejected: a later version could not change an activity
   without changing it under running instances.
 
-## What the next wave adds here
+## What is still to come here
 
 Process rules, restrictions and conditions per version, and the tenant rule set with versions of its
-own (TAR-0004 2.6). Their tables attach to `definition_version`; this group changes only by addition.
+own. Their tables attach to `definition_version`; this group changes only by addition.
 
 ## Assessed, and what V4 changes
 
-Assessment: `../assessments/2026-11-20-assessment.md`; decisions: `../assessments/2026-11-20-decisions.md`.
 
 - `seed` arrives with V4.
 - V4 adds a unique key over (`selector_id`, `id`) on `definition_version`, the target of the
   instance's foreign key, so that an instance is bound only to a version of its own selector.
 - `selector` stands for the process definition and keeps its name; the worklist uses the word for its
-  views (finding 9).
+  views.
 - The label of an outcome is text of the author of the definition: a system field that never appears
   in a log line, a metric or a view of the operator.
 

@@ -12,7 +12,7 @@ import io.quarkus.qute.i18n.MessageBundle;
 
 /**
  * The remedy of every refusal reason: the act the caller performs next,
- * worded positively (DEC-0042, DEC-0043 R21).
+ * worded positively.
  */
 @MessageBundle("remedy")
 public interface RefusalRemedies {

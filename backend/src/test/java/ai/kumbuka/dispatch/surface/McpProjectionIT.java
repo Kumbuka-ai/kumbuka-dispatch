@@ -25,12 +25,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The assistant surface over the wire: the protocol, the tool list, and the
  * closure of every call against undeclared arguments, held for each of the
- * thirty-nine calls of the catalogues of REA-0010 step 5 and REA-0026 S4.
+ * thirty-nine calls of the catalogue of calls.
  *
  * <p>The tool list is the thirty-nine, nothing missing and nothing extra.
  * Every call with an invented argument, at the top and under {@code fields},
  * is refused as {@code ARGUMENT_UNKNOWN} with what its level accepts and never
- * the name that arrived (DEC-0043 R19), and writes nothing -- observed as an
+ * the name that arrived, and writes nothing -- observed as an
  * unchanged fingerprint of the content of every table of the schema. An
  * undeclared filter on {@code dispatch_query} is refused; a call under an
  * earlier name is refused as unknown.
@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Every expectation is written here or in {@link WireCatalogue}: the
  * thirty-nine names and which of them take a {@code fields} level from the
  * catalogue, the arguments of {@code query} from D40 to D42 and the
- * pagination frame of ADR-0049, those of {@code create} from the catalogue
+ * pagination frame of the platform's paging rules, those of {@code create} from the catalogue
  * with D15 ({@code free_fields}, no {@code metadata}). None is read from the
  * declaration or the adapter this class checks.
  *

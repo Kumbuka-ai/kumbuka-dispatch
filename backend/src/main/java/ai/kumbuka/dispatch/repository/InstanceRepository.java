@@ -158,7 +158,7 @@ public class InstanceRepository {
 
     /**
      * The list in force of a field of an instance, with when it was written
-     * and when it was accepted (REA-0026 D22).
+     * and when it was accepted.
      *
      * @param list       the list the start or an accepted delivery wrote
      * @param writtenAt  the time of the act that wrote it
@@ -171,8 +171,8 @@ public class InstanceRepository {
     /**
      * The lists in force for an instance, one per field marked many that the
      * start or an accepted delivery wrote, in the order of their fields: of
-     * the lists of a field, the one whose start or acceptance came last
-     * (DEC-0056/C10). Read from the acts, since an empty list in force has no
+     * the lists of a field, the one whose start or acceptance came last.
+     * Read from the acts, since an empty list in force has no
      * member to name it.
      */
     @Transactional
@@ -232,7 +232,7 @@ public class InstanceRepository {
     /**
      * Removes the members of the list in force of a field of an instance, so
      * that the act that puts a new list in force writes its elements as the
-     * new set (REA-0026 D4). Under the lock of the instance, which every act
+     * new set. Under the lock of the instance, which every act
      * on the instance or its tasks takes first.
      */
     @Transactional
@@ -522,8 +522,7 @@ public class InstanceRepository {
      * and the members of its list in force copy: the values a value in force
      * is compared with, one per type the versions declare the name with as a
      * field of one value, and the values a list in force is asked to contain,
-     * one per type they declare it with marked many; any one of them matches
-     * (REA-0010 D42, REA-0026 D31).
+     * one per type they declare it with marked many; any one of them matches.
      */
     public record FieldMatch(String name, List<Typed> alternatives, List<Member> members) {
 
@@ -543,7 +542,7 @@ public class InstanceRepository {
 
     /**
      * A value a list in force of a field is asked to contain, in the type a
-     * version declares the field with marked many (REA-0026 D31).
+     * version declares the field with marked many.
      *
      * @param type  the type of the field, one of {@link #MEMBER_COLUMNS}
      * @param value the value, of the Java type of the type's column
@@ -558,11 +557,11 @@ public class InstanceRepository {
     }
 
     /**
-     * The column of a member each type of the community part compares in,
+     * The column of a member each type of the core part compares in,
      * below the alias of the row. Each type has its partial index of V10, and
      * its name stands in a statement as a constant, so that the planner
      * matches the predicate of that index; text, ref and secret_ref compare
-     * through the digest of the index (REA-0026 D19).
+     * through the digest of the index.
      */
     static final Map<String, String> MEMBER_COLUMNS = Map.of(
         "boolean", "value.booleanValue", "number", "value.numberValue",
@@ -572,7 +571,7 @@ public class InstanceRepository {
     /**
      * The digest of a text as the indexes of V10 over {@code text_value}
      * write it, whose one place takes the text: the expression of an index is
-     * matched by its text (REA-0026 D19, D31).
+     * matched by its text.
      */
     static final String DIGEST = "sha256(replace(?, '\\', '\\\\')::bytea)";
 
@@ -796,7 +795,7 @@ public class InstanceRepository {
     /**
      * The condition that the list in force of a field of an instance contains
      * a value, under the alias given, in the form the partial index of its
-     * type of V10 answers (REA-0026 D4, D19, D31): the tenant the discriminator
+     * type of V10 answers: the tenant the discriminator
      * adds, the scope, the selector and the field's name, the type as a
      * constant, the value -- a text, a ref and a secret_ref by its digest and
      * then by the text itself -- and the instance by its number, which the

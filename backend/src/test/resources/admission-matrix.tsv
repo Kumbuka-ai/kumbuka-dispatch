@@ -5,10 +5,9 @@
 # repository root for the full licence text.
 #
 # The catalogue of the calls of this service, each with the one right it
-# declares (ADR-0053), written from the catalogue of REA-0010 step 5: the
-# rights without their prefix "dispatch.". Thirty-nine calls: the two of the
-# appendices (D46), then the two of the versions of the type of a selector
-# (REA-0026 D28, D29) last.
+# declares, written from the catalogue of the calls: the rights without their
+# prefix "dispatch.". Thirty-nine calls: the two of the appendices, then the
+# two of the versions of the type of a selector last.
 #
 # THIS FILE IS THE EXPECTATION. AdmissionMatrixIT makes every call over both
 # surfaces under each combination of the two realm roles and holds that the

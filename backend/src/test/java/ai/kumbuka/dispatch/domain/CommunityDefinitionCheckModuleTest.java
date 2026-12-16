@@ -16,8 +16,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The type check of the community build at {@code define} (REA-0027 D7,
- * D22): in the order of the entries, a field of the type record or
+ * The type check of the core build at {@code define}: in the order of the entries, a field of the type record or
  * versioned_ref and a field with a parent are refused as CONTRACT_FIELD_MISTYPED,
  * an entry of the schema or of the activities carrying a member a build adds
  * as CONTRACT_FIELD_UNDECLARED, each by the position of its entry and never by

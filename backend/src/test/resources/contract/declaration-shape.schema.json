@@ -1,5 +1,5 @@
 {
-  "$comment": "The shape of a service declaration, rules C5.3 and C5.4 of the platform service contract (platform-specs code-conventions/service-contract.md, commit 37f4d6e, round 3; C5.3 and C5.4 unchanged since df81898), and C5.8 as amended 2026-12-14: the list rule_carrying at the top level. Held in the test tree so the expectation does not come from the declaration it checks. Read by DeclarationShapeTest. 'description' per argument and 'value_descriptions' are admitted beyond C5.4: the bundles ArgumentDescriptions and ValueDescriptions of C12.2 publish them through the declaration.",
+  "$comment": "The shape of a service declaration, rules C5.3 and C5.4 of the platform service contract, and C5.8: the list rule_carrying at the top level. Held in the test tree so the expectation does not come from the declaration it checks. Read by DeclarationShapeTest. 'description' per argument and 'value_descriptions' are admitted beyond C5.4: the bundles ArgumentDescriptions and ValueDescriptions of C12.2 publish them through the declaration.",
   "type": "object",
   "required": ["version", "shape_version", "service", "scheme", "address_form", "effect_classes", "calls", "reasons", "rule_carrying"],
   "additionalProperties": false,
@@ -56,7 +56,7 @@
                   }
                 },
                 "items": {
-                  "$comment": "REA-0010 D35 and C5.4 (platform-specs 100a65b): the members of an element of a list of objects, each in the form of an argument without placement, a list of objects among them again with items. Written out to the depth the declaration uses, since the check reads no reference.",
+                  "$comment": "C5.4: the members of an element of a list of objects, each in the form of an argument without placement, a list of objects among them again with items. Written out to the depth the declaration uses, since the check reads no reference.",
                   "type": "array",
                   "minItems": 1,
                   "items": {

@@ -51,7 +51,7 @@ public class DispatchException extends RuntimeException {
          *
          * <p>Declared under this name deliberately: the condition is the same
          * on every service behind the same contract, and a code that differed
-         * per service would be two vocabularies for one condition (DEC-0042).
+         * per service would be two vocabularies for one condition.
          */
         SCOPE_KIND_UNSUPPORTED,
 
@@ -239,21 +239,21 @@ public class DispatchException extends RuntimeException {
 
         /**
          * A field the start contract of the version marks required did not
-         * arrive (DEC-0056/C7). The offenders name the field by its path.
+         * arrive. The offenders name the field by its path.
          */
         CONTRACT_FIELD_MISSING,
 
         /**
-         * A field arrived that the start contract of the version does not name
-         * (DEC-0056/C7, D9). Its name is the caller's and is not repeated: the
+         * A field arrived that the start contract of the version does not name.
+         * Its name is the caller's and is not repeated: the
          * offenders name the fields the contract names instead.
          */
         CONTRACT_FIELD_UNDECLARED,
 
-        /** A field value of another type than its field's (DEC-0056/C7, D8). */
+        /** A field value of another type than its field's. */
         CONTRACT_FIELD_MISTYPED,
 
-        /** A choice outside the enumeration of its field (DEC-0056/C7). */
+        /** A choice outside the enumeration of its field. */
         CONTRACT_VALUE_UNENUMERATED,
 
         /**
@@ -267,8 +267,7 @@ public class DispatchException extends RuntimeException {
         RETURN_OUTCOME_UNDECLARED,
 
         /**
-         * A translation basis arrived without an outcome label (REA-0010 D38,
-         * data model A.5): a basis translates the result into its label, so it
+         * A translation basis arrived without an outcome label (data model A.5): a basis translates the result into its label, so it
          * stands with one or not at all. Its own reason rather than a part
          * missing, because nothing is missing: a part is there that may not be.
          */
@@ -288,7 +287,7 @@ public class DispatchException extends RuntimeException {
 
         /**
          * A task was created in a version that declares more than one
-         * activity, and named none (REA-0010 S5): only the one activity of a
+         * activity, and named none: only the one activity of a
          * version is taken without being named.
          */
         ACTIVITY_MISSING,
@@ -304,13 +303,13 @@ public class DispatchException extends RuntimeException {
 
         /**
          * A draft was to be sent that names no activity: a commission carries
-         * one (REA-0010 S5), and a draft gains it by {@code update}.
+         * one, and a draft gains it by {@code update}.
          */
         DRAFT_INCOMPLETE,
 
         /**
          * A version was to be put in force that is or was in force, or is no
-         * draft (REA-0026 D6, D29): a version enters force once, and going back
+         * draft: a version enters force once, and going back
          * is a new version written with {@code define}. Carries the state of
          * the version.
          */
@@ -318,8 +317,7 @@ public class DispatchException extends RuntimeException {
 
         /**
          * A call reserved for a person came from an identity whose token does
-         * not name it human: technical, internal, or no kind at all (REA-0026
-         * D7, D29; DEC-0058/C1). Its own reason beside the permission, because
+         * not name it human: technical, internal, or no kind at all. Its own reason beside the permission, because
          * the caller holds the permission and still may not make the call.
          */
         IDENTITY_KIND_REFUSED
@@ -346,7 +344,7 @@ public class DispatchException extends RuntimeException {
     private final transient @Nullable String versionState;
     /**
      * Whether a refusal of a listing's filter or sort concerns a field of no
-     * type the listing compares (REA-0027 D24); false on every other refusal.
+     * type the listing compares; false on every other refusal.
      */
     private final transient boolean unprojected;
 
@@ -434,8 +432,7 @@ public class DispatchException extends RuntimeException {
     /**
      * A filter of a listing under the name of a field that every version of
      * the selector declares with a type the listing does not compare, {@link
-     * Reason#FILTER_VALUE_REFUSED} naming the field by its path and no value
-     * (REA-0027 D24).
+     * Reason#FILTER_VALUE_REFUSED} naming the field by its path and no value.
      */
     public static DispatchException unprojected(String message, String path) {
         return new DispatchException(Reason.FILTER_VALUE_REFUSED, message, List.of(path), true);
@@ -444,7 +441,7 @@ public class DispatchException extends RuntimeException {
     /**
      * A sort of a listing by a field every version of the selector declares
      * with a type the listing does not compare, {@link Reason#SORT_UNDECLARED}
-     * naming {@code sort} and the field by its path (REA-0027 D24).
+     * naming {@code sort} and the field by its path.
      */
     public static DispatchException unprojectedSort(String message, List<String> offenders) {
         return new DispatchException(Reason.SORT_UNDECLARED, message, offenders, true);

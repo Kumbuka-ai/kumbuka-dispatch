@@ -28,8 +28,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Every REST route of this service has the HTTP form its declared effect
- * class names, so the router, which turns an effect class into an HTTP form
- * (ADR-0039), reaches the route the service serves.
+ * class names, so the router, which turns an effect class into an HTTP form,
+ * reaches the route the service serves.
  *
  * <p>The form of each class is written here from the router's definitions,
  * not read from either side: GET on an item, GET on a collection, POST on a

@@ -1,7 +1,13 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # Formats of the model
 
-Decided by the operator on 2026-11-20 after a probe on the group
-`definition`.
+Chosen after a probe on the group `definition`.
 
 ## The levels and their carriers
 
@@ -20,7 +26,7 @@ carries, natively and checkably:
   (criterion F2);
 - closed value sets as enumerations, each value with its meaning;
 - unique keys over several attributes, the tenant and scope included;
-- the kind of data under DEC-0056/C1 as a subset per attribute (`system`, `control`, `free`,
+- the kind of data as a subset per attribute (`system`, `control`, `free`,
   `content`), which makes criterion L4 a check;
 - a shared abstract class for the tenant and scope every row carries.
 
@@ -57,5 +63,5 @@ gains only with V4: a true report.
 
 ## If this does not hold
 
-If the catalogue proves too hard to read for a reviewer, the operator decided to revisit DBML as a
+If the catalogue proves too hard to read for a reviewer, DBML is to be revisited as a
 generated view with the losses above made good by a generator of its own.

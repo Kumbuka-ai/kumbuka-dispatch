@@ -198,7 +198,7 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
      * does not take is {@code VERB_NOT_CARRIED} with the route's {@code Allow}
      * and the calls carried at the address (C3.3). Every other status of the
      * framework, the security layer's 401 and 403 among them, goes back
-     * unchanged (the authentication exception of DEC-0042). Anything else is a
+     * unchanged (the authentication exception of the refusal rules). Anything else is a
      * defect on our side, logged once with a reference and answered with it.
      */
     @Provider

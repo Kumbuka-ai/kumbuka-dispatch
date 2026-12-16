@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The main course of a task over the assistant surface, from create to
- * accept, and what each answer carries (D39, TAR-0004 2.9).
+ * accept, and what each answer carries (D39).
  *
  * <p>Criterion 4: no answer of a transition and no answer of a writing call
  * carries a text of the task, and an executor that does not hold a task gets

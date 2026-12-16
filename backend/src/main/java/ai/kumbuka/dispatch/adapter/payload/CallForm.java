@@ -52,12 +52,12 @@ import java.util.regex.Pattern;
  * top or under {@code fields}, a required one missing, a value outside its
  * form, and a scope, a selector or an address outside the address grammar. A
  * refusal names declared arguments only, never a value or a name the caller
- * sent (DEC-0043 R18, R19). What the version of an instance declares -- its
+ * sent. What the version of an instance declares -- its
  * start contract, its outcome labels -- is checked by the kernel, once the
  * scope is resolved.
  *
  * <p>JSON {@code null} is an argument not sent, at every name and every depth
- * (DEC-0043 R17, C7.4).
+ * (C7.4).
  */
 public final class CallForm {
 

@@ -15,7 +15,7 @@ import java.util.Map;
 
 /**
  * What a refusal's caller acts on. Each member means one thing on every
- * service (DEC-0042); a member with no value is absent.
+ * service; a member with no value is absent.
  *
  * @param attempted absent where no call is known
  * @param address absent except for a stale token

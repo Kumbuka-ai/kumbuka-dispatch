@@ -17,8 +17,8 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Upgrade and rollback
 
-- **Store line V11** adds the structure of a record to the community store
-  (REA-0027 D1 to D5): `control_field.parent_field_id`, a member's record,
+- **Store line V11** adds the structure of a record to the store:
+  `control_field.parent_field_id`, a member's record,
   keyed onto a field of the same version declared before it, with the name
   of a field unique per parent instead of per version; on
   `field_list_element` the kind of an element (`node_kind`, `value` by
@@ -28,8 +28,8 @@ GitHub release. Releases before 0.11.0 are described on the
   unique among the elements of one parent; the types `record` and
   `versioned_ref` in the type checks; an index on `field_list` for the read of
   a record in force. No table, no grant and no value is added or changed, and
-  `instance_field_member` is unchanged. The community edition does not use any
-  of it: its check keeps refusing `record` and `versioned_ref`, and it writes
+  `instance_field_member` is unchanged. This service does not use any of it:
+  its check keeps refusing `record` and `versioned_ref`, and it writes
   no parent and no member.
 - **V11 stops where an element has a parent.** It narrows three predicates on
   `field_list_element.parent_element_id`, which no image writes, and checks
@@ -74,7 +74,7 @@ GitHub release. Releases before 0.11.0 are described on the
   `fields.schema[<i>]`, in `data.offenders`; before, the form check refused the
   type as `ARGUMENT_INVALID` at `fields.schema[<i>].type` (`invalidFieldType`,
   which is gone). No refusal of `define` names a field or an activity by the
-  name the caller sent (REA-0027 D7, D22).
+  name the caller sent.
 - **`parent` on a field.** An entry of `fields.schema` of `define` may carry
   `parent`, the position of the field it is a member of in the same list, a
   whole number from 0 lower than its own position; any other value is refused
@@ -82,14 +82,14 @@ GitHub release. Releases before 0.11.0 are described on the
   among the fields of different parents and stays unique among those of one
   parent; a contract names fields without a parent only. `read_definition`,
   and the answers of `define` and `activate`, answer `parent` on a member and
-  on no other field. The community edition refuses every field with a parent,
-  so it writes none.
+  on no other field. This service refuses every field with a parent, so it
+  writes none.
 - **The seam at the definition.** `define` asks the type check of the build
   once, before it writes anything, with the version as sent, and calls the
   additional store once after it has written the version, in its transaction;
   a build that replaces them sees both called. A build adds members to an entry
-  of the declaration of `define` by its own bean of `DefinitionMembers`; the
-  community edition adds none, and such a member stays an unknown member
+  of the declaration of `define` by its own bean of `DefinitionMembers`; this
+  service adds none, and such a member stays an unknown member
   there.
 - **`query` compares only the types the core projects.** A filter under a
   control field that every version of the selector declares with a type
@@ -101,8 +101,8 @@ GitHub release. Releases before 0.11.0 are described on the
   in `data.offenders`. A listing filters and sorts by the fields of a
   selector without a parent only: a name declared only as a member of another
   field is refused as a name no version declares (`ARGUMENT_UNKNOWN`), and
-  `data.accepts` lists no member. In the community edition no version declares
-  such a field, so nothing changes there (REA-0027 D24).
+  `data.accepts` lists no member. In this service no version declares such a
+  field, so nothing changes there.
 
 ## 0.15.0
 
@@ -141,7 +141,7 @@ GitHub release. Releases before 0.11.0 are described on the
   checked, as `ARGUMENT_INVALID` with the message of a value not of its
   field's type, naming `fields.values.<field>` and carrying no value. A list
   of 1,000 elements is taken. The bound is part of the type check of this
-  edition; a build that replaces the type check replaces the bound with it.
+  service; a build that replaces the type check replaces the bound with it.
 - **Numbers are exact.** Every JSON number is read from its literal as an
   exact decimal, never through a binary floating point value, and a decimal
   is answered as a JSON number in plain notation, never with an exponent,

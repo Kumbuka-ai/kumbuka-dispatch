@@ -21,7 +21,7 @@ import java.util.Map;
 /**
  * The contract copy, read as the source of the expected texts.
  *
- * <p>{@code contract/assistant-surface.md} is written by hand from TAR-0004
+ * <p>{@code contract/assistant-surface.md} is written by hand from the design of the service
  * and the concept document, and the descriptions and refusal patterns the
  * declaration carries are held against it. The expectation is never read out
  * of the declaration it checks: an expectation written beside the code it

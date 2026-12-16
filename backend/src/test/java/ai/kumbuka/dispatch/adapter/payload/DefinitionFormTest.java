@@ -22,15 +22,14 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The form of {@code define} and {@code activate} where it is taken (REA-0026
- * D28): a version is read in the members the read of a definition answers,
+ * The form of {@code define} and {@code activate} where it is taken: a version is read in the members the read of a definition answers,
  * each entry with its members, the mark {@code many} false where it is left
  * out and every list empty where it is left out or sent as {@code null}
  * (C7.4); {@code activate} reads the number of the draft. A field carries
  * the position of its parent, a name repeats under another parent, and the
- * type of a field outside the community part of the catalogue is read and
+ * type of a field outside the core part of the catalogue is read and
  * left to the type check of the definition; a member a build adds to an entry
- * reaches the type check unread, by its declared name (REA-0027 D22). Every
+ * reaches the type check unread, by its declared name. Every
  * expectation is written here from the order.
  *
  * <p>The refusals of these forms speak through the message bundles of the
@@ -112,9 +111,9 @@ class DefinitionFormTest {
 
     /**
      * A field and two members under it, a name repeated under another parent,
-     * and types the community build does not carry: the form reads them all
+     * and types the core build does not carry: the form reads them all
      * and refuses none, so that the type check of the definition decides on
-     * the types and on the parent (REA-0027 D22). A contract names the field
+     * the types and on the parent. A contract names the field
      * of the name that has no parent.
      */
     @Test
@@ -145,7 +144,7 @@ class DefinitionFormTest {
     /**
      * A member a build adds reaches the type check unread, under its declared
      * name, at the entry it arrived on; an entry without one carries an empty
-     * map; and the core names none of them (REA-0027 D22).
+     * map; and the core names none of them.
      */
     @Test
     void define_hands_each_member_a_build_adds_to_the_type_check_unread_by_its_entry() {

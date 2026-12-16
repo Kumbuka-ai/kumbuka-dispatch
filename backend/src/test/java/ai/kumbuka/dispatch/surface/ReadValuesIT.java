@@ -28,8 +28,8 @@ import java.util.Objects;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The values in force as {@code dispatch_read} answers them on an instance
- * (REA-0010 D18), read after each act: one entry per field in force, its
+ * The values in force as {@code dispatch_read} answers them on an instance,
+ * read after each act: one entry per field in force, its
  * value in its type, the time of the act that wrote it, and the time of the
  * acceptance that put it in force -- absent for a value the start wrote. A
  * delivery that waits for its judgement or was sent back changes nothing, and

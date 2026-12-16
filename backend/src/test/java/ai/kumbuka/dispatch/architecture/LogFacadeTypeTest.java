@@ -31,7 +31,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A log line takes only the platform's vocabulary (DEC-0051, C4; C13.2).
+ * A log line takes only the platform's vocabulary (C13.2).
  *
  * <h2>What it holds</h2>
  *

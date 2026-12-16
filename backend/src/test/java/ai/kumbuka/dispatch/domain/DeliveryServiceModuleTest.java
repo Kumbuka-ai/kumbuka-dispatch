@@ -43,8 +43,7 @@ import static org.mockito.Mockito.when;
  * the acceptance ends, and why each is refused before it writes. The
  * integration tests hold the same against the store.
  *
- * <p>Every expectation is written here from the order (REA-0010 D18, D27,
- * D38): {@code deliver} from active, by the holder, writing no lease and
+ * <p>Every expectation is written here from the order: {@code deliver} from active, by the holder, writing no lease and
  * ending no hold; {@code rework} from delivered, with a lease of thirty
  * minutes from its act and a reference to the delivery that waits; {@code
  * accept} from delivered, closing the task as accepted, ending the hold and

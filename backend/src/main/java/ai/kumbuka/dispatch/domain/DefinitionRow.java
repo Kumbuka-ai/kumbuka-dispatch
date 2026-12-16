@@ -25,7 +25,7 @@ import java.util.UUID;
  * store at the insert, its tenant and its scope. The head of the entities of a
  * definition version -- selector, version, activity, outcome label,
  * enumeration, enumeration value, control field and contract field -- which a
- * read of a definition maps and {@code define} writes (REA-0026 D28). No call
+ * read of a definition maps and {@code define} writes. No call
  * writes a selector; its counter is the one column {@code start} moves on.
  *
  * <p>The tenant is read by the persistence provider alone, which filters every

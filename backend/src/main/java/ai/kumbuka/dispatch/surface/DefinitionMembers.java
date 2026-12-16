@@ -12,14 +12,12 @@ import java.util.List;
 /**
  * The members a build adds to the declaration of {@code define}, beyond the
  * members {@link ProcessVerb#DEFINE} declares for an entry of {@code
- * fields.schema} and of {@code fields.activities} (REA-0027 D22; ADR-0018/C5,
- * C12; ADR-0039).
+ * fields.schema} and of {@code fields.activities}.
  *
- * <p><strong>How a build adds them.</strong> The community build carries
+ * <p><strong>How a build adds them.</strong> The core build carries
  * {@link CommunityDefinitionMembers}, which adds none. A build that adds
  * members carries its own bean of this type as a CDI alternative with a
- * priority, as it replaces the type check and the additional store (REA-0026
- * D26). The bean container of this service resolves beans and the
+ * priority, as it replaces the type check and the additional store. The bean container of this service resolves beans and the
  * alternatives it enables when the application is built, so which members the
  * declaration of {@code define} carries is fixed with the build: there is no
  * switch and nothing is looked for at run time. Every reader of the

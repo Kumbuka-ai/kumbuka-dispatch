@@ -25,9 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The form of the five reads where it is taken: the object an address names,
  * a task by the form {@code <number>.<sub>} and an instance by {@code
- * <number>}; the part named; and the page of a trace with its defaults of
- * ADR-0049, 50 acts, sorted by id, ascending. JSON {@code null} is an argument
- * not sent (C7.4). Every expectation is written here from D39 and ADR-0049;
+ * <number>}; the part named; and the page of a trace with its defaults of the platform's paging rules, 50 acts, sorted by id, ascending. JSON {@code null} is an argument
+ * not sent (C7.4). Every expectation is written here from D39 and the platform's paging rules;
  * the refusals of a form out of its place speak through the message bundles of
  * the running service and are held by {@code ReadCallsIT}.
  */

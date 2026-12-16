@@ -29,7 +29,7 @@ import static org.mockito.Mockito.when;
  * The checks of a start against the start contract and the schema of its
  * version, and of a closing's return against the version, on a version built
  * of mocked rows: each rule refuses by its reason, names the field by its path
- * and never the value (DEC-0056/C7, C21), and each refusal has its red state
+ * and never the value, and each refusal has its red state
  * beside it, the same call with the value corrected, which is taken.
  *
  * <p>The version planted here: a start contract of a required number {@code
@@ -41,7 +41,7 @@ import static org.mockito.Mockito.when;
  * the activity 10. The result contract of the activity 9 names the required
  * {@code amount} and the optional {@code priority}, that of the activity 10
  * the field {@code internal}. A delivery is held to the activity of its task
- * as a closing is to the version (REA-0010 D38), and a translation basis
+ * as a closing is to the version, and a translation basis
  * without a label is refused by both.
  */
 class ContractCheckModuleTest {
@@ -49,7 +49,7 @@ class ContractCheckModuleTest {
     /** A value the caller sends that no refusal may give back. */
     private static final String MARKED = "zz-marked-7319";
 
-    /** The type check of the community build, which these probes hold (REA-0026 D26). */
+    /** The type check of the core build, which these probes hold. */
     private static final ControlFieldTypeCheck TYPE_CHECK = new CommunityControlFieldTypeCheck();
 
     private static final String AMOUNT = "amount";
@@ -327,7 +327,7 @@ class ContractCheckModuleTest {
     }
 
     // -----------------------------------------------------------------------
-    // The type check the build carries (REA-0026 D26)
+    // The type check the build carries
     // -----------------------------------------------------------------------
 
     @Test
@@ -387,7 +387,7 @@ class ContractCheckModuleTest {
     }
 
     // -----------------------------------------------------------------------
-    // The bound of a list in the community build (REA-0026 D34)
+    // The bound of a list in the core build
     // -----------------------------------------------------------------------
 
     /**
@@ -424,7 +424,7 @@ class ContractCheckModuleTest {
 
     /**
      * The length of a list is refused before any of its elements is typed:
-     * the community check reads no element of a list of 1,001 whose first
+     * the core check reads no element of a list of 1,001 whose first
      * element is not of its field's type.
      *
      * <p>RED STATE, observed 2026-12-12 before the bound was added: the check
@@ -453,10 +453,9 @@ class ContractCheckModuleTest {
     }
 
     /**
-     * The bound is the community check's and no other part's: under a check
+     * The bound is the core check's and no other part's: under a check
      * that admits every list, the service's own check of the values takes a
-     * list of 1,001 elements and turns each into a typed value (REA-0026 D26,
-     * D34).
+     * list of 1,001 elements and turns each into a typed value.
      */
     @Test
     void a_type_check_without_the_bound_has_a_list_of_1001_elements_taken() {
@@ -634,7 +633,7 @@ class ContractCheckModuleTest {
 
     /**
      * A type check whose check of the values of an act is the one given; the
-     * tree of an admitted value is the community check's, and the check of a
+     * tree of an admitted value is the core check's, and the check of a
      * definition is not asked here and admits every version.
      */
     private static ControlFieldTypeCheck ofValues(ValuesCheck check) {

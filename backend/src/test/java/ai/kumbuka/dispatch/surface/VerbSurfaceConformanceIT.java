@@ -52,7 +52,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * is the test that holds the two statements together while REST is not
  * generated. And whether those routes take the outward forms the
  * specification writes is read against {@link #FORMS}, the thirty-nine calls
- * of the catalogue of REA-0010 each with its method and its path, written here
+ * of the catalogue of calls each with its method and its path, written here
  * by hand from the catalogue and from the path form of the service contract
  * (C3.1): {@code /api/{scope}/{selector}} for a collection, {@code
  * /api/{scope}/{selector}/{id}} for an instance or a task, and a call that is

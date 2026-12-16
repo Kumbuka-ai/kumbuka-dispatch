@@ -42,7 +42,7 @@ import java.util.Optional;
  * audience is not validated. A deployment that lost the value would accept a
  * token minted for anything at all, with a clean start and no error — which is
  * the same failure shape as the principal claim and belongs in the same guard.
- * ADR-0034 gives the platform one audience and makes every recipient validate
+ * The platform rule on audiences gives the platform one audience and makes every recipient validate
  * it; what the value IS is a deployment's to configure, and what this asserts
  * is that there is one.
  *

@@ -29,7 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The holding of a task (REA-0010, catalogue "Transitions of a task"; TAR-0004
+ * The holding of a task (catalogue "Transitions of a task"
  * 2.5 and 2.8; data model A.5): {@code claim} takes an open task up and makes
  * the caller its holder, with a receipt and a lease; {@code renew} extends the
  * lease; {@code release} gives the task back; {@code defer} gives it back until
@@ -42,8 +42,7 @@ import java.util.UUID;
  * task stands, its holder, the receipt and the token -- is {@link
  * TaskStanding}'s, written once for this class and {@link TransitionService}.
  *
- * <p><strong>A lapse is derived, never written</strong> ({@link EffectiveState},
- * ADR-0002, C11.2). Every check here reads the task's stored projection, its
+ * <p><strong>A lapse is derived, never written</strong> ({@link EffectiveState}, C11.2). Every check here reads the task's stored projection, its
  * holdings and the youngest lease of the youngest open one, at the instant the
  * call began. A lapsed holding keeps its empty {@code ended_by_act_id} and the
  * task stays stored {@code active}; a {@code claim} on a task its lapse opened
@@ -58,7 +57,7 @@ import java.util.UUID;
  * presents the youngest receipt of its holding; the store holds receipts as
  * their SHA-256 alone (C10.5), and the receipt is in no row and no log. {@code
  * renew} and {@code defer} carry the conflict token, the time of the task's
- * last act (D29); {@code claim} and {@code release} carry none (DEC-0041 C1).
+ * last act (D29); {@code claim} and {@code release} carry none.
  *
  * <p>An idempotency key of {@code claim} belongs to its caller, holds for
  * twenty-four hours from its first use, and hangs on the act {@code claim}
@@ -72,19 +71,19 @@ import java.util.UUID;
  * another call, it is refused with {@code IDEMPOTENCY_KEY_REUSED}.
  *
  * <p>Nothing here checks the caller's permission: the call checked it before
- * it was made. Logs nothing (DEC-0051, C4).
+ * it was made. Logs nothing.
  */
 @ApplicationScoped
 @TenantBound
 public class HoldingService {
 
-    /** How long a hold lasts where the call names no duration (REA-0010, parameters of the wave). */
+    /** How long a hold lasts where the call names no duration (parameters of the wave). */
     static final Duration DEFAULT_LEASE = Duration.ofMinutes(30);
 
     /**
      * How long the fresh lease lasts that an act handing a task back to its
      * holder starts, whatever the claim named: {@code answer} and {@code
-     * rework} (REA-0010, parameters of the wave).
+     * rework} (parameters of the wave).
      */
     static final Duration HANDBACK_LEASE = Duration.ofMinutes(30);
 

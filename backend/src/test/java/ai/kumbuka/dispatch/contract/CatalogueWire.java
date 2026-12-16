@@ -47,8 +47,8 @@ public final class CatalogueWire {
     public static final String PREFIX = "dispatch_";
 
     /**
-     * The calls of the catalogue (REA-0010), in its order, and the two of the
-     * versions of the type of a selector (REA-0026 D28) after them:
+     * The calls of the catalogue, in its order, and the two of the
+     * versions of the type of a selector after them:
      * thirty-nine.
      */
     public static final List<String> CALLS = List.of("send", "claim", "release", "defer",
@@ -343,7 +343,7 @@ public final class CatalogueWire {
     /**
      * The smallest version {@code define} takes: what a return needs, and
      * one activity, so that a task of the selector finds the activity it is
-     * created for once the version is in force (REA-0026 D28).
+     * created for once the version is in force.
      */
     public static Map<String, Object> version() {
         Map<String, Object> activity = new LinkedHashMap<>();
@@ -577,7 +577,7 @@ public final class CatalogueWire {
 
         /**
          * The staged collection, naming a draft of its selector that a person
-         * on the console wrote with {@code define} (REA-0026 D28).
+         * on the console wrote with {@code define}.
          */
         public Target drafted() {
             as(Caller.CONSOLE);

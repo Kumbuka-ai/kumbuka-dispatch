@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * What the log keeps of {@code tag_attach}, {@code relate} and a filtered
- * {@code query} (DEC-0051 C1, C7; C13.2): no log line carries a tag's token, a
+ * {@code query} (C13.2): no log line carries a tag's token, a
  * curation target or a filter value, whether the call is taken or refused; and
  * of the due date of a task and a value of the field type {@code ref} (V9): no
  * line carries a date or a reference, whether a create, an update, a start or

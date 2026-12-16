@@ -14,8 +14,7 @@ import java.util.Base64;
 import java.util.List;
 
 /**
- * The confirmation that closes an instance with unfinished tasks (TAR-0004
- * 2.3, REA-0010 S5): computed from the set of its unfinished tasks and stored
+ * The confirmation that closes an instance with unfinished tasks: computed from the set of its unfinished tasks and stored
  * nowhere.
  *
  * <p>The same set gives the same confirmation on every call and host, and

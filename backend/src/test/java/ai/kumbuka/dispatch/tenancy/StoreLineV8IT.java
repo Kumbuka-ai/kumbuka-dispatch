@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * What V8 of the store line holds of an appendix, under the service role and
- * the tenant it binds (REA-0010 D46, data model A.6): a title of 1 to 200
+ * the tenant it binds (data model A.6): a title of 1 to 200
  * characters, a body of at least one, an ordinal from 1 and once per task,
  * one appendix per act; the kind {@code appendix_attach} among the kinds of
  * an act; and the grants SELECT and INSERT alone, so an appendix is never

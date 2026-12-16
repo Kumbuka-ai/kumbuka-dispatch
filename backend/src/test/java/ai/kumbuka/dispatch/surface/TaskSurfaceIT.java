@@ -34,13 +34,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * what the log keeps of them.
  *
  * <p>Every expectation is written here from the order and the interim mapping
- * of REA-0010: the console's realm role holds {@code dispatch.task.commission}
+ * of the design of the service: the console's realm role holds {@code dispatch.task.commission}
  * and the executor's does not, so the console makes each of the four calls on
  * both surfaces and the executor none of them, refused {@code
  * ROLE_INSUFFICIENT} with the call as its surface names it; the act of a send
  * carries the path {@code interface}, the token's subject and the permission
  * {@code dispatch.task.commission} (D17); and no log line carries a title, a
- * text, a criterion, a free field or a role (D23, DEC-0051).
+ * text, a criterion, a free field or a role (D23).
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

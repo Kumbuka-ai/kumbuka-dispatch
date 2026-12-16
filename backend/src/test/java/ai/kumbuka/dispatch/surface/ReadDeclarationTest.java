@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.groups.Tuple.tuple;
 
 /**
- * The declaration of the five reads (REA-0010 D15, D39; ADR-0049; C5.4): the
+ * The declaration of the five reads (C5.4): the
  * thirty-seven calls in their order, each read with its one permission, its
  * effect class, its arguments with their placement, requiredness and fallback,
  * the closed sets of {@code part}, {@code sort} and {@code direction} each
@@ -43,7 +43,7 @@ class ReadDeclarationTest {
     /**
      * The thirty-nine calls, in their order: the twenty-four up to T9, the
      * reads of T10, the six of T11, the two of T14, then the two of the path
-     * for versions of REA-0026 (D28).
+     * for versions .
      */
     private static final List<String> THIRTY_NINE = List.of("read_definition", "start",
         "conclude", "instance_withdraw", "reference_attach", "reference_detach", "create",

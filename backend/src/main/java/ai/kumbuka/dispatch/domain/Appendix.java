@@ -16,7 +16,7 @@ import java.util.UUID;
 
 /**
  * An appendix of a task: a row of {@code dispatch.appendix} of the store line,
- * anchored to its act {@code appendix_attach} (REA-0010 D46, data model A.6).
+ * anchored to its act {@code appendix_attach} (data model A.6).
  *
  * <p>A titled text the commissioner or the holder of a task appended while
  * the work ran, at the place its ordinal gives it among the appendices of the

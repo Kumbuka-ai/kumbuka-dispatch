@@ -41,8 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * acts, a draft without an act, and a value in force of a number and of a
  * choice.
  *
- * <p>Every expectation is written here, from the order of V7 and REA-0010 D41
- * and D42: the time of creation of an instance is the time of its first act,
+ * <p>Every expectation is written here, from the order of V7 and the design of the service: the time of creation of an instance is the time of its first act,
  * whatever its kind; of a task the time of its first act, of a draft without
  * one the time of its draft's last change; the copies of the selector, the
  * number, the name of the field and the place of a choice come from the rows

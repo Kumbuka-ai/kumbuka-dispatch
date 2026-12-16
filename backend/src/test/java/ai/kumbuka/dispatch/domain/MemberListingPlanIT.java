@@ -50,9 +50,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The planner answers a filter by membership from the index of its type: asked
  * about the statement the service issues for a page of {@code query} narrowed
  * by a field marked many, as the service role with the tenant bound and row
- * level security forced, on the rows of the fixed generator of REA-0026 annex
- * A4, the plan of each of the seven types of the community part scans the
- * partial index of that type of annex A1 (REA-0026 S5, D4, D19, D31).
+ * level security forced, on the rows of the fixed generator of the design of the service annex
+ * A4, the plan of each of the seven types of the core part scans the
+ * partial index of that type of annex A1.
  *
  * <p>The generator, as annex A4 fixes it: 100,000 instances in one scope of
  * one tenant and 10,000 in each of two other tenants; one version with one
@@ -112,7 +112,7 @@ class MemberListingPlanIT {
     private static final long FIRST_PLANTED = 100_000;
     private static final String QUERY = "dispatch_query";
 
-    /** The seven types of the community part, in the order of DEC-0060/C1. */
+    /** The seven types of the core part, in the order of the control field catalogue. */
     private static final List<String> TYPES = List.of("boolean", "number", "date", "text",
         "choice", "ref", "secret_ref");
 

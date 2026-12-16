@@ -26,8 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * stands in the state V1 to V5 left, filled with the rows the service of T3
  * writes -- an instance, a task in draft with its draft, and a key on it.
  *
- * <p>Every expectation is written here, from the order of V6 and REA-0010 D29
- * and D30: two columns, each nullable or defaulted, and two grants, and
+ * <p>Every expectation is written here, from the order of V6 and the design of the service: two columns, each nullable or defaulted, and two grants, and
  * nothing else; the rows that stood before stand after, the draft with a
  * token, the key without a digest. The red state is the state before V6, read
  * on the filled database before it runs: neither column is there, and the

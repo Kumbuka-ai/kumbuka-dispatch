@@ -29,8 +29,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * {@code deliver} against a running database under the service role
- * (REA-0010 D9, D27, D38; data model A.5 "Delivery and return" and A.11; DEC-0056
- * C7, C21; TAR-0004 2.4): what it writes, each rule of the result contract of
+ * (data model A.5 "Delivery and return" and A.11
+ * C7, C21): what it writes, each rule of the result contract of
  * the activity refused and admitted, a task whose commission names no
  * activity, and the translation basis without an outcome label, refused by
  * {@code deliver}, {@code conclude} and {@code instance_withdraw} alike.

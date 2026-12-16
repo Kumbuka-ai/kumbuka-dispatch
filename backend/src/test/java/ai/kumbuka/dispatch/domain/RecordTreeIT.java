@@ -43,10 +43,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The core writes the tree of a field with members as the elements of a list
  * and reads it back as a JSON tree, with a type check that admits such
- * fields (REA-0027 D2, D3, D5, D7, D22, D24, D25).
+ * fields.
  *
  * <p>The version is defined and activated through the calls, with a type
- * check enabled by the test profile alone (REA-0026 D26): a field with
+ * check enabled by the test profile alone: a field with
  * members not marked many ({@code address}), one marked many ({@code
  * contacts}) with a member marked many ({@code phones}), and one whose
  * members nest a record two levels deep and a record marked many ({@code
@@ -77,7 +77,7 @@ class RecordTreeIT {
         }
     }
 
-    /** The type of a field with members, as the enterprise part names it; test code only. */
+    /** The type of a field with members, as the reserved part names it; test code only. */
     private static final String RECORD = "record";
     private static final String TEXT = "text";
     private static final String NAME = "name";
@@ -179,7 +179,7 @@ class RecordTreeIT {
      * 1 and 2, each of the member and of the value type of its declaration,
      * as the service's runtime role reads them with the tenant bound; without
      * the tenant bound the forced row level security leaves it no row. The
-     * read answers the three values in this order (REA-0027 D2, D25).
+     * read answers the three values in this order.
      */
     @Test
     void three_values_of_a_member_marked_many_are_a_list_of_three_value_elements() {

@@ -29,7 +29,7 @@ import java.util.Objects;
  *
  * <p><strong>Where it lives.</strong> On the REST surface at {@code GET
  * /api/declaration} and nowhere else (C5.1), which the router reads to build
- * its surface (ADR-0039); it serves {@link #asMap(DefinitionMembers)},
+ * its surface; it serves {@link #asMap(DefinitionMembers)},
  * built with the members the build adds to {@code define} ({@link
  * DefinitionMembers}). Per call it carries what
  * {@link ProcessVerb} declares of it: the identity {@code dispatch_<verb>},
@@ -95,7 +95,7 @@ public final class SurfaceDeclaration {
      * canonical text ({@link CanonicalJson}), everything but the version
      * itself: names, types, sets, codes and texts. Equal declarations carry
      * equal versions on every start and host, so a consumer can tell when
-     * what it serves changed and record which version it served (ADR-0039).
+     * what it serves changed and record which version it served.
      */
     public static Map<String, Object> asMap(DefinitionMembers added) {
         Map<String, Object> content = content(added);

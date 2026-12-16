@@ -10,8 +10,7 @@ package ai.kumbuka.dispatch.domain;
 import java.time.Instant;
 
 /**
- * One appendix of a task as {@code read_appendices} answers it (REA-0010
- * D46): its place, its title, its body with its media type, and the time and
+ * One appendix of a task as {@code read_appendices} answers it: its place, its title, its body with its media type, and the time and
  * the author of the act that appended it.
  *
  * @param ordinal   its place among the appendices of the task, from 1

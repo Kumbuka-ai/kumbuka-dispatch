@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Two writers on the same task on hold for a question decide on the task's
  * row as it stands under the lock (C11.1), each under the token both read
- * before (DEC-0041 C1, D29): two answers, and an answer and a withdraw.
+ * before: two answers, and an answer and a withdraw.
  *
  * <p>The first answer is held open in the test thread while the second writer
  * runs on a thread of its own, and commits only once the database reports the

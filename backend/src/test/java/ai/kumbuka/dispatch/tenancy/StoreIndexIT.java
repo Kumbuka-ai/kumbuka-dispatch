@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The indexes of the store line, V1 to V7, as the catalogue of the running
- * database holds them (REA-0010 step 5).
+ * database holds them.
  *
  * <p>Two statements. First, the non-unique indexes of the schema {@code
  * dispatch} are exactly the ones {@link #NON_UNIQUE} writes down, each with
@@ -58,8 +58,7 @@ class StoreIndexIT {
             "tenant_id,scope_id,kind,value"),
         new Index("idx_field_value_control_field", "field_value",
             "tenant_id,scope_id,control_field_id"),
-        // V11: the list of a field by its act, the read of a record in force
-        // (REA-0027 D5).
+        // V11: the list of a field by its act, the read of a record in force.
         new Index("idx_field_list_control_field_act", "field_list",
             "tenant_id,scope_id,control_field_id,act_id"),
         new Index("idx_holding_task", "holding", "tenant_id,scope_id,task_id"),
@@ -80,7 +79,7 @@ class StoreIndexIT {
         new Index("idx_instance_field_value_number", "instance_field_value",
             "tenant_id,scope_id,control_field_id,number_value,instance_id"),
         // V10: one per type a membership can ask for, each partial on its type;
-        // a value held in text_value is indexed by its digest (REA-0026 D4).
+        // a value held in text_value is indexed by its digest.
         new Index("idx_instance_field_member_boolean", "instance_field_member",
             "tenant_id,scope_id,selector_id,field_name,boolean_value,instance_number"),
         new Index("idx_instance_field_member_choice", "instance_field_member",

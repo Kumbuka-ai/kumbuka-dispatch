@@ -52,7 +52,7 @@ public final class Payloads {
     /**
      * A refusal, in the envelope both surfaces answer it with (C8.4). A stale
      * conflict token carries the object's fields as the caller's read would
-     * answer them (DEC-0041).
+     * answer them.
      */
     public static RefusalPayload refusal(Refusal refusal) {
         Refusal.Data data = refusal.data();

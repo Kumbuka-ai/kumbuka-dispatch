@@ -1,3 +1,8 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
 id: https://kumbuka.ai/model/dispatch/reference
 name: dispatch_reference
 title: Dispatch data model - group "references outside the service"
@@ -16,14 +21,14 @@ imports:
 
 enums:
   ReferenceKind:
-    description: The kinds of external reference (TAR-0004 2.3; DEC-0055/C5).
+    description: The kinds of external reference.
     permissible_values:
       trigger:
         description: What started an instance, if not a task of the scope; set at start and never ended.
       tag:
         description: A tag of the platform catalogue on an instance or a task.
       item:
-        description: A worklist item the instance serves; the anchor of the criteria contract (DEC-0055/C9).
+        description: A worklist item the instance serves; the anchor of the criteria contract.
           From V4.
       reference:
         description: Any other object outside the service the instance serves.
@@ -67,8 +72,7 @@ classes:
       ended_by_act:
         description: The act that ended it; a trigger is never ended. The ending act carries no payload,
           so this column is the only record of which reference it ended. The service sets it only while
-          it is empty; the store cannot refuse a second update without a trigger (accepted by the operator,
-          2026-11-20).
+          it is empty; the store cannot refuse a second update without a trigger (accepted).
         in_subset:
         - system
         range: Act
@@ -82,5 +86,4 @@ classes:
     - description: A trigger is never ended (ck_external_reference_trigger_not_ended).
     annotations:
       table: external_reference
-      source: TAR-0004 2.3, DEC-0055/C5, REA-0010 D12
       mutable: ended_by_act only, set once by the service; it is the record of the end, not a projection

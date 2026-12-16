@@ -1,3 +1,8 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
 """Generate the PlantUML diagram of one group of the data model from its LinkML schema.
 
 Usage, from docs/data-model/model/:
@@ -15,7 +20,7 @@ classes = list(own["classes"].keys())
 tab = {c: sv.get_class(c).annotations["table"].value for c in sv.all_classes() if sv.get_class(c).annotations and "table" in sv.get_class(c).annotations}
 out = [f"@startuml {title}", f"' {title} (docs/data-model/groups/{title}.md), generated from model/{group}.linkml.yaml.",
  "' Every table carries tenant_id and scope_id and a unique key (tenant_id, scope_id, id); every foreign",
- "' key runs over tenant, scope and id (ADR-0042). Left out below. Tables of other groups are drawn grey.",
+ "' key runs over tenant, scope and id. Left out below. Tables of other groups are drawn grey.",
  "skinparam shadowing false","skinparam roundcorner 0","skinparam classAttributeIconSize 0","hide methods","hide empty members",
  "skinparam class<<other>> {","  BackgroundColor #EEEEEE","  BorderColor #999999","}"]
 edges, others = [], set()

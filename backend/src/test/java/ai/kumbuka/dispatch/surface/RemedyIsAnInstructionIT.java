@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Every remedy and every step of {@code next} the running service serves is
- * worded as the act the caller takes (DEC-0043 R21).
+ * worded as the act the caller takes.
  *
  * <p>The complement of {@code PositivePhrasingLintTest}, which reads the
  * bundle files: this reads what the bundles render, from the running
@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * caller is promised.
  *
  * <p>The steps are every step a {@code next} list can carry, for every call
- * of the catalogue of REA-0010 and REA-0026: each of the thirty-nine calls is either a step
+ * of the catalogue of calls: each of the thirty-nine calls is either a step
  * -- the step of a task or of an instance the kernel can name open, on either
  * surface -- or in the list {@link #NEVER_A_STEP} written here with its
  * reason, and the two together are the catalogue ({@link ProbeCatalogue}).
@@ -54,7 +54,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class RemedyIsAnInstructionIT {
 
-    /** The words of DEC-0043 R21, whole and in any case. */
+    /** The words of the message rules, whole and in any case. */
     private static final Pattern NEGATION = Pattern.compile(
         "\\b(not|never|no|none|nothing|nobody|neither|nor|cannot|without|avoid|unless|"
             + "refrain)\\b|n't\\b|\\binstead\\s+of\\b", Pattern.CASE_INSENSITIVE);

@@ -72,8 +72,7 @@ public final class SurfaceFixture {
 
     /**
      * An identity holding both capacities: the person who works alone, or
-     * through assistants acting under the person's own login (TAR-0004
-     * section 3). It takes whichever part a call asks for.
+     * through assistants acting under the person's own login. It takes whichever part a call asks for.
      */
     public static final String BOTH = "probe-both";
 
@@ -200,8 +199,7 @@ public final class SurfaceFixture {
 
     /**
      * Calls as a console identity whose token names it technical: a connected
-     * system holding the console's role, which {@code activate} refuses
-     * (REA-0026 D7, D29).
+     * system holding the console's role, which {@code activate} refuses.
      */
     public static void asTechnicalConsole(TestIdentityAssociation identity) {
         asKind(identity, CONSOLE, TokenPrincipal.TECHNICAL, CONSOLE_ROLE);
@@ -213,7 +211,7 @@ public final class SurfaceFixture {
      * test identity takes the path a token takes, roles in, permissions out,
      * so the probes see the admission a caller with those roles meets. The
      * probing subjects are persons: their token names them human in the claim
-     * {@code identity_kind} (DEC-0058/C1).
+     * {@code identity_kind}.
      */
     private static void as(TestIdentityAssociation identity, String subject, String... roles) {
         asKind(identity, subject, TokenPrincipal.HUMAN, roles);

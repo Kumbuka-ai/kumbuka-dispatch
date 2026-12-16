@@ -21,7 +21,7 @@ import jakarta.ws.rs.core.Response;
 import java.util.Map;
 
 /**
- * The declaration of this service, on its REST surface (ADR-0039).
+ * The declaration of this service, on its REST surface.
  *
  * <p>The router builds its surface for this scheme from what it reads here:
  * the identity, effect class, arguments, answer shape, refusal reasons and

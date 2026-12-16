@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The path for versions of the type of a selector on both surfaces, against
- * the store under the runtime role (REA-0026 S4, D6, D7, D27 to D29).
+ * the store under the runtime role.
  *
  * <ul>
  *   <li><b>A version written and put in force.</b> A person holding {@code
@@ -56,10 +56,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       each departure from the form of a version as {@code
  *       ARGUMENT_INVALID}, naming the element by its path and no value, a
  *       parent that is no earlier position and a contract naming a member
- *       among them; each entry the type check of the community build does not
+ *       among them; each entry the type check of the core build does not
  *       carry -- record, versioned_ref, a type outside the catalogue, a field
  *       under a parent -- as {@code ARGUMENT_INVALID} at the path of the
- *       entry, with no name the caller sent (REA-0027 D7, D22); a rule, an order and a condition as unknown arguments; a
+ *       entry, with no name the caller sent; a rule, an order and a condition as unknown arguments; a
  *       selector the scope does not declare as one, which {@code define}
  *       never declares. The red state is the same version, written right,
  *       which is taken.</li>
@@ -346,14 +346,13 @@ class SchemaVersionIT {
     }
 
     /**
-     * The type check of the community build at {@code define} (REA-0027 D7,
-     * D22): a field of the type record, one of the type versioned_ref, one of
+     * The type check of the core build at {@code define}: a field of the type record, one of the type versioned_ref, one of
      * a type outside the catalogue and one with a parent on a text are each
      * refused as {@code CONTRACT_FIELD_MISTYPED}, which the wire carries as
      * {@code ARGUMENT_INVALID} with the message of an entry of {@code define},
      * at the path of the entry and never by a name the caller sent; two
      * members of one name under different parents pass the form and meet the
-     * check. A member the community declaration does not know stays an
+     * check. A member the core declaration does not know stays an
      * unknown member of the form. A version with fields of both types is
      * refused before it is written: no version and no act stand after it.
      */
@@ -469,7 +468,7 @@ class SchemaVersionIT {
     /**
      * The version with a member of the text field {@code summary}, whose name
      * the start contract names: a contract names fields without a parent
-     * alone (REA-0027 D22).
+     * alone.
      */
     private static Map<String, Object> withMember() {
         Map<String, Object> changed = new LinkedHashMap<>(version());
@@ -511,7 +510,7 @@ class SchemaVersionIT {
         return field;
     }
 
-    /** A schema entry with a parent, as the form of {@code define} takes it (REA-0027 D22). */
+    /** A schema entry with a parent, as the form of {@code define} takes it. */
     private static Map<String, Object> member(String name, String type, Object parent) {
         Map<String, Object> member = field(name, type, null, false);
         member.put("parent", parent);

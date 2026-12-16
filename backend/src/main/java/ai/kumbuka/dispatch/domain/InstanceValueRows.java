@@ -20,14 +20,14 @@ import java.util.function.Function;
 /**
  * The rows of the control field values of an instance: the values of a
  * start checked by the type check the build carries and written under the
- * start act, handed with that act to the additional store the build carries
- * (REA-0026 D26), and the values and lists of an act put in force for the
- * instance (D18; REA-0026 D3, D4, D22).
+ * start act, handed with that act to the additional store the build carries,
+ * and the values and lists of an act put in force for the
+ * instance (D18).
  *
  * <p>A plain object of the domain, made by {@link InstanceService} from what
  * it holds, so that it runs in that service's transaction and under its
  * tenant binding. It decides nothing about the state of the instance, and
- * logs nothing (DEC-0051, C4).
+ * logs nothing.
  */
 final class InstanceValueRows {
 
@@ -112,7 +112,7 @@ final class InstanceValueRows {
      * Writes the list of a field marked many or with members under the act
      * that writes it: one row for the list, also when it is empty, and the
      * elements of its tree, as {@link FieldTree#write} places them against
-     * the declaration (REA-0026 D3, D22; REA-0027 D2, D24, D25).
+     * the declaration.
      *
      * @throws IllegalStateException where the tree does not fit the declaration
      */
@@ -125,7 +125,7 @@ final class InstanceValueRows {
     /**
      * Puts every list an accepted delivery wrote in force for its instance,
      * in the transaction of the accepting act, as {@link #project} puts its
-     * single values in force (REA-0026 D4, D22).
+     * single values in force.
      *
      * @param declaredOf the version an instance is bound to, with everything it declares
      */
@@ -155,9 +155,8 @@ final class InstanceValueRows {
      * Replaces the members of a field of an instance by the elements of the
      * list put in force, as a set: the old members are removed and one is
      * written per element, with the copies of its instance and field. An
-     * empty list leaves no member (REA-0026 D4). Only an element without a
-     * parent of a field of a projected type becomes a member (REA-0027 D5,
-     * D25): a field outside {@link ControlField#PROJECTED_TYPES} keeps none,
+     * empty list leaves no member. Only an element without a
+     * parent of a field of a projected type becomes a member: a field outside {@link ControlField#PROJECTED_TYPES} keeps none,
      * and no element of a record is read for it.
      */
     private void putListInForce(UUID scopeId, Instance instance, ControlField field,

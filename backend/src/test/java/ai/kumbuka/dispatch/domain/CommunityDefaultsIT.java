@@ -25,9 +25,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The community build answers with its defaults (DEC-0060/C11; REA-0026 D26):
+ * The core build answers with its defaults:
  * where no profile enables an alternative, the type check, the read filter
- * and the additional store the service is handed are the three community
+ * and the additional store the service is handed are the three core
  * defaults, and no double of the test tree.
  *
  * <p>The same check under the profile that enables the doubles finds the
@@ -60,8 +60,8 @@ class CommunityDefaultsIT {
     }
 
     /**
-     * The members the community build adds to the declaration of {@code
-     * define}: none, by the community bean (REA-0027 D22). The profile of
+     * The members the core build adds to the declaration of {@code
+     * define}: none, by the core bean. The profile of
      * {@code DefinitionSeamIT} finds its own bean, which adds two.
      */
     @Test
@@ -74,9 +74,9 @@ class CommunityDefaultsIT {
 
     /**
      * A value of a field of the type record or versioned_ref, written by a
-     * start and by a delivery, is refused by the community type check as one
+     * start and by a delivery, is refused by the core type check as one
      * not of its field's type, at {@code fields.values.<field>}, and nothing is
-     * written (REA-0027 D7; S2 acceptance "at every write"). The version is
+     * written (S2 acceptance "at every write"). The version is
      * planted in the store, which admits both types since V11.
      */
     @Test
