@@ -15,7 +15,7 @@ import org.hibernate.annotations.Immutable;
 import java.util.UUID;
 /**
  * A named list of values a definition version declares for its choice fields:
- * a row of {@code dispatch.enumeration} of the store line (DEC-0056/C4).
+ * a row of {@code dispatch.enumeration} of the store line.
  *
  * <p>Written once, by {@code define}, and never changed; its values are
  * {@link EnumerationValue} rows.

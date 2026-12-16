@@ -30,8 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A listing compares only the types the core projects, and narrows and sorts
- * by the fields of a selector alone, the entries without a parent (REA-0027
- * D5, D22, D24), on both surfaces.
+ * by the fields of a selector alone, the entries without a parent, on both surfaces.
  *
  * <p>The planted version declares a number {@code amount}, a field with
  * members not marked many {@code address} (members {@code street} and {@code
@@ -48,7 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class RecordListingIT {
 
-    /** The type of a field with members, as the enterprise part names it; test code only. */
+    /** The type of a field with members, as the reserved part names it; test code only. */
     private static final String RECORD = "record";
     private static final String TEXT = "text";
     private static final String FIELDS = "fields";
@@ -147,8 +146,8 @@ class RecordListingIT {
 
     /**
      * A sort by a field with members, or by a member, stays SORT_UNDECLARED;
-     * a sort by a field with members names the field beside {@code sort}
-     * (REA-0026 D32, REA-0027 D24), the one not marked many under the message
+     * a sort by a field with members names the field beside {@code sort},
+     * the one not marked many under the message
      * of a sort by no field of one sortable type, and a member, which is no
      * field a listing names, names {@code sort} alone.
      *

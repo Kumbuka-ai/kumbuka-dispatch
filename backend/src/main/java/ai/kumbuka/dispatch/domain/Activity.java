@@ -59,7 +59,7 @@ public class Activity extends DefinitionRow {
         // The provider fills every column from the row it reads.
     }
 
-    /** An activity of a version as {@code define} writes it (REA-0026 D28). */
+    /** An activity of a version as {@code define} writes it. */
     Activity(UUID scopeId, DefinitionVersion version, DefinitionView.ActivityEntry entry) {
         super(scopeId);
         this.definitionVersionId = version.id();

@@ -56,13 +56,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * never reaches the scope; nothing is written. The arguments are made from
  * the declaration, which here is the input and not the expectation: the
  * expectation, a refusal by the argument's name and never its value, is
- * DEC-0043 R17 to R19's and the shared code table's.
+ * the message rules' and the shared code table's.
  *
  * <p><strong>Told with the task as it stands.</strong> On tasks staged in the
  * probing scope ({@link MatrixWire}): a kernel refusal names the call
  * attempted, the task's state and the calls open to the caller; a stale token
  * travels with the task's address, its fields, its current token and the
- * service (DEC-0041); a holder's call by a caller who holds nothing says who
+ * service; a holder's call by a caller who holds nothing says who
  * holds the task. Where nothing that moves the work is open to the caller,
  * the answer says what the task waits for (C6.1); after a claim the read of
  * the commission stands first in {@code next} (D39), and the confirmer of a
@@ -357,7 +357,7 @@ class CallBindingIT {
     }
 
     /**
-     * A stale token is told with the task as it stands (DEC-0041, C8.7): its
+     * A stale token is told with the task as it stands (C8.7): its
      * address, its fields, its current token and the service that holds it.
      */
     @Test
@@ -415,7 +415,7 @@ class CallBindingIT {
     }
 
     /**
-     * The one code no caller can raise on the wire, held to DEC-0042 here: a
+     * The one code no caller can raise on the wire, held to the refusal rules here: a
      * kernel that fails with the caller's value in its own message, under a
      * call that carries it, answers with neither. The wire half is {@code
      * UnexpectedFailureIT}.

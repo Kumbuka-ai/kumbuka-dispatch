@@ -22,10 +22,10 @@ import ai.kumbuka.dispatch.surface.VerbName;
 import java.util.Map;
 
 /**
- * The form check of {@code appendix_attach} (REA-0010 D46): its arguments
+ * The form check of {@code appendix_attach}: its arguments
  * closed against the declaration and read into what the verb surface takes,
  * as {@link CallForm} reads the other writes (C1.2). A refusal names declared
- * arguments only, never a value the caller sent (DEC-0043 R18, R19).
+ * arguments only, never a value the caller sent.
  */
 public final class AppendixCallForm {
 

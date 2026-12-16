@@ -19,7 +19,7 @@ import java.util.TreeMap;
  * One text for one value: JSON with the members of every object in the order
  * of their names, and no whitespace.
  *
- * <p>For the version of the declaration (ADR-0039), which is the SHA-256 of
+ * <p>For the version of the declaration, which is the SHA-256 of
  * this text: the same declaration gives the same version on every start and
  * every host, and any change of a name, a type, a text or a set gives
  * another. Written here rather than asked of a JSON library, whose order and

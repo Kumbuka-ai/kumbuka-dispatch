@@ -94,7 +94,7 @@ class IdempotencyDigestTest {
 
     /**
      * A number of the caller's document digests as it did before the wire
-     * read numbers as exact decimals (REA-0026 D9): what the mapper read as a
+     * read numbers as exact decimals: what the mapper read as a
      * double then, it reads as a decimal now, and the repeat of a call sent
      * before the change is still the same call.
      */

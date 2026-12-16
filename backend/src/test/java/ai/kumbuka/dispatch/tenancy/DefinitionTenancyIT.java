@@ -36,8 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * selector name, with a row in every table a read of a definition reads;
  * nothing but the tenant keeps the two apart. Tenant A's version is a draft,
  * which no fill puts in force, where B's is marked in force, so a read that
- * crossed the tenant would find B's version in force where A has none
- * (REA-0026 D27).
+ * crossed the tenant would find B's version in force where A has none.
  *
  * <ul>
  *   <li><b>The discriminator.</b> With the row-level security of every table

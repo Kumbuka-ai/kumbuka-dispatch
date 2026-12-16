@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # Group 6: dialog
 
 The questions an executor asks during a task and their answers. Model: `../model/dialog.linkml.yaml`.
@@ -7,7 +14,7 @@ Physical level: store line V1 (`question`, `question_option`, `answer`). Diagram
 ## Purpose
 
 Where the interaction contract of an activity admits dialog, the executor of a task may ask: the task
-goes on hold with reason question until it is answered (TAR-0004 2.4). A question may offer options and
+goes on hold with reason question until it is answered. A question may offer options and
 may admit free text; an answer chooses an option, gives free text, or both. Texts are content (group 9).
 
 ## Concepts
@@ -50,19 +57,17 @@ assessment says so.
 - **Questions as content of kind question alone.** Rejected: options and the one-answer rule could
   not be held by keys.
 
-## What the next wave adds here
+## What is still to come here
 
 Nothing planned.
 
 ## Assessed, and what V4 changes
 
-Assessment: `../assessments/2026-11-20-assessment.md`; decisions: `../assessments/2026-11-20-decisions.md`.
 The tables above describe V1 to V3; the model and the diagram carry V4.
 
 - **`question` goes.** A question is its ask act; whether free text is admitted is a column of the
   act (group 3). `question_option` and `answer` reference the ask act through `ask_act_id`.
 - **The option stays bound to its question in the store.** `uq_question_option_question_id` and
-  `fk_answer_question_option` are re-pointed to (`ask_act_id`, `id`) and (`ask_act_id`, `option_id`);
-  the foreign review of 2026-11-20 found that the first list for V4 had left them out.
+  `fk_answer_question_option` are re-pointed to (`ask_act_id`, `id`) and (`ask_act_id`, `option_id`).
 - The label of an option is text of the customer: a system field that never appears in a log line,
   a metric or a view of the operator.

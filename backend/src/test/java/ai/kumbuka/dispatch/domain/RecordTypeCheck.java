@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A type check that carries fields with members, for the build test of the
- * tree in the core (REA-0027 D7, D24, D25): it admits every version at {@code
+ * tree in the core: it admits every version at {@code
  * define} and every value of an act, and hands over each value as the tree
  * its declaration gives it -- members by their declared names for a field or
  * member with members, a list for one marked many, a value otherwise. A tree
@@ -27,8 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * can hand the core a tree that does not fit.
  *
  * <p>Test code only, and enabled by a test profile alone: an {@link
- * Alternative} without a priority (REA-0026 D26). It checks nothing an
- * enterprise check would; a value its declaration cannot type fails the test
+ * Alternative} without a priority. It checks nothing an
+ * composition check would; a value its declaration cannot type fails the test
  * loudly.
  */
 @Alternative

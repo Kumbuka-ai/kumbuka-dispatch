@@ -26,7 +26,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The field type {@code ref} on the wire (REQ-0222, REA-0010 D47 N1): a field
+ * The field type {@code ref} on the wire: a field
  * of a start contract and of a result contract declared of the type takes the
  * complete address of a delivery, of an item and of a document, and the read
  * of the instance answers it as it was delivered; a value that is no such

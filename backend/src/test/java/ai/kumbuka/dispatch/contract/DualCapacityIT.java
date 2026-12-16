@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Commissioning and executing are capacities of an identity, not kinds of
- * caller (TAR-0004 section 3, REQ-0034 as amended 2026-11-17, REA-0010 D13),
+ * caller,
  * on both transports of the calls.
  *
  * <p>An identity holding both runs a task from create to accept by itself:

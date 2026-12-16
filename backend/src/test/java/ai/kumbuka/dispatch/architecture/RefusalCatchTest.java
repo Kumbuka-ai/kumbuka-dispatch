@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A refusal is caught at the outermost edge only: the REST refusal mapper and
- * the MCP adapter (C8.2, ADR-0037).
+ * the MCP adapter (C8.2).
  *
  * <p>A catch clause catches a refusal when it names one of the two refusal
  * types, or a type both of them extend: {@code RuntimeException}, {@code

@@ -34,8 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The acceptance of step 5 on the admission of the service: for every row of
  * the catalogue, thirty-nine calls, an admitted and a refused call are
- * recorded, on both surfaces, under every combination of the two realm roles
- * (ADR-0053, REA-0010 step 5).
+ * recorded, on both surfaces, under every combination of the two realm roles.
  *
  * <p>The expectation comes from outside the service, from two written
  * sources. The right each call declares is the catalogue of the order,
@@ -44,8 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * ({@code InterimRolePermissions}), written out here in {@link #GRANTED}: the
  * console's role stands for every right of the instance and of the
  * commission, the decision, the confirmation, the withdrawal, the tags, the
- * read of the text and the keeping of the versions of a selector (REA-0026
- * D29); the executor's for the execution, the tags, the read and the read of
+ * read of the text and the keeping of the versions of a selector; the executor's for the execution, the tags, the read and the read of
  * its own text. The probing subjects are persons, whose token names them
  * human, so that {@code activate}, which a person makes, is admitted by its
  * right alone here; {@code EveryRefusalIT} refuses it to a technical

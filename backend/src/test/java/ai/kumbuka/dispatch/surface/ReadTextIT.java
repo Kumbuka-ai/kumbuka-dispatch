@@ -26,7 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code read_text} on both surfaces (REA-0010 D39): each part of a task --
+ * {@code read_text} on both surfaces: each part of a task --
  * dispatch, return, thread, addenda, input -- and each part of an instance --
  * input and return -- read with its texts in their order, and the parts and
  * values a read does not take refused on {@code part}.

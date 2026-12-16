@@ -30,14 +30,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Every declared call names the one permission it checks, and every method of
  * an adapter that makes a declared call checks it with {@code
- * @PermissionsAllowed} (concept roles and permissions, R20; DEC-0052).
+ * @PermissionsAllowed} (concept roles and permissions, R20).
  *
  * <p>The expectation is {@link #CATALOGUE}: the permission of each of the
- * thirty-seven calls of the catalogue of REA-0010 and of the two calls of the
- * path for versions of REA-0026 (D28, D29), written here call by call
+ * thirty-seven calls of the catalogue of calls and of the two calls of the
+ * path for versions , written here call by call
  * and never read from the declaration or from the adapters. A call declares
- * exactly one permission and checks nothing else about its caller (ADR-0053,
- * D40), so a row names one permission and a call naming more than one is
+ * exactly one permission and checks nothing else about its caller, so a row names one permission and a call naming more than one is
  * reported. Three statements are held against it:
  *
  * <ol>
@@ -52,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * </ol>
  *
  * <p>This holds the call to its permission and nothing beyond. Which roles
- * grant which permission comes, until step S6 of REA-0013, from the interim
+ * grant which permission comes, until the platform resolver, from the interim
  * source of the service, and is not this test's to hold.
  */
 class PermissionConformanceTest {
@@ -66,7 +65,7 @@ class PermissionConformanceTest {
     private static final String READ_TEXT = PREFIX + "instance.read-text";
     private static final String REFER = PREFIX + "instance.refer";
 
-    /** The permission of each call, as the catalogues of REA-0010 and REA-0026 assign it. */
+    /** The permission of each call, as the catalogue of calls assign it. */
     static final Map<String, String> CATALOGUE = catalogue();
 
     /** The class whose methods make the declared calls, for both adapters. */

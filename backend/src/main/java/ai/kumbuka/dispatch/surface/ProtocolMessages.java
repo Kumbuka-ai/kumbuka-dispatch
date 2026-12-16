@@ -12,7 +12,7 @@ import io.quarkus.qute.i18n.MessageBundle;
 
 /**
  * The errors of the protocol this service speaks itself, JSON-RPC under
- * MCP. An error repeats nothing the caller sent (DEC-0043 R19, R20).
+ * MCP. An error repeats nothing the caller sent.
  */
 @MessageBundle("protocol")
 public interface ProtocolMessages {

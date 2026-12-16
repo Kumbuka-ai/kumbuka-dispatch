@@ -22,7 +22,7 @@ import java.util.UUID;
  * The document of free fields an act attaches: a row of {@code
  * dispatch.free_fields} of the store line. The send act carries the free
  * fields of the commission, copied from the draft. Insert-only, stored and
- * returned, and never evaluated (DEC-0056/C15).
+ * returned, and never evaluated.
  */
 @Entity
 @Immutable

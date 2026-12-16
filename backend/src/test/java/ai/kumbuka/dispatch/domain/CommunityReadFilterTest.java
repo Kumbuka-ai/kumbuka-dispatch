@@ -15,8 +15,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The read filter of the community build answers every value as it is given,
- * a single value and a whole list alike (DEC-0060/C11).
+ * The read filter of the core build answers every value as it is given,
+ * a single value and a whole list alike.
  */
 class CommunityReadFilterTest {
 

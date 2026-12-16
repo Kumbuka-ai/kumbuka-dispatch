@@ -14,12 +14,11 @@ import java.util.Map;
 
 /**
  * The type check of the field values of an act and of the version {@code
- * define} would write, one of the three parts a build replaces (DEC-0060/C11;
- * REA-0026 D5, D26; REA-0027 D7, D22).
+ * define} would write, one of the three parts a build replaces.
  *
- * <p>The community build carries {@link CommunityControlFieldTypeCheck}, the
- * check of the community part of the catalogue. An enterprise build replaces
- * it by a CDI alternative with a priority (ADR-0018/C5).
+ * <p>The core build carries {@link CommunityControlFieldTypeCheck}, the
+ * check of the core part of the catalogue. A downstream composition build replaces
+ * it by a CDI alternative with a priority.
  *
  * <p>The service asks the check once for every act that writes field values,
  * a start and a delivery, after it has refused a field the contract does not
@@ -28,7 +27,7 @@ import java.util.Map;
  * an admitted act it then asks the check for the tree of each value sent
  * ({@link #checked}); turning that tree into stored rows stays with the
  * service, which places it against the declaration of the version and stops
- * the act where it does not fit (REA-0027 D7, D24).
+ * the act where it does not fit.
  *
  * <p>It asks the check once for every {@code define}, with the version as the
  * caller sent it and the form check read it, before anything is written; it
@@ -54,7 +53,7 @@ public interface ControlFieldTypeCheck {
 
     /**
      * The value of a field of an admitted act, as the tree the service
-     * writes (REA-0027 D7, D25): a value for a field not marked many, the
+     * writes: a value for a field not marked many, the
      * list of its values or records for a field marked many, and the members
      * by their declared names for a field or member that has members
      * declared under it. Asked once per field the act sends a value for,
@@ -72,8 +71,8 @@ public interface ControlFieldTypeCheck {
      *
      * <p>Each refusal carries one of the four contract refusal codes and the
      * position of the entry it concerns in {@code fields.schema} or {@code
-     * fields.activities}, never a name and never a value the caller sent
-     * (DEC-0043 R18, R19): the path {@code define} is refused at is built from
+     * fields.activities}, never a name and never a value the caller sent:
+     * the path {@code define} is refused at is built from
      * that position alone.
      *
      * @param version the version as the caller sent it and the form check read it:

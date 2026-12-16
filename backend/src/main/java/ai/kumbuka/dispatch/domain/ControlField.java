@@ -20,33 +20,32 @@ import java.util.regex.Pattern;
 
 /**
  * A control field the schema of a definition version declares, with its name
- * and its type: a row of {@code dispatch.control_field} of the store line
- * (DEC-0056/C2, C3).
+ * and its type: a row of {@code dispatch.control_field} of the store line.
  *
  * <p>Written once, by {@code define}, and never changed. A field of the type choice names the enumeration of its
  * version it takes its values from; every other type names none, which the
  * store holds by a check. A field marked many holds an ordered list of values
- * of its type rather than one value (V10, DEC-0060/C2).
+ * of its type rather than one value (V10).
  */
 @Entity
 @Immutable
 @Table(name = "control_field", schema = "dispatch")
 public class ControlField extends DefinitionRow {
 
-    /** The type whose field takes its values from an enumeration (DEC-0056/C4). */
+    /** The type whose field takes its values from an enumeration. */
     public static final String CHOICE = "choice";
 
     /**
-     * The types of the community part of the catalogue, the ones this build
-     * carries (DEC-0060/C1, C11): a control field of any other type is no
+     * The types of the core part of the catalogue, the ones this build
+     * carries: a control field of any other type is no
      * field this build writes, and {@code define} refuses it.
      */
     public static final Set<String> COMMUNITY_TYPES = Set.of("boolean", "number", "date",
         "text", CHOICE, "ref", "secret_ref");
 
     /**
-     * The types whose values the core projects for a listing to compare
-     * (REA-0027 D5, D24, D25): an element of a list is projected only where
+     * The types whose values the core projects for a listing to compare:
+     * an element of a list is projected only where
      * it has no parent and its declaration is of one of these, and a listing
      * filters and sorts by a field only where a declaration of it is. The
      * core decides by this set and by no list of the types it leaves out.

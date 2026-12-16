@@ -22,7 +22,7 @@ import java.util.Map;
  * other call (C1.2), with the same checks of the top level and of {@code
  * fields} ({@link FieldsForm}). Every refusal here is decided without knowing
  * a scope and answers 400 before anything else is read (C1.3), and names
- * declared arguments only, never a value the caller sent (DEC-0043 R18, R19).
+ * declared arguments only, never a value the caller sent.
  */
 public final class DeliveryCallForm {
 

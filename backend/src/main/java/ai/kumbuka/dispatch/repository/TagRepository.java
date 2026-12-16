@@ -23,7 +23,7 @@ import java.util.UUID;
 
 /**
  * The platform's vocabulary of tags, and which tags the tasks of this service
- * carry (ADR-0054, D5): a tag is declared by the platform and read through the
+ * carry: a tag is declared by the platform and read through the
  * view {@code platform.tag_access}; that a task carries it is a reference of
  * the kind {@code tag} of the task, its value the platform's identifier of the
  * tag as text, set by an act {@code tag} and ended by an act {@code untag}.

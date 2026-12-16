@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Every text that tells a caller what to do is worded positively, as the act
- * to perform (service contract C12.5; DEC-0043 R21).
+ * to perform (service contract C12.5).
  *
  * <p>The lint reads the files of the instructing texts -- the remedies, the
  * steps of {@code next}, and the descriptions of the calls, the arguments and
@@ -52,7 +52,7 @@ class PositivePhrasingLintTest {
     private static final List<String> INSTRUCTING = List.of(
         "remedy", "next", "tool", "argument", "value");
 
-    /** The words of DEC-0043 R21, whole and in any case; "n't" ends a word. */
+    /** The words of the message rules, whole and in any case; "n't" ends a word. */
     private static final Pattern REFUSED = Pattern.compile(
         "\\b(not|never|no|none|nothing|nobody|neither|nor|cannot|without|avoid|unless|"
             + "refrain)\\b|n't\\b|\\binstead\\s+of\\b",

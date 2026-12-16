@@ -68,7 +68,7 @@ public class SurfaceHeaderFilter implements ContainerRequestFilter {
 
     /**
      * Whether a request on this path is one of the REST surface, which reads
-     * the header: the base path itself and every path below it (F-0429). The
+     * the header: the base path itself and every path below it. The
      * prefix alone left {@code /api} out, and a wrong header there was
      * answered by the route instead of refused.
      */

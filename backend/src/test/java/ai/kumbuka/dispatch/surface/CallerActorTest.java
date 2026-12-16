@@ -69,7 +69,7 @@ class CallerActorTest {
     /**
      * A realm role is no permission: an identity that carries the console's
      * role and holds no permission is refused, because the actor reads the
-     * permissions and never a role (DEC-0052).
+     * permissions and never a role.
      */
     @Test
     void a_role_without_a_permission_is_no_permission() {
@@ -88,7 +88,7 @@ class CallerActorTest {
 
     /**
      * The kind of the identity is read from the claim {@code identity_kind}
-     * of the verified token, the principal quarkus-oidc hands over (DEC-0058/C1):
+     * of the verified token, the principal quarkus-oidc hands over:
      * each of the three kinds as named, and nothing where the token carries no
      * such claim, a value that names no kind, or no token at all.
      */

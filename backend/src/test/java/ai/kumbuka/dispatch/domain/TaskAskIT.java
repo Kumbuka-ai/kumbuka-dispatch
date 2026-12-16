@@ -30,8 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * {@code ask} against a running database under the service role (REA-0010
- * D25, D26, D34; data model A.5 and A.11; catalogue "Transitions of a task"):
+ * {@code ask} against a running database under the service role (data model A.5 and A.11; catalogue "Transitions of a task"):
  * what it writes into the act trail and the elicitation complex, every
  * refusal of a holder's call and of a state, which writes nothing, a task
  * that waits on a question past the end of its last lease, and the mark

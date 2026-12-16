@@ -306,7 +306,7 @@ public class ProcessResource {
      * ETag}, as the platform's vocabulary answers a thing created. {@code
      * define} and {@code activate} answer 200 with the version as the read of
      * the definition answers it, without {@code Location} and {@code ETag}: a
-     * version has no address and no conflict token (REA-0026 D28). {@code
+     * version has no address and no conflict token. {@code
      * create} takes its idempotency key from the header {@code
      * Idempotency-Key} and nowhere else (C10.4).
      */
@@ -360,7 +360,7 @@ public class ProcessResource {
     /**
      * {@code define} and {@code activate}: each answers 200 with the version
      * as the read of the definition answers it, which has no address of its
-     * own to name under {@code Location} (REA-0026 D28).
+     * own to name under {@code Location}.
      */
     private DefinitionPayload versions(ProcessVerb verb, Surface surface,
                                        Map<String, Object> arguments) {
@@ -692,7 +692,7 @@ public class ProcessResource {
      * A colon verb at an address that carries none of that name: {@code
      * VERB_NOT_CARRIED} 405 with {@code Allow} and the calls this address
      * carries under {@code data.accepts}, and nothing of the verb that arrived
-     * (C3.3, DEC-0043 R19).
+     * (C3.3).
      */
     private static SurfaceException notHere(Surface surface, CustomMethod.Depth depth) {
         List<VerbName> accepts = CustomMethod.accepts(depth, surface);

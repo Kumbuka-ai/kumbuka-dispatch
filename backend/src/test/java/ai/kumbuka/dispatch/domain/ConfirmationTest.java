@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The confirmation that closes an instance with unfinished tasks is computed
- * from the set of those tasks (TAR-0004 2.3, REA-0010 S5): the same set gives
+ * from the set of those tasks: the same set gives
  * the same one, whatever its order, and another set, another instance or
  * another closing gives another.
  */

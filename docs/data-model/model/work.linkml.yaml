@@ -1,3 +1,8 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
 id: https://kumbuka.ai/model/dispatch/work
 name: dispatch_work
 title: Dispatch data model - group "commission and return"
@@ -16,7 +21,7 @@ imports:
 
 enums:
   Verdict:
-    description: The verdict of a return (TAR-0004 2.4).
+    description: The verdict of a return.
     permissible_values:
       green:
         description: The work is done as commissioned.
@@ -25,7 +30,7 @@ enums:
       question:
         description: The executor cannot decide without an answer.
   CriterionStatus:
-    description: The status a return reports for a criterion (TAR-0004 2.4).
+    description: The status a return reports for a criterion.
     permissible_values:
       met:
         description: The criterion is met.
@@ -91,7 +96,6 @@ classes:
         keys over (instance, act), (instance, concerns_task) and (instance, bound_task) (V4).'
     annotations:
       table: commission
-      source: TAR-0004 2.4
       mutable: never (no UPDATE grant)
   CommissionCriterion:
     is_a: TenantScoped
@@ -106,7 +110,7 @@ classes:
       identifier:
         description: Its identifier, unique in the commission. These are the criteria of a task, the dispatch
           service's own; the criteria an instance takes over from a worklist item are kept apart from
-          them (DEC-0055/C9) and are not in the store yet.
+          them and are not in the store yet.
         in_subset:
         - system
         required: true
@@ -125,7 +129,6 @@ classes:
         - identifier
     annotations:
       table: commission_criterion
-      source: TAR-0004 2.4
       mutable: never
   Delivery:
     is_a: TenantScoped
@@ -157,7 +160,6 @@ classes:
         - act
     annotations:
       table: delivery
-      source: TAR-0004 2.4
       mutable: never
   DeliveryCriterion:
     is_a: TenantScoped
@@ -190,7 +192,6 @@ classes:
         - commission_criterion
     annotations:
       table: delivery_criterion
-      source: TAR-0004 2.4
       mutable: never
   InstanceReturn:
     is_a: TenantScoped
@@ -221,5 +222,4 @@ classes:
         - act
     annotations:
       table: instance_return
-      source: TAR-0004 2.3
       mutable: never

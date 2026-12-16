@@ -26,7 +26,7 @@ import static ai.kumbuka.dispatch.domain.DeliveryFixture.values;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The projection of the values in force (REA-0010 D18; DEC-0056 C8, C10):
+ * The projection of the values in force:
  * {@code instance_field_value} holds, per instance and field, the value the
  * start or the acceptance accepted last wrote, with the accepting act and a
  * copy of the typed value; a delivery that waits for its judgement or was sent

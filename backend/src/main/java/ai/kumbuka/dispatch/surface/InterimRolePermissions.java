@@ -43,7 +43,7 @@ public class InterimRolePermissions implements SecurityIdentityAugmentor {
 
     /**
      * The realm role of the console: commissioning and deciding, and keeping
-     * the versions of the type of a selector (REA-0026 D29).
+     * the versions of the type of a selector.
      */
     static final String CONSOLE_ROLE = "dispatch-console";
 

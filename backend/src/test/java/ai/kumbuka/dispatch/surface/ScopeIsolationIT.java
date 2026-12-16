@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * They are two forms a check could be written for, and thirty-seven places it
  * could be forgotten, which is the shape a rule drifts out of -- the second
  * form gets the check later, or differently, or not at all. So each statement
- * below is held for all thirty-seven calls of the catalogue of REA-0010, a
+ * below is held for all thirty-seven calls of the catalogue of calls, a
  * request of each made with arguments that pass its form check, and the
  * answers are compared with each other across both address forms as well as
  * against the expectation.

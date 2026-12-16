@@ -30,7 +30,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * The appendices of a task (REA-0010 D46): {@code appendix_attach} appends
+ * The appendices of a task: {@code appendix_attach} appends
  * one, {@code read_appendices} reads them a page at a time.
  *
  * <p><strong>Only appended.</strong> An appendix is a titled text the
@@ -58,7 +58,7 @@ import java.util.stream.Collectors;
  * as the call of another identity.
  *
  * <p>No read here writes, and none takes a lock. Logs nothing, and no title
- * and no body leaves this class but in the answer of the read (DEC-0051, C4).
+ * and no body leaves this class but in the answer of the read.
  */
 @ApplicationScoped
 @TenantBound
@@ -201,7 +201,7 @@ public class AppendixService {
 
     /**
      * One page of the appendices of a task, in the order of their ordinal,
-     * with the time and the author of each one's act (ADR-0049): keyset on
+     * with the time and the author of each one's act: keyset on
      * the ordinal, with a cursor bound to the scope, the selector and the
      * task. Taken in every state from the first send on.
      *

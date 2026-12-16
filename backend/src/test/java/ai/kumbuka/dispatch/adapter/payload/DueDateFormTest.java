@@ -19,7 +19,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The form of the due date of a task where it is taken (REA-0010 D47): a
+ * The form of the due date of a task where it is taken: a
  * calendar day {@code YYYY-MM-DD} under {@code fields} of {@code create} and
  * of {@code update}, and {@code fields.due_date} among the paths {@code clear}
  * takes. JSON {@code null} is a member not sent (C7.4). Every expectation is

@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The state filter of {@code query} and the read of a task give the same
  * answer for every situation a task can stand in, against a running database
- * (D40; TAR-0004 2.9).
+ * (D40).
  *
  * <p>The listing narrows by the states the store may hold a task in and then
  * holds every row it read to the state the kernel derives; a read answers the

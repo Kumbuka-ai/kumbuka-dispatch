@@ -30,7 +30,7 @@ import java.util.function.Supplier;
  * and could not be made. {@code read_definition} came first; the acts on an
  * instance follow it -- {@code start}, {@code conclude}, {@code
  * instance_withdraw}, {@code reference_attach} and {@code reference_detach}
- * (REA-0010, catalogue "Acts on an instance") -- and then the draft and the
+ * (catalogue "Acts on an instance") -- and then the draft and the
  * commission of a task: {@code create}, {@code update}, {@code delete} and
  * {@code send} (catalogues "Calls that are not transitions" and "Transitions
  * of a task"), the holding of a task: {@code claim}, {@code renew}, {@code
@@ -56,8 +56,7 @@ import java.util.function.Supplier;
  * {@code read_appendices}, which reads them. {@code read_definition} reads on
  * the collection with its call in colon notation, under {@code
  * COLLECTION_READ_CALL}, since {@code query} takes the plain GET there. The
- * path for versions of the type of a selector closes the list (REA-0026 D6,
- * D28): {@code define}, which writes a version as a draft, and {@code
+ * path for versions of the type of a selector closes the list: {@code define}, which writes a version as a draft, and {@code
  * activate}, which puts a draft in force, both in colon notation on the
  * collection, as {@code start} is.
  *
@@ -71,7 +70,7 @@ import java.util.function.Supplier;
  * <h2>Permissions</h2>
  *
  * Every call names the one permission it checks about its caller, and checks
- * nothing else about the caller (ADR-0053/C10, {@link #permissions}).
+ * nothing else about the caller ({@link #permissions}).
  *
  * <h2>Descriptions</h2>
  *
@@ -86,8 +85,8 @@ public enum ProcessVerb {
      * Reads a version of a selector's definition, by its number or the one in
      * force: its schema with its enumerations, its activities with their
      * result contracts, its start contract, and the enumerations of the
-     * platform's system fields (DEC-0056/C5, C6). It writes nothing but the
-     * marks of activation the store still waits for (REA-0026 D17, D27).
+     * platform's system fields. It writes nothing but the
+     * marks of activation the store still waits for.
      */
     READ_DEFINITION("read_definition", DispatchPermission.INSTANCE_READ,
         EffectClass.COLLECTION_READ_CALL, AnswerShape.DEFINITION,
@@ -203,7 +202,7 @@ public enum ProcessVerb {
             Argument.field(Name.DUE_DATE, Argument.STRING, Argument.UNSET,
                 () -> Texts.arguments().updateDueDate()))),
 
-    /** Deletes a task in draft outright, under its conflict token (DEC-0015). */
+    /** Deletes a task in draft outright, under its conflict token. */
     DELETE("delete", DispatchPermission.TASK_COMMISSION, EffectClass.ITEM_DELETE,
         AnswerShape.ADDRESS, () -> Texts.tools().delete(), onADraft()),
 
@@ -213,7 +212,7 @@ public enum ProcessVerb {
 
     /**
      * Takes an open task up and makes the caller its holder, with a receipt
-     * and a lease; no conflict token (DEC-0041 C1), and an idempotency key may
+     * and a lease; no conflict token, and an idempotency key may
      * come with it (C10.4).
      */
     CLAIM("claim", DispatchPermission.TASK_EXECUTE, EffectClass.ITEM_TRANSITION,
@@ -236,7 +235,7 @@ public enum ProcessVerb {
             Argument.top(Name.DURATION, Argument.STRING, Name.DEFAULT_DURATION,
                 () -> Texts.arguments().duration()))),
 
-    /** Gives the task back, under the holder's receipt and without a conflict token (DEC-0041 C1). */
+    /** Gives the task back, under the holder's receipt and without a conflict token. */
     RELEASE("release", DispatchPermission.TASK_EXECUTE, EffectClass.ITEM_TRANSITION,
         AnswerShape.TASK, () -> Texts.tools().release(),
         List.of(
@@ -357,7 +356,7 @@ public enum ProcessVerb {
      * the conflict token: the text, the verdict, the outcome label with its
      * translation basis, the status of each criterion of the commission, the
      * values of control fields and free fields, checked against the result
-     * contract of the task's activity (REA-0010 D38). The members of a report
+     * contract of the task's activity. The members of a report
      * on a criterion are declared as the elements of {@code criteria} (D35).
      */
     DELIVER("deliver", DispatchPermission.TASK_EXECUTE, EffectClass.ITEM_TRANSITION,
@@ -389,7 +388,7 @@ public enum ProcessVerb {
     /**
      * Sends the delivered answer back to its holder with a remark, under the
      * conflict token and without a receipt; the holder continues with a fresh
-     * lease of thirty minutes (REA-0010 D38).
+     * lease of thirty minutes.
      */
     REWORK("rework", DispatchPermission.TASK_CONFIRM, EffectClass.ITEM_TRANSITION,
         AnswerShape.TASK, () -> Texts.tools().rework(), onASentTask(remark(true))),
@@ -397,7 +396,7 @@ public enum ProcessVerb {
     /**
      * Accepts the delivered answer and closes the task as accepted, under the
      * conflict token; the values of the delivery come into force for the
-     * instance (REA-0010 D18, D38).
+     * instance.
      */
     ACCEPT("accept", DispatchPermission.TASK_CONFIRM, EffectClass.ITEM_TRANSITION,
         AnswerShape.TASK, () -> Texts.tools().accept(), onASentTask()),
@@ -421,7 +420,7 @@ public enum ProcessVerb {
     /**
      * Reads one named part of the texts of a task its caller holds or
      * commissioned, the holder or the commissioner decided after the
-     * permission (ADR-0053/C5, D39).
+     * permission.
      */
     READ_OWN_TEXT("read_own_text", DispatchPermission.INSTANCE_READ_TEXT_OWN,
         EffectClass.ITEM_READ_CALL, AnswerShape.TEXT, () -> Texts.tools().readOwnText(),
@@ -434,7 +433,7 @@ public enum ProcessVerb {
         List.of(Argument.top(Name.ADDRESS, Argument.STRING,
             () -> Texts.arguments().readAddress()))),
 
-    /** Reads the acts of an instance a page at a time, by ADR-0049 (D13, D17, D39). */
+    /** Reads the acts of an instance a page at a time, by the platform's paging rules (D13, D17, D39). */
     READ_TRACE("read_trace", DispatchPermission.INSTANCE_READ, EffectClass.ITEM_READ_CALL,
         AnswerShape.TRACE, () -> Texts.tools().readTrace(),
         List.of(
@@ -453,8 +452,7 @@ public enum ProcessVerb {
                 () -> Texts.arguments().traceDirection()))),
 
     /**
-     * Lists the tasks or the instances of a selector a page at a time, by
-     * ADR-0049, narrowed by the declared filters of the object listed, and of
+     * Lists the tasks or the instances of a selector a page at a time, by the platform's paging rules, narrowed by the declared filters of the object listed, and of
      * instances sorted besides by a control field (D40, D41, D42). Each entry
      * is the object as a call on it answers it; the rest is the read's.
      */
@@ -566,7 +564,7 @@ public enum ProcessVerb {
                 () -> Texts.arguments().appendixAttachBody()))),
 
     /**
-     * Reads the appendices of a task a page at a time, by ADR-0049, in the
+     * Reads the appendices of a task a page at a time, by the platform's paging rules, in the
      * order of their ordinal, from its first send on (D46).
      */
     READ_APPENDICES("read_appendices", DispatchPermission.INSTANCE_READ_TEXT,
@@ -586,10 +584,9 @@ public enum ProcessVerb {
      * start contract and its outcome labels -- the members the read of a
      * definition answers under fields, without the number, the state and the
      * system enumerations the service assigns. It carries no rule, no order of
-     * activities and no condition (REA-0026 D6, D28; DEC-0055). A build adds
+     * activities and no condition. A build adds
      * members to an entry of its schema and of its activities by {@link
-     * DefinitionMembers}; {@link #arguments(DefinitionMembers)} declares them
-     * (REA-0027 D22).
+     * DefinitionMembers}; {@link #arguments(DefinitionMembers)} declares them.
      */
     DEFINE("define", DispatchPermission.SCHEMA_MANAGE, EffectClass.COLLECTION_COMPOUND,
         AnswerShape.DEFINITION, () -> Texts.tools().define(),
@@ -649,7 +646,7 @@ public enum ProcessVerb {
      * Puts a draft of a selector in force and takes the version in force
      * before it out of force; a version that is or was in force enters force
      * no second time. Reserved for a person: an identity whose token names it
-     * technical or internal is refused (REA-0026 D6, D7, D28, D29).
+     * technical or internal is refused.
      */
     ACTIVATE("activate", DispatchPermission.SCHEMA_MANAGE, EffectClass.COLLECTION_COMPOUND,
         AnswerShape.DEFINITION, () -> Texts.tools().activate(),
@@ -697,10 +694,10 @@ public enum ProcessVerb {
         static final String AFTER = "after";
         static final String DUE_DATE = "due_date";
 
-        /** The duration of a hold where a call names none (REA-0010, parameters of the wave). */
+        /** The duration of a hold where a call names none (parameters of the wave). */
         static final String DEFAULT_DURATION = "PT30M";
 
-        /** The page size of a trace or a listing that names none (ADR-0049). */
+        /** The page size of a trace or a listing that names none. */
         static final String DEFAULT_PAGE_SIZE = "50";
 
         private Name() {
@@ -856,14 +853,14 @@ public enum ProcessVerb {
 
     /**
      * The permission this call checks about its caller, and nothing else
-     * about the caller: exactly one (ADR-0053/C10).
+     * about the caller: exactly one.
      */
     public List<DispatchPermission> permissions() {
         return List.of(permission);
     }
 
     /**
-     * The effect class of this call, by the router's name for it (ADR-0039):
+     * The effect class of this call, by the router's name for it:
      * the form its HTTP request takes. {@code RestRouteFormTest} holds the
      * REST routes of this service to it.
      */
@@ -876,7 +873,7 @@ public enum ProcessVerb {
         return answerShape;
     }
 
-    /** What the call does, from its bundle (concept section 3.5, DEC-0043 R3 and R21). */
+    /** What the call does, from its bundle (concept section 3.5). */
     public String description() {
         return description.get();
     }
@@ -890,7 +887,7 @@ public enum ProcessVerb {
      * The arguments the call takes in a build, in their declared order: those
      * of {@link #arguments()}, and for {@code define} the entries of {@code
      * schema} and {@code activities} with the members the build adds after
-     * the ones declared here (REA-0027 D22).
+     * the ones declared here.
      *
      * @param added the members the build adds to the declaration of {@code define}
      */

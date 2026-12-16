@@ -36,11 +36,11 @@ import java.util.Map;
  *
  * <p>Every refusal here is decided without knowing a scope and answers 400
  * before anything else is read (C1.3), and names declared arguments only,
- * never a value the caller sent (DEC-0043 R18, R19): an address in neither
+ * never a value the caller sent: an address in neither
  * form of an object; the address of an instance where a call reads a task
  * alone, and of a task where it reads an instance alone; a part outside its
  * values, or one an instance does not carry; and the paging arguments of a
- * trace (ADR-0049). A cursor this service did not hand out is refused by the
+ * trace. A cursor this service did not hand out is refused by the
  * kernel's reading of it, which the edge words.
  */
 public final class ReadCallForm {
@@ -149,7 +149,7 @@ public final class ReadCallForm {
      * Reads the arguments of {@code read_trace}, or refuses their form: the
      * address of a task, and an address in neither form; a page size that is
      * no whole number from 1 to 200, a cursor that is no string, a sort it
-     * does not declare and a direction outside its values (ADR-0049).
+     * does not declare and a direction outside its values.
      */
     public static ReadTrace readTrace(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_TRACE;
@@ -175,7 +175,7 @@ public final class ReadCallForm {
      * Reads the arguments of {@code read_appendices}, or refuses their form:
      * the address of an instance, and an address in neither form; a page
      * size that is no whole number from 1 to 200, and a cursor that is no
-     * string (ADR-0049).
+     * string.
      */
     public static ReadAppendices readAppendices(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_APPENDICES;
@@ -243,7 +243,7 @@ public final class ReadCallForm {
     /**
      * The page size of a trace or a listing: absent where none arrived, otherwise a whole
      * number from 1 to 200; any other value, a fraction or a text among them,
-     * is {@code PAGE_SIZE_REJECTED} (ADR-0049).
+     * is {@code PAGE_SIZE_REJECTED}.
      */
     static @Nullable Long pageSize(ProcessVerb verb, VerbName call, @Nullable Object value) {
         if (value == null) {

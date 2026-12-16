@@ -36,21 +36,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Three of the four messages the type check of the definition raises at
- * {@code define} (REA-0027 D7), raised on the wire on both surfaces, each held
+ * {@code define}, raised on the wire on both surfaces, each held
  * to the pattern of its own key in the contract copy, to the path of its entry
  * as the one offender, and to giving back no value the caller sent: {@code
  * definitionEntryUndeclared} for an entry of the schema and one of the
- * activities carrying a member the build adds, refused by the community
- * default (REA-0027 D22); {@code definitionEntryMissing} and {@code
- * definitionEntryUnenumerated}, which the community default never answers,
+ * activities carrying a member the build adds, refused by the core
+ * default; {@code definitionEntryMissing} and {@code
+ * definitionEntryUnenumerated}, which the core default never answers,
  * each answered by the test double of the type check armed with exactly that
  * refusal. The fourth, {@code definitionEntryMistyped}, is raised by {@link
- * EveryRefusalIT}, where the community default answers it.
+ * EveryRefusalIT}, where the core default answers it.
  *
  * <p>The double {@link ReplacedTypeCheck} and the added members {@link
  * AddedDefinitionMembers} are alternatives without a priority, enabled by the
- * profile of this class (REA-0026 D26); where the double is not armed it
- * answers the community default's refusals. Runs against a real PostgreSQL
+ * profile of this class; where the double is not armed it
+ * answers the core default's refusals. Runs against a real PostgreSQL
  * under the runtime role.
  */
 @QuarkusTest
@@ -81,7 +81,7 @@ class DefinitionCheckRefusalsIT {
     }
 
     /**
-     * {@code definitionEntryUndeclared} as the community default answers it:
+     * {@code definitionEntryUndeclared} as the core default answers it:
      * the member added to an entry of the schema at {@code fields.schema[0]},
      * the member added to an entry of the activities at {@code
      * fields.activities[0]}.
@@ -186,7 +186,7 @@ class DefinitionCheckRefusalsIT {
     }
 
     /**
-     * A version the community default admits, with values only the caller
+     * A version the core default admits, with values only the caller
      * sent: a choice field and its enumeration, named and valued by the
      * marker, and one activity.
      */
@@ -202,7 +202,7 @@ class DefinitionCheckRefusalsIT {
         return version;
     }
 
-    /** A text field of the community catalogue. */
+    /** A text field of the core catalogue. */
     private static Map<String, Object> field() {
         Map<String, Object> field = new LinkedHashMap<>();
         field.put("name", "note");

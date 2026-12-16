@@ -31,7 +31,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code answer} on the verb surface (REA-0010 D25, D35, D36, D37): who may
+ * {@code answer} on the verb surface: who may
  * make it on each surface, what the tool list and the declaration say of it,
  * every rule of an answer against its bundle refused typed and the answer that
  * keeps it taken, the order of the state before the answer, the second round
@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * or {@code declined}, its entries at most eight, each with {@code question},
  * {@code options} and {@code text}; and no refusal and no log line carries a
  * value the caller sent: no identifier of a question or an option, no label,
- * no text (DEC-0042, DEC-0051, D23). The bundles are asked with the helpers of
+ * no text. The bundles are asked with the helpers of
  * {@code AskCallsIT}; every identifier, label and text of them carries a
  * marker no refusal may repeat.
  */

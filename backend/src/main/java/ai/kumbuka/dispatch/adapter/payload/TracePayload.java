@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * One page of the acts of an instance, and exactly that (ADR-0049, C9.2): the
+ * One page of the acts of an instance, and exactly that (C9.2): the
  * acts, and the cursor of the next page, absent on the last, which is the only
  * sign that it is the last.
  *

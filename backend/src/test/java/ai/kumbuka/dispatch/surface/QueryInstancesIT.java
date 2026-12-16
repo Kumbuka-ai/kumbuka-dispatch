@@ -28,8 +28,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code query} of the instances of a selector on both surfaces (REA-0010
- * D40, D41, D42, D18; ADR-0049): the state, a reference of each kind while it
+ * {@code query} of the instances of a selector on both surfaces: the state, a reference of each kind while it
  * holds and after it ended, the values in force of control fields of each
  * sortable type; a value delivered and not yet accepted is no value in force;
  * the sorts by the address, by creation and by a control field of each

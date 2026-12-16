@@ -18,12 +18,11 @@ import java.util.List;
  * A test double of the members a build adds to the declaration of {@code
  * define}: one optional string member of an entry of the schema, {@link
  * #FIELD_MEMBER}, and one optional object member of an entry of the
- * activities, {@link #ACTIVITY_MEMBER}, named for the test alone (REA-0027
- * D22).
+ * activities, {@link #ACTIVITY_MEMBER}, named for the test alone.
  *
  * <p>An alternative without a priority, enabled only by the profiles of
  * {@link DefinitionSeamIT} and {@code DefinitionCheckRefusalsIT}, as a build enables its own by an alternative with
- * a priority (REA-0026 D26).
+ * a priority.
  */
 @Alternative
 @ApplicationScoped

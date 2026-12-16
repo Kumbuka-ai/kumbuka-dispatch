@@ -63,7 +63,7 @@ import java.util.UUID;
  * {@code read_definition}, the five reads of a task and an instance and
  * {@code query} write no act, resolve their scope for reading, and so write
  * no log line of a completed write; {@code read_definition} writes only the
- * marks of activation the store still waits for (REA-0026 D17, D27). {@code
+ * marks of activation the store still waits for. {@code
  * define} and {@code activate} write one line each, naming the call, the
  * version's technical address and the scope's id, and never a selector, a
  * name or a value the version declares. Nor does a line name a filter, a tag
@@ -77,15 +77,14 @@ import java.util.UUID;
  * return, basis, evidence, label, identifier of a criterion, value or free
  * field. The lines of
  * the refusals carry their codes
- * alone, so no title, label, field name, value or text reaches the log
- * (DEC-0051).
+ * alone, so no title, label, field name, value or text reaches the log.
  *
  * <p>Every act a call writes here records where it comes from, derived from
  * the verified identity and never from the call: the subject of the token as
  * its actor (D17), the one permission the call checked, the path {@code
  * interface}, and no authentication level, which a call over an interface
  * does not carry. Until delegated identities exist, identity and owner
- * coincide, and the act names no owner beside its actor (REA-0010 section 1).
+ * coincide, and the act names no owner beside its actor.
  */
 @ApplicationScoped
 @TenantBound
@@ -118,7 +117,7 @@ public class VerbSurface {
 
     /**
      * {@code define}: a complete version of the type of a selector, written as
-     * a draft (REA-0026 D6, D28).
+     * a draft.
      */
     @Transactional
     public DefinitionView define(Actor actor, String scope, String selector,
@@ -130,7 +129,7 @@ public class VerbSurface {
 
     /**
      * {@code activate}: a draft of a selector put in force, and the version in
-     * force before it taken out of force (REA-0026 D6, D29).
+     * force before it taken out of force.
      */
     @Transactional
     public DefinitionView activate(Actor actor, String scope, String selector, int version) {
@@ -477,7 +476,7 @@ public class VerbSurface {
 
     /**
      * The calls open to the caller on the object a call names, for the {@code
-     * next} of a refusal of the call's permission (C8.7, REA-0010 D45): of a
+     * next} of a refusal of the call's permission (C8.7): of a
      * task as {@code read} would name them to the caller, of an instance
      * likewise. None where the address names no object the scope holds, so
      * the refusal says no more about an absent object than about one on which

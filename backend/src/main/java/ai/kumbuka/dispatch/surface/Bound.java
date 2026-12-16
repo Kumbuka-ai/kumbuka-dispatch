@@ -15,13 +15,13 @@ import ai.kumbuka.dispatch.domain.Question;
 /**
  * A declared bound on a value, as a text names it.
  *
- * <p>A placeholder type of DEC-0043 R18. An enum, so the set of bounds a text
+ * <p>A placeholder type of the message rules. An enum, so the set of bounds a text
  * can name is the set declared here, each taken from the constant the service
  * enforces; a number a caller sent has no way to become one.
  */
 public enum Bound {
 
-    /** The most tasks one page of a listing holds (ADR-0049). */
+    /** The most tasks one page of a listing holds. */
     PAGE_SIZE_MAX(PageRequest.MAX_PAGE_SIZE),
 
     /** The most questions a bundle of an {@code ask} carries (D25). */

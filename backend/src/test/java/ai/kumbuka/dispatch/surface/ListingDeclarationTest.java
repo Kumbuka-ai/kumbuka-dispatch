@@ -18,7 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The declaration of the six calls of T11 and of {@code read_definition} in
- * its new effect class (D5, D37, D40, D41, D42; ADR-0049; C4.7), held against
+ * its new effect class (D5, D37, D40, D41, D42; C4.7), held against
  * a list written here from the order, never read from the declaration: each
  * call with its one permission and its effect class, every argument with its
  * name, placement, requiredness and fallback, and the values of {@code

@@ -29,8 +29,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code query} of the tasks of a selector on both surfaces (REA-0010 D40,
- * D41; ADR-0049; C6.1, C9.2): each filter narrows to the tasks written here,
+ * {@code query} of the tasks of a selector on both surfaces (C6.1, C9.2): each filter narrows to the tasks written here,
  * two filters to the tasks both admit, a tag the scope does not declare to an
  * empty page; an entry is the task as a call on it answers it, with its tags,
  * and carries no text, no free field, no uuid and no subject; the plain GET on

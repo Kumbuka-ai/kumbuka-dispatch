@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Every code a call of the catalogue raises, raised on the wire, in the shape
- * TAR-0004 section 7 fixes: the call as it was made, the reason, the state of
+ * the design of the service fixes: the call as it was made, the reason, the state of
  * the object where the refusal concerns one the caller sees, and the way out.
  *
  * <p>The expectation comes from the test copy of the contract ({@code
@@ -55,14 +55,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * address -- an argument it does not declare, a required one missing, and an
  * object nobody can see -- are raised here for each of the thirty-nine calls,
  * on both surfaces where the surface can carry the fault. Every message the
- * path for versions adds (REA-0026 D29) is raised here by a case of its own,
+ * path for versions adds is raised here by a case of its own,
  * each held to the pattern of its key, and so is every refusal a field marked
- * many adds to a listing (REA-0026 D31, D32). Of the four messages of the type
- * check of the definition (REA-0027 D7), {@code definitionEntryMistyped} is
- * raised here, where the community default answers it; {@code
+ * many adds to a listing. Of the four messages of the type
+ * check of the definition, {@code definitionEntryMistyped} is
+ * raised here, where the core default answers it; {@code
  * definitionEntryUndeclared}, {@code definitionEntryMissing} and {@code
  * definitionEntryUnenumerated} need a build that adds members or a type check
- * other than the community default, and are raised by {@link
+ * other than the core default, and are raised by {@link
  * DefinitionCheckRefusalsIT} under a profile of its own, so this class runs
  * without one.
  *
@@ -191,14 +191,14 @@ class EveryRefusalIT {
     }
 
     /**
-     * Every refusal {@code define} and {@code activate} add (REA-0026 D29), on
+     * Every refusal {@code define} and {@code activate} add, on
      * both surfaces, each with the message of its own key: the forms of a
      * version the form check refuses, each naming the element by its path and
      * no value, a parent that is no earlier position among them; the entries
-     * the type check of the community build refuses at {@code define}, the
-     * enterprise types {@code record} and {@code versioned_ref}, a type
+     * the type check of the core build refuses at {@code define}, the
+     * reserved types {@code record} and {@code versioned_ref}, a type
      * outside the catalogue and a field under a parent, each by the path of
-     * the entry (REA-0027 D7, D22); the
+     * the entry; the
      * activation of the version in force, with its state and no call open;
      * and the activation by an identity whose token names it technical, with
      * the call alone.
@@ -290,8 +290,7 @@ class EveryRefusalIT {
     }
 
     /**
-     * The refusals a field marked many adds to {@code query} (REA-0026 D31,
-     * D32), each with the message of its own key: a sort by such a field,
+     * The refusals a field marked many adds to {@code query}, each with the message of its own key: a sort by such a field,
      * {@code sortUndeclaredOfAList} under {@code SORT_UNDECLARED}, naming
      * {@code sort} and the field on both surfaces; and a list, an object and a
      * null as its filter value, {@code invalidFieldValue} under {@code
@@ -373,7 +372,7 @@ class EveryRefusalIT {
         return field;
     }
 
-    /** A schema entry with the parent given (REA-0027 D22). */
+    /** A schema entry with the parent given. */
     private static Map<String, Object> withParent(Map<String, Object> field, int parent) {
         field.put("parent", parent);
         return field;

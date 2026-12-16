@@ -31,8 +31,8 @@ import java.util.UUID;
  * issue against the definition and schema tables of the store line.
  *
  * <p>Which version of a selector is in force is read from its two marks alone:
- * a version carrying a mark of activation and no mark of leaving force
- * (REA-0026 D27). Neither the state nor the seed mark of a version is read by
+ * a version carrying a mark of activation and no mark of leaving force.
+ * Neither the state nor the seed mark of a version is read by
  * a selection. Before the service first decides which version of the bound
  * tenant is in force, {@link #fillMarks} marks the versions the migration that
  * added the marks left unmarked under another tenant, and changes no version
@@ -65,7 +65,7 @@ public class DefinitionRepository {
     /**
      * The version of a selector in force: activated and not out of force. At
      * most one is, as {@code activate} keeps the marks with the state, whose
-     * unique index admits one active version of a selector (REA-0026 D27).
+     * unique index admits one active version of a selector.
      */
     private static final String IN_FORCE = """
         SELECT v FROM DefinitionVersion v, Selector s
@@ -92,7 +92,7 @@ public class DefinitionRepository {
 
     /**
      * The fill of the marks under the bound tenant: the statement of V10
-     * section 6 (D17) with the predicate of REA-0026 D27, that a version in
+     * section 6 (D17) with the predicate of the design of the service, that a version in
      * state {@code draft} takes no mark and does not count as the highest
      * version of its selector, and the predicates of D35, that the fill marks
      * only the versions it finds waiting -- no draft, no mark of activation --
@@ -157,7 +157,7 @@ public class DefinitionRepository {
     /**
      * A version of a selector in a scope with everything it declares: the one
      * named by its number, seeded or not, or the one in force where none is
-     * named (REA-0026 D27). Empty where the scope holds no such selector, the
+     * named. Empty where the scope holds no such selector, the
      * selector no such version, or no version of it is in force; the three
      * are not told apart.
      *

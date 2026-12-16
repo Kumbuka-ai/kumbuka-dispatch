@@ -30,7 +30,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The due date of a task on the wire (REQ-0223, REA-0010 D47 N2, N3): a
+ * The due date of a task on the wire: a
  * calendar day {@code YYYY-MM-DD} a create names under {@code fields} and an
  * update changes or empties while the task is a draft; {@code read} and the
  * entries of {@code query} answer it, and leave it out where none is set; the

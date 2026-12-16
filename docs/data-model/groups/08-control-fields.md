@@ -14,14 +14,14 @@ the closing sections say. Diagram: `../diagrams/08-control-fields.puml`.
 
 ## Purpose
 
-DEC-0056 separates four kinds of data: system fields the platform defines, control fields a definition
-declares, free fields, and content. The gate and the rules of the next wave evaluate only system and
+The platform separates four kinds of data: system fields the platform defines, control fields a definition
+declares, free fields, and content. The gate and the process rules evaluate only system and
 control fields. A control field is declared per definition version with a name and a type of the
 platform's catalogue (boolean, number, date, text, choice); a start contract names the fields a start
 carries, a result contract the fields a delivery of an activity carries. An act writes one typed value
 per field; a later act writes a new one and never changes an earlier one. The value in force is the last
 one written by the start of the instance or by a delivery that was accepted; a value from a delivery
-that was not accepted never steers (DEC-0056/C9, C10).
+that was not accepted never steers.
 
 ## Concepts
 
@@ -45,14 +45,14 @@ that was not accepted never steers (DEC-0056/C9, C10).
 | A choice is a value of its field's enumeration. | the keys over `(control_field_id, enumeration_id)` and `(enumeration_id, choice_value_id)`; under MATCH SIMPLE they bind only where `enumeration_id` is set |
 | An act writes a field at most once. | `uq_field_value_act_control_field` |
 | Nothing changes once written. | no UPDATE grant on any table of this group |
-| The field belongs to the version of the act's instance; a value hangs only on a start or deliver; a field name shadows no system field. | the service (REA-0010 S5); without triggers and without the version on the act the store cannot |
+| The field belongs to the version of the act's instance; a value hangs only on a start or deliver; a field name shadows no system field. | the service; without triggers and without the version on the act the store cannot |
 
 ## Questions this group answers
 
 - Which control fields does a version declare, of which type, with which values for a choice?
 - What must a start carry, and what must a delivery of this activity carry?
 - What is the value in force of a field on this instance, and which act wrote it?
-- Which instances have a field with a given value (the rule and selection reads of wave 3)?
+- Which instances have a field with a given value (the reads of the process rules and of process selection)?
 
 ## Why it is cut this way
 
@@ -67,38 +67,37 @@ that was not accepted never steers (DEC-0056/C9, C10).
 
 ## Rejected alternatives
 
-Reconstructed for this chapter from the corpus; DEC-0056 records the main choice.
+Reconstructed for this chapter from the design of the service.
 
-- **Control data in a JSONB document with a JSON schema per version.** Rejected in DEC-0056: the gate
+- **Control data in a JSONB document with a JSON schema per version.** Rejected: the gate
   would evaluate unchecked structure, and no key could hold a choice to its enumeration.
 - **One table per declared field (columns generated per definition).** Rejected: a definition would
   become a migration.
 - **Entity-attribute-value with a single text value.** The current cut is an EAV form; it is kept
   typed to avoid the parsing cost that makes plain EAV weak.
 
-## What the next wave adds here
+## What is still to come here
 
-Derived fields of an instance (computed from control fields, TAR-0004 2.3) and the conditions of
+Derived fields of an instance (computed from control fields) and the conditions of
 process rules and restrictions, which read field values by name; both attach to `control_field`.
 
 ## Assessed, and what V4 changes
 
-Assessment: `../assessments/2026-11-20-assessment.md`; decisions: `../assessments/2026-11-20-decisions.md`.
 The tables above describe V1 to V3; the model and the diagram carry V4.
 
 - **The projection of the values in force.** `instance_field_value` holds one row per instance and
-  field with the value in force (DEC-0056/C10), written by the service with `start` and `accept`.
+  field with the value in force, written by the service with `start` and `accept`.
   The row names the written value and the accept that put it in force, so both times are read from
   it: when the value was written and when it was accepted. Deliveries of one field are ordered by
-  their acceptance (DEC-0056, Consequences): every accept replaces the row.
+  their acceptance: every accept replaces the row.
   A listing by a control field read every value of the field in the scope without it: 692 ms against
-  0.06 ms in the assessment. The gate of the next wave reads the same rows. It is a projection like
+  0.06 ms with it. The gate of the process rules reads the same rows. It is a projection like
   the state of a task: updatable by grant, rebuilt from the trace at any time, compared by a test.
 - Indexes for number, date and choice; none for text, whose 4,096 characters exceed what an index
   row holds, and none for boolean. A filter by a text reads the rows of the field, one per instance.
 - `field_value` is not an entity-attribute-value table standing in for declared fields: the fields
   are declared, the types are a closed set, and keys bind type and enumeration.
-- **Kept by the service** (REA-0010 S5): that a field belongs to the version of the act's instance,
+- **Kept by the service**: that a field belongs to the version of the act's instance,
   that a value hangs only on a start or a deliver, that a name shadows no system field.
 
 ## Columns the text above does not name
@@ -107,7 +106,7 @@ The tables above describe V1 to V3; the model and the diagram carry V4.
 
 ## What V10 adds
 
-V10 (`V10__lists_secret_ref_and_activation.sql`, REA-0026 D1 to D4, D6, D17, D19) adds lists, the
+V10 (`V10__lists_secret_ref_and_activation.sql`) adds lists, the
 type `secret_ref` and the marks of activation. It is additive: one column with a default, two
 nullable columns, three checks widened by dropping and adding them under their names, three tables
 with their indexes, policies and grants. The tables and the diagram of this chapter above do not
@@ -128,7 +127,7 @@ show it yet; the model and the diagrams carry V4.
   parent folded to 0); since this service sets no parent, the ordinal is unique in every list it
   writes. `parent_element_id`, nullable and bound to another element of the same list, is set
   by no path of this service; every element it writes has none. Partial unique indexes refuse a
-  repeated `choice` and a repeated `ref` among the elements without a parent (DEC-0060/C2). Never
+  repeated `choice` and a repeated `ref` among the elements without a parent. Never
   changed.
 - **`instance_field_member`**: one row per instance, field and element of the list in force, with
   the typed value and the copies `selector_id`, `instance_number` and `field_name` that
@@ -136,7 +135,7 @@ show it yet; the model and the diagrams carry V4.
   start or an accept, replaces the rows of its field as a set: the service role holds `SELECT`,
   `INSERT` and `DELETE` on it and no `UPDATE`. An empty list leaves no member. It is a projection
   like `instance_field_value`: the listing of instances asks it whether a list in force holds a
-  value (REA-0026 D31).
+  value.
 - **Indexes over the SHA-256 digest.** `instance_field_member` carries one partial index per type,
   `idx_instance_field_member_<type>`, on tenant, scope, selector, field name, value and instance
   number. For `boolean`, `number`, `date` and `choice` the value is its column; for `text`, `ref`
@@ -152,8 +151,8 @@ show it yet; the model and the diagrams carry V4.
   the tenant it runs under, by one convergent statement: every version without `activated_at` takes
   it, every version below the highest of its selector without `left_force_at` takes that. The
   versions of every other tenant stay without marks until the service runs the same statement under
-  that tenant, before it first decides which version is in force (REA-0026 D17), there with the
-  predicate of REA-0026 D27 that a version in state `draft` takes no mark and does not count as the
+  that tenant, before it first decides which version is in force, there with the
+  predicate that a version in state `draft` takes no mark and does not count as the
   highest of its selector.
 - Every new table carries `tenant_id` and `scope_id` and `UNIQUE (tenant_id, scope_id, id)`; every
   foreign key and every further uniqueness leads with the tenant and the scope, while the primary key
@@ -166,10 +165,10 @@ show it yet; the model and the diagrams carry V4.
 
 ## What V11 adds
 
-V11 (`V11__records_structure.sql`, REA-0027 D1 to D5, D21, annex A1) adds the structure of a record:
+V11 (`V11__records_structure.sql`, annex A1) adds the structure of a record:
 a record is held as a tree of elements under a list, and a declaration has a parent. It writes no
 row, adds no table and no grant, and leaves `instance_field_member` unchanged. It is additive with the
-three exceptions REA-0027 D1 admits: the uniqueness of a field name per version is replaced by a
+three exceptions: the uniqueness of a field name per version is replaced by a
 weaker one per parent; the type and enumeration keys of an element move from `control_field_id` onto
 `typed_field_id`, which equals `control_field_id` on every row an image before V11 writes; three
 predicates on `parent_element_id`, which no image writes, are narrowed. The tables and the diagram of
@@ -190,7 +189,7 @@ this chapter above do not show it yet.
 - **The types `record` and `versioned_ref`.** `ck_control_field_type`, `ck_field_list_value_type`
   and `ck_field_list_element_value_type` take both after the types of V10;
   `ck_field_value_value_type` takes `versioned_ref` and not `record`, since a record is never a field
-  value but a list (REA-0027 D2). In `ck_field_value_typed_value` and `ck_field_list_element_typed_value` a
+  value but a list. In `ck_field_value_typed_value` and `ck_field_list_element_typed_value` a
   `versioned_ref` is held in `text_value`.
 - **`idx_field_list_control_field_act`** on `field_list` (tenant, scope, `control_field_id`,
   `act_id`): the list of a field by its act, the read of the value in force of a record.
@@ -217,9 +216,9 @@ this chapter above do not show it yet.
   `value_type = 'ref'`) stand on tenant, scope, `field_list_id` and `parent_element_id`, where
   `parent_element_id IS NOT NULL`, beside the indexes of V10 that hold a choice and a ref once among
   the elements without a parent.
-- **Kept by the enterprise check, not by the store** (REA-0027 D6): no check, key or index names
+- **Kept by the type check of a downstream composition build, not by the store**: no check, key or index names
   `record` or `versioned_ref` beyond the type checks, the typed value checks and the kind of an
   element. That a member belongs
   to the record of its parent element, that the kind of an element fits its declaration, that a
   member is declared under the field of its record, that a `versioned_ref` is held once, and the
-  bounds of depth and size are left to the enterprise check before the write.
+  bounds of depth and size are left to that check before the write.

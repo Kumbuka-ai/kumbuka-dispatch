@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * The calls open to a caller, with one sentence each (TAR-0004 section 7).
+ * The calls open to a caller, with one sentence each.
  *
  * <p>A step is what {@code next} carries in an answer and in a refusal: the
  * call by its name on the caller's surface, and what it does. Which calls are

@@ -17,7 +17,7 @@ import java.util.function.Supplier;
  * One argument of one call, and where it travels.
  *
  * <p>The placement is the part that is easy to read as decoration and is not.
- * DEC-0040 puts what the call <em>writes</em> under {@code fields} and what
+ * the payload rule puts what the call <em>writes</em> under {@code fields} and what
  * chooses the target or carries the transport at the top level (concept
  * section 3.1). The split is what lets a caller see, from the shape of its own
  * call, which half of it lands in the task — and it is what lets the schema be
@@ -43,10 +43,10 @@ import java.util.function.Supplier;
  *                    string. Published as the schema's {@code enum} and
  *                    enforced by the surface
  * @param fallback    the value an optional argument takes when it is left out
- *                    or sent as {@code null} (DEC-0043 R17), as the
+ *                    or sent as {@code null}, as the
  *                    declaration publishes it; absent for a required argument
  * @param elements    for an {@link #ARRAY} argument whose elements are objects,
- *                    the members of an element (REA-0010 D35, C5.4), published
+ *                    the members of an element (C5.4), published
  *                    as {@code items}; absent for every other argument
  */
 public record Argument(String name, String type, boolean required, Placement placement,
@@ -123,7 +123,7 @@ public record Argument(String name, String type, boolean required, Placement pla
      */
     public static final String UNSET = "";
 
-    /** The one nested object a call may carry, by the name DEC-0040 gives it. */
+    /** The one nested object a call may carry, by the name the payload rule gives it. */
     public static final String FIELDS = "fields";
 
     /** Where an argument sits in the call. */
@@ -217,7 +217,7 @@ public record Argument(String name, String type, boolean required, Placement pla
     /**
      * An optional member and the value it takes when it is left out or sent
      * as null, declared as its {@code default}: the mark {@code many} of a
-     * field of a schema, read as false when absent (REA-0026 D28).
+     * field of a schema, read as false when absent.
      */
     public static Argument member(String name, String type, String fallback,
                                   Supplier<String> description) {

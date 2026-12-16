@@ -13,7 +13,7 @@ import java.time.Instant;
 
 /**
  * One act of an instance as {@code read_trace} answers it, in the platform's
- * vocabulary (D13, D17, D39, TAR-0004 2.9): never a text and never free
+ * vocabulary (D13, D17, D39): never a text and never free
  * fields.
  *
  * @param sequence   its place among the acts of its instance, from 1

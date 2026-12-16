@@ -29,8 +29,8 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code appendix_attach} and {@code read_appendices} on both surfaces
- * (REA-0010 D46): a titled text the commissioner or the holder appends to a
+ * {@code appendix_attach} and {@code read_appendices} on both surfaces:
+ * a titled text the commissioner or the holder appends to a
  * task from {@code open} to {@code delivered}, at the next ordinal of the
  * task, without moving its state or its conflict token; and the read of the
  * appendices a page at a time in the order of their ordinal.

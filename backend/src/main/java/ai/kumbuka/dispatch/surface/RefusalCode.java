@@ -59,7 +59,7 @@ public enum RefusalCode {
      */
     HEADER_INVALID(400),
 
-    /** A page size outside 1 to 200, or no whole number (ADR-0049). */
+    /** A page size outside 1 to 200, or no whole number. */
     PAGE_SIZE_REJECTED(400),
 
     /** A cursor this service did not hand out. */
@@ -110,7 +110,7 @@ public enum RefusalCode {
 
     /**
      * A child is created only under a root that was sent; this one is a draft.
-     * Raised by no call of the catalogue (REA-0010), like the two codes after
+     * Raised by no call of the catalogue, like the two codes after
      * it: the bracket rule they state left with the old kernel, and a code
      * stays declared until the contract changes its set.
      */
@@ -146,7 +146,7 @@ public enum RefusalCode {
 
     /**
      * The bracket kind was declared in this scope and is withdrawn. Raised by
-     * no call of the catalogue (REA-0010); declared until the contract changes
+     * no call of the catalogue; declared until the contract changes
      * the set of codes.
      */
     SELECTOR_WITHDRAWN(422),
@@ -263,8 +263,8 @@ public enum RefusalCode {
     /**
      * One declared code: its messages and its remedy.
      *
-     * @param remedy what the caller does next, worded as the act to take
-     *               (DEC-0042, DEC-0043 R21). Declared, not sent: on the wire
+     * @param remedy what the caller does next, worded as the act to take.
+     * Declared, not sent: on the wire
      *               {@code data.next} carries the calls
      */
     public record Declared(RefusalCode code, List<Message> messages, String remedy) {

@@ -39,8 +39,7 @@ import java.util.Set;
  * <p>The domain's message is discarded; the caller reads a declared message.
  * Three causes are one {@code NOT_FOUND}, byte for byte: nothing at the
  * address, a scope the caller may not see, and a caller holding no permission
- * of this service at all, who sees no scope of it (status classes of C8.7,
- * REQ-0017). A scope of a kind this service does not serve is said as such;
+ * of this service at all, who sees no scope of it (status classes of C8.7). A scope of a kind this service does not serve is said as such;
  * so are a locked scope and one the caller may only read. A refusal of an act
  * on an instance carries what the domain hands with it: the instance as it
  * stands, the paths of the fields or parts concerned, or the unfinished tasks
@@ -64,7 +63,7 @@ import java.util.Set;
  */
 public final class CallRefusals {
 
-    /** The name this service goes by in a stale-token refusal (DEC-0041). */
+    /** The name this service goes by in a stale-token refusal. */
     private static final String SERVICE = "dispatch";
 
     /** The effect classes of the calls that name an object: a task or an instance. */
@@ -76,8 +75,7 @@ public final class CallRefusals {
     }
 
     /**
-     * The refusal of a call whose permission the caller does not hold (C8.7,
-     * REA-0010 D45). A caller whose permissions are read permissions only,
+     * The refusal of a call whose permission the caller does not hold (C8.7). A caller whose permissions are read permissions only,
      * refused a call that declares another, is refused {@code SCOPE_READ_ONLY}
      * with the call alone. Any other caller is refused {@code
      * ROLE_INSUFFICIENT}: where the call names an object, with the calls open
@@ -214,9 +212,9 @@ public final class CallRefusals {
 
     /**
      * A sort a call does not take: of {@code query} by a field a version
-     * marks many, which the kernel names beside {@code sort} (REA-0026 D32),
+     * marks many, which the kernel names beside {@code sort},
      * or by anything else it does not take, a field of a type the listing
-     * does not compare named beside {@code sort} as well (REA-0027 D24); of
+     * does not compare named beside {@code sort} as well; of
      * every other call by its keys.
      */
     private static Refusal sortUndeclared(DispatchException refused, VerbName call,
@@ -231,7 +229,7 @@ public final class CallRefusals {
 
     /**
      * A refusal by state: of an addendum to a delivered task, worded as the
-     * rework that sends the answer back (TAR-0004 section 2.5); of every other
+     * rework that sends the answer back; of every other
      * call by its situation.
      */
     private static Refusal ofState(VerbName call, TaskView task, Surface surface) {
@@ -310,7 +308,7 @@ public final class CallRefusals {
     /**
      * The rule a contract refusal code is worded by for the refused call: of
      * {@code define} against an entry of the version it declares, which the
-     * type check of the definition names by its position (REA-0027 D7, D22);
+     * type check of the definition names by its position;
      * of {@code deliver} against the result contract; of every other call
      * against the start contract.
      */

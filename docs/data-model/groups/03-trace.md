@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # Group 3: trace
 
 The acts on an instance and its tasks, and the idempotency keys. Model: `../model/trace.linkml.yaml`.
@@ -6,7 +13,7 @@ Physical level: store line V1 (`act`, `idempotency_key`). Diagram: `../diagrams/
 ## Purpose
 
 Every change to an instance or a task is an act: who acted, under which permission, by which path,
-when, and into which state (TAR-0004 2.5). The ordered acts of an instance are its trace. The trace is
+when, and into which state. The ordered acts of an instance are its trace. The trace is
 the record the platform owes an auditor and the source every projection is folded from. An idempotency
 key lets a caller repeat a call after a lost answer and receive the same object instead of a second one.
 
@@ -29,7 +36,7 @@ key lets a caller repeat a call after a lost answer and receive the same object 
 | The act referred to is an earlier one. | the service, which writes acts in the order of their sequence; the store compares no sequences |
 | An authentication level is recorded only for the console path. | `ck_act_authentication_level` |
 | The actor of an act is an opaque subject identifier, never a name or an address, so that the erasure of a person needs no change to an act. | the service; the store holds text and cannot tell |
-| A lapse is never written. | by construction (ADR-0002): a holding without an ending act whose lease has passed ended then |
+| A lapse is never written. | by construction: a holding without an ending act whose lease has passed ended then |
 | A key answers at most one object per caller. | `uq_idempotency_key_caller_key`, `ck_idempotency_key_one_target` |
 
 ## Questions this group answers
@@ -57,21 +64,20 @@ Reconstructed for this chapter from the corpus and the store; where no node reco
 assessment says so.
 
 - **Payloads as JSON columns on the act.** Rejected: no foreign key could hold an option, a criterion
-  or an outcome named by a payload, and the gate would parse on every read (format chapter, DEC-0056).
+  or an outcome named by a payload, and the gate would parse on every read (format chapter).
 - **Time as the order.** Rejected: two acts in the same transaction or on clocks out of step would
   have no defined order.
-- **Writing lapses as acts.** Rejected by ADR-0002/C2: a writer at the moment of expiry would make
+- **Writing lapses as acts.** Rejected: a writer at the moment of expiry would make
   correctness depend on a scheduler.
 
-## What the next wave adds here
+## What is still to come here
 
 Interventions (rebind, repair, recall by a supervisor) and decision bases of routing acts add act kinds
-and payload tables anchored on the act (TAR-0004 2.6, 2.10); the act table itself changes only by its
+and payload tables anchored on the act; the act table itself changes only by its
 kind check.
 
 ## Assessed, and what V4 changes
 
-Assessment: `../assessments/2026-11-20-assessment.md`; decisions: `../assessments/2026-11-20-decisions.md`.
 The tables above describe V1 to V3; the model and the diagram carry V4.
 
 - **Three payloads become columns of the act.** `hold_reason`, `not_before` and `free_text_admitted`

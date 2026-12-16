@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The core places a checked tree against the structure of the declaration
- * and reads it back (REA-0027 D2, D3, D22, D24, D25), without a store: the
+ * and reads it back, without a store: the
  * elements are kept in the order written, each given the next surrogate as
  * the store would draw it. What the store makes of them under its keys and
  * checks is held against the real database by {@code RecordTreeIT}.
@@ -41,7 +41,7 @@ class FieldTreeModuleTest {
     private static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-00000000f1e1");
     private static final String UNFIT = "zz-unfit-4417";
 
-    /** A type outside the community part, for a field with members; named here only. */
+    /** A type outside the core part, for a field with members; named here only. */
     private static final String GROUP = "zz_group";
 
     private final ControlField summary = field(1, "summary", "text", null, false);

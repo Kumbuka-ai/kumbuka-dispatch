@@ -27,7 +27,7 @@ import java.util.UUID;
  *
  * The log line carries the reference, the call and the class names of the
  * exception chain -- and never the exception object, its message or an address
- * the call carried (DEC-0051, C13.2, C13.3, F-0383). A stack trace and an
+ * the call carried (C13.2, C13.3). A stack trace and an
  * exception's message carry whatever the failing code held, a caller's value
  * or a commission's text included, and a log shipper carries them out of the
  * container past a boundary built as a missing grant; an address is written by

@@ -33,19 +33,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * The build test of the three replaceable parts of the control field values
- * (DEC-0060/C11; REA-0026 D5, D26): the type check, the read filter and the
+ * The build test of the three replaceable parts of the control field values:
+ * the type check, the read filter and the
  * additional store, each replaced by a test double, and each observed called
  * where the service has to call it.
  *
  * <p>The doubles are alternatives without a priority, enabled by the profile
- * of this class alone, as an enterprise build enables its own parts by an
+ * of this class alone, as a downstream composition build enables its own parts by an
  * alternative with a priority; every other test of the suite meets the
- * community defaults, which {@code CommunityDefaultsIT} holds.
+ * core defaults, which {@code CommunityDefaultsIT} holds.
  *
  * <p>Runs against a real PostgreSQL under the service role, through the
  * domain services as the surface calls them. A start and a delivery are the
- * two acts that write control field values (DEC-0056/C8); every expectation
+ * two acts that write control field values; every expectation
  * is written here, and a refused or failed act is held to write nothing by
  * the rows of every table counted before and after it.
  */
@@ -57,7 +57,7 @@ class ReplaceablePartsIT {
     private static final String TAGS = "tags";
     private static final String AMOUNT_PATH = "fields.values.amount";
 
-    /** The profile that enables the three doubles in place of the community defaults. */
+    /** The profile that enables the three doubles in place of the core defaults. */
     public static class ReplacedParts implements QuarkusTestProfile {
 
         @Override
@@ -149,10 +149,10 @@ class ReplaceablePartsIT {
     }
 
     /**
-     * The bound of a list is the community default's and no other part's
-     * (REA-0026 D26, D34): under a replaced check that admits every value the
+     * The bound of a list is the core default's and no other part's:
+     * under a replaced check that admits every value the
      * service writes a list of 1,001 elements at a start and at a delivery,
-     * and the store takes it; the community default refuses the same list.
+     * and the store takes it; the core default refuses the same list.
      */
     @Test
     void a_replaced_type_check_without_the_bound_has_a_list_of_1001_elements_written() {

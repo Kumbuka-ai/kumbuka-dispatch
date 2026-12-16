@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * One page of {@code query} (ADR-0049, C9.2): the objects listed, each an
+ * One page of {@code query} (C9.2): the objects listed, each an
  * entry of C6.1, and the cursor of the next page, and nothing else.
  *
  * @param nextCursor the cursor of the next page; absent on the last page

@@ -40,7 +40,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * The appendices of a task against mocked repositories and a mocked writer of
- * acts (REA-0010 D46): what {@code appendix_attach} writes in each state that
+ * acts: what {@code appendix_attach} writes in each state that
  * takes it, for whom, and what it refuses before it writes anything; what a
  * repeat under a key answers; and how {@code read_appendices} pages. That the
  * rows stand in the store as written, under the service role and the real

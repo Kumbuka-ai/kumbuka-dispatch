@@ -11,7 +11,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A refusal on either surface (C8.4, DEC-0042): the code a caller matches on,
+ * A refusal on either surface (C8.4): the code a caller matches on,
  * the message that explains it, and the data it acts on. {@code data} is
  * absent, not empty, on the one refusal that must say nothing.
  *

@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /**
  * A text an act writes: a row of {@code dispatch.content} of the store line,
- * hung on its act. Insert-only, and never evaluated (DEC-0056/C15).
+ * hung on its act. Insert-only, and never evaluated.
  *
  * <p>Mapped with the kinds the acts on an instance write -- the input text of
  * the start act (D19), and the return text of a closing act with the

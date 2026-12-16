@@ -16,7 +16,7 @@ import java.util.Set;
 /**
  * The principal of a test identity as quarkus-oidc hands the verified access
  * token to the service: a {@link JsonWebToken}, here with the subject and,
- * where given, the claim {@code identity_kind} (DEC-0058/C1). The tests that
+ * where given, the claim {@code identity_kind}. The tests that
  * set an identity directly take this path, so that the service reads the kind
  * of the caller as it reads it from a real token.
  *
@@ -29,13 +29,13 @@ public record TokenPrincipal(String name, @Nullable String identityKind) impleme
     /** The claim that names the kind of the identity. */
     public static final String IDENTITY_KIND = "identity_kind";
 
-    /** The kind of a person (DEC-0058/C1). */
+    /** The kind of a person. */
     public static final String HUMAN = "human";
 
-    /** The kind of a connected system (DEC-0058/C1). */
+    /** The kind of a connected system. */
     public static final String TECHNICAL = "technical";
 
-    /** The kind of a platform component (DEC-0058/C1). */
+    /** The kind of a platform component. */
     public static final String INTERNAL = "internal";
 
     @Override

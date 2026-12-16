@@ -13,7 +13,7 @@ import java.util.Objects;
  * The declared name of an argument, without its place: {@code title}, not
  * {@code fields.title}.
  *
- * <p>A placeholder type of DEC-0043 R18. Built only from a declared {@link
+ * <p>A placeholder type of the message rules. Built only from a declared {@link
  * Argument} or the one declared container {@code fields}; there is no factory
  * that takes a string, so a name that arrived undeclared cannot become one.
  */

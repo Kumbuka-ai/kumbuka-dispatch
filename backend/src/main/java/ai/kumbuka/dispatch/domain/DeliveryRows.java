@@ -16,7 +16,7 @@ import java.util.UUID;
 /**
  * The rows of a delivery and what an acceptance puts in force: the return
  * checked against the result contract of the activity of the task's
- * commission (DEC-0056 C7, C21; REA-0010 D9, D38), its rows written under the
+ * commission, its rows written under the
  * act {@code deliver} (data model A.5 "Delivery and return"), and the values
  * of an accepted delivery carried into the projection through the place
  * {@code start} uses (D18).
@@ -24,8 +24,7 @@ import java.util.UUID;
  * <p>A plain object of the domain, made by {@link DeliveryService} from what
  * it holds, so that it runs in that service's transaction and under its
  * tenant binding. It decides nothing about the state, the holder or the
- * token, which are decided before it is asked, and logs nothing (DEC-0051,
- * C4).
+ * token, which are decided before it is asked, and logs nothing.
  */
 final class DeliveryRows {
 
@@ -88,7 +87,7 @@ final class DeliveryRows {
      * value or, for a field marked many or with members, a list with the
      * elements of its tree, and the
      * free fields; then hands the act with its values to the additional store
-     * the build carries, in the same transaction (REA-0026 D26).
+     * the build carries, in the same transaction.
      */
     void write(UUID scopeId, Act act, Checked checked) {
         DeliveryCall.Returned returned = checked.returned();
@@ -123,7 +122,7 @@ final class DeliveryRows {
     /**
      * Puts every value of an accepted delivery in force for its instance, by
      * the accepting act, as {@code start} puts its values in force (D18),
-     * and replaces the members of each field whose list it wrote (REA-0026 D4).
+     * and replaces the members of each field whose list it wrote.
      */
     void putInForce(UUID scopeId, long instanceId, Act accepted, Act accepting) {
         for (FieldValue written : tasks.writtenBy(scopeId, accepted.id())) {

@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * test of it.
  *
  * <p>A code the service declares and no call raises stands in {@link
- * #UNRAISED}, each with its reason (REA-0010 D45): the set of declared codes
+ * #UNRAISED}, each with its reason: the set of declared codes
  * is part of the interface and changes only with the contract, so such a code
  * stays declared, and a raise is never faked for it. The register is held both
  * ways as well: a code of it that a call raises -- the marked test names it in
@@ -72,7 +72,7 @@ class RefusalCoverageTest {
 
     /**
      * The codes the service declares and no call raises, each with its reason
-     * (REA-0010 D45; the same codes stand in {@code CatalogueRefusals.UNRAISED}
+     * (the same codes stand in {@code CatalogueRefusals.UNRAISED}
      * beside those of the shared table the service does not have).
      */
     static final Map<String, String> UNRAISED = Map.of(

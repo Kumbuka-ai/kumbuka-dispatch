@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # Group 4: commission and return
 
 What a task is commissioned with and what it returns, and what an instance closes with. Model:
@@ -8,7 +15,7 @@ What a task is commissioned with and what it returns, and what an instance close
 
 A send gives a task its commission: title, activity, the task it concerns, the task whose return it
 takes as bound input, and the acceptance criteria. A deliver gives back a return: verdict, outcome and a
-status per criterion. An instance closes with a return of the same shape (TAR-0004 2.3, 2.4). Each is
+status per criterion. An instance closes with a return of the same shape. Each is
 written once, by the act that carries it, and never changed; a rework leads to a new delivery, not to an
 edited one.
 
@@ -52,11 +59,11 @@ edited one.
   criterion's identifier; a row with an identifier is what a foreign key and a report can name. The text
   is content so that it is stored and never evaluated. These are the criteria of a task and the dispatch
   service's own. The criteria an instance takes over from a worklist item are another thing and are
-  kept apart from them (DEC-0055/C9); see "What the next wave adds here".
+  kept apart from them; see "What is still to come here".
 - **The addressed role on the commission (V4).** A commission may name the role it is addressed to: an
   opaque role name the service stores and never resolves. It is the field an executor selects its work
   by, and it replaces the field `apparatus` of the bracket store, whose name stays on the verb surface
-  for this wave (REA-0010). It is frozen with the commission like the title; `task.addressed_role` is
+  for now. It is frozen with the commission like the title; `task.addressed_role` is
   its projection, and `draft.addressed_role` the value a draft will carry. A role, never a kind of
   actor. The process rule of an activity says which roles may execute it at all; the addressed role says
   for which of them this one commission is meant, and serves the default process, which has one activity
@@ -79,20 +86,18 @@ assessment says so.
   outcome label kept one table: here the anchors differ in kind (deliver versus conclude or withdraw)
   and the reads differ; whether one table would be the better cut is left to the assessment.
 
-## What the next wave adds here
+## What is still to come here
 
-- **The criteria of a worklist item, taken over at the start (DEC-0055/C9).** An instance takes over
+- **The criteria of a worklist item, taken over at the start.** An instance takes over
   the identifiers and the text of the item criteria it is to fulfil, as a copy that freezes with the
   start; its return states a status and an evidence reference for each identifier, and a conclude that
   lacks one is refused. Neither the copy nor the statuses of an instance return have a table in V1 to V3.
-  TAR-0004 2.3 still states the earlier rule and is to be brought in line.
-- Decision bases of routing acts (TAR-0004 2.5); they attach to the act as a payload of their own.
-- Whether a sent task can be addressed to another role by an act of its own, and until when, is open
-  (`../next-wave.md`). In this wave the addressed role changes only in a draft.
+- Decision bases of routing acts; they attach to the act as a payload of their own.
+- Whether a sent task can be addressed to another role by an act of its own, and until when, is open;
+  for now the addressed role changes only in a draft.
 
 ## Assessed, and what V4 changes
 
-Assessment: `../assessments/2026-11-20-assessment.md`; decisions: `../assessments/2026-11-20-decisions.md`.
 The tables above describe V1 to V3; the model and the diagram carry V4.
 
 - **The commission carries its instance.** With `instance_id`, foreign keys bind the act, the
@@ -102,7 +107,7 @@ The tables above describe V1 to V3; the model and the diagram carry V4.
   the instance, and that a criterion reported belongs to the commission of the delivered task. A key
   for the second would need the commission on the delivery and on each of its criteria.
 - `delivery` and `instance_return` have the same columns today and stay two tables: the instance
-  return gains the status of the item criteria with the next wave (DEC-0055/C9), and the outcome of
+  return gains the status of the item criteria later, and the outcome of
   one belongs to an activity, of the other to a version.
 - The title of a commission is text of the customer: a system field that never appears in a log
   line, a metric or a view of the operator.

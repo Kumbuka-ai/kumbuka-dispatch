@@ -19,7 +19,7 @@ import java.util.Objects;
 import java.util.TreeMap;
 
 /**
- * What {@code query} asks for and answers (D40, D41, D42; ADR-0049): the
+ * What {@code query} asks for and answers (D40, D41, D42): the
  * object it lists, the declared filters of that object, the page, and one
  * entry per object listed.
  *
@@ -106,10 +106,10 @@ public final class Listing {
      * @param fields        the values in force of control fields, by name, each
      *                      as the caller sent it: a string, a number or a flag
      * @param composite     the names of control fields sent with a list or an
-     *                      object, which no filter takes (REA-0026 D31)
+     *                      object, which no filter takes
      * @param unset         the names of control fields sent with a null: a
      *                      value not sent for a field of one value (C7.4),
-     *                      and refused for one a version marks many (REA-0026 D31)
+     *                      and refused for one a version marks many
      */
     public record InstanceFilter(@Nullable String state, @Nullable String reference,
                                  @Nullable String referenceKind,

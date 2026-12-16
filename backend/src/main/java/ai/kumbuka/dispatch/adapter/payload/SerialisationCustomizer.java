@@ -29,7 +29,7 @@ import java.time.temporal.ChronoUnit;
  * that says it.
  *
  * <p><strong>A member with no value is absent</strong>, in a record and in a
- * map alike: {@code null} means absent on the way in (DEC-0043 R17), and a
+ * map alike: {@code null} means absent on the way in, and a
  * member written as {@code null} on the way out would be a second spelling of
  * the same thing. A member that must stand even where it is null — the
  * JSON-RPC id of an envelope that could not be read — says so on itself.
@@ -39,8 +39,7 @@ import java.time.temporal.ChronoUnit;
  * clock's nanoseconds and differ from every later read of the same unchanged
  * value.
  *
- * <p><strong>A number is an exact decimal</strong> (REA-0026 D9, D23;
- * DEC-0060/C12): every JSON number with a fraction or an exponent is read from
+ * <p><strong>A number is an exact decimal</strong>: every JSON number with a fraction or an exponent is read from
  * its literal as a {@link BigDecimal}, with the scale it was written in, into
  * a map and into a tree alike, never through a {@code double}; a whole number
  * stays the integer it is. A decimal is written as a JSON number in plain

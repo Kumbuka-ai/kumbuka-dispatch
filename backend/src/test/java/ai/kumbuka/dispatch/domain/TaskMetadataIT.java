@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The free fields of a task -- the caller's own keys, stored and returned and
- * never evaluated (DEC-0056/C15) -- through the draft into the commission and
+ * never evaluated -- through the draft into the commission and
  * back out of a real database: a list stays a list and a string stays a
  * string, from the draft workspace to the free fields of the send act, and a
  * document that is no JSON object is refused before anything is written.

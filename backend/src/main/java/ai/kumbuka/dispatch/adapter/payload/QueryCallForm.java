@@ -41,12 +41,12 @@ import java.util.regex.Pattern;
  *
  * <p>Every refusal here is decided without knowing a scope and answers 400
  * before anything else is read (C1.3), and names declared arguments only,
- * never a value the caller sent (DEC-0042, DEC-0043 R18, R19): a value outside
+ * never a value the caller sent: a value outside
  * the form of its filter, by its position where it is one of several; a filter
  * of the other object; a reference without its kind or a kind without its
  * reference; a day of {@code due_until} that is no calendar day {@code
  * YYYY-MM-DD}, and a value of {@code overdue} other than {@code true}; and
- * the paging arguments (ADR-0049). Which control fields the selector
+ * the paging arguments. Which control fields the selector
  * declares and what their values are -- a list, an object and a null among
  * them -- is the kernel's to decide, once the scope is resolved.
  */
@@ -91,7 +91,7 @@ public final class QueryCallForm {
     /** The number of an instance. */
     private static final Pattern NUMBER = Pattern.compile("[1-9]\\d{0,17}");
 
-    /** A token of a tag, as the platform's check holds it (ADR-0054). */
+    /** A token of a tag, as the platform's check holds it. */
     private static final Pattern TOKEN = Pattern.compile("[a-z0-9][a-z0-9:-]{0,62}");
 
     /** A sort by a control field, by its name as the store's check holds it. */
@@ -239,7 +239,7 @@ public final class QueryCallForm {
          * object is handed on apart from the values: whether it names a
          * declared field, and whether that field is marked many, is the
          * kernel's to decide, which names a declared field by its path and an
-         * undeclared one nowhere (C7.4, C7.8, REA-0026 D31).
+         * undeclared one nowhere (C7.4, C7.8).
          */
         private void fields(Map<String, Object> fields, List<String> composite,
                             List<String> unset) {

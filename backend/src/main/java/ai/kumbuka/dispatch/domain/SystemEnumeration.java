@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * The system fields of the platform that have a fixed set of values, offered
  * to every reader of a schema as enumerations of the same form as the
- * customer's (DEC-0056/C5).
+ * customer's.
  *
  * <p>The values are the ones the store line fixes for the system field by a
  * CHECK of its own, read off the migrations V1 to V5 of {@code db/store}, in

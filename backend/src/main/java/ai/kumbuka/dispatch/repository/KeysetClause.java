@@ -17,7 +17,7 @@ import java.util.List;
 
 /**
  * The keyset of a listing: where a page continues, in which order, and how
- * many rows it reads (ADR-0049, C9.3). The one place of the service that
+ * many rows it reads (C9.3). The one place of the service that
  * states it.
  *
  * <p>The keyset is a row-value comparison on the sort's columns with the

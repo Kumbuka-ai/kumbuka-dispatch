@@ -38,9 +38,9 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * No refusal returns a value the caller sent (DEC-0042), in its message or in
+ * No refusal returns a value the caller sent, in its message or in
  * its {@code data}, and no refusal and no hint repeats the caller's input or
- * the tenant's vocabulary (DEC-0043 R18, R19).
+ * the tenant's vocabulary.
  *
  * <p>Every code a call of the catalogue raises is raised by {@link
  * CatalogueRefusals} with {@link CatalogueWire#MARKER} in a value of the
@@ -49,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * selector's shape and an apparatus pattern at once, so it passes every check
  * of form it need not fail and reaches the refusal the case is about. The
  * only part of an answer exempt is the object as the caller's own read would
- * answer it, which a stale conflict token carries under DEC-0041: its {@code
+ * answer it, which a stale conflict token carries under the conflict-token rules: its {@code
  * address} and its {@code fields}. Every code of the service is raised so, or
  * stands in the written list of the codes no call raises, with its reason;
  * and every code raised is one the declaration names for the call it refused.
@@ -176,7 +176,7 @@ class RefusalEchoesNoValueIT {
     }
 
     // =======================================================================
-    // DEC-0043 R18, R19: the marker in every other place a caller can put one
+    // the message rules: the marker in every other place a caller can put one
     // =======================================================================
 
     @Test
@@ -316,8 +316,8 @@ class RefusalEchoesNoValueIT {
 
     /**
      * Whether an answer gives the marker back, outside the object a stale
-     * conflict token carries as the caller's own read would answer it
-     * (DEC-0041), which DEC-0043 R18 does not bind.
+     * conflict token carries as the caller's own read would answer it,
+     * which the message rules does not bind.
      */
     static boolean echoes(Answer answer) {
         Map<String, Object> data = new LinkedHashMap<>(answer.data());

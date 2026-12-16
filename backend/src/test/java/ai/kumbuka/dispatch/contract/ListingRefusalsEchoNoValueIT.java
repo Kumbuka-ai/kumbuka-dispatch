@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The refusals of {@code query} carry no value the caller sent, on REST and
- * on MCP (DEC-0042, DEC-0043 R18, R19; D40, D41, D42; ADR-0049; C7.8).
+ * on MCP (D40, D41, D42; C7.8).
  *
  * <p>Each case sends a value marked {@code zz...7319} where the case has a
  * value of its own, and the refusal is searched for it: {@code data.offenders}
@@ -45,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * service did not hand out and one of another listing, a sort the listing does
  * not take, a filter of the other object, a reference without its kind and a
  * kind without its reference, a control field no version declares and a value
- * the field cannot take. A field marked many adds two (REA-0026 D31, D32): a
+ * the field cannot take. A field marked many adds two: a
  * list, an object or a null as its filter value names {@code fields.<name>},
  * and a sort by it names {@code sort} and {@code fields.<name>}; the selector
  * of those is planted by {@link ListWire#plant}.
@@ -249,7 +249,7 @@ class ListingRefusalsEchoNoValueIT {
     }
 
     // -----------------------------------------------------------------------
-    // Fields marked many (REA-0026 D31, D32)
+    // Fields marked many
     // -----------------------------------------------------------------------
 
     /**

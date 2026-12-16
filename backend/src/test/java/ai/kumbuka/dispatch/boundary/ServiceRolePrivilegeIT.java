@@ -110,7 +110,7 @@ class ServiceRolePrivilegeIT {
         Map.entry("activity", APPEND),
         Map.entry("outcome_label", APPEND),
         Map.entry("instance", APPEND),
-        // A draft never sent is deleted outright (DEC-0015); the key of act
+        // A draft never sent is deleted outright; the key of act
         // refuses the delete of a task with an act.
         Map.entry("task", DELETING),
         Map.entry("act", APPEND),
@@ -124,7 +124,7 @@ class ServiceRolePrivilegeIT {
         Map.entry("instance_return", APPEND),
         Map.entry("external_reference", APPEND),
         // An expired key of a caller is deleted when that caller next writes
-        // one (V6, REA-0010 D30); a row is never changed.
+        // one (V6); a row is never changed.
         Map.entry("idempotency_key", DELETING),
         Map.entry("free_fields", APPEND),
         Map.entry("content", APPEND),
@@ -147,8 +147,8 @@ class ServiceRolePrivilegeIT {
         // An appendix is appended and never changed or deleted (V8, D46).
         Map.entry("appendix", APPEND),
         // A list and its elements are written with their act and never changed
-        // (V10, DEC-0056/C8, C9); the members of a list in force are replaced
-        // as a set (V10, REA-0026 D4).
+        // (V10); the members of a list in force are replaced
+        // as a set (V10).
         Map.entry("field_list", APPEND),
         Map.entry("field_list_element", APPEND),
         Map.entry("instance_field_member", DELETING),
@@ -161,7 +161,7 @@ class ServiceRolePrivilegeIT {
      * place of a choice in force in its enumeration, carried forward with the
      * value; its time of creation and its copies take none. V9 adds the due
      * date of a task, which an update of its draft changes. V10 adds the two
-     * marks of activation of a version (REA-0026 D17).
+     * marks of activation of a version.
      */
     private static final Map<String, Set<String>> UPDATE_COLUMNS = Map.ofEntries(
         Map.entry("selector", Set.of("next_number")),

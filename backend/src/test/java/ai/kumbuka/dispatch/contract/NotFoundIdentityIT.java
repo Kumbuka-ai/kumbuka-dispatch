@@ -28,8 +28,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code NOT_FOUND} is one answer, byte for byte, whatever its cause (C8.4,
- * DEC-0042): a task that is not there, a scope the caller may not see, and an
+ * {@code NOT_FOUND} is one answer, byte for byte, whatever its cause (C8.4): a task that is not there, a scope the caller may not see, and an
  * address no scope answers to.
  *
  * <p>Three addresses, each well formed: a number nothing was created under in

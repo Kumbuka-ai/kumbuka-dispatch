@@ -19,7 +19,7 @@ import java.util.Set;
  * Who is calling, and which permissions of this service the caller holds.
  *
  * <p>The permissions are the caller's, granted outside the service; nothing
- * here knows a role (DEC-0052). Two of this service's guarantees hang off
+ * here knows a role. Two of this service's guarantees hang off
  * them rather than off a convenience: an identity without the permission to
  * confirm cannot ratify, and one that may read a text only as its holder
  * cannot obtain the body of a commission it has not claimed. Both are
@@ -27,12 +27,12 @@ import java.util.Set;
  * that reaches the core, including the next adapter nobody has written yet.
  *
  * <p>The permissions are granted to an identity; they are not kinds of
- * caller (TAR-0004 section 3). One identity may hold every one: the person who
+ * caller. One identity may hold every one: the person who
  * works alone, or through assistants acting under the person's own login,
  * takes whichever part a call asks for. Four-eyes comes from what is granted,
- * never from the kind of the caller (REQ-0034). The kind of the identity, as
+ * never from the kind of the caller. The kind of the identity, as
  * its token names it, decides one thing only: a call reserved for a person,
- * {@code activate}, admits a human identity alone (REA-0026 D7, D29).
+ * {@code activate}, admits a human identity alone.
  *
  * @param subject     the token's stable subject. Authorship is derived from it and
  *                    never accepted from a caller.
@@ -84,7 +84,7 @@ public record Actor(String subject, Set<DispatchPermission> permissions,
         return permissions.stream().allMatch(DispatchPermission::reads);
     }
 
-    /** Whether the token names the caller a human identity (DEC-0058/C1). */
+    /** Whether the token names the caller a human identity. */
     public boolean human() {
         return kind == IdentityKind.HUMAN;
     }

@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * field of every type of V3, an instance with a value of each, a sent task and
  * a draft, in two tenants.
  *
- * <p>Every expectation is written here, from the order of V9 and REA-0010 D47:
+ * <p>Every expectation is written here, from the order of V9 and the design of the service:
  * the migration runs over those rows and leaves each valid and as it was (N-1);
  * the type {@code ref} joins the types of a control field and of a field value,
  * its value stands in {@code text_value} and a ref without one is refused; the

@@ -26,13 +26,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The form of {@code query} where it is taken (D40, D41, D42; ADR-0049): the
+ * The form of {@code query} where it is taken (D40, D41, D42): the
  * defaults of a call that names nothing -- tasks, 50 to a page, sorted by id,
  * ascending; the filters of a listing of tasks, comma-separated values each an
  * alternative; the filters of a listing of instances, control field values by
  * name with a {@code null} as a value not sent (C7.4); and a sort of instances
  * by a control field. Every expectation is written here from D40 to D42 and
- * ADR-0049.
+ * the platform's paging rules.
  *
  * <p>The refusals of a form -- a value at its position, a filter of the other
  * object, a reference without its kind, a value under {@code fields} that is
@@ -149,7 +149,7 @@ class QueryCallFormTest {
      * object are handed on apart from the values: whether such a name is
      * declared and whether its field is marked many is the kernel's to decide,
      * which names a declared field by its path and an undeclared one nowhere
-     * (C7.4, C7.8, REA-0026 D31).
+     * (C7.4, C7.8).
      *
      * <p>RED STATE, observed 2026-12-12 against the form that refused a list
      * or an object itself: the call took the form's refusal, whose message a

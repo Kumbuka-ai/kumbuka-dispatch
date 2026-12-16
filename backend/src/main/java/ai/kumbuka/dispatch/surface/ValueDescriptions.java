@@ -11,7 +11,7 @@ import io.quarkus.qute.i18n.Message;
 import io.quarkus.qute.i18n.MessageBundle;
 
 /**
- * The description of every value of a closed set of values (DEC-0043 R21).
+ * The description of every value of a closed set of values.
  */
 @MessageBundle("value")
 public interface ValueDescriptions {

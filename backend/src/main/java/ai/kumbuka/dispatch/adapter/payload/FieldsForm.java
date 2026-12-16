@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
  * {@link CallForm} and {@link DeliveryCallForm} alike (C1.2).
  *
  * <p>Every refusal names the declared path of the member and never a value
- * the caller sent (DEC-0043 R18, R19). JSON {@code null} is a member not sent
+ * the caller sent. JSON {@code null} is a member not sent
  * (C7.4).
  *
  * @param verb    the call whose fields these are

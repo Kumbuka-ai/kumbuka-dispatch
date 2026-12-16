@@ -25,9 +25,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * What a selector takes, rebuilt from the withdrawal of a selector of the old
  * kernel onto the store line, which has no withdrawal: a selector is declared
- * by a migration together with its definition (REA-0010 D10), and it takes an
- * instance only under a version in force, which its marks name (REA-0026
- * D27). A selector without such a version takes none, answers {@code
+ * by a migration together with its definition, and it takes an
+ * instance only under a version in force, which its marks name. A selector without such a version takes none, answers {@code
  * NOT_FOUND} as an unknown one does, and its counter stands: nothing is
  * numbered under it.
  *
@@ -65,8 +64,7 @@ class SelectorWithdrawalIT {
     }
 
     /**
-     * The version in force is the one its marks name, seeded or not (REA-0026
-     * D27): a selector whose versions are drafts has none in force, since a
+     * The version in force is the one its marks name, seeded or not: a selector whose versions are drafts has none in force, since a
      * draft takes no mark from the fill, and takes no instance; the same
      * selector with its unseeded draft put in force takes one.
      */

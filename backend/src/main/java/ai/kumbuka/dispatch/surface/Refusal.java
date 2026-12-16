@@ -16,7 +16,7 @@ import java.util.Map;
 /**
  * A refusal as a caller is told it: a code, a message that explains itself,
  * and the data the caller acts on — the call as it was made, the state, and
- * the way out (DEC-0042, TAR-0004 section 7).
+ * the way out.
  *
  * <p>A value and not an exception. A refusal the surface decides travels in a
  * {@link SurfaceException}; a refusal the kernel decides travels in the
@@ -27,7 +27,7 @@ import java.util.Map;
  * rendered by its method of {@link RefusalMessages}, so one refusal is worded
  * one way wherever it is raised and its text is in the bundle file alone.
  *
- * <h2>Only the platform's vocabulary (DEC-0043 R18, R19)</h2>
+ * <h2>Only the platform's vocabulary</h2>
  *
  * No factory here takes a string from a request. A call is a {@link VerbName},
  * an argument an {@link ArgumentPath}, a form a {@link Form}; each is built
@@ -47,8 +47,8 @@ import java.util.Map;
 public record Refusal(RefusalCode code, String message, @Nullable Data data) {
 
     /**
-     * The members a refusal may carry. Each means one thing on every service
-     * (DEC-0042); a member with no value is absent on the wire, and each
+     * The members a refusal may carry. Each means one thing on every service;
+     * a member with no value is absent on the wire, and each
      * component is absent exactly where its member is.
      *
      * @param attempted     the call as the caller's surface names it; absent where no
@@ -67,7 +67,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
      * @param address       the complete address, for a stale token; absent elsewhere
      * @param current       the fields of the object as it stands, for a stale
      *                      conflict token, as the caller's own read answers them:
-     *                      they travel so that the caller can merge (DEC-0041);
+     *                      they travel so that the caller can merge;
      *                      absent elsewhere
      * @param service       the service that holds the task, for a stale token;
      *                      absent elsewhere
@@ -251,7 +251,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
 
     /**
      * The caller sees the scope and does not hold the one permission the call
-     * declares (ADR-0053/C10), on a call that names no object: it carries the
+     * declares, on a call that names no object: it carries the
      * call alone (C8.7).
      */
     public static Refusal ofPermission(VerbName call) {
@@ -263,7 +263,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
      * The caller sees the scope and does not hold the one permission the call
      * declares, on a call that names an object: it carries the calls open to
      * the caller on that object, in the form {@code next} has in an answer
-     * (C8.7, REA-0010 D45). The message is the one of a call without an object.
+     * (C8.7). The message is the one of a call without an object.
      */
     public static Refusal ofPermission(VerbName call, List<NextList.Step> next) {
         return of(Message.ROLE_PERMISSION, Texts.refusals().rolePermission(),
@@ -314,7 +314,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     /**
      * The token presented is not the one the object holds. The object travels
      * as it stands, under its address, its fields as the caller's read answers
-     * them, its current token and the service that holds it (DEC-0041), so the
+     * them, its current token and the service that holds it, so the
      * caller can merge and repeat.
      */
     public static Refusal conflictTokenStale(VerbName call, Situation at, String address,
@@ -348,7 +348,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     /**
      * A closing of an instance with unfinished tasks. Carries the call, the
      * tasks and the confirmation handed out now, which the call is repeated
-     * with to withdraw them and close the instance (TAR-0004 2.3).
+     * with to withdraw them and close the instance.
      *
      * @param tasks        the complete address of each unfinished task
      * @param confirmation the confirmation handed out now; never one sent
@@ -367,7 +367,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     /**
      * The token presented is not the one the instance holds. The instance
      * travels as it stands, under its address, with its fields, its current
-     * token and the service that holds it (DEC-0041).
+     * token and the service that holds it.
      */
     public static Refusal instanceTokenStale(VerbName call, Situation at, String address,
                                              Map<String, Object> fields, String conflictToken,
@@ -381,7 +381,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
      * rule it broke: the field or the part by its path in {@code
      * data.offenders}, or for a field the contract does not name the fields it
      * names in {@code data.accepts}. Never the value, and never the name of a
-     * field the caller sent outside the contract (DEC-0056/C21).
+     * field the caller sent outside the contract.
      *
      * @param paths the paths the kernel gives, the declared names of the
      *              version's fields and the call's parts
@@ -432,7 +432,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
 
     /**
      * A version that is or was in force, or is no draft, was to be put in
-     * force (REA-0026 D29): {@code TRANSITION_REFUSED} with the version's
+     * force: {@code TRANSITION_REFUSED} with the version's
      * state and no call open on it, since a version enters force once; the
      * way back is a new version written with {@code define}, which the
      * message names.
@@ -447,7 +447,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
 
     /**
      * A call reserved for a person, made by an identity whose token does not
-     * name it human (REA-0026 D29): {@code ROLE_INSUFFICIENT} with a message of
+     * name it human: {@code ROLE_INSUFFICIENT} with a message of
      * its own, on a call that names no object, so it carries the call alone.
      */
     public static Refusal ofPerson(VerbName call) {
@@ -539,7 +539,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
 
     /**
      * A sort of {@code query} by a control field a version of the selector
-     * marks many, which has no value to sort by (REA-0026 D32): {@code
+     * marks many, which has no value to sort by: {@code
      * data.offenders} names {@code sort} and the field by its path, and no
      * value.
      */
@@ -562,7 +562,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
 
     /**
      * Names at one level of a call that the declaration does not have. The
-     * refusal carries none of them (DEC-0043 R19): it lists what the level
+     * refusal carries none of them: it lists what the level
      * accepts, under {@code data.accepts}.
      *
      * @param underFields whether the names arrived under {@code fields}
@@ -597,7 +597,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     /**
      * An answer leaves a question its bundle marks required without an entry.
      * The question is named by its place in the bundle, as the path its ask
-     * sent it under, counted from zero (DEC-0043 R19), never by its
+     * sent it under, counted from zero, never by its
      * identifier; {@code data.offenders} carries the answers alone.
      *
      * @param answers  the path of the answers
@@ -614,7 +614,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
      * A delivery leaves a criterion of the commission without an entry where
      * the activity requires a report on every one. The criterion is named by
      * its place in the commission, as the path its draft sent it under,
-     * counted from zero (DEC-0043 R19), never by its identifier; {@code
+     * counted from zero, never by its identifier; {@code
      * data.offenders} carries the criteria alone.
      *
      * @param criteria  the path of the reports on the criteria
@@ -643,7 +643,7 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     /**
      * A kernel refusal of a value. The message names the declared argument;
      * {@code data.offenders} carries the paths the kernel gives, as it gives
-     * them, and the kernel gives declared names only (DEC-0042).
+     * them, and the kernel gives declared names only.
      */
     public static Refusal argumentInvalid(VerbName call, ArgumentPath path, Form form,
                                           List<String> offenders) {

@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * {@code rework} and {@code accept} against a running database under the
  * service role, and every refusal of the three calls of a delivery by the
- * state, the holder and the token (REA-0010 D27, D29, D38; data model A.5 and
+ * state, the holder and the token (data model A.5 and
  * A.11, I5 and I7): what each judgement writes, the order of the checks, which
  * lets no return be checked on a task in the wrong state, and the calls on a
  * delivered task, which take none but the judgement and the withdraw.

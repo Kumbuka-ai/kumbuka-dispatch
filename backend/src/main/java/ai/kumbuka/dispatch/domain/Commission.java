@@ -20,7 +20,7 @@ import java.util.UUID;
  * The commission a {@code send} gives a task: a row of {@code
  * dispatch.commission} of the store line, anchored at the send act.
  *
- * <p>Written once, when the task is sent (DEC-0014), from what its draft
+ * <p>Written once, when the task is sent, from what its draft
  * holds, and never changed: the runtime role holds no {@code UPDATE} on the
  * table, and the mapping says so. The role it is addressed to is frozen here
  * (D16). What the draft did not carry, the commission does not carry either.

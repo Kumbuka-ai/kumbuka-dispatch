@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The lease of a delivered task and of one sent back, on the clock of the
- * tests (REA-0010 D27, D38, parameters of the wave; data model A.5 "Holding",
+ * tests (parameters of the wave; data model A.5 "Holding",
  * I5): a lease runs only while the task is active, so the end of a lease that
  * passes while the task is delivered is no lapse, parks nothing and leaves the
  * holder its task; {@code rework} starts a lease of thirty minutes from its act

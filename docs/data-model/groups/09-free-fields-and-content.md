@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # Group 9: free fields and content
 
 What an act carries that the platform stores and returns and never evaluates. Model:
@@ -7,9 +14,9 @@ What an act carries that the platform stores and returns and never evaluates. Mo
 ## Purpose
 
 Free fields are what a customer or their agent attaches to an instance, a commission or a return; the
-platform keeps them and hands them back (DEC-0056). Content is the text of the work: commission and
+platform keeps them and hands them back. Content is the text of the work: commission and
 criteria texts, questions and answers, the prose and translation basis of a return, remarks and
-addenda (TAR-0004 2.4, ADR-0042 for its separation). Neither is ever read by the gate or a rule; that is
+addenda, kept in tables apart from free fields. Neither is ever read by the gate or a rule; that is
 what separates them from control fields (group 8).
 
 ## Concepts
@@ -45,33 +52,32 @@ what separates them from control fields (group 8).
 - **One content table with a kind.** All texts share shape and lifecycle; the kind tells a reader what
   a text is. The criterion columns give a criterion text a key of its own.
 - **Addenda instead of edits.** A frozen text stays as written; what is added is an act of its own
-  (TAR-0004 2.5, annotate).
+  (annotate).
 - **Free fields as JSONB, one document per act.** They have no declared schema by definition; a
   document is the honest form. They are the only JSON of the store besides the draft's.
 
 ## Rejected alternatives
 
-Reconstructed for this chapter from the corpus; DEC-0056 records the separation.
+Reconstructed for this chapter from the design of the service.
 
 - **Free fields as key-value rows.** Rejected: the platform does not know their structure, and rows
   would suggest a schema that does not exist.
 - **Texts as columns of their payload tables.** Rejected: an addendum must be able to supplement any
   text, which needs texts to have one identity space.
 
-## What the next wave adds here
+## What is still to come here
 
 A search index over the free-field documents is a later migration (V2 header). Retention rules for
 content follow the audit concept.
 
 ## Assessed, and what V4 changes
 
-Assessment: `../assessments/2026-11-20-assessment.md`; decisions: `../assessments/2026-11-20-decisions.md`.
 
 - **The input text of an instance.** The content kind `instance_input`, written with the start act
   and never changed, beside the kind `instance_return` at its end. Whoever starts an instance hands
   the text in; the service copies it and reads no other service for it. It is read through the read
   of the instance under the permission to read content. Which activities receive it is a
-  declaration of the next wave.
+  declaration still to be built.
 - The anchor of free fields and content is the act alone; that the free fields of an instance hang
   on its start act is a rule of the service.
 - `ck_content_kind` lists the kinds in a check; a new kind widens it.

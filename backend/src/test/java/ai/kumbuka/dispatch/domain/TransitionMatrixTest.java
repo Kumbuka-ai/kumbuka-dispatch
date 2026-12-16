@@ -28,11 +28,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <h2>Where the expectation comes from</h2>
  *
  * {@link #MATRIX} is written out, cell by cell, from the catalogue
- * "Transitions of a task" of REA-0010 -- its fifteen transitions, the states
+ * "Transitions of a task" of the catalogue of calls -- its fifteen transitions, the states
  * {@code draft}, {@code open}, {@code active}, {@code on_hold} (for a
  * dependency, something external or a question, and parked after the third
  * lapse), {@code delivered} and {@code closed}, and the one permission each
- * transition needs -- and from the holding (TAR-0004 2.5, D27): the holder's
+ * transition needs -- and from the holding: the holder's
  * calls ({@code release}, {@code defer}, {@code renew}, {@code ask}, {@code
  * hold}, {@code resume}, {@code deliver}, {@code fail}) need, beside {@code
  * task.execute}, the caller to hold the task. It is NOT read from {@link

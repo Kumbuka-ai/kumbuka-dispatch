@@ -19,7 +19,7 @@ import java.util.Objects;
  * <p>Every act carries it, and it is derived by the server from the verified
  * identity and the path the call arrived by, never accepted from a caller.
  * Nothing here decides whether the permission was held or the path admits the
- * act: the writer records what it is handed (DEC-0053), and the store refuses
+ * act: the writer records what it is handed, and the store refuses
  * a combination its checks do not admit, an authentication level on the path
  * {@code interface} among them.
  *
@@ -38,7 +38,7 @@ public record Provenance(String actorSubject, @Nullable String actorOwnerSubject
                          DispatchPermission permission, Path path,
                          @Nullable String authenticationLevel) {
 
-    /** The two paths an act arrives by (DEC-0053, REA-0010 step 5). */
+    /** The two paths an act arrives by. */
     public enum Path {
 
         /** Over an interface, by a delegated identity. */

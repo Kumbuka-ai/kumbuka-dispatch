@@ -10,8 +10,7 @@ package ai.kumbuka.dispatch.domain;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * The read filter of the community build: every value is answered as it is
- * (DEC-0060/C11).
+ * The read filter of the core build: every value is answered as it is.
  */
 @ApplicationScoped
 public class CommunityControlFieldReadFilter implements ControlFieldReadFilter {

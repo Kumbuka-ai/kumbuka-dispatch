@@ -24,9 +24,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The delivery of a task and its judgement (REA-0010, catalogue "Transitions
+ * The delivery of a task and its judgement (catalogue "Transitions
  * of a task", D9, D13, D18, D27, D38; data model A.5 "Delivery and return",
- * "Holding" and A.11; TAR-0004 2.4): {@code deliver} hands the return of an
+ * "Holding" and A.11): {@code deliver} hands the return of an
  * active task in, checked against the result contract of the activity of its
  * commission; {@code rework} sends the delivery back to the same holder with a
  * remark and a fresh lease; and {@code accept} closes the task as accepted,
@@ -45,7 +45,7 @@ import java.util.UUID;
  *
  * <p>The order of the checks is the one of every call on a task: the state,
  * the holder and its receipt for {@code deliver}, then the conflict token, the
- * time of the task's last act (DEC-0041 C1, D29), and only then the return
+ * time of the task's last act, and only then the return
  * against the contract. A task that is not active as it stands is refused as
  * a transition, whatever its return carries; one its lapse opened answers with
  * the refusals of a holder's call, as {@code ask} does.
@@ -56,11 +56,11 @@ import java.util.UUID;
  * is no lapse. {@code rework} and {@code accept} refer to the delivery that
  * waits for its judgement, the youngest {@code deliver} of the task to which
  * no {@code rework} refers (I7), and check nothing about their caller beyond
- * the permission the call checked before it was made (ADR-0053/C10): the
+ * the permission the call checked before it was made: the
  * identity that delivered accepts as any other does, and no answer marks it
  * (D13).
  *
- * <p>Logs nothing (DEC-0051, C4).
+ * <p>Logs nothing.
  */
 @ApplicationScoped
 @TenantBound

@@ -12,8 +12,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * One question of the bundle an {@code ask} carries (REA-0010 D25, D34;
- * concept of process interaction, section 4a), and the bounds of a bundle.
+ * One question of the bundle an {@code ask} carries (concept of process interaction, section 4a), and the bounds of a bundle.
  *
  * <p><strong>The bounds are parameters of the protocol</strong> (D25): hard,
  * the same for every tenant, and written here once. The form check of the

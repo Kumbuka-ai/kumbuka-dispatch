@@ -22,7 +22,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * The structure of the fields of one version, and the trees of their values
- * written as elements and read back (REA-0027 D2, D5, D22, D24, D25).
+ * written as elements and read back.
  *
  * <p>The structure is read from the declaration alone, never from the name
  * of a type: a field or member is one with members where another field of the

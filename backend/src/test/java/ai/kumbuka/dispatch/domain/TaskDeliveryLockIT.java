@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Two writers on the same task decide on the task's row as it stands under
- * the lock (C11.1), each under the token both read before (DEC-0041 C1, D29):
+ * the lock (C11.1), each under the token both read before:
  * an acceptance and a rework, an acceptance and a withdraw, and two
  * deliveries.
  *

@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code initialize}, {@code ping}, {@code tools/list} and {@code tools/call};
  * a notification acknowledged with 202. {@code tools/list} is the declaration:
  * its names are the identities {@code GET /api/declaration} publishes, in its
- * order, and they are the thirty-nine calls of the catalogue of REA-0010 step
+ * order, and they are the thirty-nine calls of the catalogue of calls step
  * 5, each of which a {@code tools/call} reaches. An unknown tool is the
  * protocol's -32602 with the declared tool names under {@code
  * error.data.accepts} and no part of the name that arrived; an unknown method

@@ -51,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * table (the counts of rows), and on a store whose versions all carry their
  * marks changes no state and no mark of a version. A read without a version
  * number fills the marks of activation a version of the tenant still waits
- * for (REA-0026 D17, D27); that write is held in {@code ActivationMarkFillIT}.
+ * for; that write is held in {@code ActivationMarkFillIT}.
  *
  * <p>Every expectation is the planting, written here, or the store itself:
  * the answer is compared with the rows this test planted, the enumerations of
@@ -178,7 +178,7 @@ class ReadDefinitionIT {
 
     /**
      * The version in force is chosen by its marks and a version is read
-     * whether or not it is seeded (REA-0026 D27): an unknown selector, an
+     * whether or not it is seeded: an unknown selector, an
      * unknown version and a selector whose one version is a draft, so that no
      * version is in force, answer one {@code NOT_FOUND}; a version that is no
      * seed is read like any other.

@@ -8,7 +8,7 @@
 package ai.kumbuka.dispatch.domain;
 
 /**
- * What {@code appendix_attach} answers (REA-0010 D46): the task as every
+ * What {@code appendix_attach} answers: the task as every
  * writing call on it answers it, and the ordinal of the appendix the call
  * appended, or of the one a repeat under the same key appended first.
  *

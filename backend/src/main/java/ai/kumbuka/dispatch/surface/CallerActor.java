@@ -26,7 +26,7 @@ import java.util.Set;
  *
  * <p>The subject is the token's stable subject, the permissions are the ones
  * the identity holds of this service's catalogue, whoever handed them to it,
- * and the kind of the identity is the one its verified token names. No role is read here (DEC-0052). Neither is ever read from a request
+ * and the kind of the identity is the one its verified token names. No role is read here. Neither is ever read from a request
  * body: authorship is server-derived from the write channel, so a surface that
  * accepted an actor would let a caller sign somebody else's name to a
  * transition.
@@ -77,7 +77,7 @@ public class CallerActor {
 
     /**
      * The kind of the identity, as the verified access token names it in its
-     * claim {@code identity_kind} (DEC-0058/C1): the token quarkus-oidc has
+     * claim {@code identity_kind}: the token quarkus-oidc has
      * verified is the principal of the identity. Absent where the principal
      * is no token, the token carries no such claim, or its value names no
      * kind.

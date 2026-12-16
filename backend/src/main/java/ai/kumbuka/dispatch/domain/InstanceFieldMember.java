@@ -17,7 +17,7 @@ import java.util.UUID;
 /**
  * An element of the list in force of a control field of an instance, with
  * its typed value and the copies a listing walks: a row of {@code
- * dispatch.instance_field_member} of the store line (V10, REA-0026 D4, D22).
+ * dispatch.instance_field_member} of the store line (V10).
  *
  * <p>Never changed: the act that puts a list in force replaces the members of
  * its instance and field as a set, deleting the old rows and writing one per

@@ -15,7 +15,7 @@ import java.util.Locale;
 
 /**
  * Holds an {@link ElementKind} in {@code node_kind} as the name of its
- * constant in lower case, and reads it back from that name (REA-0027 D25).
+ * constant in lower case, and reads it back from that name.
  * Applied per attribute with {@code @Convert}.
  */
 @Converter

@@ -32,13 +32,13 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * JSON {@code null} on an argument is the argument not sent (DEC-0043 R17):
+ * JSON {@code null} on an argument is the argument not sent:
  * every call made once with {@code null} and once without the argument
  * answers alike, on the assistant surface and on REST.
  *
  * <p>Two halves. The first walks the thirty-nine calls of the catalogue and
  * every argument each takes from the table of {@link TargetSurface} -- the
- * expectation is written by hand from the catalogue of REA-0010 and its
+ * expectation is written by hand from the catalogue of calls and its
  * decisions, never read from the declaration -- and compares the two answers
  * byte for byte, as the identity that holds both realm roles, whom every call
  * admits. The calls are aimed where nothing can be written, at a task

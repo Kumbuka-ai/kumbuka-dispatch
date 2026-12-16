@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * dispatch-reader} holds once the source has seen it.
  *
  * <p>The expectation is the table "The interim mapping of step 2" of
- * REA-0010, written here name by name, and read back from the identity the
+ * the design of the service, written here name by name, and read back from the identity the
  * way the checks read it, through {@code checkPermission}: never from the
  * source's own table. {@code dispatch.instance.refer} is the console's there
  * and not the executor's. From T10 on the catalogue names {@code
@@ -39,9 +39,9 @@ class InterimRolePermissionsTest {
     private static final String APPENDIX_ATTACH = "dispatch.task.appendix-attach";
 
     /**
-     * Every permission of the catalogue, by name, as REA-0010 lists it, the
+     * Every permission of the catalogue, by name, as the design of the service lists it, the
      * three names the catalogue retired, which no role may hold any more, and
-     * the permission of the versions of a selector (REA-0026 D29).
+     * the permission of the versions of a selector.
      */
     private static final List<String> CATALOGUE = List.of(
         "dispatch.task.commission", "dispatch.task.execute", "dispatch.task.decide",
@@ -99,7 +99,7 @@ class InterimRolePermissionsTest {
     /**
      * The keeping of the versions of a selector is the console's: a person
      * puts a version in force, and the role under which agents run does not
-     * stand for it (REA-0026 D29).
+     * stand for it.
      */
     @Test
     void schema_manage_is_the_consoles_and_not_the_executors() {

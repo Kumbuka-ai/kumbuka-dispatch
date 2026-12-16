@@ -26,7 +26,7 @@ import java.util.Set;
 /**
  * The check of the criteria a delivery reports: the one place that holds the
  * reports to their form and, against the commission in force, to the rules of
- * REA-0010 D38 and data model A.11 (I15), beside {@link BundleForm} and {@link
+ * the design of the service and data model A.11 (I15), beside {@link BundleForm} and {@link
  * AnswerForm}.
  *
  * <p>In two steps, because the second needs what the first may not wait for.

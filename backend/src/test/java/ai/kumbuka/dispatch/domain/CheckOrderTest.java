@@ -22,8 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * task as a reader is told it first, then the condition of the state -- a
  * deferral that runs, the reason of a hold, a park -- then the caller's
  * relation to the task, its holding, and the permission last; and the
- * acceptance by the identity that delivered (REA-0010, catalogue "Transitions
- * of a task"; TAR-0004 2.5; D13, D27).
+ * acceptance by the identity that delivered (catalogue "Transitions
+ * of a task"; D13, D27).
  *
  * <p>A plain test of the two pure classes that decide which calls the kernel
  * offers ({@link EffectiveState}, {@link TaskCall}), over the situations of

@@ -15,7 +15,7 @@ import java.util.List;
  * One definition version as its read answers it: the head of the
  * version, its schema with its enumerations, its activities with their result
  * contracts, its start contract, and the enumerations of the platform's system
- * fields (DEC-0056/C5, C6).
+ * fields.
  *
  * <p>A value with no entity in it: it is built inside the transaction of the
  * read and leaves it. Every list keeps the order the store declares: fields,
@@ -58,10 +58,10 @@ public record DefinitionView(long id, String selector, int version, String state
      * @param enumeration the enumeration a choice field takes its values from;
      *                    absent for every other type
      * @param many        whether the field holds an ordered list of values of
-     *                    its type rather than one value (REA-0026 D1, D28)
+     *                    its type rather than one value
      * @param parent      for a member of another field, the position of that field
      *                    in the schema, lower than the member's own; absent for a
-     *                    field without a parent (REA-0027 D22)
+     *                    field without a parent
      */
     public record SchemaField(String name, String type, @Nullable String enumeration,
                               boolean many, @Nullable Integer parent) {

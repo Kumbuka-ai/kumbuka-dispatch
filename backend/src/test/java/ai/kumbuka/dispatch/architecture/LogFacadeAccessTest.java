@@ -25,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Only the two log facades hold or call a logger, and nothing writes to the
- * console (DEC-0051, C4; C13.1, C13.2).
+ * console (C13.1, C13.2).
  *
  * <p>A line is safe because of what the facade's parameters admit
  * ({@code LogFacadeTypeTest}). That is worth nothing if a class can still

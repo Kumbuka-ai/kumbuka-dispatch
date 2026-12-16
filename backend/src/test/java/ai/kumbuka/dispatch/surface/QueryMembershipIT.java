@@ -34,8 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A filter of {@code query} by a field marked many answers the instances
- * whose list in force contains the value, on both surfaces (REA-0026 S5, D4,
- * D31; DEC-0060/C9; DEC-0056/C10, C22, C23).
+ * whose list in force contains the value, on both surfaces.
  *
  * <p>The filter keeps its form, {@code fields.<name>} with one value. For a
  * field marked many it asks the list in force of each instance: an instance
@@ -56,8 +55,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * without {@code dispatch.instance.read} is refused a filter and a sort by a
  * list field as {@code ROLE_INSUFFICIENT}, naming no value, before its filter
  * or its sort is held against a declaration or read against the store; only
- * a refusal of the form, which reads the argument alone, may come first
- * (REA-0026 D30).
+ * a refusal of the form, which reads the argument alone, may come first.
  *
  * <p>Every expectation is written here from the order: the instances each
  * filter lists are named by the number each start drew. A text of 4,096
@@ -265,7 +263,7 @@ class QueryMembershipIT {
      * A caller without {@code dispatch.instance.read} who sends a list, an
      * object or a null as the value of a list field is refused as {@code
      * ROLE_INSUFFICIENT} before its filter is held against a declaration, and
-     * never as a refusal of the value naming the field (REA-0026 D30). Only
+     * never as a refusal of the value naming the field. Only
      * JSON carries these values, so the probe runs on the assistant surface.
      *
      * <p>RED STATE, observed 2026-12-12 with the check of a list or an object

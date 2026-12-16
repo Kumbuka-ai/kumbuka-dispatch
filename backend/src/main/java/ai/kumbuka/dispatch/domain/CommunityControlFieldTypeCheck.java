@@ -17,27 +17,27 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The type check of the community build: the check of the community part of
- * the catalogue (DEC-0060/C1, C5, C11; REA-0026 D26).
+ * The type check of the core build: the check of the core part of
+ * the catalogue.
  *
  * <p>Each field of the contract is checked in the order of the contract: a
  * required field without a value is missing; a value is checked against the
  * type of its field as {@link ContractCheck} types it, a choice against the
  * enumeration of its field. A field marked many takes a JSON array of values
  * of its type, in the order given, and refuses a single value, as a field not
- * marked many refuses an array (DEC-0060/C2, C4; REA-0026 D21). A list holds
+ * marked many refuses an array. A list holds
  * at most {@link #LIST_BOUND} elements: a longer one is refused as one not of
  * its field's type before any of its elements is typed, at a start and at a
- * delivery alike (REA-0026 D34); a build that replaces this check replaces
+ * delivery alike; a build that replaces this check replaces
  * the bound with it. A required field marked many takes at least one
- * element; a list of the type choice or ref takes no value twice. A value of a type the community build does not
+ * element; a list of the type choice or ref takes no value twice. A value of a type the core build does not
  * carry is refused as one not of its field's type. Each field answers at
  * most one refusal, the first its value meets. The tree of an admitted value
  * is a value, or a list of values for a field marked many: this check admits
  * no field with members.
  *
- * <p>At {@code define} it admits the community part of the catalogue and
- * nothing beyond it (REA-0027 D7, D22): in the order of the entries, a field
+ * <p>At {@code define} it admits the core part of the catalogue and
+ * nothing beyond it: in the order of the entries, a field
  * of a type outside {@link ControlField#COMMUNITY_TYPES} and a field with a
  * parent -- a member exists only in a type this build does not carry -- are
  * refused as not of a type it carries, and an entry of the schema or of the
@@ -51,7 +51,7 @@ public class CommunityControlFieldTypeCheck implements ControlFieldTypeCheck {
 
     /**
      * The most elements the list of a field marked many holds in the
-     * community build (REA-0026 D34): a list of this many is admitted, a
+     * core build: a list of this many is admitted, a
      * longer one refused before any of its elements is typed.
      */
     static final int LIST_BOUND = 1_000;

@@ -30,7 +30,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code ask} on the verb surface (REA-0010 D25, D34, D35): who may make it on
+ * {@code ask} on the verb surface: who may make it on
  * each surface, what the tool list and the declaration say of its bundle, every
  * bound of a bundle refused just beyond it and taken exactly at it, and what
  * the log keeps of it.
@@ -41,8 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * since T8 {@code answer}; a bundle has one to eight questions, a question with a selection two
  * to twelve options, a text 1 to 2,000 and a label 1 to 200 characters counted
  * in code points, an identifier the form {@code [A-Za-z0-9][A-Za-z0-9._-]{0,63}};
- * and no refusal and no log line carries a value the caller sent (DEC-0042,
- * DEC-0051, D23).
+ * and no refusal and no log line carries a value the caller sent.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

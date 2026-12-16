@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * precision, written by the application from the injected clock as {@code
  * max(now, previous + 1 µs)} on every create and every update that changes the
  * draft, under the lock of its row, and left as it is by an update that
- * changes nothing (C10.1, DEC-0041, REA-0010 D29).
+ * changes nothing (C10.1).
  *
  * <p>The clock is the test's: {@link SettableClock} holds one instant, so two
  * writes fall into the same microsecond by construction and the expected

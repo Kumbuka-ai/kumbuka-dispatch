@@ -28,8 +28,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Interrupting and closing a task (REA-0010, catalogue "Transitions of a
- * task"; data model A.5, "Lapses" and A.11; TAR-0004 2.5 and 2.8; D27, D29):
+ * Interrupting and closing a task (catalogue "Transitions of a
+ * task"; data model A.5, "Lapses" and A.11; D27, D29):
  * {@code hold} puts an active task on hold while it waits on a dependency or
  * on something external, and {@code resume} continues it with a fresh lease;
  * {@code ask} puts an active task on hold for a bundle of questions (D25, D26,
@@ -52,16 +52,15 @@ import java.util.UUID;
  * holder's calls, refused as {@code renew} is where the caller does not hold
  * the task; {@code answer}, {@code reject} and {@code withdraw} need no hold.
  * Each of the seven carries the conflict token, the time of the task's last
- * act (DEC-0041 C1, D29). A task
+ * act. A task
  * on hold keeps its holder and its holding, and runs no lease, so no lapse
  * reaches it; {@code resume} and {@code answer} give it a lease from their
  * act on. A closing ends
  * the hold that stands (D27), and a holding that lapsed keeps its empty {@code
  * ended_by_act_id}. {@code answer} and {@code withdraw} check nothing about
- * their caller beyond the permission the call checked before it was made
- * (ADR-0053/C10).
+ * their caller beyond the permission the call checked before it was made.
  *
- * <p>Logs nothing (DEC-0051, C4).
+ * <p>Logs nothing.
  */
 @ApplicationScoped
 @TenantBound
@@ -337,7 +336,7 @@ public class TransitionService {
      * holds. A declined answer writes no row under its act (D25, D36, D37).
      *
      * <p>Not a holder's call: it checks nothing about its caller beyond the
-     * permission the call checked before it was made (ADR-0053/C10), and
+     * permission the call checked before it was made, and
      * {@code human_required} of the {@code ask} is kept and refuses nothing
      * (D26). The order is the state, then the token, then the answer against
      * its bundle: a task that is not on hold for a question as it stands --

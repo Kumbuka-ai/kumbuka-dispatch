@@ -39,8 +39,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * The reads of a task and of an instance (REA-0010, catalogue "Calls that are
- * not transitions"; D13, D15, D17, D18, D19, D39; TAR-0004 2.9): {@code read}
+ * The reads of a task and of an instance (catalogue "Calls that are
+ * not transitions"; D13, D15, D17, D18, D19, D39): {@code read}
  * answers the control of an object without its texts and its free fields,
  * {@code read_text} and {@code read_own_text} one named part of its texts,
  * {@code read_free_fields} the documents of free fields of one object, and
@@ -62,8 +62,7 @@ import java.util.stream.Stream;
  * derivation that refuses it. A draft has no commissioner in this sense.
  *
  * <p>Nothing here names an actor, a uuid or a text outside the part read; the
- * trace names the subjects of the acts, as D13 and D17 ask. Logs nothing
- * (DEC-0051, C4).
+ * trace names the subjects of the acts, as D13 and D17 ask. Logs nothing.
  */
 @ApplicationScoped
 @TenantBound
@@ -113,7 +112,7 @@ public class ReadService {
 
     /**
      * The read filter the build carries, asked for every control field value
-     * a head answers (DEC-0060/C11; REA-0026 D26).
+     * a head answers.
      */
     @Inject ControlFieldReadFilter readFilter;
 
@@ -242,8 +241,8 @@ public class ReadService {
      * projection took their fields up, then the list in force of each field
      * marked many or with members, as a JSON array in the order of its places,
      * an empty list as an empty one, and a record as a JSON object of its
-     * members sent by their names (REA-0027 D5, D22). A field never written
-     * has none (DEC-0060/C4). Each value, and each list or record as a whole,
+     * members sent by their names. A field never written
+     * has none. Each value, and each list or record as a whole,
      * is answered as the read filter answers it for the caller.
      */
     private List<InstanceHeadView.Value> valuesInForce(Actor actor, UUID scopeId,
@@ -275,7 +274,7 @@ public class ReadService {
 
     /**
      * The value of each list given, by list, read back as the tree of its
-     * field (REA-0027 D7, D22): the elements of every list in one query,
+     * field: the elements of every list in one query,
      * each list assembled from its own.
      */
     private Map<Long, Object> trees(UUID scopeId, List<FieldList> lists,
@@ -400,7 +399,7 @@ public class ReadService {
     // ======================================================================
 
     /**
-     * One page of the acts of an instance (ADR-0049): keyset on the sequence
+     * One page of the acts of an instance: keyset on the sequence
      * of its acts, with a cursor bound to the scope, the selector, the
      * instance, the sort and the direction.
      *

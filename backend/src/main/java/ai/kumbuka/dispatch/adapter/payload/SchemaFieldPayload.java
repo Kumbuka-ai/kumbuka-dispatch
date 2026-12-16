@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * One control field of a schema: its name, its type, whether it holds a
- * list, and the field it is a member of (REA-0026 D28; REA-0027 D22).
+ * list, and the field it is a member of.
  *
  * @param enumeration the name of the enumeration a choice field takes its
  *                    values from; absent for every other type

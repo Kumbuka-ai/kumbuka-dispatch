@@ -9,11 +9,11 @@ package ai.kumbuka.dispatch.domain;
 
 /**
  * The read filter of control field values, one of the three parts a build
- * replaces (DEC-0060/C11; REA-0026 D5, D26).
+ * replaces.
  *
- * <p>The community build carries {@link CommunityControlFieldReadFilter},
- * which answers every value unchanged. An enterprise build replaces it by a
- * CDI alternative with a priority (ADR-0018/C5).
+ * <p>The core build carries {@link CommunityControlFieldReadFilter},
+ * which answers every value unchanged. A downstream composition build replaces it by a
+ * CDI alternative with a priority.
  *
  * <p>The service asks the filter for every control field value it answers,
  * of an instance and of a delivery: once for a single value, and once for

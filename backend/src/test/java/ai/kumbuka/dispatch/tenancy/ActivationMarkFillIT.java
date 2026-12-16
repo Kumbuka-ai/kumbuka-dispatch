@@ -37,8 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The fill of the marks of activation under the tenant of a call (REA-0026
- * D17, D27): in a store with two tenants whose second holds versions without
+ * The fill of the marks of activation under the tenant of a call: in a store with two tenants whose second holds versions without
  * marks, as V10 leaves the tenants it did not bind, the first call under the
  * second tenant that decides which version is in force marks exactly that
  * tenant's versions -- the highest version of each selector that is no draft
@@ -55,7 +54,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * the first tenant's versions too, so it is the security that keeps the fill
  * to its tenant.
  *
- * <p>The fill changes only versions it finds waiting (REA-0026 D35): on a
+ * <p>The fill changes only versions it finds waiting: on a
  * tenant whose versions all carry their marks, a read and a start change no
  * row; a draft that {@code activate} put in force below a version that was in
  * force stays in force when a version of another selector waits; and a
@@ -186,7 +185,7 @@ class ActivationMarkFillIT {
     }
 
     // -----------------------------------------------------------------------
-    // The fill changes only the versions it finds waiting (REA-0026 D35)
+    // The fill changes only the versions it finds waiting
     // -----------------------------------------------------------------------
 
     /**

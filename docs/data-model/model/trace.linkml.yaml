@@ -1,3 +1,8 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
 id: https://kumbuka.ai/model/dispatch/trace
 name: dispatch_trace
 title: Dispatch data model - group "trace"
@@ -23,7 +28,7 @@ enums:
       external:
         description: It waits on something outside the platform.
   ActKind:
-    description: The kinds of act on an instance or a task (TAR-0004 2.5, REA-0010 catalogue).
+    description: The kinds of act on an instance or a task.
     permissible_values:
       start:
         description: Starts an instance.
@@ -190,13 +195,12 @@ classes:
     - description: 'hold_reason exactly on a hold, not_before only on a defer, free_text_admitted exactly
         on an ask: one check each (V4).'
     - description: 'Not checked by the store: that actor_subject and actor_owner_subject hold an opaque
-        subject identifier and never a name or an address, so that the erasure of a person (REQ-0116)
+        subject identifier and never a name or an address, so that the erasure of a person
         needs no change to an act.'
     - description: An act does not refer to itself; the act referred to belongs to the same instance (ck_act_refers_other,
         fk_act_act_refers).
     annotations:
       table: act
-      source: TAR-0004 B5, 2.5; ADR-0002
       mutable: never (no UPDATE grant)
   IdempotencyKey:
     is_a: TenantScoped
@@ -243,5 +247,4 @@ classes:
     - description: At most one of task and act (ck_idempotency_key_one_target).
     annotations:
       table: idempotency_key
-      source: TAR-0004 2.5
       mutable: never (no UPDATE grant); task set to empty when the draft it created is deleted

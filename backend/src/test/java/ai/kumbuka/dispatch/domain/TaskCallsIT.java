@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>The expectation is the call: every value checked in the store is one this
  * test handed in, the identifiers of the criteria are the ones the order has
  * the service give, and every refusal is held to the rule it names and to the
- * value it must not give back (REA-0010, catalogues "Calls that are not
+ * value it must not give back (catalogues "Calls that are not
  * transitions" and "Transitions of a task"; data model A.7).
  */
 @QuarkusTest

@@ -13,7 +13,7 @@ import io.quarkus.qute.i18n.MessageBundle;
 /**
  * The description of every argument. An optional argument's description
  * names its fallback and says that null has the same effect as leaving it
- * out (DEC-0043 R17); every one is worded positively (R21).
+ * out; every one is worded positively (R21).
  */
 @MessageBundle("argument")
 public interface ArgumentDescriptions {

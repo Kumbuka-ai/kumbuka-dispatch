@@ -20,7 +20,7 @@ import java.util.UUID;
 /**
  * The first answer to a caller's idempotency key: a row of {@code
  * dispatch.idempotency_key} of the store line (C10.4, data model "Idempotency
- * keys", REA-0010 D30).
+ * keys").
  *
  * <p>Mapped with what a {@code create}, a {@code claim}, an {@code annotate}
  * and an {@code appendix_attach} write: the caller, the key, the task a create
@@ -80,8 +80,8 @@ public class IdempotencyRecord extends RuntimeRow {
     }
 
     /**
-     * The key of a claim, hung on the act {@code claim} the first call wrote
-     * (TAR-0004 2.8, D30), with the digest of its arguments.
+     * The key of a claim, hung on the act {@code claim} the first call wrote,
+     * with the digest of its arguments.
      */
     static IdempotencyRecord ofClaim(UUID scopeId, String callerSubject, String key, long actId,
                                      String argumentDigest, Instant createdAt) {

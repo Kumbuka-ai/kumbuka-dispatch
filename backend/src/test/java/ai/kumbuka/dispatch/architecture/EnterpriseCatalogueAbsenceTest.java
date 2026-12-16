@@ -26,9 +26,9 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The community code carries no logic of the enterprise part of the
- * catalogue (DEC-0060/C1, C11; REA-0026 D26): the types {@code record} and
- * {@code versioned_ref} are known to the enterprise build alone, which
+ * The core code carries no logic of the reserved part of the
+ * catalogue: the types {@code record} and
+ * {@code versioned_ref} are known to the downstream composition build alone, which
  * replaces the type check to carry them.
  *
  * <p>Three places are searched, each where a type would have to be named to
@@ -37,15 +37,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The store's migration line, where the type of a control field is declared:
  * no SQL literal names either type, its comments removed, but in the checks
  * of {@link #STRUCTURE_CHECKS}. Those are the structure of a record the
- * community store carries since V11 (REA-0027 D1, annex A1, ADR-0018/C12):
+ * core store carries since V11 (annex A1):
  * the type checks that admit both types and the kind of an element. Every
  * other statement, an index, a key or another check among them, is reported
- * (D4: no rule of an enterprise type in the community store). The texts the
+ * (D4: no rule of a reserved type in the core store). The texts the
  * declaration is built from, read entry by entry: none names
  * {@code versioned_ref}, and none names {@code record} as a type. Two rules decide where {@code record}, a word of
  * its own in any case, is a type. In the texts that describe the arguments
- * and their values ({@code argument.properties}, {@code value.properties};
- * DEC-0043 R17, R21) every entry says what a caller may send, so the word
+ * and their values ({@code argument.properties}, {@code value.properties}) every entry says what a caller may send, so the word
  * there can only name a type, and every occurrence is reported. In every
  * other text an entry lists the types where it names {@code secret_ref}, the
  * one type no text names in any other sense, and the word is reported there.
@@ -57,10 +56,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class EnterpriseCatalogueAbsenceTest {
 
-    /** A Java string literal that names an enterprise type. */
+    /** A Java string literal that names a reserved type. */
     private static final Pattern JAVA_LITERAL = Pattern.compile("\"(record|versioned_ref)\"");
 
-    /** A SQL string literal that names an enterprise type. */
+    /** A SQL string literal that names a reserved type. */
     private static final Pattern SQL_LITERAL = Pattern.compile("'(record|versioned_ref)'");
 
     /** A comment of a line of SQL. */
@@ -73,7 +72,7 @@ class EnterpriseCatalogueAbsenceTest {
 
     /**
      * The checks that name both types as the structure of a record, by table
-     * and name, as annex A1 of REA-0027 lists them: the type checks, and the
+     * and name, as annex A1 of the design of the service lists them: the type checks, and the
      * kind of an element, whose kind record is no type.
      */
     private static final Set<String> STRUCTURE_CHECKS = Set.of(
@@ -85,10 +84,10 @@ class EnterpriseCatalogueAbsenceTest {
         "field_list_element ck_field_list_element_typed_value",
         "field_list_element ck_field_list_element_node_kind");
 
-    /** The one enterprise type whose name has no other meaning anywhere. */
+    /** The one reserved type whose name has no other meaning anywhere. */
     private static final String VERSIONED_REF = "versioned_ref";
 
-    /** A community type that no text names in any other sense: an entry naming it lists the types. */
+    /** A core type that no text names in any other sense: an entry naming it lists the types. */
     private static final String SECRET_REF = "secret_ref";
 
     /** The word record of its own, in any case: never the plural records. */
@@ -206,7 +205,7 @@ class EnterpriseCatalogueAbsenceTest {
             .containsExactly("tool.properties names the type record in kinds");
     }
 
-    /** The enterprise types a Java source names, its comments removed. */
+    /** The reserved types a Java source names, its comments removed. */
     private static List<String> javaOffences(String name, String code) {
         List<String> offences = named(name, JAVA_LITERAL.matcher(code));
         if (offences.isEmpty() && code.contains(VERSIONED_REF)) {
@@ -216,7 +215,7 @@ class EnterpriseCatalogueAbsenceTest {
     }
 
     /**
-     * The enterprise types a migration of the store names as a literal, its
+     * The reserved types a migration of the store names as a literal, its
      * comments removed, statement by statement, but in the checks of the
      * structure of a record.
      */
@@ -233,7 +232,7 @@ class EnterpriseCatalogueAbsenceTest {
     }
 
     /**
-     * The enterprise types the entries of a text of the declaration name:
+     * The reserved types the entries of a text of the declaration name:
      * versioned_ref in any entry; record as a word of its own, in any case,
      * in every entry of a text of the arguments and in every other text in an
      * entry that lists the types of the catalogue; by key in their order.

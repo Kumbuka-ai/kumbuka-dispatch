@@ -70,8 +70,8 @@ public final class InstanceWire {
 
     /**
      * Calls as the probing member under the realm roles named, with a token
-     * that names the kind of its identity in the claim {@code identity_kind}
-     * (DEC-0058/C1); absent, the token carries no such claim.
+     * that names the kind of its identity in the claim {@code identity_kind};
+     * absent, the token carries no such claim.
      */
     public static void asOfKind(TestIdentityAssociation identity, @Nullable String kind,
                                 String... roles) {

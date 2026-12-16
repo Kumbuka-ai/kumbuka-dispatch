@@ -41,7 +41,7 @@ import java.util.UUID;
 @Table(name = "instance", schema = "dispatch")
 public class Instance {
 
-    /** The two states of an instance, as the store names them (DEC-0046). */
+    /** The two states of an instance, as the store names them. */
     public enum State {
         RUNNING, CLOSED;
 

@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What the three calls of a delivery hand in to {@link DeliveryService}
- * (REA-0010 D38): the delivery with its return, the rework with its remark,
+ * What the three calls of a delivery hand in to {@link DeliveryService}:
+ * the delivery with its return, the rework with its remark,
  * the acceptance with its token, and the check of the reports on criteria the
  * kernel applies against the commission in force. Plain values, written once
  * for the kernel and the surface that reads them.

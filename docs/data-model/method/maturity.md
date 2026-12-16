@@ -1,3 +1,10 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
 # Maturity of the data model
 
 Maturity here is a property of the model, not of the organisation that maintains it. Maturity models
@@ -14,7 +21,7 @@ first two.
 | Level | Name | Requires |
 |---|---|---|
 | 0 | physical only | the store line exists and migrates; nothing else is written down |
-| 1 | logical | every table and column has a definition; every column is assigned to one kind of data under DEC-0056/C1; every invariant is named with the constraint, trigger or code that keeps it |
+| 1 | logical | every table and column has a definition; every column is assigned to one of the four kinds of data; every invariant is named with the constraint, trigger or code that keeps it |
 | 2 | conceptual | every concept is defined in the language of the domain and traced to the clause of the architecture corpus it serves; every clause of the target that concerns stored data has a concept that carries it |
 | 3 | reconciled | the three levels are checked against each other by a script: every table maps to a concept and every concept to at least one table; the physical level is regenerated from the SQL and compared on every change |
 
@@ -27,6 +34,6 @@ a definition that no longer matches the table is caught by the reconciliation, n
 
 ## State
 
-2026-11-20: level 1 reached. Level 2 is open on the requirements without a carrier that the
-assessment of 2026-11-20 names (finding 12). The reconciliation of level 3 exists as a script and runs
+Level 1 is reached. Level 2 is open on the requirements on stored data that have no carrier in the
+model yet. The reconciliation of level 3 exists as a script and runs
 by hand; it is not yet run on every change.

@@ -12,7 +12,7 @@ import io.quarkus.qute.i18n.MessageBundle;
 
 /**
  * What each step of {@code next} does: one sentence per transition, and
- * the steps the surface adds itself. Worded as the act (DEC-0043 R21).
+ * the steps the surface adds itself. Worded as the act.
  */
 @MessageBundle("next")
 public interface NextStepTexts {

@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The check order: grammar, then the scope's visibility, then the vocabulary,
- * then the object (C1.3, DEC-0042). A scope the caller cannot see answers
+ * then the object (C1.3). A scope the caller cannot see answers
  * {@code NOT_FOUND} whatever else is wrong with the call, grammar and form
  * excepted.
  *
@@ -321,7 +321,7 @@ class CheckOrderConformanceIT {
      * the framework's 404 as {@code NOT_FOUND} without {@code data}, its 405 as
      * {@code VERB_NOT_CARRIED} with {@code Allow} and {@code data.accepts}. The
      * security layer's 401 is handed back as it is: the authentication
-     * exception of DEC-0042.
+     * exception of the refusal rules.
      *
      * <p>RED STATE, observed against the catch-all that handed every exception
      * of the framework back: the 404 and the 405 came without the envelope.

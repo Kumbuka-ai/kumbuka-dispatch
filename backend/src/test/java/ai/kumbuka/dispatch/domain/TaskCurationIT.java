@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@code relate} and {@code unrelate} on a closed task, and the rendering of
- * {@code curated_in} in its head (REA-0010 D40; ADR-0053; C6.5).
+ * {@code curated_in} in its head (C6.5).
  *
  * <p>A relate sets the curation of a closed task to the complete address of
  * another task, in any scope and selector the caller can see, and ends the one

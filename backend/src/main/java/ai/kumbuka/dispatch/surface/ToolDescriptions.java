@@ -12,8 +12,7 @@ import io.quarkus.qute.i18n.MessageBundle;
 
 /**
  * The description of every call on the assistant surface, at most {@link
- * SurfaceDeclaration#DESCRIPTION_BUDGET} characters each, worded as the act
- * (DEC-0043 R3, R21).
+ * SurfaceDeclaration#DESCRIPTION_BUDGET} characters each, worded as the act.
  *
  * <p>One per declared call, and none for a call the service does not offer: a
  * call's description comes back with the change that declares it.

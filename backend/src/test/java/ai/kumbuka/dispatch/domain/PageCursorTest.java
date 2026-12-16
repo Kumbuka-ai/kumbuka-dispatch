@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * A cursor continues the listing it was handed out for and no other, and a
- * page is what a listing answers (ADR-0049, C9.1, C9.2).
+ * page is what a listing answers (C9.1, C9.2).
  *
  * <p>The listing is named here by its parts; which filter arguments a listing
  * declares is the listing's, so the test names its own.

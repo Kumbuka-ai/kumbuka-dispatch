@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * it, V11 on an empty database, and V11 on a database at V10 that holds an
  * element with a parent.
  *
- * <p>Every expectation is written here, from annex A1 of REA-0027 and its
+ * <p>Every expectation is written here, from annex A1 of the design of the service and its
  * decisions D1 to D5 and D21, never read from the migration: the rows of V10
  * stand as they were and satisfy the changed checks and keys, and the image
  * before V11 still writes its rows (N-1); a declaration has a parent of the

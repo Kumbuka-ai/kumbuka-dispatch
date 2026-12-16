@@ -20,8 +20,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A counter-probe reaches nothing of the production packages (C22.5,
- * ADR-0039).
+ * A counter-probe reaches nothing of the production packages (C22.5).
  *
  * <p>Every class of the test tree marked {@link CounterProbe} is read as code,
  * comments removed, and refused for three ways in which a production type

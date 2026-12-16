@@ -25,8 +25,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Fields a caller may not see are absent, never present and empty (C6.5,
- * DEC-0040), in the answer of {@code read} (D39).
+ * Fields a caller may not see are absent, never present and empty (C6.5), in the answer of {@code read} (D39).
  *
  * <p>The end of a lease is the holder's to read: the holder's read carries
  * {@code lease_expires_at}, and the read of another executor and of the

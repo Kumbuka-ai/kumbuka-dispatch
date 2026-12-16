@@ -19,8 +19,8 @@ import java.util.Map;
 import static io.restassured.RestAssured.given;
 
 /**
- * The thirty-seven calls of the catalogue of REA-0010 and the two of the
- * versions of the type of a selector of REA-0026 (D28), each with a request of
+ * The thirty-seven calls of the catalogue of calls and the two of the
+ * versions of the type of a selector , each with a request of
  * the form its call takes, on both surfaces: what the tests that hold a
  * statement for every call share.
  *

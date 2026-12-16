@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@code query} pages by keyset, on both surfaces, against a running database
- * under the service role (ADR-0049; D40, D41): a walk over every page hands
+ * under the service role (D40, D41): a walk over every page hands
  * out every task and every instance once, in the order asked for, across page
  * boundaries, ties, an insert and a state filter; and a cursor continues only
  * the listing that handed it out.

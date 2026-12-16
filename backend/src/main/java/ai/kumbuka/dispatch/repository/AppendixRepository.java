@@ -23,7 +23,7 @@ import java.util.UUID;
  * Every statement on {@code dispatch.appendix} of the store line: the insert
  * of an appendix, the next ordinal of a task, the number of its appendices,
  * the appendix an act wrote, and a page of the appendices of one task in the
- * order of their ordinal (REA-0010 D46).
+ * order of their ordinal.
  *
  * <p>JPA lives in this package, refusals stay above it, and an absent row is
  * an empty {@link Optional}. Every statement goes through the ORM, so the
@@ -96,7 +96,7 @@ public class AppendixRepository {
      * One page of the appendices of a task, in the order of their ordinal,
      * after the ordinal the page continues after: at most {@code rows}, which
      * the caller asks for as one more than the page holds, so that the
-     * presence of the last says another page follows (ADR-0049, C9.3).
+     * presence of the last says another page follows (C9.3).
      *
      * @param after the ordinal of the last appendix of the page before; absent
      *              for the first page

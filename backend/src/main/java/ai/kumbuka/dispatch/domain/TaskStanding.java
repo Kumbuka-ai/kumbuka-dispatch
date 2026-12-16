@@ -30,7 +30,7 @@ import java.util.UUID;
  * from the repositories it holds, so that it runs in that service's
  * transaction and under its tenant binding. It writes nothing but what a
  * closing writes and the lease an act starts on the hold that stands, and it
- * logs nothing (DEC-0051, C4).
+ * logs nothing.
  *
  * <p><strong>Where a task stands is derived, never written</strong> ({@link
  * EffectiveState}): from its stored projection, its holdings and the youngest

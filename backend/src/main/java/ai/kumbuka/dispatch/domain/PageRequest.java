@@ -78,7 +78,7 @@ public record PageRequest(int pageSize, SortKey sort, SortKey.Direction directio
 
     /**
      * The refusal names the argument and not the value asked for: a refusal
-     * repeats nothing the caller sent (DEC-0042, DEC-0043 R18).
+     * repeats nothing the caller sent.
      */
     private static DispatchException pageSizeRejected() {
         return new DispatchException(DispatchException.Reason.PAGE_SIZE_REJECTED,

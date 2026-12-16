@@ -1,8 +1,13 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
 id: https://kumbuka.ai/model/dispatch/control
 name: dispatch_control
 title: Dispatch data model - group "control fields"
 description: >-
-  The control fields a definition version declares, the contracts that name them, the values acts write for them and the projection of the values in force; the only data rules evaluate (DEC-0056). Physical level: store line V3; instance_field_value with V4.
+  The control fields a definition version declares, the contracts that name them, the values acts write for them and the projection of the values in force; the only data rules evaluate. Physical level: store line V3; instance_field_value with V4.
 prefixes:
   linkml: https://w3id.org/linkml/
   kd: https://kumbuka.ai/model/dispatch/
@@ -16,7 +21,7 @@ imports:
 
 enums:
   FieldType:
-    description: The types of the platform's field catalogue (DEC-0056).
+    description: The types of the platform's field catalogue.
     permissible_values:
       boolean:
         description: True or false.
@@ -55,7 +60,6 @@ classes:
         - name
     annotations:
       table: enumeration
-      source: DEC-0056
       mutable: never
   EnumerationValue:
     is_a: TenantScoped
@@ -94,7 +98,6 @@ classes:
         - ordinal
     annotations:
       table: enumeration_value
-      source: DEC-0056
       mutable: never
   ControlField:
     is_a: TenantScoped
@@ -134,11 +137,9 @@ classes:
     rules:
     - description: enumeration is set exactly when type is choice (ck_control_field_enumeration).
     - description: The enumeration belongs to the same version (fk over definition_version_id).
-    - description: 'Not checked by the store: that the name does not shadow a system field (service, REA-0010
-        S5).'
+    - description: 'Not checked by the store: that the name does not shadow a system field (service).'
     annotations:
       table: control_field
-      source: DEC-0056
       mutable: never
   ContractField:
     is_a: TenantScoped
@@ -174,13 +175,12 @@ classes:
     - description: Activity and field belong to the same version (fk over definition_version_id).
     annotations:
       table: contract_field
-      source: DEC-0056, TAR-0004 2.4
       mutable: never
   FieldValue:
     is_a: TenantScoped
     description: The value one act writes for one control field, in exactly the typed column of its type.
       A later act writes a new value and never changes an earlier one; the value in force is the last
-      one written by the start or by a delivery that was accepted (DEC-0056/C9, C10).
+      one written by the start or by a delivery that was accepted.
     attributes:
       act:
         description: The start or deliver that wrote it.
@@ -242,15 +242,14 @@ classes:
     - description: The type is the field's type and the choice is a value of the field's enumeration (composite
         foreign keys).
     - description: 'Not checked by the store: that the field belongs to the version of the act''s instance,
-        and that the act is a start or deliver (service, REA-0010 S5).'
+        and that the act is a start or deliver (service).'
     annotations:
       table: field_value
-      source: DEC-0056
       mutable: never
   InstanceFieldValue:
     is_a: TenantScoped
     description: 'Projection: the value in force of one control field in one instance, the last value
-      written by the start or by a delivery that was accepted (DEC-0056/C10). One row per instance and
+      written by the start or by a delivery that was accepted. One row per instance and
       field that has a value. It answers a listing that filters or sorts by a control field, and the gate,
       without folding the trace; it can be rebuilt from the trace at any time (V4).'
     attributes:
@@ -311,16 +310,14 @@ classes:
         - instance
         - control_field
     rules:
-    - description: 'Deliveries of the same field are ordered by their acceptance (DEC-0056, Consequences,
-        on C10): every accept of a delivery that wrote the field replaces the row, also where that delivery
+    - description: 'Deliveries of the same field are ordered by their acceptance: every accept of a delivery that wrote the field replaces the row, also where that delivery
         was written before the value it replaces. A delivery sent back with rework never reaches the row.'
     - description: Indexes over tenant, scope, control_field and one typed column each for number, date
         and choice, followed by the instance; none for text, whose values may exceed what an index row
         holds, and none for boolean.
     - description: 'Not checked by the store: that the row agrees with the trace; the service writes both
-        in one transaction, and a test rebuilds the projection from the trace and compares (REA-0010 S5).'
+        in one transaction, and a test rebuilds the projection from the trace and compares.'
     annotations:
       table: instance_field_value
-      source: DEC-0056/C10, C22, C23; REA-0010
       mutable: field_value, accepted_by_act and the typed columns, as projection; written by the service
         with start and accept

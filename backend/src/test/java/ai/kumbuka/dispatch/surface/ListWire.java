@@ -17,7 +17,7 @@ import java.util.Map;
 /**
  * Selectors whose versions declare fields marked many, and the calls that
  * put their lists in force: the start, a delivery of a task of the activity
- * {@code review}, and its acceptance (REA-0026 D4, D22; DEC-0056/C10).
+ * {@code review}, and its acceptance.
  *
  * <p>Planted rather than defined through a call, as {@link DefinitionFixture}
  * plants every version a read is held against. Every value a test checks is
@@ -25,7 +25,7 @@ import java.util.Map;
  */
 public final class ListWire {
 
-    /** The seven types of the community part of the catalogue, in the order of DEC-0060/C1. */
+    /** The seven types of the core part of the catalogue, in the order of the control field catalogue. */
     public static final List<String> TYPES = List.of("boolean", "number", "date", "text",
         "choice", "ref", "secret_ref");
 

@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The holding of a task against a running database under the service role
- * (TAR-0004 2.5 and 2.8, data model A.5): what a claim writes, the lease and
+ * (data model A.5): what a claim writes, the lease and
  * its renewal, the release and the deferral, the lapse that writes nothing,
  * the count of lapses and the parking after the third. Every expectation is
  * written here from the order: the rows are read by SQL as the store holds

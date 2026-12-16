@@ -29,8 +29,8 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The rule of the instance, rebuilt from the bracket rule of the old kernel
- * (TAR-0004 2.3, REA-0010 S5): a closed instance takes no further act. Each of
+ * The rule of the instance, rebuilt from the bracket rule of the old kernel:
+ * a closed instance takes no further act. Each of
  * the four calls on its address -- {@code conclude}, {@code instance_withdraw}, {@code
  * reference_attach} and {@code reference_detach} -- is refused on both
  * surfaces as {@code TRANSITION_REFUSED} 409 with {@code attempted}, the state
@@ -220,7 +220,7 @@ class BracketRuleIT {
      * delivered, an addendum to the commission is {@code TRANSITION_REFUSED}
      * 409 on both surfaces, with the state {@code delivered}, a message that
      * names the rework that sends the answer back, and the rework among the
-     * calls open (TAR-0004 2.5); nothing is written.
+     * calls open; nothing is written.
      */
     @Test
     void a_delivered_task_takes_no_addendum_to_its_commission_and_names_rework() {

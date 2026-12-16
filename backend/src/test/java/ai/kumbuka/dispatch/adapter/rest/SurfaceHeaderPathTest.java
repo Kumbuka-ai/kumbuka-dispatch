@@ -15,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Which paths the {@code Kumbuka-Surface} filter reads the header on (C14.4,
- * C14.5, F-0429).
+ * C14.5).
  *
  * <p>Every path of the REST surface reads it, the base path {@code /api}
  * itself included: a request there with a wrong header is refused with {@code

@@ -364,7 +364,7 @@ public class TaskRepository {
     /**
      * Deletes the keys a caller spent in a scope at or before the instant
      * given: the expired ones, deleted when the caller next writes a key, in
-     * its transaction and before the insert (C10.4, REA-0010 D30). Another
+     * its transaction and before the insert (C10.4). Another
      * caller's keys stay.
      */
     @Transactional
@@ -717,7 +717,7 @@ public class TaskRepository {
 
     /**
      * One page's rows of a listing of tasks, in the order and after the
-     * position the page names (ADR-0049, C9.3): one row more than the page
+     * position the page names (C9.3): one row more than the page
      * holds. Walks the index of its order, which begins with the tenant, the
      * scope and the selector and ends on the address (V7).
      *

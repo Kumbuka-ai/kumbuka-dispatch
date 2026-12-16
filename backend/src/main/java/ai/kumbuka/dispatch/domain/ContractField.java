@@ -18,7 +18,7 @@ import java.util.UUID;
 
 /**
  * A control field a contract names: a row of {@code dispatch.contract_field}
- * of the store line (DEC-0056/C7). With an activity, a field of that
+ * of the store line. With an activity, a field of that
  * activity's result contract; without one, a field of the start contract of
  * the version.
  *

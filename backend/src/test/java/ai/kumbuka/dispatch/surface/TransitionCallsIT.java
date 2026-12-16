@@ -38,15 +38,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  * them.
  *
  * <p>Every expectation is written here from the order and the interim mapping
- * of REA-0010: the executor's realm role holds {@code dispatch.task.execute}
+ * of the design of the service: the executor's realm role holds {@code dispatch.task.execute}
  * and the console's does not; the console's holds {@code
  * dispatch.task.withdraw} and the executor's does not; the tool list and the
  * declaration name the calls the service offers and no other,
  * {@code dispatch_instance_withdraw} and {@code dispatch_withdraw} two of them,
  * the five new ones custom methods on a task; a hold names its reason, one of
  * {@code dependency} and {@code external}, and a fail and a reject their
- * remark; and no log line carries a receipt, a remark, a title or a role
- * (DEC-0051).
+ * remark; and no log line carries a receipt, a remark, a title or a role.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

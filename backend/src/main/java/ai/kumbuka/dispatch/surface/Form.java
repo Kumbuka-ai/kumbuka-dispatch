@@ -14,7 +14,7 @@ package ai.kumbuka.dispatch.surface;
  * <p>A closed set rather than a sentence handed in by the place that refuses:
  * each form is one declared message of {@link RefusalMessages}, so a refusal
  * can say only what is declared, and a value the caller sent has no way into
- * it (DEC-0043 R18).
+ * it.
  */
 public enum Form {
 

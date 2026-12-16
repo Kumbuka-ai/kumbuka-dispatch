@@ -14,7 +14,7 @@ import java.util.Objects;
  * assistant surface, {@code claim} on REST.
  *
  * <p>One of the five types a text addressed to a caller may take as a
- * placeholder (DEC-0043 R18). It is built only from the declaration, never
+ * placeholder. It is built only from the declaration, never
  * from a request: the constructor is private and every factory takes a
  * declared {@link ProcessVerb}. A name a call does not declare therefore has
  * no way into a message, a refusal or a step of {@code next}.

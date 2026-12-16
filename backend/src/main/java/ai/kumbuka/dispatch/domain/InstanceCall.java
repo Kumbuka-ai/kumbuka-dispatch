@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * The calls on a running instance, each with the one permission it needs
- * (REA-0010, catalogue "Acts on an instance").
+ * (catalogue "Acts on an instance").
  *
  * <p>Which of them are open to a caller is decided here, from the instance's
  * state and the caller's permissions, and nothing else: a closed instance

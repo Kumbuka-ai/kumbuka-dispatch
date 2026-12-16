@@ -25,7 +25,7 @@ import java.util.UUID;
  * ended_by_act_id} (D27), the one column the
  * runtime role may change, and the update names it alone. A lapse is never
  * written: a lapsed holding keeps its empty {@code ended_by_act_id}, and the
- * next {@code claim} opens a holding beside it (ADR-0002, C11.2).
+ * next {@code claim} opens a holding beside it (C11.2).
  */
 @Entity
 @DynamicUpdate

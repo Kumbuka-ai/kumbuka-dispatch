@@ -28,7 +28,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The clauses of the acceptance of REA-0010 step 5 that no test of the calls
+ * The clauses of the acceptance of the design of the service that no test of the calls
  * held as the clause words them, each held here on the wire.
  *
  * <ul>

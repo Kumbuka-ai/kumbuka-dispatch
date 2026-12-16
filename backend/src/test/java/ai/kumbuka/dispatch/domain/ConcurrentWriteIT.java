@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Two writers present the same conflict token of a draft: exactly one writes,
  * and the other is refused with {@code CONFLICT_TOKEN_STALE} and the task as
- * it now stands (C10.2, DEC-0041).
+ * it now stands (C10.2).
  *
  * <p>The comparison of the presented token and the write happen under the
  * locks of the task's row and its draft's row, refreshed under them (C11.1).

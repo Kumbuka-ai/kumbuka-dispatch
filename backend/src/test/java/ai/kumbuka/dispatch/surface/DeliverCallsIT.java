@@ -33,8 +33,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code deliver}, {@code rework} and {@code accept} on both surfaces (REA-0010
- * D35, D38; ADR-0053/C10; DEC-0042, DEC-0051, DEC-0056 C21): who may make
+ * {@code deliver}, {@code rework} and {@code accept} on both surfaces: who may make
  * them, what the tool list and the declaration name, every refusal of the
  * form of a delivery and of its reports on criteria, the refusals of its
  * return against the result contract as the caller is told them, the

@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The columns of V7 as the service writes them itself, in the transaction
- * that writes the row (REA-0010 D41, D42): an instance and a task at their
+ * that writes the row: an instance and a task at their
  * insert, with the time of the call that creates them and the copies of the
  * selector and the number; a value in force at the start, with its copies,
  * the name of its field and the place of a choice. The rows are read by SQL

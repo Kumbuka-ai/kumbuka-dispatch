@@ -19,8 +19,8 @@ import static org.assertj.core.groups.Tuple.tuple;
 
 /**
  * What {@code dispatch_deliver}, {@code dispatch_rework} and {@code
- * dispatch_accept} declare, held against lists written here from the order
- * (REA-0010 D35, D38), never read from the declaration: one permission each,
+ * dispatch_accept} declare, held against lists written here from the order,
+ * never read from the declaration: one permission each,
  * the arguments of {@code deliver} under {@code fields} with {@code criteria}
  * and the members of a report, {@code status} and {@code verdict} with their
  * values; that the service declares exactly twenty-four calls, these three

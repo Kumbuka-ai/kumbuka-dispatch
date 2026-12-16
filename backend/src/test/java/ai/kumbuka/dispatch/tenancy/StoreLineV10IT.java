@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * each, a sent task and a draft. V10 then runs with the callback that binds
  * the first tenant.
  *
- * <p>Every expectation is written here, from the order of V10 and REA-0026
+ * <p>Every expectation is written here, from the order of V10 and the design of the service
  * (D1, D2, D3, D4, D6, D17, annex A1), never read from the migration: the
  * rows of V9 stand as they were (N-1) and the image before V10 still writes
  * its rows; secret_ref joins the types and stands in {@code text_value}; the
@@ -102,7 +102,7 @@ class StoreLineV10IT {
     private static final String PREDICATE =
         "(tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid)";
 
-    /** The indexes of membership, one per type of the catalogue (REA-0026 D4). */
+    /** The indexes of membership, one per type of the catalogue. */
     private static final List<String> MEMBER_INDEXES = List.of(
         "idx_instance_field_member_boolean", "idx_instance_field_member_choice",
         "idx_instance_field_member_date", "idx_instance_field_member_number",
@@ -133,7 +133,7 @@ class StoreLineV10IT {
 
     /**
      * The SHA-256 digest of a value in text_value, as the catalogue renders it
-     * in an index expression (REA-0026 D19).
+     * in an index expression.
      */
     private static final String DIGEST =
         "sha256((replace(text_value, '\\'::text, '\\\\'::text))::bytea)";

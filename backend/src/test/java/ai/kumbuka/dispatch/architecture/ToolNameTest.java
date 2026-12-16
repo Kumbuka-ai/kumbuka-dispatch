@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A tool is named {@code <service>_<verb>} and that name is the declaration's
- * identity of the call (C4.2, DEC-0043 R1).
+ * identity of the call (C4.2).
  *
  * <p>The rule is stated over three names per call: the identity the
  * declaration publishes, the name the call carries on REST, and the tool name
@@ -35,8 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * container. The one service-specific part is {@link #declared()}.
  *
  * <p>Beside the form of each name, the set of names: the tool list and the
- * identities of the declaration are the thirty-seven calls of the catalogue of
- * REA-0010 and the two calls of the path for versions of REA-0026 (D28),
+ * identities of the declaration are the thirty-seven calls of the catalogue of calls and the two calls of the path for versions ,
  * nothing more and nothing less. {@link #CATALOGUE} is written here
  * from the catalogue, call by call, and never read from the declaration or the
  * tool list, so a call that joins or leaves the surface without the catalogue
@@ -51,10 +50,10 @@ class ToolNameTest {
     private static final Pattern VERB = Pattern.compile("[a-z]+(_[a-z]+)*");
 
     /**
-     * The calls of the catalogue of REA-0010, as tools: fifteen transitions of
+     * The calls of the catalogue of calls, as tools: fifteen transitions of
      * a task, five acts on an instance, and seventeen calls that are no
      * transition, two of them the appendices of D46; and the two calls of the
-     * path for versions of REA-0026 (D28). {@code recall} is none of them: it
+     * path for versions . {@code recall} is none of them: it
      * left the surface with the fifth step of the dispatch wave.
      */
     static final List<String> CATALOGUE = List.of(
@@ -72,7 +71,7 @@ class ToolNameTest {
         "dispatch_read", "dispatch_query", "dispatch_read_trace", "dispatch_read_definition",
         "dispatch_read_free_fields", "dispatch_read_text", "dispatch_read_own_text",
         "dispatch_appendix_attach", "dispatch_read_appendices",
-        // The path for versions of the type of a selector (REA-0026 D28)
+        // The path for versions of the type of a selector
         "dispatch_define", "dispatch_activate");
 
     /** One call's three names. */

@@ -96,7 +96,7 @@ public final class DefinitionFixture {
 
     /**
      * A control field of a version's schema declared as a member of another
-     * field of the same version, written after it (V11, REA-0027 D1, D22).
+     * field of the same version, written after it (V11).
      */
     public long member(long version, long parent, String name, String type, boolean many) {
         return insert("INSERT INTO dispatch.control_field (tenant_id, scope_id, "
@@ -159,7 +159,7 @@ public final class DefinitionFixture {
 
     /**
      * Marks a planted version in force, as an activation leaves it: activated
-     * now and not out of force, its state active (REA-0026 D27).
+     * now and not out of force, its state active.
      */
     public static void markInForce(long version) {
         try (Connection c = InstanceFixture.admin();

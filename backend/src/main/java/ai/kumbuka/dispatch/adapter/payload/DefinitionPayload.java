@@ -11,7 +11,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 /**
  * The answer of {@code read_definition}, {@code define} and {@code activate}:
- * a definition version under {@code fields} (DEC-0056/C5, C6; REA-0026 D28).
+ * a definition version under {@code fields}.
  *
  * <p>No address and no conflict token: a version is no object of this
  * service's address form; {@code define} and {@code activate} are serialized

@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>A foreign key is checked with row-level security bypassed, so a key on
  * an id alone pairs a row with its target whatever tenant the target belongs
- * to. ADR-0042 requires {@code tenant_id} in every key: the referencing
+ * to. The tenancy rule requires {@code tenant_id} in every key: the referencing
  * column list includes it and the referenced column list includes it, at the
  * same position, so the store itself refuses a pairing across tenants.
  *

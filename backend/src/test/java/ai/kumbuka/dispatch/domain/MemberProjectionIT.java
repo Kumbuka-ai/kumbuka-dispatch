@@ -28,7 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The projection of the lists in force, {@code instance_field_member}, is the
- * trace folded (REA-0026 D4, D22; DEC-0056/C10): rebuilt from the lists the
+ * trace folded: rebuilt from the lists the
  * acts of each instance wrote, it equals what the service projected, row for
  * row.
  *

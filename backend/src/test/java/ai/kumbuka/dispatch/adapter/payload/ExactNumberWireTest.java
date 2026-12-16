@@ -20,8 +20,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * How the mapper this service sets up reads and writes a number (REA-0026 D9,
- * D23; DEC-0060/C12): every JSON number arrives as an exact decimal or an
+ * How the mapper this service sets up reads and writes a number: every JSON number arrives as an exact decimal or an
  * integer, never as a {@code double}, on both ways a call is read -- the REST
  * body, read as a tree and converted to a map, and the JSON-RPC envelope of
  * the assistant surface, read as a map at once -- and a decimal is written as

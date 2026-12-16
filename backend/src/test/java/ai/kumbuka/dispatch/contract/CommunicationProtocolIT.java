@@ -41,8 +41,7 @@ import static org.assertj.core.api.Assertions.fail;
 /**
  * The contract test of the communication protocol: the table of acts in
  * {@code docs/communication-protocol.md} is the expectation, and every row of
- * it is driven against the running service over REST (REA-0010 step 5,
- * TAR-0004 2.5 and 2.8, D27).
+ * it is driven against the running service over REST.
  *
  * <h2>Where the expectation comes from</h2>
  *
@@ -70,7 +69,7 @@ import static org.assertj.core.api.Assertions.fail;
  * write with the receipt a repeated claim replaced, and the holder's write in
  * the wrong state each meet the code the row names, or, under a dash, are
  * made. Beside the table: a repeated claim under one key hands out a new
- * receipt and the earlier one is refused on the next write (TAR-0004 2.8); a
+ * receipt and the earlier one is refused on the next write; a
  * receipt held across a lapse and a new claim is refused; and the third lapse
  * parks the task.
  */

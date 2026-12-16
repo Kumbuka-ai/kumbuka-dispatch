@@ -23,17 +23,17 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * A test double of the type check: it records the values of every act it is
  * asked about, and answers the refusal a test arms it with, no refusal at all
  * where a test admits every value, as a replaced check without the bound of
- * the community default would, or the community default's answer where
+ * the core default would, or the core default's answer where
  * neither is set. It records every version {@code define} asks it about in
  * the same way, with the number of versions the watched selector had in the
  * transaction of the call, and answers the refusal of a definition a test arms
- * it with, none where a test admits every version, or the community default's
- * answer (REA-0027 D7, D22).
+ * it with, none where a test admits every version, or the core default's
+ * answer.
  *
  * <p>An alternative without a priority, enabled only by the profiles of
  * {@link ReplaceablePartsIT}, {@link DefinitionSeamIT} and {@code
  * DefinitionCheckRefusalsIT}, so every other test of the suite meets the
- * community default (REA-0026 D26).
+ * core default.
  */
 @Alternative
 @ApplicationScoped
@@ -116,7 +116,7 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
         return List.copyOf(calls);
     }
 
-    /** Answers the refusal given to every later act; none answers as the community default. */
+    /** Answers the refusal given to every later act; none answers as the core default. */
     void arm(@Nullable FieldRefusal refusal) {
         armed = refusal;
     }

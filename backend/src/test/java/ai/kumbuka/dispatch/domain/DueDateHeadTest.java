@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The due date of a task as {@code read} and the entries of {@code query}
- * answer it (REA-0010 D47): the calendar day {@code YYYY-MM-DD} as the member
+ * answer it: the calendar day {@code YYYY-MM-DD} as the member
  * {@code due_date}, after the activity in the head, after the tags in an
  * entry, and left out where the task carries none, never empty (C7.1).
  * Every expectation is written here from the order.

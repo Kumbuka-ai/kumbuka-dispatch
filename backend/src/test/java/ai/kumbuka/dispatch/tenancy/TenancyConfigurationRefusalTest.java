@@ -69,7 +69,7 @@ class TenancyConfigurationRefusalTest {
      * exception (C13.1, C13.2), so the reason a start is refused reaches an
      * operator's crash loop only through that line. It names the problem by
      * its constant and carries no setting's value, under the category of
-     * {@link TenancyLog} (DEC-0051, C4).
+     * {@link TenancyLog}.
      */
     @Test
     void the_refusal_stands_in_a_log_line_of_its_own() {

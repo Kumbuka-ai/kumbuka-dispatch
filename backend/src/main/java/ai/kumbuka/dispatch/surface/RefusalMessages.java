@@ -15,8 +15,8 @@ import io.quarkus.qute.i18n.MessageBundle;
 /**
  * The message of every refusal, one method per message.
  *
- * A message states what happened and may state a finding in the negative
- * (DEC-0043 R21). Its placeholders take only the platform's vocabulary
+ * A message states what happened and may state a finding in the negative.
+ * Its placeholders take only the platform's vocabulary
  * (R18): a call's name, an argument's path or name, a declared bound, or a
  * list of one of them. The texts are in {@code messages/refusal.properties}.
  */

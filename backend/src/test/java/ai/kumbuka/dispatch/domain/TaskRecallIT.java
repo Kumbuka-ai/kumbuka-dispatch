@@ -26,7 +26,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * {@code recall} is offered on neither surface (REA-0010 step 5): it left the
+ * {@code recall} is offered on neither surface: it left the
  * verb surface with the fifth step of the dispatch wave and returns as an
  * intervention of a web surface in a later wave. The state {@code recalled}
  * stays in the store, and no call of this wave reaches it.
@@ -48,8 +48,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       {@code a_child_never_taken_up_is_recalled_while_its_root_stays_open},
  *       {@code recall_of_a_task_that_is_not_open_is_refused_for_its_state},
  *       {@code recall_by_an_identity_without_the_commissioning_capacity_is_refused}
- *       and {@code recall_under_a_stale_token_is_refused}: gone, since the
- *       catalogue of REA-0010 has no recall; that it is not offered is
+ *       and {@code recall_under_a_stale_token_is_refused}: gone, since the catalogue of calls has no recall; that it is not offered is
  *       {@link #recall_is_offered_on_neither_surface}.</li>
  *   <li>{@code the_first_take_up_is_stored_at_the_first_claim_and_never_changed}
  *       and {@code a_stock_task_without_the_instant_is_taken_up_where_its_traces_say_so}:
