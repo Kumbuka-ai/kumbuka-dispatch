@@ -326,6 +326,30 @@ class ReadDefinitionIT {
             .isEqualTo(-32602);
     }
 
+    /**
+     * A {@code PATCH} and a {@code DELETE} at the address of a collection name
+     * in {@code Allow} the methods the routes at the collection are reached
+     * with, {@code GET} and {@code POST}, and not the method refused (C8.7):
+     * the statement "the route's methods in {@code Allow}" of the changelog.
+     */
+    @Test
+    void a_write_at_the_address_of_a_collection_names_the_routes_methods_in_allow() {
+        String selector = plantedSelector();
+        Response patched = given().contentType(ContentType.JSON).body(Map.of())
+            .patch(collection(SLUG, selector));
+        Response deleted = given().delete(collection(SLUG, selector));
+
+        for (Response truncated : List.of(patched, deleted)) {
+            assertThat(reason(truncated)).isEqualTo("ADDRESS_TRUNCATED");
+            String allow = truncated.header("Allow");
+            assertThat(allow).as("a 405 names the route's methods").isNotNull();
+            assertThat(List.of(allow.split(",\\s*")))
+                .as("Allow at the collection: %s", allow)
+                .contains("GET", "POST")
+                .doesNotContain("PATCH", "DELETE", "PUT");
+        }
+    }
+
     // -----------------------------------------------------------------------
     // What it offers
     // -----------------------------------------------------------------------
