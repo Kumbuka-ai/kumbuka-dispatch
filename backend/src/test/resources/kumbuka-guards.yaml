@@ -66,10 +66,10 @@ exceptions:
   # --- does not have (CATALOGUE.md, "The shared code table").
   - guard: SharedCodeTableProbe
     target: VALUE_UNDECLARED not carried
-    reason: No argument of a call takes a value from a scope's vocabulary; a tag is attached by its token and an unknown token is NOT_FOUND of the tag.
+    reason: No argument of a call takes a value from a scope's vocabulary. A tag is attached and detached by its token, and a token the platform does not declare is refused, as a value outside an enumeration is, as ARGUMENT_INVALID with its path fields.tag in data.offenders and without the token.
   - guard: SharedCodeTableProbe
     target: PREDICATE_UNKNOWN not carried
-    reason: The fields a listing filters on are those the definition of the selector declares, and a filter on a field it does not declare is refused as ARGUMENT_INVALID of the filter, naming the field.
+    reason: The fields a listing filters on are the control fields the versions of the selector declare, and a filter on a field no version declares is refused as ARGUMENT_UNKNOWN with the declared fields in data.accepts and without the name the caller sent (C7.8).
   - guard: SharedCodeTableProbe
     target: ADDRESS_OCCUPIED not carried
     reason: No caller names the address it creates; the service assigns the number of an instance and the sub of a task.
@@ -81,7 +81,7 @@ exceptions:
     reason: The community core carries no process rule (DEC-0054).
   - guard: SharedCodeTableProbe
     target: ACTOR_DELEGATED not carried
-    reason: No call of the community core is reserved for a person acting directly.
+    reason: The row's condition is a delegated identity making a call reserved for a person. The one such call, activate (REA-0026 D7, D29), decides on the kind of identity its verified token names in identity_kind and on nothing else; the service reads no claim that marks a delegation, so it never tells a delegated identity apart, and an identity whose token does not name it human is refused as ROLE_INSUFFICIENT with the message rolePerson and data.attempted alone.
 
   # --- Fixed values the specification of the calls spells with an underscore
   # --- (C7.6 asks for a hyphen). Reported for a decision: the two texts
