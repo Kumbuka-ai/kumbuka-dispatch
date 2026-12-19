@@ -45,13 +45,6 @@ exceptions:
     target: draft.changed_at default
     reason: V6 of the store line adds the conflict token of a draft as a NOT NULL column with the default now(), which serves the rows the image before V6 inserts; the service writes changed_at from the injected clock on every create and every update (TaskService, REA-0010 D29) and reads back only what it wrote. Dropping the default is a change of an existing column, which this change, adding no migration, does not make; reported for a decision.
 
-  # --- The type checks of the store line that name the enterprise types
-  # --- (DEC-0060 C11; CATALOGUE.md, edition.EnterpriseCatalogueAbsenceProbe,
-  # --- admissible for a migration alone since the kit 0.1.6).
-  - guard: EnterpriseCatalogueAbsenceProbe
-    target: src/main/resources/db/store/V11__records_structure.sql
-    reason: REA-0027 S1 and D1 to D5 ratify the widening of the type checks of the store line to record and versioned_ref in V11; DEC-0060 C11 counts writing and reading a value as a tree expressly as no logic of the enterprise part. The main sources and the texts name neither type.
-
   # --- The codes the service declares and no call raises (C8.8, REA-0010 D45).
   - guard: RefusalCoverageProbe
     target: ROOT_UNSENT
