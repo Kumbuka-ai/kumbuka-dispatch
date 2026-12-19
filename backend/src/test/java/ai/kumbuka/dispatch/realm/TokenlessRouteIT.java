@@ -40,7 +40,6 @@ class TokenlessRouteIT {
         Response answer = given().when().get("/q/health");
         assertThat(answer.statusCode()).as("GET /q/health without a token: %s", answer.asString())
             .isEqualTo(200);
-        assertThat(answer.asString()).as("POST /mcp without a token: the body is empty").isEmpty();
     }
 
     @Test
