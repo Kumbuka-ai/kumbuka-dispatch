@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * refuses it as {@code ARGUMENT_INVALID}; it is never read as no key, which
  * would let the call run without the idempotency its caller asked for. The
  * refusal itself, on both surfaces, is observed on the wire in {@code
- * IdempotencyIT}. {@code create}, {@code claim} and {@code annotate} take a
+ * IdempotencyLedgerIT}. {@code create}, {@code claim} and {@code annotate} take a
  * key.
  */
 class IdempotencyKeyHeaderTest {
