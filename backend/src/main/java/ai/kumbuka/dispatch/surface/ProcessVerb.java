@@ -900,21 +900,86 @@ public enum ProcessVerb {
      * The arguments the call takes in a build, in their declared order: those
      * of {@link #arguments()}, and for {@code define} the entries of {@code
      * schema} and {@code activities} with the members the build adds after
-     * the ones declared here (REA-0027 D22).
+     * the ones declared here (REA-0027 D22); for {@code create} the members
+     * the build adds to the creation of a task and then those it adds to the
+     * start of an instance, and for {@code start} the latter, each under
+     * {@code fields} after the arguments declared here (REA-0029 D10).
      *
      * @param added the members the build adds to the declaration of {@code define}
      */
     public List<Argument> arguments(DefinitionMembers added) {
-        if (this != DEFINE) {
-            return arguments;
+        return switch (this) {
+            case DEFINE -> arguments.stream()
+                .map(argument -> switch (argument.name()) {
+                    case Name.SCHEMA -> argument.adding(added.field());
+                    case Name.ACTIVITIES -> argument.adding(added.activity());
+                    default -> argument;
+                })
+                .toList();
+            case CREATE -> adding(arguments, added.task(), added.instance());
+            case START -> adding(arguments, added.instance());
+            default -> arguments;
+        };
+    }
+
+    /**
+     * The arguments of {@code create} or {@code start} with the members a
+     * build adds after them, each under {@code fields} (REA-0029 D10).
+     *
+     * @throws IllegalStateException where an added member is placed elsewhere
+     *                               than under {@code fields}, or repeats the
+     *                               name of an argument the call declares or
+     *                               of another added member
+     */
+    @SafeVarargs
+    private static List<Argument> adding(List<Argument> declared, List<Argument>... added) {
+        List<Argument> arguments = new ArrayList<>(declared);
+        for (List<Argument> members : added) {
+            for (Argument member : members) {
+                if (!member.isField()) {
+                    throw new IllegalStateException("a member a build adds to create or start "
+                        + "is placed under fields: " + member.name());
+                }
+                if (arguments.stream().anyMatch(argument -> argument.isField()
+                        && argument.name().equals(member.name()))) {
+                    throw new IllegalStateException("fields declares a member twice: "
+                        + member.name());
+                }
+                arguments.add(member);
+            }
         }
-        return arguments.stream()
-            .map(argument -> switch (argument.name()) {
-                case Name.SCHEMA -> argument.adding(added.field());
-                case Name.ACTIVITIES -> argument.adding(added.activity());
-                default -> argument;
-            })
-            .toList();
+        return List.copyOf(arguments);
+    }
+
+    /**
+     * The members the answer of this call carries under {@code fields} in a
+     * build: those of {@link AnswerShape#fields()}, and for {@code read} the
+     * members a build adds to the creation of a task and to the start of an
+     * instance after them, each name once, as the read answers what the
+     * reader of the added members returns (REA-0029 D10).
+     *
+     * @param added the members the build adds
+     * @throws IllegalStateException where an added member repeats a name the
+     *                               answer of {@code read} carries itself
+     */
+    public List<String> answerFields(DefinitionMembers added) {
+        List<String> fields = new ArrayList<>(answerShape.fields());
+        if (this != READ) {
+            return fields;
+        }
+        List<String> own = List.copyOf(fields);
+        for (List<Argument> members : List.of(added.task(), added.instance())) {
+            for (Argument member : members) {
+                if (own.contains(member.name())) {
+                    throw new IllegalStateException("the answer of read carries a member "
+                        + "twice: " + member.name());
+                }
+                if (!fields.contains(member.name())) {
+                    fields.add(member.name());
+                }
+            }
+        }
+        return List.copyOf(fields);
     }
 
     /** The arguments that travel at the top level. */

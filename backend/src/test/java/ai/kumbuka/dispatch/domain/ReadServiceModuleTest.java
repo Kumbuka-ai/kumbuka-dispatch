@@ -58,6 +58,8 @@ import static org.mockito.Mockito.when;
 class ReadServiceModuleTest {
 
     private static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-0000000000ef");
+    /** The tenant the store sets on every row it writes; here by hand (REA-0029 D10). */
+    private static final String TENANT = "00000000-0000-0000-0000-0000000000a1";
     private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
     private static final InstanceAddress INSTANCE = new InstanceAddress("probe", "sprint", 4);
     private static final TaskAddress ADDRESS = new TaskAddress(INSTANCE, 1);
@@ -97,6 +99,7 @@ class ReadServiceModuleTest {
             ai.kumbuka.dispatch.repository.AppendixRepository.class);
         instance = Instance.started(SCOPE, 1L, 4L, 21L, "a title");
         instance.id = 77L;
+        instance.tenantId = TENANT;
         when(tasks.instance(SCOPE, "sprint", 4L)).thenReturn(Optional.of(instance));
         task = withId(Task.drafted(SCOPE, 77L, 1), 300L);
         task.release();

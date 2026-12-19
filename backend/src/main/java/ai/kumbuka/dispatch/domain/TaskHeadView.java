@@ -43,17 +43,31 @@ import java.util.Map;
  *                    acts that wrote them
  * @param references  the tags it carries, the task it was curated into (D40)
  *                    and the number of its appendices (D46)
+ * @param added       the members a build adds to the creation of a task, as the
+ *                    reader of the added members returns them, by their declared
+ *                    names; empty in the community build (REA-0029 D10)
  */
 public record TaskHeadView(TaskView view, @Nullable String title, @Nullable String apparatus,
                            @Nullable String activity, @Nullable LocalDate dueDate,
                            Holder holder, int lapseCount,
                            boolean parked, List<String> criteria, @Nullable Bundle bundle,
                            @Nullable DeliveryHead delivery, List<TextHead> texts,
-                           References references) {
+                           References references, Map<String, Object> added) {
 
     public TaskHeadView {
         criteria = List.copyOf(criteria);
         texts = List.copyOf(texts);
+        added = Collections.unmodifiableMap(new LinkedHashMap<>(added));
+    }
+
+    /** The head of a task without an added member. */
+    public TaskHeadView(TaskView view, @Nullable String title, @Nullable String apparatus,
+                        @Nullable String activity, @Nullable LocalDate dueDate, Holder holder,
+                        int lapseCount, boolean parked, List<String> criteria,
+                        @Nullable Bundle bundle, @Nullable DeliveryHead delivery,
+                        List<TextHead> texts, References references) {
+        this(view, title, apparatus, activity, dueDate, holder, lapseCount, parked, criteria,
+            bundle, delivery, texts, references, Map.of());
     }
 
     /**
@@ -195,7 +209,23 @@ public record TaskHeadView(TaskView view, @Nullable String title, @Nullable Stri
             fields.put("appendices", references.appendices());
         }
         fields.put("texts", texts.stream().map(TextHead::fields).toList());
+        putAdded(fields, added);
         return Collections.unmodifiableMap(fields);
+    }
+
+    /**
+     * Puts the added members of a task or an instance after the members its
+     * read answers itself (REA-0029 D10); a name the read answers itself is a
+     * defect of the reader of the added members.
+     */
+    static void putAdded(Map<String, Object> fields, Map<String, Object> added) {
+        added.forEach((name, value) -> {
+            if (fields.containsKey(name)) {
+                throw new IllegalStateException("the reader of the added members answers a "
+                    + "member the read answers itself: " + name);
+            }
+            fields.put(name, value);
+        });
     }
 
     private static Map<String, Object> bundleFields(Bundle bundle) {

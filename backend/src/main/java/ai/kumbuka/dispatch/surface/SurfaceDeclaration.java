@@ -30,8 +30,8 @@ import java.util.Objects;
  * <p><strong>Where it lives.</strong> On the REST surface at {@code GET
  * /api/declaration} and nowhere else (C5.1), which the router reads to build
  * its surface (ADR-0039); it serves {@link #asMap(DefinitionMembers)},
- * built with the members the build adds to {@code define} ({@link
- * DefinitionMembers}). Per call it carries what
+ * built with the members the build adds to {@code define}, {@code create}
+ * and {@code start} ({@link DefinitionMembers}). Per call it carries what
  * {@link ProcessVerb} declares of it: the identity {@code dispatch_<verb>},
  * the name on REST, the effect class by the router's name, the description,
  * the arguments with their names, types, requiredness, defaults and closed
@@ -133,7 +133,7 @@ public final class SurfaceDeclaration {
             Map<String, Object> answer = new LinkedHashMap<>();
             answer.put("shape", verb.answerShape().name());
             answer.put("members", verb.answerShape().members());
-            answer.put("fields", verb.answerShape().fields());
+            answer.put("fields", verb.answerFields(added));
             call.put("answer", answer);
             call.put("refusals", verb.refusals().stream().map(Enum::name).toList());
             calls.add(call);
@@ -238,7 +238,7 @@ public final class SurfaceDeclaration {
     /**
      * Refuses a declaration that cannot be served, at start-up.
      *
-     * <p>Five checks, each a way the surface would be broken in production
+     * <p>Six checks, each a way the surface would be broken in production
      * without anybody noticing until a caller hit it: a duplicate call name
      * makes the tool list ambiguous ({@link #requireDistinctNames}); a call
      * with no description is a call an assistant with no skill cannot use
@@ -248,7 +248,11 @@ public final class SurfaceDeclaration {
      * {@code ARGUMENT_MISSING} with nothing to say the value is; and a call
      * with no arguments at all has an empty closed input schema, against which
      * an undeclared argument cannot be told apart (both {@link
-     * #requireDescribedArguments}). That every refusal code can be worded is
+     * #requireDescribedArguments}); a member a build adds to {@code create}
+     * or {@code start} outside {@code fields}, or under a name the call or
+     * the answer of {@code read} declares already, would be read as the
+     * declared one ({@link ProcessVerb#arguments(DefinitionMembers)}, {@link
+     * ProcessVerb#answerFields(DefinitionMembers)}). That every refusal code can be worded is
      * {@link RefusalCatalogueGuard}'s, which runs whether or not the assistant
      * surface is built.
      */
@@ -258,6 +262,8 @@ public final class SurfaceDeclaration {
             requireDescribed(verb.call(), verb.description());
             requireWithinBudget(verb.call(), verb.description());
             requireDescribedArguments(verb.call(), verb.arguments(added));
+            // Built for its refusal of a name the answer carries already.
+            verb.answerFields(added);
         }
     }
 

@@ -29,15 +29,27 @@ import java.util.Map;
  * @param outcome    the outcome label of the return of its closing; absent
  *                   while it runs, and where its return names none
  * @param texts      the texts it has, by type: its input and its return
+ * @param added      the members a build adds to the start of an instance, as the
+ *                   reader of the added members returns them, by their declared
+ *                   names; empty in the community build (REA-0029 D10)
  */
 public record InstanceHeadView(InstanceView view, @Nullable String trigger,
                                List<Reference> references, List<Value> values,
-                               @Nullable String outcome, List<TaskHeadView.TextHead> texts) {
+                               @Nullable String outcome, List<TaskHeadView.TextHead> texts,
+                               Map<String, Object> added) {
 
     public InstanceHeadView {
         references = List.copyOf(references);
         values = List.copyOf(values);
         texts = List.copyOf(texts);
+        added = Collections.unmodifiableMap(new LinkedHashMap<>(added));
+    }
+
+    /** The head of an instance without an added member. */
+    public InstanceHeadView(InstanceView view, @Nullable String trigger,
+                            List<Reference> references, List<Value> values,
+                            @Nullable String outcome, List<TaskHeadView.TextHead> texts) {
+        this(view, trigger, references, values, outcome, texts, Map.of());
     }
 
     /** A reference an instance carries: its kind and its value. */
@@ -78,6 +90,7 @@ public record InstanceHeadView(InstanceView view, @Nullable String trigger,
             fields.put("outcome", outcome);
         }
         fields.put("texts", texts.stream().map(TaskHeadView.TextHead::fields).toList());
+        TaskHeadView.putAdded(fields, added);
         return Collections.unmodifiableMap(fields);
     }
 

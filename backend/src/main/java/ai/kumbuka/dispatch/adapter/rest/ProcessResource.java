@@ -333,7 +333,7 @@ public class ProcessResource {
                 .ifPresent(key -> arguments.put(IDEMPOTENCY_KEY, key));
             once(verb, call, arguments, SCOPE, scope);
             once(verb, call, arguments, SELECTOR, at[0]);
-            CallForm.Create create = CallForm.create(surface, arguments);
+            CallForm.Create create = CallForm.create(surface, arguments, added);
             actor = caller.current();
             verbs.resolveScope(actor, create.scope());
             TaskPayload created = calls.create(actor, create.scope(), create, surface);
@@ -348,7 +348,7 @@ public class ProcessResource {
             return Response.ok(versions(verb, surface, arguments)).build();
         }
 
-        CallForm.Start start = CallForm.start(surface, arguments);
+        CallForm.Start start = CallForm.start(surface, arguments, added);
         actor = caller.current();
         verbs.resolveScope(actor, start.scope());
         InstancePayload started = calls.start(actor, start.scope(), start, surface);

@@ -51,7 +51,8 @@ public final class McpTools {
 
     /**
      * The declared calls as tools, in the order of the declaration, with the
-     * members the build adds to {@code define} ({@link DefinitionMembers}).
+     * members the build adds to {@code define}, {@code create} and {@code
+     * start} ({@link DefinitionMembers}).
      */
     public static List<ToolPayload> declared(DefinitionMembers added) {
         return Arrays.stream(ProcessVerb.values())

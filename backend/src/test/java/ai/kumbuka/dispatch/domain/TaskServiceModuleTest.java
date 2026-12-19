@@ -56,6 +56,8 @@ import static org.mockito.Mockito.when;
 class TaskServiceModuleTest {
 
     private static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-0000000000ee");
+    /** The tenant the store sets on every row it writes; here by hand (REA-0029 D10). */
+    private static final String TENANT = "00000000-0000-0000-0000-0000000000a1";
     private static final String SLUG = "probe";
     private static final String SELECTOR = "sprint";
     private static final long VERSION = 21L;
@@ -95,6 +97,7 @@ class TaskServiceModuleTest {
         service.tags = Mockito.mock(TagRepository.class);
         instance = Instance.started(SCOPE, 1L, 4L, VERSION, "a title");
         instance.id = INSTANCE;
+        instance.tenantId = TENANT;
         when(instances.lockInstance(SCOPE, SELECTOR, 4L)).thenReturn(Optional.of(instance));
         when(tasks.instance(SCOPE, SELECTOR, 4L)).thenReturn(Optional.of(instance));
         when(tasks.spentKey(any(), any(), any(), any())).thenReturn(Optional.empty());
@@ -268,16 +271,17 @@ class TaskServiceModuleTest {
     void the_short_form_starts_an_instance_titled_as_the_task_and_adds_the_task_first() {
         Selector counter = Mockito.mock(Selector.class);
         when(instances.lockSelector(SCOPE, SELECTOR)).thenReturn(Optional.of(counter));
-        when(instanceService.start(eq(CONSOLE), eq(SLUG), eq(SCOPE), eq(SELECTOR), any(),
+        when(instanceService.begin(eq(CONSOLE), eq(SLUG), eq(SCOPE), eq(SELECTOR), any(),
                 eq(PROVENANCE)))
-            .thenReturn(new InstanceView(INSTANCE, PARENT, 1, "a title", "running", null,
-                NOW.toString(), List.of()));
+            .thenReturn(new InstanceService.Begun(new InstanceView(INSTANCE, PARENT, 1,
+                "a title", "running", null, NOW.toString(), List.of()),
+                InstanceService.placed(SCOPE, PARENT, instance)));
 
         TaskView view = service.create(CONSOLE, SLUG, SCOPE, SELECTOR, new TaskService.Create(
             null, drafting(), "trigger-1", List.of("ref-1"), IdempotencyKey.NONE), PROVENANCE);
 
         assertThat(view.address().complete()).isEqualTo("dispatch://probe/sprint/4.1");
-        verify(instanceService).start(CONSOLE, SLUG, SCOPE, SELECTOR, new InstanceService.Start(
+        verify(instanceService).begin(CONSOLE, SLUG, SCOPE, SELECTOR, new InstanceService.Start(
             "a title", null, "trigger-1", List.of(), List.of("ref-1"), Map.of()), PROVENANCE);
     }
 

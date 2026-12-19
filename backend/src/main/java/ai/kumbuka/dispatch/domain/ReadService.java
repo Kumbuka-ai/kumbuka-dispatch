@@ -117,6 +117,13 @@ public class ReadService {
      */
     @Inject ControlFieldReadFilter readFilter;
 
+    /**
+     * The reader of the members the build adds to {@code create} and {@code
+     * start}, asked once by the head of a task and of an instance; the
+     * community default where the service is built by hand (REA-0029 D10).
+     */
+    @Inject AddedMembersReader addedReader = new CommunityAddedMembersReader();
+
     @Inject
     ReadService(TaskRepository tasks, InstanceRepository instances, HoldingRepository holdings,
                 ActRepository acts, ElicitationRepository elicitations,
@@ -140,7 +147,8 @@ public class ReadService {
      *
      * <p>The tokens of the tags it carries, read as a page of {@code query}
      * reads them, the task it was curated into and the number of its
-     * appendices close the head (D39, D40, D46).
+     * appendices close the head (D39, D40, D46), and after them the members
+     * the reader of the added members returns for it (REA-0029 D10).
      *
      * @throws DispatchException {@code NOT_FOUND} where the scope holds no such task
      */
@@ -153,6 +161,8 @@ public class ReadService {
             read.instance());
         EffectiveState state = read.at().state();
         TaskHeadView.Holder holder = holderOf(actor, read.at());
+        Map<String, Object> added = addedReader.task(new PlacedTask(InstanceService.placed(
+            scopeId, address.instance(), read.instance()).tenant(), scopeId, address, task.id()));
         if (draft != null) {
             return new TaskHeadView(read.view(), draft.title(),
                 draft.addressedRole().orElse(null),
@@ -162,7 +172,7 @@ public class ReadService {
                     .map(DraftCriterion::identifier).toList(),
                 null, null, draftTexts(scopeId, draft).stream()
                     .map(entry -> new TaskHeadView.TextHead(entry.type(), null)).toList(),
-                TaskHeadView.References.NONE);
+                TaskHeadView.References.NONE, added);
         }
         Written written = written(scopeId, task);
         return new TaskHeadView(read.view(), task.title().orElse(null),
@@ -177,7 +187,7 @@ public class ReadService {
                 .orElse(null),
             written.heads(), new TaskHeadView.References(
                 tags.tokens(scopeId, List.of(task.id())).getOrDefault(task.id(), List.of()),
-                curatedIn(scopeId, task), appendices.count(scopeId, task.id())));
+                curatedIn(scopeId, task), appendices.count(scopeId, task.id())), added);
     }
 
     /**
@@ -203,7 +213,9 @@ public class ReadService {
     }
 
     /**
-     * The head of an instance: as an act on it answers it, and its control.
+     * The head of an instance: as an act on it answers it, and its control,
+     * and after it the members the reader of the added members returns for it
+     * (REA-0029 D10).
      *
      * @throws DispatchException {@code NOT_FOUND} where the scope holds no such instance
      */
@@ -234,7 +246,8 @@ public class ReadService {
                 .filter(row -> !ExternalReference.Kind.TRIGGER.wireName().equals(row.kind()))
                 .map(row -> new InstanceHeadView.Reference(row.kind(), row.value()))
                 .toList(),
-            valuesInForce(actor, scopeId, instance, declared), outcome, texts);
+            valuesInForce(actor, scopeId, instance, declared), outcome, texts,
+            addedReader.instance(InstanceService.placed(scopeId, address, instance)));
     }
 
     /**
