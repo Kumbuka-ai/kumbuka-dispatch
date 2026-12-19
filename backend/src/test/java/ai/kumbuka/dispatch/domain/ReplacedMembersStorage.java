@@ -24,7 +24,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * transaction it is called in and whether the core had written the row by
  * then, as that transaction sees it; it keeps the members of each by its key
  * for {@link ReplacedMembersReader}; armed, it fails with {@link #FAILURE}
- * and keeps nothing (REA-0029 D10).
+ * and keeps nothing, at every call or, armed for the task alone, only at
+ * {@link #storeTask} (REA-0029 D10).
  *
  * <p>An alternative without a priority, enabled only by the profile of
  * {@link CommissionSeamIT} (REA-0026 D26).
@@ -56,12 +57,13 @@ public class ReplacedMembersStorage implements AddedMembersStorage {
     private final Map<Long, Map<String, Object>> taskMembers = new ConcurrentHashMap<>();
     private final Map<Long, Map<String, Object>> instanceMembers = new ConcurrentHashMap<>();
     private volatile boolean armed;
+    private volatile boolean taskArmed;
 
     @Override
     public void storeTask(PlacedTask task, Map<String, Object> members) {
         calls.add(new Call("task", task, Map.copyOf(members), transaction(),
             tasks.task(task.scopeId(), task.id()).isPresent()));
-        if (armed) {
+        if (armed || taskArmed) {
             throw new IllegalStateException(FAILURE);
         }
         taskMembers.put(task.id(), Map.copyOf(members));
@@ -102,8 +104,14 @@ public class ReplacedMembersStorage implements AddedMembersStorage {
         armed = failing;
     }
 
+    /** Fails every later call for a task, or none; a call for an instance is kept. */
+    void armTask(boolean failing) {
+        taskArmed = failing;
+    }
+
     void reset() {
         calls.clear();
         armed = false;
+        taskArmed = false;
     }
 }

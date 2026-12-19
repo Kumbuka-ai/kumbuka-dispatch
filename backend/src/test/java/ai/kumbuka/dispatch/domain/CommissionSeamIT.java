@@ -51,10 +51,21 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       on both surfaces.</li>
  *   <li><b>(b) A refusal of the check</b> refuses the {@code create} by its
  *       code and the path of the member, on both surfaces, and the task is
- *       not there afterwards: nothing was written.</li>
+ *       not there afterwards: nothing was written. Where the check refuses
+ *       every member, the first refusal raised is that of the member of the
+ *       task, whatever order the caller sent them in: the order of the
+ *       declaration, the members of the task before those of the
+ *       instance.</li>
  *   <li><b>(c) A failure of the additional store</b> rolls a {@code start}
- *       back, and a {@code create} without a parent under an idempotency key:
- *       no instance, no task, no act, no key.</li>
+ *       back, and a {@code create} without a parent under an idempotency key,
+ *       and a {@code create} with a parent under an idempotency key where the
+ *       store fails for the task alone: no instance, no task, no act, no
+ *       key.</li>
+ *   <li><b>(f) A refusal of the kind of the caller's identity</b> by the check
+ *       refuses a {@code create} and a {@code start} as {@code activate}
+ *       refuses a caller who is not a person, before any refusal of a member,
+ *       on both surfaces: nothing written, the additional store not
+ *       called.</li>
  *   <li><b>(d) The reader.</b> The read of the task answers {@code
  *       probe_fact} and the read of the instance {@code probe_run}, on both
  *       surfaces, as the additional store kept them.</li>
@@ -266,6 +277,36 @@ class CommissionSeamIT {
             .isEqualTo(tasksBefore + 1);
     }
 
+    @Test
+    void the_refusals_of_the_check_are_raised_in_the_order_of_the_declaration() {
+        String selector = planted("seam-create-ordered");
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+        List<String> wrong = new ArrayList<>();
+
+        for (boolean rest : new boolean[] {false, true}) {
+            check.reset();
+            check.armEvery(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED);
+            Map<String, Object> reversed = fields("a first task", PROBE_RUN, RUN);
+            reversed.put(PROBE_FACT, FACT);
+            Response refused = create(rest, selector, null, reversed, null);
+            Map<String, Object> envelope = envelope(rest, refused);
+            if (!"ARGUMENT_INVALID".equals(envelope.get(REASON))
+                    || !List.of("fields.probe_fact").equals(
+                        InstanceWire.data(envelope).get("offenders"))) {
+                wrong.add((rest ? "REST: " : "MCP: ") + refused.asString());
+            }
+            if (check.calls().size() != 1 || !List.of("probe_fact", "probe_run").equals(
+                    List.copyOf(check.calls().get(0).members().all().keySet()))) {
+                wrong.add((rest ? "REST" : "MCP") + ": the check was asked " + check.calls());
+            }
+        }
+        assertThat(wrong).as("sent probe_run first and probe_fact second, refused by both, the "
+            + "create is refused at the member of the task: the order of the declaration, the "
+            + "task before the instance").isEmpty();
+        assertThat(DefinitionFixture.rowCounts()).as("and nothing was written").isEqualTo(before);
+        assertThat(storage.calls()).as("nor was the additional store called").isEmpty();
+    }
+
     // =======================================================================
     // (c) A failure of the additional store
     // =======================================================================
@@ -335,6 +376,98 @@ class CommissionSeamIT {
         assertThat(DefinitionFixture.rowCounts())
             .as("RED STATE, observed: the same start writes its rows where the store takes it")
             .isNotEqualTo(before);
+    }
+
+    @Test
+    void a_failure_of_the_additional_store_at_the_task_rolls_a_create_with_a_parent_back() {
+        String selector = planted("seam-task-failed");
+        String parent = started(selector);
+        storage.reset();
+        long tasksBefore = tasksOf(parent);
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+
+        storage.armTask(true);
+        for (boolean rest : new boolean[] {false, true}) {
+            Map<String, Object> refused = envelope(rest, create(rest, selector, parent,
+                fields("a task", PROBE_FACT, FACT), "key-task-" + rest + "-5521"));
+            assertThat(refused.get(REASON)).as(String.valueOf(refused))
+                .isEqualTo("UNEXPECTED_FAILURE");
+        }
+        assertThat(storage.calls())
+            .extracting(call -> List.of(call.object(), call.members(), call.written()))
+            .as("called for the task of each create, after its row was written, and failed")
+            .containsExactly(List.of("task", Map.of(PROBE_FACT, FACT), true),
+                List.of("task", Map.of(PROBE_FACT, FACT), true));
+        assertThat(DefinitionFixture.rowCounts())
+            .as("no task, no act and no idempotency key stays written")
+            .isEqualTo(before);
+        assertThat(tasksOf(parent)).as("the parent holds no task more").isEqualTo(tasksBefore);
+
+        storage.armTask(false);
+        for (boolean rest : new boolean[] {false, true}) {
+            answered(create(rest, selector, parent, fields("a task", PROBE_FACT, FACT),
+                "key-task-" + rest + "-5521"));
+        }
+        assertThat(tasksOf(parent))
+            .as("RED STATE, observed: the same creates under the same keys, where the store "
+                + "takes the task, each write their task")
+            .isEqualTo(tasksBefore + 2);
+    }
+
+    // =======================================================================
+    // (f) A refusal of the kind of the caller's identity
+    // =======================================================================
+
+    @Test
+    void a_refusal_of_the_kind_refuses_the_create_and_the_start_as_activate_refuses_it() {
+        String selector = planted("seam-kind-refused");
+        String parent = started(selector);
+        storage.reset();
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+        List<String> wrong = new ArrayList<>();
+
+        check.arm(new MemberRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED, PROBE_FACT));
+        for (boolean rest : new boolean[] {false, true}) {
+            String on = rest ? "REST " : "MCP ";
+            refusedAsNoPerson(wrong, rest, on + "create", create(rest, selector, parent,
+                fields("a task", PROBE_FACT, ReplacedMembersCheck.KIND_REFUSED), null));
+            refusedAsNoPerson(wrong, rest, on + "start", start(rest, selector,
+                fields("an instance", PROBE_RUN, ReplacedMembersCheck.KIND_REFUSED)));
+        }
+        assertThat(wrong).as("each refused as activate refuses a caller not a person, before "
+            + "the refusal of the member the check is armed with").isEmpty();
+        assertThat(DefinitionFixture.rowCounts()).as("and nothing was written").isEqualTo(before);
+        assertThat(storage.calls()).as("nor was the additional store called").isEmpty();
+
+        Map<String, Object> member = envelope(true, create(true, selector, parent,
+            fields("a task", PROBE_FACT, FACT), null));
+        assertThat(List.of(String.valueOf(member.get(REASON)),
+                String.valueOf(InstanceWire.data(member).get("offenders"))))
+            .as("RED STATE, observed: the same create with another value is refused at its "
+                + "member, so it was the kind alone that refused it")
+            .containsExactly("ARGUMENT_INVALID", "[fields.probe_fact]");
+    }
+
+    /**
+     * The refusal {@code activate} gives a caller whose token names it no
+     * person, as {@code SchemaVersionIT} holds it: {@code ROLE_INSUFFICIENT},
+     * on REST with 403, with the message of a call a person makes, and no
+     * path and no value of a member.
+     */
+    private static void refusedAsNoPerson(List<String> wrong, boolean rest, String what,
+                                          Response refused) {
+        Map<String, Object> envelope = envelope(rest, refused);
+        if (!"ROLE_INSUFFICIENT".equals(envelope.get(REASON))
+                || rest && refused.statusCode() != 403) {
+            wrong.add(what + ": " + refused.statusCode() + " " + refused.asString());
+        }
+        if (!String.valueOf(envelope.get("message")).contains("is made by a person")) {
+            wrong.add(what + ": not the message of a call a person makes: " + refused.asString());
+        }
+        if (refused.asString().contains(ReplacedMembersCheck.KIND_REFUSED)
+                || refused.asString().contains("fields.probe")) {
+            wrong.add(what + ": names a member or gives its value back: " + refused.asString());
+        }
     }
 
     // =======================================================================

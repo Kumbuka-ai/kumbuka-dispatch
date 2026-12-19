@@ -16,8 +16,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * A test double of the check of the added members: it records every call it
- * is asked about, and answers the refusal a test arms it with, or none
- * (REA-0029 D10).
+ * is asked about, and answers the refusal a test arms it with, or one refusal
+ * of a code for every member that arrived, in the order the core hands them
+ * in, or none (REA-0029 D10). It refuses the kind of the caller's identity
+ * for every call one of whose members carries {@link #KIND_REFUSED}.
  *
  * <p>An alternative without a priority, enabled only by the profile of
  * {@link CommissionSeamIT} (REA-0026 D26).
@@ -26,14 +28,28 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @ApplicationScoped
 public class ReplacedMembersCheck implements AddedMembersCheck {
 
+    /** The value of a member for which the double refuses the kind of the caller's identity. */
+    static final String KIND_REFUSED = "zz-refuse-kind";
+
     private final List<AddedMembersAct> calls = new CopyOnWriteArrayList<>();
     private volatile @Nullable MemberRefusal armed;
+    private volatile FieldRefusal.@Nullable Code every;
 
     @Override
     public List<MemberRefusal> refusals(AddedMembersAct act) {
         calls.add(act);
+        FieldRefusal.Code code = every;
+        if (code != null) {
+            return act.members().all().keySet().stream()
+                .map(member -> new MemberRefusal(code, member))
+                .toList();
+        }
         MemberRefusal refusal = armed;
         return refusal == null ? List.of() : List.of(refusal);
+    }
+
+    public boolean admitsKind(AddedMembersAct act) {
+        return !act.members().all().containsValue(KIND_REFUSED);
     }
 
     /** Every call asked about since the last reset, in the order asked. */
@@ -46,8 +62,14 @@ public class ReplacedMembersCheck implements AddedMembersCheck {
         armed = refusal;
     }
 
+    /** Answers a refusal of this code for every member of every later call, or none. */
+    void armEvery(FieldRefusal.@Nullable Code code) {
+        every = code;
+    }
+
     void reset() {
         calls.clear();
         armed = null;
+        every = null;
     }
 }
