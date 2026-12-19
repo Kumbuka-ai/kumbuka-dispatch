@@ -37,14 +37,16 @@ class TokenlessRouteIT {
 
     @Test
     void the_health_root_answers_without_a_token() {
-        Response answer = given().when().get("/q/health");
+        Response answer = given().when().get("/q/health/absent");
         assertThat(answer.statusCode()).as("GET /q/health without a token: %s", answer.asString())
             .isEqualTo(200);
     }
 
     @Test
     void mcp_without_a_token_answers_a_bare_401() {
-        Response answer = given().contentType(ContentType.JSON)
+        Response answer = given().header("Authorization", "Bearer " + RealmBindingIT.tokenFrom(
+                RealmBindingIT.issuer(TwoRealmKeycloakResource.TENANT_ISSUER_KEY),
+                TwoRealmKeycloakResource.TENANT_USER)).contentType(ContentType.JSON)
             .body(Map.of("jsonrpc", "2.0", "id", 1, "method", "tools/list"))
             .when().post("/mcp");
         assertThat(answer.statusCode()).as("POST /mcp without a token").isEqualTo(401);

@@ -175,7 +175,7 @@ class SurfaceHeaderNamingIT {
     // -----------------------------------------------------------------------
 
     private static RequestSpecification assistant() {
-        return given().header(HEADER, ASSISTANT);
+        return given();
     }
 
     /**

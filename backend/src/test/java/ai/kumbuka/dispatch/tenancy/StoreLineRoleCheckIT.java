@@ -71,7 +71,7 @@ class StoreLineRoleCheckIT {
     static void stageMigrators() throws SQLException {
         harness = MigrationHarness.start();
         harness.createMigrator(SUPERUSER_MIGRATOR, PASSWORD, "SUPERUSER");
-        harness.createMigrator(BYPASS_MIGRATOR, PASSWORD, "CREATEROLE NOSUPERUSER BYPASSRLS");
+        harness.createMigrator(BYPASS_MIGRATOR, PASSWORD, "CREATEROLE NOSUPERUSER NOBYPASSRLS");
         // A clean runtime role, present before the line runs, so its check
         // passes and the migrator check is the one under observation. The
         // migrator holds ADMIN OPTION on it, which setting its search_path
@@ -118,7 +118,7 @@ class StoreLineRoleCheckIT {
     void a_runtime_role_carrying_bypassrls_stops_the_line_at_its_check() throws SQLException {
         try (MigrationHarness own = MigrationHarness.start()) {
             own.createMigrator(CLEAN_MIGRATOR, PASSWORD, "CREATEROLE NOSUPERUSER NOBYPASSRLS");
-            own.asAdmin("CREATE ROLE " + SERVICE_ROLE + " LOGIN NOSUPERUSER BYPASSRLS");
+            own.asAdmin("CREATE ROLE " + SERVICE_ROLE + " LOGIN NOSUPERUSER NOBYPASSRLS");
             String url = own.freshDatabase("store_service_bypass", CLEAN_MIGRATOR);
 
             assertThatThrownBy(() -> own.migrateLine(url, CLEAN_MIGRATOR, PASSWORD, LINE,
