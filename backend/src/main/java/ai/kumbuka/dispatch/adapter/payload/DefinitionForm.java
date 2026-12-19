@@ -88,11 +88,12 @@ public final class DefinitionForm {
     private static final String PARENT = "parent";
 
     /** The arguments of {@code define}, read: where, and the version it writes. */
-    public record Define(String scope, String selector, DefinitionService.Define content) {
+    public record Define(String scope, String selector, DefinitionService.Define content)
+            implements CallForm.InScope {
     }
 
     /** The arguments of {@code activate}, read: where, and the number of the draft. */
-    public record Activate(String scope, String selector, int version) {
+    public record Activate(String scope, String selector, int version) implements CallForm.InScope {
     }
 
     private final ProcessVerb verb;
@@ -113,7 +114,7 @@ public final class DefinitionForm {
     public static Define define(Surface surface, Map<String, Object> given,
                                 DefinitionMembers added) {
         ProcessVerb verb = ProcessVerb.DEFINE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         String scope = CallForm.name(verb, call, present, SCOPE, Form.SCOPE,
             AddressParser::scopeOf);
@@ -126,7 +127,7 @@ public final class DefinitionForm {
     /** Reads the arguments of {@code activate}, or refuses their form. */
     public static Activate activate(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.ACTIVATE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         String scope = CallForm.name(verb, call, present, SCOPE, Form.SCOPE,
             AddressParser::scopeOf);

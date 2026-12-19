@@ -511,8 +511,7 @@ public class QueryService {
             List<ControlField> fields = declared.get(name);
             if (fields != null && fields.stream()
                     .noneMatch(field -> ControlField.PROJECTED_TYPES.contains(field.type()))) {
-                throw DispatchException.unprojected("a listing compares only the values of the "
-                    + "types it projects.", FIELDS + name);
+                throw DispatchException.unprojected(FIELDS + name);
             }
         }
     }
@@ -528,7 +527,7 @@ public class QueryService {
             String name = filter.composite().get(0);
             throw markedMany(declared, name) ? valueRefused(name)
                 : new DispatchException(DispatchException.Reason.FILTER_VALUE_REFUSED,
-                    "a value under fields is a string, a number or a flag.", List.of("fields"));
+                    List.of("fields"));
         }
         for (String name : filter.unset()) {
             if (markedMany(declared, name)) {
@@ -586,7 +585,6 @@ public class QueryService {
         List<ControlField> fields = declared.get(name);
         if (fields == null) {
             throw new DispatchException(DispatchException.Reason.FILTER_FIELD_UNKNOWN,
-                "a listing narrows by the control fields the selector declares.",
                 declared.keySet().stream().map(declaredName -> FIELDS + declaredName).toList());
         }
         return fields;
@@ -595,7 +593,6 @@ public class QueryService {
     /** A value of a declared field the field cannot take, naming the field and no value. */
     private static DispatchException valueRefused(String name) {
         return new DispatchException(DispatchException.Reason.FILTER_VALUE_REFUSED,
-            "a value of a field takes the type the field is declared with.",
             List.of(FIELDS + name));
     }
 
@@ -691,20 +688,16 @@ public class QueryService {
     private static String sortColumn(Map<String, List<ControlField>> declared, String field) {
         if (markedMany(declared, field)) {
             throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED,
-                "a listing of instances sorts by no field a version marks many.",
                 List.of(SORT, FIELDS + field));
         }
         List<String> types = declared.getOrDefault(field, List.of()).stream()
             .map(ControlField::type).distinct().toList();
         if (!types.isEmpty() && types.stream().noneMatch(ControlField.PROJECTED_TYPES::contains)) {
             throw DispatchException.unprojectedSort(
-                "a listing of instances sorts by a control field of one sortable type.",
                 List.of(SORT, FIELDS + field));
         }
         if (types.size() != 1 || !SORTED_BY.containsKey(types.get(0))) {
-            throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED,
-                "a listing of instances sorts by a control field of one sortable type.",
-                List.of(SORT));
+            throw new DispatchException(DispatchException.Reason.SORT_UNDECLARED, List.of(SORT));
         }
         return SORTED_BY.get(types.get(0));
     }
@@ -721,7 +714,7 @@ public class QueryService {
             };
         } catch (NumberFormatException | DateTimeParseException unreadable) {
             throw new DispatchException(DispatchException.Reason.CURSOR_MALFORMED,
-                "the cursor is not one this service handed out.", List.of(PageCursor.AFTER));
+                List.of(PageCursor.AFTER));
         }
     }
 
@@ -738,7 +731,6 @@ public class QueryService {
     }
 
     private static DispatchException absent() {
-        return new DispatchException(DispatchException.Reason.NOT_FOUND,
-            "no selector is declared at that address.");
+        return new DispatchException(DispatchException.Reason.NOT_FOUND);
     }
 }

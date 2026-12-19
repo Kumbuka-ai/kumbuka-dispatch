@@ -161,14 +161,14 @@ class AskDeclarationTest {
                 () -> "the options")), () -> "the questions");
         Map<String, Object> declaration = declarationWith(
             SurfaceDeclaration.argumentAsMap(nested, true));
-        assertThat(ai.kumbuka.dispatch.architecture.DeclarationShapeTest.violations(declaration))
+        assertThat(ai.kumbuka.guards.statics.declaration.DeclarationShape.violations(declaration))
             .as("an argument with items, two levels deep, conforms").isEmpty();
 
         Map<String, Object> argument = (Map<String, Object>) ((List<Map<String, Object>>)
             ((List<Map<String, Object>>) declaration.get("calls")).get(0).get("arguments"))
             .get(0);
         ((List<Map<String, Object>>) argument.get("items")).get(0).put("placement", "FIELDS");
-        assertThat(ai.kumbuka.dispatch.architecture.DeclarationShapeTest.violations(declaration))
+        assertThat(ai.kumbuka.guards.statics.declaration.DeclarationShape.violations(declaration))
             .as("a member that names a placement is outside the shape")
             .containsExactly("$.calls[0].arguments[0].items[0]: 'placement' is not a member of "
                 + "this level");
@@ -194,7 +194,13 @@ class AskDeclarationTest {
         declaration.put("effect_classes", List.of("ITEM_TRANSITION"));
         declaration.put("rule_carrying", List.of());
         declaration.put("calls", new ArrayList<>(List.of(call)));
-        declaration.put("reasons", List.of(Map.of("reason", "NOT_FOUND")));
+        Map<String, Object> reason = new java.util.LinkedHashMap<>();
+        reason.put("reason", "NOT_FOUND");
+        reason.put("message_pattern", "nothing is there");
+        reason.put("messages", List.of(Map.of("key", "notFound", "template", "nothing is there")));
+        reason.put("remedy", "Read the address again.");
+        declaration.put("reasons", List.of(reason));
+        declaration.put("rule_carrying", List.of());
         return declaration;
     }
 

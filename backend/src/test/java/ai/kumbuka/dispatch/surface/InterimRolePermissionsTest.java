@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.domain.ScopePermission;
 import io.quarkus.security.StringPermission;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.security.runtime.QuarkusPrincipal;
@@ -139,6 +140,28 @@ class InterimRolePermissionsTest {
             .doesNotContain("dispatch.instance.read-text");
         assertThat(held("dispatch-console")).contains("dispatch.instance.read-text")
             .doesNotContain("dispatch.instance.read-text-own");
+    }
+
+    @Test
+    void a_declared_call_s_permission_over_a_scope_is_held_as_the_roles_stand_for_it() {
+        for (String roles : List.of("dispatch-console", "dispatch-executor", "dispatch-reader")) {
+            SecurityIdentity augmented = InterimRolePermissions.withPermissions(
+                identity("a-subject", roles));
+            Set<String> overAScope = new TreeSet<>();
+            for (String name : CATALOGUE) {
+                if (augmented.checkPermissionBlocking(new ScopePermission(name, "a-scope"))) {
+                    overAScope.add(name);
+                }
+            }
+            assertThat(overAScope).as(roles + ": the realm roles are the tenant's, so a scope "
+                    + "changes nothing the source grants").isEqualTo(held(roles));
+        }
+        SecurityIdentity reader = InterimRolePermissions.withPermissions(
+            identity("a-subject", "dispatch-reader"));
+        assertThat(reader.checkPermissionBlocking(
+                new ScopePermission("dispatch.task.commission", "a-scope")))
+            .as("RED STATE, observed: a permission the role does not stand for is refused over "
+                + "a scope as well").isFalse();
     }
 
     @Test

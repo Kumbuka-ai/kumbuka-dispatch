@@ -144,19 +144,24 @@ final class FieldTree {
                      CheckedNode node) {
             if (!hasMembers(declaration)) {
                 if (!(node instanceof CheckedNode.Value value)) {
-                    throw unfit("a value is declared where the tree holds members or a list");
+                    throw new IllegalStateException("the type check admitted a tree that does not "
+                        + "fit the declaration: a value is declared where the tree holds members "
+                        + "or a list");
                 }
                 insert.apply(new FieldListElement(scopeId, list, declaration, parent, ordinal,
                     ElementKind.VALUE, value.value()));
                 return;
             }
             if (!(node instanceof CheckedNode.Members sent)) {
-                throw unfit("members are declared where the tree holds a value or a list");
+                throw new IllegalStateException("the type check admitted a tree that does not fit "
+                    + "the declaration: members are declared where the tree holds a value or a "
+                    + "list");
             }
             List<ControlField> declared = membersOf.getOrDefault(declaration.id(), List.of());
             if (!declared.stream().map(ControlField::name).toList()
                     .containsAll(sent.members().keySet())) {
-                throw unfit("the tree holds a member its record does not declare");
+                throw new IllegalStateException("the type check admitted a tree that does not fit "
+                    + "the declaration: the tree holds a member its record does not declare");
             }
             FieldListElement written = insert.apply(new FieldListElement(scopeId, list,
                 declaration, parent, ordinal, ElementKind.RECORD, null));
@@ -222,14 +227,9 @@ final class FieldTree {
     /** The items of a list node; any other node where a list is declared does not fit. */
     private static List<CheckedNode> items(CheckedNode node) {
         if (!(node instanceof CheckedNode.Items items)) {
-            throw unfit("a list is declared where the tree holds a value or members");
+            throw new IllegalStateException("the type check admitted a tree that does not fit the "
+                + "declaration: a list is declared where the tree holds a value or members");
         }
         return items.items();
-    }
-
-    /** The internal error of a tree that does not fit its declaration; it names no value. */
-    private static IllegalStateException unfit(String what) {
-        return new IllegalStateException("the type check admitted a tree that does not fit "
-            + "the declaration: " + what);
     }
 }

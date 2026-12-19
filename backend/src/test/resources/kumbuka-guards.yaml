@@ -1,0 +1,201 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
+
+# The guard profile of the dispatch service: what the probes of the conformance
+# kit kumbuka-guards need to know about it, and every departure it declares,
+# each with its reason (the kit's README, "How a service uses it"; the settings
+# and departures each probe reads are in the kit's CATALOGUE.md). Filtered by
+# the build for the image's tag and the project's version.
+profile: service
+service: dispatch
+basePackage: ai.kumbuka.dispatch
+exceptions:
+  # --- The departures the copies of the canonical sources bring with them,
+  # --- declared alike by every service that carries them (CATALOGUE.md, "The
+  # --- drift probe of the first build order of step K4").
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.dispatch.tenancy.TenantDatabaseBinding native 1
+    reason: The transaction-local binding is set_config, a function call JPQL has no form for (C17.1, C19.4).
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.dispatch.tenancy.TenantMigrationCallback native 1
+    reason: The binding before a migration is set_config on Flyway's connection, outside any entity manager.
+  - guard: RefusalCatchProbe
+    target: ai.kumbuka.dispatch.tenancy.TenantRequestFilter
+    reason: AutoCloseable.close declares Exception, and a binding whose handle could not be stored must not outlive the request filter; both catches empty the thread and rethrow, so a failed unbind becomes a failure of the request and nothing is swallowed.
+  - guard: PersistenceBoundaryProbe
+    target: ai.kumbuka.dispatch.tenancy.StringUuidConverter
+    reason: The tenant converter is a class of the tenancy template (C19.1), which C17.1 does not name; reported as a gap of the contract.
+
+  # --- Native SQL in the repository, each class with its count (C17.2).
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.dispatch.repository.DefinitionRepository native 1
+    reason: Fills the marks of activation of the bound tenant with the statement of V10 section 6 and the predicate of REA-0026 D27, one UPDATE ... FROM over an aggregate of the same table, which JPQL has no form for.
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.dispatch.repository.ScopeAccessRepository native 4
+    reason: Reads the platform's subject-filtered scope directory, the view platform.scope_access that no entity of this service maps and on which the service holds SELECT alone, and binds and reads the session settings app.subject and app.tenant_id, which are set_config and current_setting.
+  - guard: RawSqlArchitectureProbe
+    target: ai.kumbuka.dispatch.repository.TagRepository native 2
+    reason: Reads the platform's tag vocabulary, the view platform.tag_access, which no entity of this service maps and on which the service holds SELECT alone.
+
+  # --- Time (C20.1).
+  - guard: ClockUsageProbe
+    target: draft.changed_at default
+    reason: V6 of the store line adds the conflict token of a draft as a NOT NULL column with the default now(), which serves the rows the image before V6 inserts; the service writes changed_at from the injected clock on every create and every update (TaskService, REA-0010 D29) and reads back only what it wrote. Dropping the default is a change of an existing column, which this change, adding no migration, does not make; reported for a decision.
+
+  # --- The type checks of the store line that name the enterprise types
+  # --- (DEC-0060 C11; CATALOGUE.md, edition.EnterpriseCatalogueAbsenceProbe,
+  # --- admissible for a migration alone since the kit 0.1.6).
+  - guard: EnterpriseCatalogueAbsenceProbe
+    target: src/main/resources/db/store/V11__records_structure.sql
+    reason: REA-0027 S1 and D1 to D5 ratify the widening of the type checks of the store line to record and versioned_ref in V11; DEC-0060 C11 counts writing and reading a value as a tree expressly as no logic of the enterprise part. The main sources and the texts name neither type.
+
+  # --- The codes the service declares and no call raises (C8.8, REA-0010 D45).
+  - guard: RefusalCoverageProbe
+    target: ROOT_UNSENT
+    reason: The bracket rule it states left with the old kernel; a task joins an instance, and a create in a closed one is TRANSITION_REFUSED.
+  - guard: RefusalCoverageProbe
+    target: ROOT_CLOSED
+    reason: The bracket rule it states left with the old kernel, as ROOT_UNSENT.
+  - guard: RefusalCoverageProbe
+    target: CHILDREN_PRESENT
+    reason: Delete takes a draft task, and no task stands under another.
+  - guard: RefusalCoverageProbe
+    target: SELECTOR_UNDECLARED
+    reason: A selector the scope does not declare is resolved with the address and answers NOT_FOUND, as an absent object does.
+  - guard: RefusalCoverageProbe
+    target: SELECTOR_WITHDRAWN
+    reason: The store line keeps no withdrawal of a selector.
+
+  # --- The rows of the shared code table whose condition the dispatch service
+  # --- does not have (CATALOGUE.md, "The shared code table").
+  - guard: SharedCodeTableProbe
+    target: VALUE_UNDECLARED not carried
+    reason: No argument of a call takes a value from a scope's vocabulary. A tag is attached and detached by its token, and a token the platform does not declare is refused, as a value outside an enumeration is, as ARGUMENT_INVALID with its path fields.tag in data.offenders and without the token.
+  - guard: SharedCodeTableProbe
+    target: PREDICATE_UNKNOWN not carried
+    reason: The fields a listing filters on are the control fields the versions of the selector declare, and a filter on a field no version declares is refused as ARGUMENT_UNKNOWN with the declared fields in data.accepts and without the name the caller sent (C7.8).
+  - guard: SharedCodeTableProbe
+    target: ADDRESS_OCCUPIED not carried
+    reason: No caller names the address it creates; the service assigns the number of an instance and the sub of a task.
+  - guard: SharedCodeTableProbe
+    target: DRAW_EMPTY not carried
+    reason: No call of dispatch draws; the draw of REA-0010 is no call of the community core.
+  - guard: SharedCodeTableProbe
+    target: PROCESS_RULE_VIOLATED not carried
+    reason: The community core carries no process rule (DEC-0054).
+  - guard: SharedCodeTableProbe
+    target: ACTOR_DELEGATED not carried
+    reason: The row's condition is a delegated identity making a call reserved for a person. The one such call, activate (REA-0026 D7, D29), decides on the kind of identity its verified token names in identity_kind and on nothing else; the service reads no claim that marks a delegation, so it never tells a delegated identity apart, and an identity whose token does not name it human is refused as ROLE_INSUFFICIENT with the message rolePerson and data.attempted alone.
+
+  # --- Fixed values the specification of the calls spells with an underscore
+  # --- (C7.6 asks for a hyphen). Reported for a decision: the two texts
+  # --- disagree, and the store holds the values.
+  - guard: VocabularyFormProbe
+    target: "dispatch_ask questions.free_text: 'not_allowed'"
+    reason: REA-0010 D35 and the concept of questions and return values (section 4, free_text allowed | not_allowed) fix the value as written; renaming it changes the surface of ask and read against the specification, which is a decision of the specification, not of the service.
+  - guard: VocabularyFormProbe
+    target: "dispatch_deliver criteria.status: 'not_met'"
+    reason: REA-0010 D35, REA-0011 and the data model of dispatch fix met, not_met and not_applicable, and the store line holds them in the CHECK ck_delivery_criterion_status of delivery_criterion (V1); a hyphenated value needs a migration and a change of the specification, neither of which this service decides.
+  - guard: VocabularyFormProbe
+    target: "dispatch_deliver criteria.status: 'not_applicable'"
+    reason: As not_met; the CHECK of V1 of the store line and REA-0010 D35 hold the value as written.
+
+  # --- Classes of the test tree under the name of a guard a probe of the kit
+  # --- replaces, kept on purpose (ADR-0027 C11; CopiedProbeProbe admits a
+  # --- class the service keeps, declared with its reason). Each measures what
+  # --- no probe of the kit measures; none is a copy of a probe.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.dispatch.architecture.EnterpriseCatalogueAbsenceTest
+    reason: The guard of ADR-0018 over the open core, kept unchanged by the order of this change (REA-0029); beside the rule of edition.EnterpriseCatalogueAbsenceProbe it holds the planted texts of this service's bundles and declaration and the planted type check of the enterprise line.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.dispatch.contract.CheckOrderConformanceIT
+    reason: Makes every one of the thirty-nine calls of the catalogue on an invisible scope with every defect decided after the scope, the receipt of another holder and an undeclared selector among them, by the console and by an executor; the kit's wire.CheckOrderConformanceProbe makes the create, update, list and remove of the probe fixture.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.dispatch.contract.NullIsAbsentIT
+    reason: Sends every argument of every one of the thirty-nine calls as null against its absence, from a table written by hand from the catalogue, and the fallbacks of a listing, of a claim's lease and of a draft that starts an instance; the kit's wire.NullIsAbsentProbe holds the create, update and read of the probe fixture.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.dispatch.surface.ScopeIsolationIT
+    reason: Holds the scope kinds of this service, a global scope written and read, a private scope refused alike on every address form, the platform's write right of a muted member and a locked scope on both REST forms and the process verbs; the shared part is the kit's isolation.ScopeIsolationProbe and isolation.PermissionBeforeLockProbe.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.dispatch.surface.UnknownArgumentIT
+    reason: Holds an undeclared argument at every depth of every call, the members of list arguments among them, which are particular to dispatch; the kit's wire.UnknownArgumentProbe holds the top level and fields of the calls of the probe fixture.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.dispatch.contract.DeclarationEndpointIT
+    reason: The counter-probe of ADR-0039 against this service's own transcription of its declaration (CATALOGUE.md classifies it b, the service); only the version's form and the one path are the kit's wire.DeclarationAccessProbe.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.dispatch.surface.IdentityConfigurationGuardTest
+    reason: The unit test of the service's start check surface.IdentityConfigurationGuard on configurations the test assembles; the half over the shipped file is removed, the kit's configuration.IdentityConfigurationGuardProbe holds it.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.dispatch.surface.SurfaceDeclarationGuardTest
+    reason: The unit test of the service's start check surface.DeclarationGuard against planted documents; the rule over the served document is the kit's declaration.SurfaceDeclarationGuardProbe.
+  - guard: CopiedProbeProbe
+    target: ai.kumbuka.dispatch.surface.RefusalCatalogueGuardTest
+    reason: The unit test of the service's start check surface.RefusalCatalogueGuard against planted catalogues; the rule over the served declaration is the kit's declaration.RefusalCatalogueGuardProbe.
+
+settings:
+  # The tokens every write checks: the draft's changed_at while a task is in
+  # draft, the time of its last act once it is sent (C10.1, REA-0010 D29).
+  ClockUsageProbe:
+    tokenColumns: draft.changed_at, act.at
+  # The lint reads more than a hundred instructing texts under messages/ (C12.5).
+  PositivePhrasingLintProbe:
+    floor: 100
+  # Dispatch keeps no scope vocabulary and carries no AdministrationSurface
+  # (C1.6): the conditional probe does not run.
+  VerbSurfaceConformanceProbe:
+    administrationSurface: false
+  # The thirty-seven calls of the catalogue of REA-0010 and the two of REA-0026.
+  ToolNameProbe:
+    catalogue: dispatch_read_definition, dispatch_start, dispatch_conclude, dispatch_instance_withdraw, dispatch_reference_attach, dispatch_reference_detach, dispatch_create, dispatch_update, dispatch_delete, dispatch_send, dispatch_claim, dispatch_release, dispatch_defer, dispatch_renew, dispatch_ask, dispatch_answer, dispatch_hold, dispatch_resume, dispatch_deliver, dispatch_rework, dispatch_accept, dispatch_reject, dispatch_fail, dispatch_withdraw, dispatch_annotate, dispatch_relate, dispatch_unrelate, dispatch_tag_attach, dispatch_tag_detach, dispatch_read, dispatch_read_text, dispatch_read_own_text, dispatch_read_free_fields, dispatch_read_trace, dispatch_query, dispatch_appendix_attach, dispatch_read_appendices, dispatch_define, dispatch_activate
+  RefusalCoverageProbe:
+    marked: contract/RefusalEchoesNoValueIT.java
+    marker: MARKER
+    raised: '\b(?:mcp|recordRaised)\(\s*RefusalCode\.([A-Z_]+)'
+    elsewhere: UNEXPECTED_FAILURE=surface/PlantedFailureIT.java
+  # Both adapters make a declared call in one method of DeclaredCalls, which
+  # carries the call's one permission over the scope the call addresses, as
+  # domain.ScopePermission over its parameter scope (ADR-0053); the catalogue
+  # is REA-0010's and REA-0026's. No role source with the kit's shape: the role
+  # half does not run (surface.InterimRolePermissions is the service's interim
+  # reading of the realm roles, C15.3).
+  PermissionConformanceProbe:
+    gates: adapter.payload.DeclaredCalls
+    catalogue: DeclaredCalls.readDefinition=dispatch.instance.read, DeclaredCalls.start=dispatch.instance.start, DeclaredCalls.conclude=dispatch.instance.conclude, DeclaredCalls.instanceWithdraw=dispatch.instance.withdraw, DeclaredCalls.referenceAttach=dispatch.instance.refer, DeclaredCalls.referenceDetach=dispatch.instance.refer, DeclaredCalls.create=dispatch.task.commission, DeclaredCalls.update=dispatch.task.commission, DeclaredCalls.delete=dispatch.task.commission, DeclaredCalls.send=dispatch.task.commission, DeclaredCalls.claim=dispatch.task.execute, DeclaredCalls.release=dispatch.task.execute, DeclaredCalls.defer=dispatch.task.execute, DeclaredCalls.renew=dispatch.task.execute, DeclaredCalls.ask=dispatch.task.execute, DeclaredCalls.answer=dispatch.task.decide, DeclaredCalls.hold=dispatch.task.execute, DeclaredCalls.resume=dispatch.task.execute, DeclaredCalls.deliver=dispatch.task.execute, DeclaredCalls.rework=dispatch.task.confirm, DeclaredCalls.accept=dispatch.task.confirm, DeclaredCalls.reject=dispatch.task.execute, DeclaredCalls.fail=dispatch.task.execute, DeclaredCalls.withdraw=dispatch.task.withdraw, DeclaredCalls.annotate=dispatch.task.commission, DeclaredCalls.relate=dispatch.task.commission, DeclaredCalls.unrelate=dispatch.task.commission, DeclaredCalls.tagAttach=dispatch.task.tag, DeclaredCalls.tagDetach=dispatch.task.tag, DeclaredCalls.read=dispatch.instance.read, DeclaredCalls.readText=dispatch.instance.read-text, DeclaredCalls.readOwnText=dispatch.instance.read-text-own, DeclaredCalls.readFreeFields=dispatch.instance.read-free-fields, DeclaredCalls.readTrace=dispatch.instance.read, DeclaredCalls.query=dispatch.instance.read, DeclaredCalls.appendixAttach=dispatch.task.appendix-attach, DeclaredCalls.readAppendices=dispatch.instance.read-text, DeclaredCalls.define=dispatch.schema.manage, DeclaredCalls.activate=dispatch.schema.manage
+
+  # --- The black-box probes (the kit's README, "The black-box probes").
+  # The image the exec execution probe-image of pom.xml builds from
+  # backend/Dockerfile, with this build's packaged application as its context
+  # app, as the pipeline builds the image it ships.
+  Image:
+    name: "${probe-image}"
+  # The variables application.properties reads. The runtime role is created by
+  # V21 and V24 of the platform chain; its password and the migrator are those
+  # of the probe fixture (probe/dispatch-roles.sql). The scope is the visible
+  # scope of the fixture (probe/directory.sql).
+  Environment:
+    DISPATCH_DB_JDBC_URL: "{database.jdbc-url}"
+    DISPATCH_DB_USERNAME: kumbuka_dispatch
+    DISPATCH_DB_PASSWORD: probe-only-kumbuka-dispatch
+    DISPATCH_MIGRATOR_USERNAME: kumbuka_dispatch_migrator
+    DISPATCH_MIGRATOR_PASSWORD: probe-only-dispatch-migrator
+    DISPATCH_OIDC_ISSUER: "{oidc.issuer}"
+    DISPATCH_OIDC_AUDIENCE: "{oidc.audience}"
+    DISPATCH_TENANT_ID: "{tenant.a}"
+    DISPATCH_SCOPE_ID: d1500000-0000-4000-8000-0000000000a1
+  # The service reads a caller's permissions from the realm roles of the token
+  # (surface.InterimRolePermissions): the writers hold dispatch-console, which
+  # commissions and reads; the reader holds dispatch-reader, the platform's
+  # role of a caller who reads dispatch and nothing else.
+  Identity:
+    writerRoles: dispatch-console
+    readerRoles: dispatch-reader
+  # The roles are named, so that a derived role that differs is a finding.
+  Database:
+    runtimeRole: kumbuka_dispatch
+    migratorRole: kumbuka_dispatch_migrator
+  # The version the image is built as, which initialize answers.
+  McpProtocolProbe:
+    version: "${project.version}"

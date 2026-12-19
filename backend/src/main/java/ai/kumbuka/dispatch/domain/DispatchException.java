@@ -14,14 +14,16 @@ import java.util.List;
 /**
  * A typed refusal, naming what was refused and why.
  *
- * <p>Every refusal in this service carries a {@link Reason} rather than only a
+ * <p>Every refusal in this service carries a {@link Reason} rather than a
  * message. A caller that has to match on prose is a caller that breaks when
  * somebody improves the wording, and an adapter that cannot tell "you may not
  * do that yet" from "that does not exist" cannot map either onto its own
  * protocol without guessing.
  *
- * <p>The message is for a human and names the specifics; the reason is for a
- * caller and is stable.
+ * <p>A refusal carries no prose. What a caller reads is a text of the
+ * service's bundles, which the adapter chooses by the reason and the call
+ * (C12.1); the exception's own message is the reason's name, for a stack
+ * trace, and names nothing the caller sent.
  */
 public class DispatchException extends RuntimeException {
 
@@ -350,12 +352,21 @@ public class DispatchException extends RuntimeException {
      */
     private final transient boolean unprojected;
 
-    public DispatchException(Reason reason, String message) {
-        this(reason, message, List.of());
+    public DispatchException(Reason reason) {
+        this(reason, List.of());
     }
 
-    public DispatchException(Reason reason, String message, List<String> offenders) {
-        this(reason, message, offenders, null);
+    /**
+     * A refusal that is a failure of ours, with the developer's note on what
+     * failed as its cause; the note reaches no caller and no log line.
+     */
+    public DispatchException(Reason reason, Throwable cause) {
+        this(reason);
+        initCause(cause);
+    }
+
+    public DispatchException(Reason reason, List<String> offenders) {
+        this(reason, offenders, null);
     }
 
     /**
@@ -365,42 +376,42 @@ public class DispatchException extends RuntimeException {
      * Reason#CONFIRMATION_STALE} carry one: the value the caller repeats its
      * call with to confirm that the named tasks are to be withdrawn.
      */
-    public DispatchException(Reason reason, String message, List<String> offenders,
+    public DispatchException(Reason reason, List<String> offenders,
                              @Nullable String confirmation) {
-        this(reason, message, offenders, confirmation, null);
+        this(reason, offenders, confirmation, null);
     }
 
     /**
      * A refusal about an instance that names it as it stands: its address, its
      * state, its conflict token and the calls open on it.
      */
-    public DispatchException(Reason reason, String message, InstanceView standing) {
-        this(reason, message, List.of(), null, standing, null);
+    public DispatchException(Reason reason, InstanceView standing) {
+        this(reason, List.of(), null, standing, null);
     }
 
     /**
      * A refusal about a task that names it as it stands: its address, its
      * state, its conflict token and the calls open on it.
      */
-    public DispatchException(Reason reason, String message, TaskView task) {
-        this(reason, message, List.of(), null, null, task);
+    public DispatchException(Reason reason, TaskView task) {
+        this(reason, List.of(), null, null, task);
     }
 
-    private DispatchException(Reason reason, String message, List<String> offenders,
+    private DispatchException(Reason reason, List<String> offenders,
                               @Nullable String confirmation, @Nullable InstanceView standing) {
-        this(reason, message, offenders, confirmation, standing, null);
+        this(reason, offenders, confirmation, standing, null);
     }
 
-    private DispatchException(Reason reason, String message, List<String> offenders,
+    private DispatchException(Reason reason, List<String> offenders,
                               @Nullable String confirmation, @Nullable InstanceView standing,
                               @Nullable TaskView task) {
-        this(reason, message, offenders, confirmation, standing, task, null);
+        this(reason, offenders, confirmation, standing, task, null);
     }
 
-    private DispatchException(Reason reason, String message, List<String> offenders,
+    private DispatchException(Reason reason, List<String> offenders,
                               @Nullable String confirmation, @Nullable InstanceView standing,
                               @Nullable TaskView task, @Nullable String versionState) {
-        super(message);
+        super(reason.name());
         this.reason = reason;
         this.offenders = List.copyOf(offenders);
         this.confirmation = confirmation;
@@ -411,9 +422,9 @@ public class DispatchException extends RuntimeException {
     }
 
     /** A refusal of a listing's filter or sort by a field of no type the listing compares. */
-    private DispatchException(Reason reason, String message, List<String> offenders,
+    private DispatchException(Reason reason, List<String> offenders,
                               boolean unprojected) {
-        super(message);
+        super(reason.name());
         this.reason = reason;
         this.offenders = List.copyOf(offenders);
         this.confirmation = null;
@@ -427,8 +438,8 @@ public class DispatchException extends RuntimeException {
      * A refusal of the activation of a version, naming the version's state as
      * its read answers it.
      */
-    public static DispatchException ofVersion(Reason reason, String message, String state) {
-        return new DispatchException(reason, message, List.of(), null, null, null, state);
+    public static DispatchException ofVersion(Reason reason, String state) {
+        return new DispatchException(reason, List.of(), null, null, null, state);
     }
 
     /**
@@ -437,8 +448,8 @@ public class DispatchException extends RuntimeException {
      * Reason#FILTER_VALUE_REFUSED} naming the field by its path and no value
      * (REA-0027 D24).
      */
-    public static DispatchException unprojected(String message, String path) {
-        return new DispatchException(Reason.FILTER_VALUE_REFUSED, message, List.of(path), true);
+    public static DispatchException unprojected(String path) {
+        return new DispatchException(Reason.FILTER_VALUE_REFUSED, List.of(path), true);
     }
 
     /**
@@ -446,8 +457,8 @@ public class DispatchException extends RuntimeException {
      * with a type the listing does not compare, {@link Reason#SORT_UNDECLARED}
      * naming {@code sort} and the field by its path (REA-0027 D24).
      */
-    public static DispatchException unprojectedSort(String message, List<String> offenders) {
-        return new DispatchException(Reason.SORT_UNDECLARED, message, offenders, true);
+    public static DispatchException unprojectedSort(List<String> offenders) {
+        return new DispatchException(Reason.SORT_UNDECLARED, offenders, true);
     }
 
     public Reason reason() {

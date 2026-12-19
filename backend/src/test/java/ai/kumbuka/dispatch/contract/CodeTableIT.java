@@ -59,8 +59,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * members in {@link #OWN} with the copy or with {@code RefusalCode}. A refusal
  * that falls once the route stands carries {@code attempted}; {@code
  * HEADER_INVALID} and {@code NOT_FOUND} carry no {@code data}, and {@code
- * VERB_NOT_CARRIED}, whose route does not stand, carries its {@code accepts}
- * and no {@code attempted}. Every member of a row is carried, but {@code
+ * VERB_NOT_CARRIED} and {@code ADDRESS_TRUNCATED}, whose route does not
+ * stand, carry their {@code accepts} and no {@code attempted}. Every member of a row is carried, but {@code
  * waiting_for}, which a refusal carries only where the object waits for
  * someone. No refusal carries a member outside its row.
  *
@@ -111,7 +111,7 @@ class CodeTableIT {
 
     /** The refusals that fall before the route stands, and carry no {@code attempted}. */
     private static final Set<String> BEFORE_THE_ROUTE = Set.of("HEADER_INVALID", "NOT_FOUND",
-        "VERB_NOT_CARRIED");
+        "VERB_NOT_CARRIED", "ADDRESS_TRUNCATED");
 
     /**
      * This service's own codes: their status and the members of {@code data}
@@ -184,7 +184,7 @@ class CodeTableIT {
         assertThat(uncovered(codes, raised, Set.of("SELECTOR_UNDECLARED")))
             .as("RED STATE, observed: with the written list cut to one code, every other "
                 + "unraised code is reported")
-            .containsExactlyInAnyOrder("ADDRESS_TRUNCATED", "VALUE_UNDECLARED",
+            .containsExactlyInAnyOrder("VALUE_UNDECLARED",
                 "PREDICATE_UNKNOWN", "ADDRESS_OCCUPIED", "DRAW_EMPTY", "PROCESS_RULE_VIOLATED",
                 "ACTOR_DELEGATED", "SELECTOR_WITHDRAWN",
                 "ROOT_UNSENT", "ROOT_CLOSED", "CHILDREN_PRESENT", "UNEXPECTED_FAILURE");

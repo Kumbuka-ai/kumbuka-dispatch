@@ -319,10 +319,7 @@ public record PageCursor(Binding binding, @Nullable Position position,
     private void belongs(Binding expected, List<String> filters) {
         List<String> differ = binding.differences(expected, filters);
         if (!differ.isEmpty()) {
-            throw new DispatchException(DispatchException.Reason.CURSOR_FOREIGN,
-                "the cursor continues a listing with another " + String.join(", ", differ)
-                    + " than the one asked for.",
-                differ);
+            throw new DispatchException(DispatchException.Reason.CURSOR_FOREIGN, differ);
         }
     }
 
@@ -340,8 +337,7 @@ public record PageCursor(Binding binding, @Nullable Position position,
      * repeats nothing the caller sent (DEC-0042, DEC-0043 R18).
      */
     static DispatchException malformed() {
-        return new DispatchException(DispatchException.Reason.CURSOR_MALFORMED,
-            "the cursor is not one this service handed out.", List.of(AFTER));
+        return new DispatchException(DispatchException.Reason.CURSOR_MALFORMED, List.of(AFTER));
     }
 
     /** A short, stable, one-way mark of a value. */

@@ -40,15 +40,30 @@ public final class DeliveryCallForm {
     }
 
     /** The arguments of {@code deliver}, read. */
-    public record Deliver(TaskAddress address, DeliveryCall.Deliver deliver) {
+    public record Deliver(TaskAddress address, DeliveryCall.Deliver deliver)
+            implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code rework}, read. */
-    public record Rework(TaskAddress address, DeliveryCall.Rework rework) {
+    public record Rework(TaskAddress address, DeliveryCall.Rework rework)
+            implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code accept}, read. */
-    public record Accept(TaskAddress address, DeliveryCall.Accept accept) {
+    public record Accept(TaskAddress address, DeliveryCall.Accept accept)
+            implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**
@@ -62,7 +77,7 @@ public final class DeliveryCallForm {
      */
     public static Deliver deliver(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.DELIVER;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         TaskAddress address = CallForm.task(verb, call, present);
         String receipt = CallForm.receipt(verb, call, present);
@@ -82,7 +97,7 @@ public final class DeliveryCallForm {
     /** Reads the arguments of {@code rework}, or refuses their form: its remark is required. */
     public static Rework rework(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.REWORK;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         TaskAddress address = CallForm.task(verb, call, present);
         String conflictToken = CallForm.optionalTop(verb, call, present, CONFLICT_TOKEN);
@@ -93,7 +108,7 @@ public final class DeliveryCallForm {
     /** Reads the arguments of {@code accept}, or refuses their form: its address and its token. */
     public static Accept accept(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.ACCEPT;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         TaskAddress address = CallForm.task(verb, call, present);
         return new Accept(address, new DeliveryCall.Accept(

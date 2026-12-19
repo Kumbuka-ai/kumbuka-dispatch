@@ -62,8 +62,8 @@ public class DeclarationGuard {
     void onStart(@Observes StartupEvent event) {
         SurfaceDeclaration.requireServable(added);
         requireServable(SurfaceDeclaration.asMap(added));
-        PlatformLog.declarationServed(PlatformLog.Count.of(SurfaceDeclaration.calls()),
-            PlatformLog.Count.of(SurfaceDeclaration.reasons()));
+        PlatformLog.declarationServed(Count.of(SurfaceDeclaration.calls()),
+            Count.of(SurfaceDeclaration.reasons()));
     }
 
     /**

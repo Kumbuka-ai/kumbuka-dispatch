@@ -36,7 +36,12 @@ public final class AppendixCallForm {
     }
 
     /** The arguments of {@code appendix_attach}, read: the task, and what it appends. */
-    public record AppendixAttach(TaskAddress address, AppendixService.Attach attach) {
+    public record AppendixAttach(TaskAddress address, AppendixService.Attach attach)
+            implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**
@@ -47,7 +52,7 @@ public final class AppendixCallForm {
      */
     public static AppendixAttach appendixAttach(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.APPENDIX_ATTACH;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         TaskAddress address = CallForm.task(verb, call, present);
         IdempotencyKey key = IdempotencyKey.of(CallForm.idempotencyKey(verb, call, present));

@@ -102,7 +102,8 @@ public final class QueryCallForm {
     }
 
     /** The arguments of {@code query}, read: where it lists, and what. */
-    public record Query(String scope, String selector, Listing.Query query) {
+    public record Query(String scope, String selector, Listing.Query query)
+            implements CallForm.InScope {
     }
 
     /**
@@ -110,7 +111,7 @@ public final class QueryCallForm {
      */
     public static Query query(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.QUERY;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         String scope = CallForm.name(verb, call, present, "scope", Form.SCOPE,
             AddressParser::scopeOf);

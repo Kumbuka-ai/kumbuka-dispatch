@@ -14,6 +14,7 @@ import org.flywaydb.core.api.callback.Event;
 
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.UUID;
 
 /**
  * Binds {@code app.tenant_id} before every migration, so that a migration
@@ -44,8 +45,26 @@ import java.sql.SQLException;
  * this class is a plain class, it holds no injection point, and the probe
  * that observes it firing is the only thing standing between the code and
  * that silence.
+ *
+ * <h2>How a RUN is shown to have fired it</h2>
+ *
+ * The probe answers "does this work". A deployment raises a different
+ * question — "did it fire on THAT run" — and the binding itself cannot answer
+ * it: {@code is_local = true} ends the setting with the migration's
+ * transaction, so nothing survives in the database to be asked. So the
+ * callback logs one line per migration at INFO, and that line is what a
+ * deployment's log is read for. It is asserted by a probe of its own, because
+ * an unasserted line is one that a later cleanup deletes as noise.
  */
 public class TenantMigrationCallback extends BaseCallback {
+
+    /**
+     * The prefix of the line this callback leaves behind, through
+     * {@link TenancyLog}. Named as a constant because it is a contract with two readers outside this class — the probe
+     * that asserts the line is emitted, and whoever reads a deployment's logs
+     * to answer "did the binding hold on that run".
+     */
+    static final String FIRED_MARKER = "tenant binding applied";
 
     @Override
     public boolean supports(Event event, Context context) {
@@ -54,14 +73,15 @@ public class TenantMigrationCallback extends BaseCallback {
 
     @Override
     public void handle(Event event, Context context) {
-        // Before the first migration and therefore before V5, which writes the
-        // scope into a selector declaration. A startup observer is too late for
-        // that: by the time one fires, the declaration is applied and an
-        // applied migration is not edited.
-        TenancyConfigurationGuard.requireConfigured(ConfigProvider.getConfig());
-
-        String tenantId = ConfigProvider.getConfig()
-            .getValue(TenancyConfigurationGuard.TENANT_KEY, String.class);
+        // Through the guard rather than through the config directly. The
+        // migration run is the earlier and more damaging of the entries — a
+        // migration may seed or backfill rows for the configured tenant, and
+        // Flyway may run before the startup observer — so this is where a
+        // missing or empty value has to be refused first, and refusing it in
+        // one place is what keeps the entries agreeing about what counts as
+        // set.
+        UUID tenant = TenancyConfigurationGuard.requireConfigured(ConfigProvider.getConfig());
+        String tenantId = tenant.toString();
         // is_local = true scopes the binding to the transaction Flyway runs
         // the migration in, so it cannot outlive the migration on a pooled
         // connection. Parameterised rather than concatenated: a configured
@@ -74,5 +94,24 @@ public class TenantMigrationCallback extends BaseCallback {
             throw new IllegalStateException(
                 "failed to bind app.tenant_id before a Flyway migration", e);
         }
+
+        // AT INFO, AND DELIBERATELY NOT AT DEBUG.
+        //
+        // The binding itself leaves no trace: `is_local = true` ends it with
+        // the migration's transaction, so a run cannot be asked afterwards
+        // whether the callback fired. Without this line the only available
+        // answer is "the configuration names it, so presumably it did" — an
+        // answer inferred from code rather than observed on the run, and
+        // exactly the reasoning that let an unregistered callback in a sibling
+        // service go unnoticed for weeks.
+        //
+        // One line per migration, and migrations run once. The cost is a
+        // handful of lines on a cold start; what it buys is that a deployment
+        // can be shown to have bound its tenant rather than assumed to have.
+        //
+        // Through TenancyLog, and with the tenant only: the line carries the
+        // platform's vocabulary and nothing else (DEC-0051), and the
+        // migration's script name is no type of it.
+        TenancyLog.bindingApplied(TenancyLog.TenantId.of(tenant));
     }
 }

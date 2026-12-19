@@ -44,6 +44,13 @@ public enum RefusalCode {
     /** An address, a scope or a bracket kind is not in the grammar. */
     ADDRESS_MALFORMED(400),
 
+    /**
+     * A write the address of a task or an instance takes, sent to the address
+     * of a collection, which names no object: the address lacks its
+     * identifier (C8.7).
+     */
+    ADDRESS_TRUNCATED(405),
+
     /** An argument the call does not declare, at any depth. Nothing was written. */
     ARGUMENT_UNKNOWN(400),
 
@@ -222,6 +229,7 @@ public enum RefusalCode {
         return switch (this) {
             case PAYLOAD_MALFORMED -> remedies.payloadMalformed();
             case ADDRESS_MALFORMED -> remedies.addressMalformed();
+            case ADDRESS_TRUNCATED -> remedies.addressTruncated();
             case ARGUMENT_UNKNOWN -> remedies.argumentUnknown();
             case ARGUMENT_MISSING -> remedies.argumentMissing();
             case ARGUMENT_INVALID -> remedies.argumentInvalid();
@@ -320,6 +328,7 @@ public enum RefusalCode {
         ARGUMENT_UNKNOWN_UNDER_FIELDS(RefusalCode.ARGUMENT_UNKNOWN, "argumentUnknownUnderFields"),
         CALL_UNKNOWN(RefusalCode.VERB_NOT_CARRIED, "callUnknown"),
         METHOD_NOT_CARRIED(RefusalCode.VERB_NOT_CARRIED, "methodNotCarried"),
+        ADDRESS_TRUNCATED(RefusalCode.ADDRESS_TRUNCATED, "addressTruncated"),
         ARGUMENT_MISSING(RefusalCode.ARGUMENT_MISSING, "argumentMissing"),
         CONFLICT_TOKEN_MISSING(RefusalCode.CONFLICT_TOKEN_MISSING, "conflictTokenMissing"),
         INVALID_FIELDS_OBJECT(RefusalCode.ARGUMENT_INVALID, "invalidFieldsObject"),

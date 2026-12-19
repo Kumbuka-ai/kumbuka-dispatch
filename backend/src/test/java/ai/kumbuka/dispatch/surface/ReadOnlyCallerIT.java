@@ -39,8 +39,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The expectation is C8.7's table, the rows {@code ROLE_INSUFFICIENT} and
  * {@code SCOPE_READ_ONLY}; the calls are the thirty-nine of {@link
- * WireCatalogue}, and the permission each declares is the catalogue's, as
- * {@link SurfaceHeaderIT} lists them.
+ * WireCatalogue}, and the permission each declares is the catalogue's.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

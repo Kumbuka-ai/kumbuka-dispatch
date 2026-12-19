@@ -81,23 +81,44 @@ public final class ReadCallForm {
     }
 
     /** The arguments of {@code read} or {@code read_free_fields}, read. */
-    public record Read(Target target) {
+    public record Read(Target target) implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return target.scope();
+        }
     }
 
     /** The arguments of {@code read_text}, read. */
-    public record ReadText(Target target, TextPart part) {
+    public record ReadText(Target target, TextPart part) implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return target.scope();
+        }
     }
 
     /** The arguments of {@code read_own_text}, read. */
-    public record ReadOwnText(TaskAddress address, TextPart part) {
+    public record ReadOwnText(TaskAddress address, TextPart part) implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code read_trace}, read. */
-    public record ReadTrace(InstanceAddress address, PageRequest page) {
+    public record ReadTrace(InstanceAddress address, PageRequest page) implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.scope();
+        }
     }
 
     /** The arguments of {@code read_appendices}, read. */
-    public record ReadAppendices(TaskAddress address, PageRequest page) {
+    public record ReadAppendices(TaskAddress address, PageRequest page)
+            implements CallForm.InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**
@@ -105,7 +126,7 @@ public final class ReadCallForm {
      * refuses their form: an address in neither form.
      */
     public static Read read(ProcessVerb verb, Surface surface, Map<String, Object> given) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         return new Read(target(verb, call, present));
     }
@@ -117,7 +138,7 @@ public final class ReadCallForm {
      */
     public static ReadText readText(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_TEXT;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         Target target = target(verb, call, present);
         TextPart part = part(verb, call, present);
@@ -135,7 +156,7 @@ public final class ReadCallForm {
      */
     public static ReadOwnText readOwnText(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_OWN_TEXT;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         Target target = target(verb, call, present);
         if (!(target instanceof OnATask task)) {
@@ -153,7 +174,7 @@ public final class ReadCallForm {
      */
     public static ReadTrace readTrace(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_TRACE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         Target target = target(verb, call, present);
         if (!(target instanceof OnAnInstance instance)) {
@@ -179,7 +200,7 @@ public final class ReadCallForm {
      */
     public static ReadAppendices readAppendices(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_APPENDICES;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = CallForm.closed(verb, call, given);
         Target target = target(verb, call, present);
         if (!(target instanceof OnATask task)) {

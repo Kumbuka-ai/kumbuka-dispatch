@@ -855,6 +855,16 @@ public enum ProcessVerb {
     }
 
     /**
+     * The call as {@code surface} names it, as a text addressed to a caller or
+     * a log line may carry it (C12.3, C13.2): the one way from a declared verb
+     * to a {@link VerbName}, so that a name no call declares has no way into a
+     * message, a refusal or a step of {@code next}.
+     */
+    public VerbName verbName(Surface surface) {
+        return VerbName.of(on(surface));
+    }
+
+    /**
      * The permission this call checks about its caller, and nothing else
      * about the caller: exactly one (ADR-0053/C10).
      */
@@ -964,8 +974,8 @@ public enum ProcessVerb {
      * object the caller cannot see, for a scope of a kind this service does
      * not serve, for a caller without the call's permission, at an address
      * that carries another verb, and for a fault of ours. A call that writes
-     * is refused besides in a locked scope and in one the caller may only
-     * read. A call on an instance is refused for an instance that is closed;
+     * is refused besides in a locked scope, in one the caller may only read,
+     * and at the address of a collection where it writes to an object. A call on an instance is refused for an instance that is closed;
      * a closing besides without a conflict token, with a stale one, and for
      * unfinished tasks until it carries their confirmation. A claim is refused
      * for a task another holds, a deferral that runs, a key spent otherwise,
@@ -998,7 +1008,7 @@ public enum ProcessVerb {
             RefusalCode.UNEXPECTED_FAILURE);
         if (!reads()) {
             refusals.addAll(EnumSet.of(RefusalCode.PAYLOAD_MALFORMED, RefusalCode.SCOPE_LOCKED,
-                RefusalCode.SCOPE_READ_ONLY));
+                RefusalCode.SCOPE_READ_ONLY, RefusalCode.ADDRESS_TRUNCATED));
         }
         if (effectClass == EffectClass.ITEM_TRANSITION) {
             refusals.add(RefusalCode.TRANSITION_REFUSED);

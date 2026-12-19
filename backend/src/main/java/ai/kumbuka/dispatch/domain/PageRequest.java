@@ -82,6 +82,6 @@ public record PageRequest(int pageSize, SortKey sort, SortKey.Direction directio
      */
     private static DispatchException pageSizeRejected() {
         return new DispatchException(DispatchException.Reason.PAGE_SIZE_REJECTED,
-            "a page holds from 1 to " + MAX_PAGE_SIZE + " tasks.", List.of(PAGE_SIZE));
+            List.of(PAGE_SIZE));
     }
 }

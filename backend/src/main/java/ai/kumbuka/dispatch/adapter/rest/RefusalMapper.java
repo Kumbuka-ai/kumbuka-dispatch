@@ -22,6 +22,7 @@ import ai.kumbuka.dispatch.surface.VerbName;
 import ai.kumbuka.dispatch.surface.VerbSurface;
 import io.quarkus.security.ForbiddenException;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.HttpHeaders;
@@ -101,7 +102,7 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
             }
             Surface surface = surfaceOf(http);
             return CustomMethod.of(request.getMethod(), uri.getPath())
-                .map(route -> VerbName.of(route.verb(), surface));
+                .map(route -> route.verb().verbName(surface));
         }
 
         /** The route the request took; empty where it took none. */
@@ -221,7 +222,10 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
          * The framework's 405 in the envelope: the calls carried at the address
          * where it is one, and the route's methods in {@code Allow}. The
          * framework's own {@code Allow} is taken where it sends one; where it
-         * does not, the methods of the routes at that depth.
+         * does not, the methods of the routes at that depth. A plain write the
+         * address of a task or an instance takes, sent to the address of a
+         * collection, is {@code ADDRESS_TRUNCATED}: the address lacks its
+         * identifier (C8.7); every other method is {@code VERB_NOT_CARRIED}.
          */
         private Response methodNotCarried(Response given) {
             Optional<CustomMethod.Depth> depth = depth();
@@ -230,9 +234,26 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
             if (allow == null) {
                 allow = depth.flatMap(CustomMethod::allow).orElse(null);
             }
-            return answer(Refusal.methodNotCarried(depth
-                .map(at -> CustomMethod.accepts(at, surface))
-                .orElse(List.of())), allow);
+            List<VerbName> accepts = depth.map(at -> CustomMethod.accepts(at, surface))
+                .orElse(List.of());
+            return answer(truncated() ? Refusal.addressTruncated(accepts)
+                : Refusal.methodNotCarried(accepts), allow);
+        }
+
+        /**
+         * Whether the request is a plain write of an object sent to the address
+         * of a collection: no colon verb after the address, and a method that
+         * the address of a task or an instance takes without one.
+         */
+        private boolean truncated() {
+            if (request == null || uri == null
+                    || depth().filter(CustomMethod.Depth.COLLECTION::equals).isEmpty()) {
+                return false;
+            }
+            String path = uri.getPath();
+            boolean custom = path.lastIndexOf(CustomMethod.SEPARATOR) > path.lastIndexOf('/');
+            return !custom && !HttpMethod.GET.equals(request.getMethod())
+                && CustomMethod.find(request.getMethod(), CustomMethod.Depth.ITEM, null).isPresent();
         }
     }
 }

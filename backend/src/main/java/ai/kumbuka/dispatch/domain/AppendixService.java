@@ -126,7 +126,6 @@ public class AppendixService {
         }
         if (!standing.commissionerOrHolder(actor, scopeId, task, at)) {
             throw new DispatchException(DispatchException.Reason.RATIFICATION_NOT_PERMITTED,
-                "an appendix is the call of the commissioner or of the holder of the task.",
                 standing.view(actor, scopeId, address, task, at, now, null));
         }
         long ordinal = appendices.nextOrdinal(scopeId, task.id());
@@ -181,8 +180,7 @@ public class AppendixService {
     }
 
     private static DispatchException reused() {
-        return new DispatchException(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED,
-            "the key was spent on another call or on other arguments.");
+        return new DispatchException(DispatchException.Reason.IDEMPOTENCY_KEY_REUSED);
     }
 
     /** The digest of an appendix's arguments that an idempotency key is held against. */
@@ -256,7 +254,6 @@ public class AppendixService {
     }
 
     private static DispatchException absent() {
-        return new DispatchException(DispatchException.Reason.NOT_FOUND,
-            "no task is there at that address.");
+        return new DispatchException(DispatchException.Reason.NOT_FOUND);
     }
 }

@@ -99,31 +99,59 @@ public final class CallForm {
     }
 
     /**
+     * The arguments of a declared call, read: each names the scope the call
+     * addresses, which the call's permission is checked over ({@link
+     * DeclaredCalls}).
+     */
+    public interface InScope {
+
+        /** The scope the call addresses, by its name. */
+        String scope();
+    }
+
+    /**
      * The arguments of {@code read_definition}, read.
      *
      * @param version the number of the version; absent for the active one
      */
-    public record ReadDefinition(String scope, String selector, @Nullable Integer version) {
+    public record ReadDefinition(String scope, String selector, @Nullable Integer version)
+            implements InScope {
     }
 
     /** The arguments of {@code start}, read: where, and what the start hands in. */
-    public record Start(String scope, String selector, InstanceService.Start start) {
+    public record Start(String scope, String selector, InstanceService.Start start)
+            implements InScope {
     }
 
     /** The arguments of {@code conclude} or {@code instance_withdraw}, read. */
-    public record Close(InstanceAddress address, InstanceService.Closing closing) {
+    public record Close(InstanceAddress address, InstanceService.Closing closing)
+            implements InScope {
+        @Override
+        public String scope() {
+            return address.scope();
+        }
     }
 
     /** The arguments of {@code reference_attach} or {@code reference_detach}, read. */
-    public record Refer(InstanceAddress address, ExternalReference.Kind kind, String value) {
+    public record Refer(InstanceAddress address, ExternalReference.Kind kind, String value)
+            implements InScope {
+        @Override
+        public String scope() {
+            return address.scope();
+        }
     }
 
     /** The arguments of {@code create}, read: where, and what the create hands in. */
-    public record Create(String scope, String selector, TaskService.Create create) {
+    public record Create(String scope, String selector, TaskService.Create create)
+            implements InScope {
     }
 
     /** The arguments of {@code update}, read. */
-    public record Update(TaskAddress address, TaskService.Update update) {
+    public record Update(TaskAddress address, TaskService.Update update) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**
@@ -134,47 +162,92 @@ public final class CallForm {
      * @param conflictToken the token of the caller's last answer; absent where
      *                      none arrived, which the kernel refuses
      */
-    public record OnADraft(TaskAddress address, @Nullable String conflictToken) {
+    public record OnADraft(TaskAddress address, @Nullable String conflictToken) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code claim}, read. */
-    public record Claim(TaskAddress address, HoldingService.Claim claim) {
+    public record Claim(TaskAddress address, HoldingService.Claim claim) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code renew}, read. */
-    public record Renew(TaskAddress address, HoldingService.Renew renew) {
+    public record Renew(TaskAddress address, HoldingService.Renew renew) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code release}, read. */
-    public record Release(TaskAddress address, HoldingService.Release release) {
+    public record Release(TaskAddress address, HoldingService.Release release) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code defer}, read. */
-    public record Defer(TaskAddress address, HoldingService.Defer defer) {
+    public record Defer(TaskAddress address, HoldingService.Defer defer) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code hold}, read. */
-    public record Hold(TaskAddress address, TransitionService.Hold hold) {
+    public record Hold(TaskAddress address, TransitionService.Hold hold) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code resume}, read. */
-    public record Resume(TaskAddress address, TransitionService.Resume resume) {
+    public record Resume(TaskAddress address, TransitionService.Resume resume) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code fail}, read. */
-    public record Fail(TaskAddress address, TransitionService.Fail fail) {
+    public record Fail(TaskAddress address, TransitionService.Fail fail) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code reject}, read. */
-    public record Reject(TaskAddress address, TransitionService.Reject reject) {
+    public record Reject(TaskAddress address, TransitionService.Reject reject) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code withdraw} of a task, read. */
-    public record Withdraw(TaskAddress address, TransitionService.Withdraw withdraw) {
+    public record Withdraw(TaskAddress address, TransitionService.Withdraw withdraw)
+            implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** The arguments of {@code ask}, read. */
-    public record Ask(TaskAddress address, TransitionService.Ask ask) {
+    public record Ask(TaskAddress address, TransitionService.Ask ask) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**
@@ -184,7 +257,7 @@ public final class CallForm {
      */
     public static Ask ask(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.ASK;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -197,7 +270,11 @@ public final class CallForm {
     }
 
     /** The arguments of {@code answer}, read. */
-    public record Answer(TaskAddress address, TransitionService.Answer answer) {
+    public record Answer(TaskAddress address, TransitionService.Answer answer) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**
@@ -209,7 +286,7 @@ public final class CallForm {
      */
     public static Answer answer(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.ANSWER;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
@@ -225,7 +302,7 @@ public final class CallForm {
     /** Reads the arguments of {@code hold}, or refuses their form: a reason outside its set. */
     public static Hold hold(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.HOLD;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -241,7 +318,7 @@ public final class CallForm {
      */
     public static Resume resume(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.RESUME;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -252,7 +329,7 @@ public final class CallForm {
     /** Reads the arguments of {@code fail}, or refuses their form: its remark is required. */
     public static Fail fail(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.FAIL;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -264,7 +341,7 @@ public final class CallForm {
     /** Reads the arguments of {@code reject}, or refuses their form: its remark is required. */
     public static Reject reject(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.REJECT;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
@@ -275,7 +352,7 @@ public final class CallForm {
     /** Reads the arguments of {@code withdraw} of a task, or refuses their form. */
     public static Withdraw withdraw(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.WITHDRAW;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
@@ -289,7 +366,7 @@ public final class CallForm {
      */
     public static Claim claim(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.CLAIM;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         Duration duration = duration(verb, call, present);
@@ -300,7 +377,7 @@ public final class CallForm {
     /** Reads the arguments of {@code renew}, or refuses their form. */
     public static Renew renew(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.RENEW;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -311,7 +388,7 @@ public final class CallForm {
     /** Reads the arguments of {@code release}, or refuses their form. */
     public static Release release(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.RELEASE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -327,7 +404,7 @@ public final class CallForm {
      */
     public static Defer defer(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.DEFER;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String receipt = receipt(verb, call, present);
@@ -340,7 +417,7 @@ public final class CallForm {
     /** Reads the arguments of {@code read_definition}, or refuses their form. */
     public static ReadDefinition readDefinition(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.READ_DEFINITION;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         String scope = name(verb, call, present, SCOPE, Form.SCOPE, AddressParser::scopeOf);
         String selector = name(verb, call, present, SELECTOR, Form.SELECTOR,
@@ -352,7 +429,7 @@ public final class CallForm {
     /** Reads the arguments of {@code start}, or refuses their form. */
     public static Start start(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.START;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         String scope = name(verb, call, present, SCOPE, Form.SCOPE, AddressParser::scopeOf);
         String selector = name(verb, call, present, SELECTOR, Form.SELECTOR,
@@ -365,7 +442,7 @@ public final class CallForm {
 
     /** Reads the arguments of {@code conclude} or {@code instance_withdraw}, or refuses their form. */
     public static Close close(ProcessVerb verb, Surface surface, Map<String, Object> given) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         InstanceAddress address = address(verb, call, present);
         FieldsForm fields = FieldsForm.read(verb, call, present);
@@ -378,7 +455,7 @@ public final class CallForm {
 
     /** Reads the arguments of {@code reference_attach} or {@code reference_detach}. */
     public static Refer refer(ProcessVerb verb, Surface surface, Map<String, Object> given) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         InstanceAddress address = address(verb, call, present);
         FieldsForm fields = FieldsForm.read(verb, call, present);
@@ -395,7 +472,7 @@ public final class CallForm {
      */
     public static Create create(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.CREATE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         String scope = name(verb, call, present, SCOPE, Form.SCOPE, AddressParser::scopeOf);
         String selector = name(verb, call, present, SELECTOR, Form.SELECTOR,
@@ -427,7 +504,7 @@ public final class CallForm {
      */
     public static Update update(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.UPDATE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         Set<TaskService.Clearable> clear = clear(verb, call, present);
@@ -448,26 +525,34 @@ public final class CallForm {
 
     /** Reads the arguments of {@code delete}, {@code send} or {@code unrelate}, or refuses them. */
     public static OnADraft onADraft(ProcessVerb verb, Surface surface, Map<String, Object> given) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         return new OnADraft(task(verb, call, present),
             optionalTop(verb, call, present, CONFLICT_TOKEN));
     }
 
     /** The arguments of {@code tag_attach} or {@code tag_detach}, read: the task and the token. */
-    public record Tag(TaskAddress address, String token) {
+    public record Tag(TaskAddress address, String token) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /** Reads the arguments of {@code tag_attach} or {@code tag_detach}, or refuses their form. */
     public static Tag tag(ProcessVerb verb, Surface surface, Map<String, Object> given) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         return new Tag(address, FieldsForm.read(verb, call, present).text(TAG));
     }
 
     /** The arguments of {@code annotate}, read. */
-    public record Annotate(TaskAddress address, TaskService.Annotate annotate) {
+    public record Annotate(TaskAddress address, TaskService.Annotate annotate) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**
@@ -478,7 +563,7 @@ public final class CallForm {
      */
     public static Annotate annotate(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.ANNOTATE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);
@@ -503,7 +588,11 @@ public final class CallForm {
 
     /** The arguments of {@code relate}, read: the task, its token and the target. */
     public record Relate(TaskAddress address, @Nullable String conflictToken,
-                         TaskAddress curatedIn) {
+                         TaskAddress curatedIn) implements InScope {
+        @Override
+        public String scope() {
+            return address.instance().scope();
+        }
     }
 
     /**
@@ -512,7 +601,7 @@ public final class CallForm {
      */
     public static Relate relate(Surface surface, Map<String, Object> given) {
         ProcessVerb verb = ProcessVerb.RELATE;
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         TaskAddress address = task(verb, call, present);
         String conflictToken = optionalTop(verb, call, present, CONFLICT_TOKEN);

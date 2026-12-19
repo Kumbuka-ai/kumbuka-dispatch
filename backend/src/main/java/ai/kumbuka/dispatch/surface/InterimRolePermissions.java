@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.DispatchPermission;
+import ai.kumbuka.dispatch.domain.ScopePermission;
 import io.quarkus.security.StringPermission;
 import io.quarkus.security.identity.AuthenticationRequestContext;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -16,11 +17,12 @@ import io.quarkus.security.runtime.QuarkusSecurityIdentity;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.security.Permission;
 import java.util.EnumSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * The interim source of this service's permissions: it reads the three realm
@@ -96,18 +98,34 @@ public class InterimRolePermissions implements SecurityIdentityAugmentor {
      * added also where the roles stand for none, so that an identity this
      * source has seen always answers a permission by what was granted, and
      * never by the absence of any checker.
+     *
+     * <p>A declared call asks for its permission over the scope it addresses,
+     * a {@link ScopePermission}. The realm roles are the tenant's, not a
+     * scope's, so this source answers it alike for every scope: held where
+     * the roles stand for the permission. Which scope the caller may see and
+     * write to is the platform's directory, decided by the call itself before
+     * and after this check (C1.3, C8.7); the resolver that replaces this source
+     * answers the scope as well.
      */
     public static SecurityIdentity withPermissions(SecurityIdentity identity) {
         if (identity.isAnonymous()) {
             return identity;
         }
-        List<StringPermission> held = grantedTo(identity.getRoles()).stream()
-            .map(permission -> new StringPermission(permission.wireName()))
-            .toList();
+        Set<String> held = grantedTo(identity.getRoles()).stream()
+            .map(DispatchPermission::wireName)
+            .collect(Collectors.toUnmodifiableSet());
         return QuarkusSecurityIdentity.builder(identity)
-            .addPermissionChecker(required -> Uni.createFrom().item(
-                held.stream().anyMatch(permission -> permission.implies(required))))
+            .addPermissionChecker(required -> Uni.createFrom().item(holds(held, required)))
             .build();
+    }
+
+    /** Whether the permissions held, by their names, admit the one a check asks for. */
+    static boolean holds(Set<String> held, Permission required) {
+        if (required instanceof ScopePermission scoped) {
+            return held.contains(scoped.getName());
+        }
+        return held.stream().map(StringPermission::new)
+            .anyMatch(permission -> permission.implies(required));
     }
 
     /** The permissions a set of realm roles stands for: the union of each role's. */

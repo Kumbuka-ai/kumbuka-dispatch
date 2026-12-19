@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.contract;
 
+import ai.kumbuka.dispatch.surface.Mcp;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.security.runtime.QuarkusPrincipal;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
@@ -22,6 +23,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -55,6 +57,9 @@ class DeclarationFileIT {
     /** The system property that names the file to write (set by Failsafe in the POM). */
     private static final String FILE = "kumbuka.dispatch.declaration";
 
+    /** The system property that names the file of the tool list (set by Failsafe in the POM). */
+    private static final String TOOLS = "kumbuka.dispatch.tools";
+
     @Inject TestIdentityAssociation identity;
 
     @BeforeEach
@@ -66,7 +71,7 @@ class DeclarationFileIT {
 
     @Test
     void the_published_declaration_is_the_body_the_endpoint_serves() throws IOException {
-        Path file = file();
+        Path file = file(FILE);
         Files.createDirectories(file.toAbsolutePath().getParent());
         Files.write(file, served().asByteArray());
 
@@ -87,17 +92,40 @@ class DeclarationFileIT {
             .contains(version);
     }
 
+    /**
+     * Beside the declaration, the answer of {@code tools/list}, written the
+     * same way: the declaration probes of the conformance kit read both files
+     * after the integration tests and hold the tool schema against the
+     * declaration (C4.7). Both carry the texts of the message bundles, so both
+     * are made here, from the running service.
+     */
+    @Test
+    void the_tool_list_is_written_as_the_adapter_answers_it() throws IOException {
+        Path file = file(TOOLS);
+        Response answer = Mcp.rpc("tools/list", Map.of());
+        assertThat(answer.statusCode()).as(answer.asString()).isEqualTo(200);
+        assertThat(answer.jsonPath().getList("result.tools"))
+            .as("tools/list answers the tools of the assistant surface")
+            .isNotEmpty();
+        Files.createDirectories(file.toAbsolutePath().getParent());
+        Files.write(file, answer.asByteArray());
+
+        assertThat(Files.readAllBytes(file))
+            .as("the file %s holds the answer as the adapter wrote it", file)
+            .isEqualTo(answer.asByteArray());
+    }
+
     private static Response served() {
         Response answer = given().get("/api/declaration");
         assertThat(answer.statusCode()).as(answer.asString()).isEqualTo(200);
         return answer;
     }
 
-    private static Path file() {
-        String path = System.getProperty(FILE);
+    private static Path file(String property) {
+        String path = System.getProperty(property);
         assertThat(path)
-            .as("the declaration file is named by the system property %s, which Failsafe "
-                + "sets; run this test through `mvn verify`", FILE)
+            .as("the file is named by the system property %s, which Failsafe sets; run this "
+                + "test through `mvn verify`", property)
             .isNotBlank();
         return Path.of(path);
     }

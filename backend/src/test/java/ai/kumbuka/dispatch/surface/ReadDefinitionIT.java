@@ -293,6 +293,17 @@ class ReadDefinitionIT {
             .isEqualTo(405);
         assertThat(method.jsonPath().getList("data.accepts"))
             .containsExactly(CALL, "query", "start", "define", "activate", "create");
+        assertThat(reason(method)).isEqualTo("VERB_NOT_CARRIED");
+        Response patched = given().contentType("application/json").body(Map.of())
+            .patch(collection(SLUG, selector));
+        for (Response truncated : List.of(patched, given().delete(collection(SLUG, selector)))) {
+            assertThat(truncated.statusCode()).as("a write of an object at the address of the "
+                + "collection, which lacks the identifier (C8.7)").isEqualTo(405);
+            assertThat(reason(truncated)).isEqualTo("ADDRESS_TRUNCATED");
+            assertThat(truncated.jsonPath().getList("data.accepts"))
+                .containsExactly(CALL, "query", "start", "define", "activate", "create");
+            assertThat(truncated.jsonPath().getString("data.attempted")).isNull();
+        }
 
         assertThat(mcpReason(Map.of(SELECTOR_ARG, selector))).as("a scope missing")
             .isEqualTo("ARGUMENT_MISSING");
@@ -313,6 +324,30 @@ class ReadDefinitionIT {
                 .jsonPath().getInt("error.code"))
             .as("a tool the service does not declare is a fault of the protocol")
             .isEqualTo(-32602);
+    }
+
+    /**
+     * A {@code PATCH} and a {@code DELETE} at the address of a collection name
+     * in {@code Allow} the methods the routes at the collection are reached
+     * with, {@code GET} and {@code POST}, and not the method refused (C8.7):
+     * the statement "the route's methods in {@code Allow}" of the changelog.
+     */
+    @Test
+    void a_write_at_the_address_of_a_collection_names_the_routes_methods_in_allow() {
+        String selector = plantedSelector();
+        Response patched = given().contentType(ContentType.JSON).body(Map.of())
+            .patch(collection(SLUG, selector));
+        Response deleted = given().delete(collection(SLUG, selector));
+
+        for (Response truncated : List.of(patched, deleted)) {
+            assertThat(reason(truncated)).isEqualTo("ADDRESS_TRUNCATED");
+            String allow = truncated.header("Allow");
+            assertThat(allow).as("a 405 names the route's methods").isNotNull();
+            assertThat(List.of(allow.split(",\\s*")))
+                .as("Allow at the collection: %s", allow)
+                .contains("GET", "POST")
+                .doesNotContain("PATCH", "DELETE", "PUT");
+        }
     }
 
     // -----------------------------------------------------------------------

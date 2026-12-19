@@ -12,7 +12,6 @@ import ai.kumbuka.dispatch.fixture.LogLines;
 import ai.kumbuka.dispatch.surface.PlatformLog;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Surface;
-import ai.kumbuka.dispatch.surface.VerbName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -36,13 +35,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The failure is the one the adapters' edge meets: a refusal of the kernel
  * whose reason no call words, handed to {@link CallRefusals#of}, the path both
- * adapters take after they caught it. Its message names a complete address the
- * call carried and a marker, and it has a cause whose message carries the same
- * address, as a failing statement's would. The edge words the refusal from the
+ * adapters take after they caught it. Its own message is its reason's name,
+ * and it has a cause whose message carries a marker and a complete address the
+ * call carried, as a failing statement's would. The edge words the refusal from the
  * message bundles of the running service, which a plain test does not build:
  * the line is written before the refusal is worded, and the capture keeps it
  * whatever the wording then throws. The words the caller is answered with are
- * held by {@code UnexpectedFailureIT} on the wire.
+ * held by {@code PlantedFailureIT} on the wire.
  */
 class UnexpectedFailureLogTest {
 
@@ -53,11 +52,12 @@ class UnexpectedFailureLogTest {
     @Test
     void the_line_carries_neither_the_address_nor_the_message_nor_the_exception() {
         DispatchException failure = new DispatchException(
-            DispatchException.Reason.SESSION_NOT_BOUND, MARKER + " at " + ADDRESS);
-        failure.initCause(new IllegalStateException("the statement on " + ADDRESS + " broke"));
+            DispatchException.Reason.SESSION_NOT_BOUND);
+        failure.initCause(new IllegalStateException(MARKER + ": the statement on " + ADDRESS
+            + " broke"));
 
         List<LogRecord> lines = LogLines.of(PlatformLog.class, () -> CallRefusals.of(failure,
-            VerbName.of(ProcessVerb.READ, Surface.MCP), Surface.MCP));
+            ProcessVerb.READ.verbName(Surface.MCP), Surface.MCP));
 
         assertThat(lines).singleElement().satisfies(line -> {
             String text = LogLines.text(line);

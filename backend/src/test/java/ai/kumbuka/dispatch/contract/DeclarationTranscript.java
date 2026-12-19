@@ -126,7 +126,7 @@ public final class DeclarationTranscript {
         "ROLE_INSUFFICIENT", "SCOPE_KIND_UNSUPPORTED", "VERB_NOT_CARRIED",
         "UNEXPECTED_FAILURE");
     private static final List<String> WRITE = List.of("PAYLOAD_MALFORMED", "SCOPE_READ_ONLY",
-        "SCOPE_LOCKED");
+        "SCOPE_LOCKED", "ADDRESS_TRUNCATED");
     private static final String STATE = "TRANSITION_REFUSED";
     private static final List<String> TOKEN = List.of("CONFLICT_TOKEN_MISSING",
         "CONFLICT_TOKEN_STALE");

@@ -9,7 +9,7 @@ package ai.kumbuka.dispatch.tenancy;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.eclipse.microprofile.config.Config;
 
 import java.util.UUID;
 
@@ -25,19 +25,27 @@ import java.util.UUID;
  * downstream — the ORM filter, the GUC, the policy — is indifferent to which
  * of the two produced the value, which is why the second can be added later
  * without touching any of them.
+ *
+ * <p>The value is judged by {@link TenancyConfigurationGuard#requireConfigured}
+ * on every call, the method the start-up observer and the migration callback
+ * call, and is not held here. Injected as a {@code UUID}, an empty or
+ * malformed value would fail in the container's own configuration validation,
+ * with a message that names the key and not the variable to set; and a copy
+ * held here would be a second place holding the axis. In a started
+ * application the value has already passed the guard, so the call answers.
  */
 @ApplicationScoped
 public class ConfiguredTenantResolver implements TenantResolver {
 
-    private final UUID tenantId;
+    private final Config config;
 
     @Inject
-    ConfiguredTenantResolver(@ConfigProperty(name = "dispatch.tenant-id") UUID tenantId) {
-        this.tenantId = tenantId;
+    ConfiguredTenantResolver(Config config) {
+        this.config = config;
     }
 
     @Override
     public UUID currentTenant() {
-        return tenantId;
+        return TenancyConfigurationGuard.requireConfigured(config);
     }
 }

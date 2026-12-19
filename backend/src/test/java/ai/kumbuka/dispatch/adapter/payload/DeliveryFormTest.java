@@ -32,7 +32,7 @@ import static org.assertj.core.groups.Tuple.tuple;
  */
 class DeliveryFormTest {
 
-    private static final VerbName CALL = VerbName.of(ProcessVerb.DELIVER, Surface.MCP);
+    private static final VerbName CALL = ProcessVerb.DELIVER.verbName(Surface.MCP);
     private static final List<DeliveryCall.Commissioned> COMMISSION = List.of(
         new DeliveryCall.Commissioned(501L, "c1", 1),
         new DeliveryCall.Commissioned(502L, "c2", 2));

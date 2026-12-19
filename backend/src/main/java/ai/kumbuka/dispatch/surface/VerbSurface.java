@@ -536,7 +536,7 @@ public class VerbSurface {
     /** The line of a completed write, and the instance it wrote. */
     private static InstanceView written(ProcessVerb verb, ScopeDirectory.ScopeAccess scope,
                                         InstanceView instance) {
-        PlatformLog.written(VerbName.of(verb, Surface.MCP),
+        PlatformLog.written(verb.verbName(Surface.MCP),
             PlatformLog.TechnicalAddress.of(instance), PlatformLog.ScopeId.of(scope));
         return instance;
     }
@@ -544,7 +544,7 @@ public class VerbSurface {
     /** The line of a completed write, and the version it wrote. */
     private static DefinitionView written(ProcessVerb verb, ScopeDirectory.ScopeAccess scope,
                                           DefinitionView version) {
-        PlatformLog.written(VerbName.of(verb, Surface.MCP),
+        PlatformLog.written(verb.verbName(Surface.MCP),
             PlatformLog.TechnicalAddress.of(version), PlatformLog.ScopeId.of(scope));
         return version;
     }
@@ -552,7 +552,7 @@ public class VerbSurface {
     /** The line of a completed write, and the task it wrote. */
     private static TaskView written(ProcessVerb verb, ScopeDirectory.ScopeAccess scope,
                                     TaskView task) {
-        PlatformLog.written(VerbName.of(verb, Surface.MCP),
+        PlatformLog.written(verb.verbName(Surface.MCP),
             PlatformLog.TechnicalAddress.of(task), PlatformLog.ScopeId.of(scope));
         return task;
     }

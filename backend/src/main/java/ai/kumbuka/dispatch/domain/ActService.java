@@ -169,8 +169,7 @@ public class ActService {
 
     private Instance locked(UUID scopeId, long instanceId) {
         return acts.lockInstance(scopeId, instanceId)
-            .orElseThrow(() -> new DispatchException(DispatchException.Reason.NOT_FOUND,
-                "no instance is there to write an act to."));
+            .orElseThrow(() -> new DispatchException(DispatchException.Reason.NOT_FOUND));
     }
 
     /** The time of the next act of an instance, read under the instance's lock. */

@@ -45,17 +45,15 @@ public record Actor(String subject, Set<DispatchPermission> permissions,
                     @Nullable IdentityKind kind) {
 
     public Actor {
+        // Authorship is derived from the token and never accepted from a caller,
+        // so a call with no subject has nobody to attribute and is not recorded;
+        // and a permission is never defaulted, which would decide it by omission.
         if (subject == null || subject.isBlank()) {
-            throw new DispatchException(DispatchException.Reason.ACTOR_UNKNOWN,
-                "an actor must carry a subject. Authorship is derived from the token and "
-                    + "never accepted from a caller, so a call with no subject has nobody "
-                    + "to attribute and cannot be recorded.");
+            throw new DispatchException(DispatchException.Reason.ACTOR_UNKNOWN);
         }
         if (permissions == null || permissions.isEmpty()
                 || permissions.stream().anyMatch(Objects::isNull)) {
-            throw new DispatchException(DispatchException.Reason.ACTOR_UNKNOWN,
-                "an actor must hold a permission of this service. Defaulting one would "
-                    + "decide a permission by omission.");
+            throw new DispatchException(DispatchException.Reason.ACTOR_UNKNOWN);
         }
         permissions = Set.copyOf(EnumSet.copyOf(permissions));
     }

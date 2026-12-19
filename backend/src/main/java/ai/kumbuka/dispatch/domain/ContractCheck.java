@@ -163,7 +163,6 @@ final class ContractCheck {
         });
         if (!contract.keySet().containsAll(present.keySet())) {
             throw new DispatchException(DispatchException.Reason.CONTRACT_FIELD_UNDECLARED,
-                "a call carries a field its contract does not name.",
                 contract.keySet().stream().map(name -> VALUES + name).toList());
         }
 
@@ -185,30 +184,21 @@ final class ContractCheck {
 
     /**
      * The refusal of the act for the first refusal of the type check: its
-     * code, the path of its field, and the rule of its code; never a value.
+     * code and the path of its field; never a value.
      */
     private static DispatchException raised(Set<String> contract, FieldRefusal refusal) {
         if (!contract.contains(refusal.field())) {
             throw new IllegalStateException("a refusal of the type check names a field of the "
                 + "contract");
         }
-        return switch (refusal.code()) {
-            case CONTRACT_FIELD_UNDECLARED -> refused(DispatchException.Reason
-                .CONTRACT_FIELD_UNDECLARED, refusal, "a call carries a field its contract does "
-                + "not name.");
-            case CONTRACT_FIELD_MISSING -> refused(DispatchException.Reason.CONTRACT_FIELD_MISSING,
-                refusal, "the contract requires this field.");
-            case CONTRACT_FIELD_MISTYPED -> refused(DispatchException.Reason
-                .CONTRACT_FIELD_MISTYPED, refusal, "the value is not of its field's type.");
-            case CONTRACT_VALUE_UNENUMERATED -> refused(DispatchException.Reason
-                .CONTRACT_VALUE_UNENUMERATED, refusal, "the value is no value of its field's "
-                + "enumeration.");
+        DispatchException.Reason reason = switch (refusal.code()) {
+            case CONTRACT_FIELD_UNDECLARED -> DispatchException.Reason.CONTRACT_FIELD_UNDECLARED;
+            case CONTRACT_FIELD_MISSING -> DispatchException.Reason.CONTRACT_FIELD_MISSING;
+            case CONTRACT_FIELD_MISTYPED -> DispatchException.Reason.CONTRACT_FIELD_MISTYPED;
+            case CONTRACT_VALUE_UNENUMERATED ->
+                DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED;
         };
-    }
-
-    private static DispatchException refused(DispatchException.Reason reason,
-                                             FieldRefusal refusal, String rule) {
-        return new DispatchException(reason, rule, List.of(refusal.path()));
+        return new DispatchException(reason, List.of(refusal.path()));
     }
 
     /** The fields of a version, by their key. */
@@ -350,15 +340,14 @@ final class ContractCheck {
     private static Return returned(Asked asked, @Nullable String verdict,
                                    @Nullable String outcome, @Nullable String translationBasis) {
         if (verdict == null && asked.verdictRequired()) {
-            throw missing(VERDICT, "a verdict is required.");
+            throw missing(VERDICT);
         }
         if (outcome == null) {
             if (asked.outcomeRequired()) {
-                throw missing(OUTCOME, "an outcome label is required.");
+                throw missing(OUTCOME);
             }
             if (translationBasis != null) {
                 throw new DispatchException(DispatchException.Reason.RETURN_BASIS_UNLABELLED,
-                    "a translation basis stands with an outcome label.",
                     List.of(TRANSLATION_BASIS));
             }
             return new Return(verdict, null);
@@ -369,15 +358,14 @@ final class ContractCheck {
             .map(OutcomeLabel::id)
             .orElseThrow(() -> new DispatchException(
                 DispatchException.Reason.RETURN_OUTCOME_UNDECLARED,
-                "an outcome label is one of the declared labels.", List.of(OUTCOME)));
+                List.of(OUTCOME)));
         if (translationBasis == null) {
-            throw missing(TRANSLATION_BASIS, "an outcome label needs its translation basis.");
+            throw missing(TRANSLATION_BASIS);
         }
         return new Return(verdict, label);
     }
 
-    private static DispatchException missing(String part, String rule) {
-        return new DispatchException(DispatchException.Reason.RETURN_PART_MISSING, rule,
-            List.of(part));
+    private static DispatchException missing(String part) {
+        return new DispatchException(DispatchException.Reason.RETURN_PART_MISSING, List.of(part));
     }
 }

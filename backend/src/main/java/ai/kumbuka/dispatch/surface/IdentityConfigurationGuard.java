@@ -81,6 +81,12 @@ public class IdentityConfigurationGuard {
      * assembled configuration rather than only against the one it booted with
      * — which is what lets the red state be observed without a second
      * application.
+     *
+     * <p>A refusal is logged as one line before the exception that stops the
+     * start. The log format carries no exception (C13.1, C13.2), so the reason
+     * reaches the log only through this line; WARN, as a configuration anomaly
+     * is (C13.3). The line names the problem by its constant; the setting's
+     * value stays in the exception.
      */
     public static void verify(Config config) {
         if (!config.getOptionalValue(TENANT_ENABLED_KEY, Boolean.class).orElse(true)) {
@@ -90,34 +96,22 @@ public class IdentityConfigurationGuard {
         String claim = config.getOptionalValue(PRINCIPAL_CLAIM_KEY, String.class)
             .orElse("");
         if (!EXPECTED_PRINCIPAL_CLAIM.equals(claim)) {
-            throw refused(PlatformLog.StartProblem.PRINCIPAL_CLAIM_NOT_SUBJECT,
-                "'" + PRINCIPAL_CLAIM_KEY + "' is '" + claim + "' and must be '"
-                    + EXPECTED_PRINCIPAL_CLAIM + "'. The principal is the subject of "
-                    + "every actor of this service, and what a holder is recognised by; "
-                    + "resolved from any other claim it becomes an identifier that can "
-                    + "change, and a holder that changes is refused its own task.");
+            PlatformLog.startRefused(PlatformLog.StartProblem.PRINCIPAL_CLAIM_NOT_SUBJECT);
+            throw new IllegalStateException("'" + PRINCIPAL_CLAIM_KEY + "' is '" + claim
+                + "' and must be '" + EXPECTED_PRINCIPAL_CLAIM + "'. The principal is the "
+                + "subject of every actor of this service, and what a holder is recognised "
+                + "by; resolved from any other claim it becomes an identifier that can "
+                + "change, and a holder that changes is refused its own task.");
         }
 
         Optional<String> audience = config.getOptionalValue(AUDIENCE_KEY, String.class);
         if (audience.isEmpty() || audience.get().isBlank()) {
-            throw refused(PlatformLog.StartProblem.AUDIENCE_NOT_SET,
-                "'" + AUDIENCE_KEY + "' is not set, so no audience would be validated and "
-                    + "a token minted for any other resource would be accepted here. "
-                    + "ADR-0034 gives the platform one audience and has every recipient "
-                    + "validate it against the identifier its own installation "
-                    + "configures. Set DISPATCH_OIDC_AUDIENCE.");
+            PlatformLog.startRefused(PlatformLog.StartProblem.AUDIENCE_NOT_SET);
+            throw new IllegalStateException("'" + AUDIENCE_KEY + "' is not set, so no audience "
+                + "would be validated and a token minted for any other resource would be "
+                + "accepted here. ADR-0034 gives the platform one audience and has every "
+                + "recipient validate it against the identifier its own installation "
+                + "configures. Set DISPATCH_OIDC_AUDIENCE.");
         }
-    }
-
-    /**
-     * Logs a refusal as one line, then answers the exception that stops the
-     * start. The log format carries no exception (C13.1, C13.2), so the reason
-     * reaches the log only through this line; WARN, as a configuration anomaly
-     * is (C13.3). The line names the problem by its constant; the setting's
-     * value stays in the exception.
-     */
-    private static IllegalStateException refused(PlatformLog.StartProblem problem, String why) {
-        PlatformLog.startRefused(problem);
-        return new IllegalStateException(why);
     }
 }

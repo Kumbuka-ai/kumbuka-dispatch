@@ -167,7 +167,7 @@ public class ProcessResource {
                 at[1])
             .orElseThrow(() -> notHere(surface, CustomMethod.Depth.COLLECTION));
         ProcessVerb verb = route.verb();
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
 
         Map<String, Object> arguments = new LinkedHashMap<>();
         arguments.put(SCOPE, scope);
@@ -178,13 +178,13 @@ public class ProcessResource {
             QueryCallForm.Query query = QueryCallForm.query(surface, arguments);
             actor = caller.current();
             verbs.resolveScope(actor, query.scope());
-            return calls.query(actor, query, surface);
+            return calls.query(actor, query.scope(), query, surface);
         }
         queried(verb, call, arguments, uri);
         CallForm.ReadDefinition read = CallForm.readDefinition(surface, arguments);
         actor = caller.current();
         verbs.resolveScope(actor, read.scope());
-        return calls.readDefinition(actor, read);
+        return calls.readDefinition(actor, read.scope(), read);
     }
 
     /**
@@ -241,33 +241,35 @@ public class ProcessResource {
         ProcessVerb verb = route.verb();
         Map<String, Object> arguments = new LinkedHashMap<>();
         arguments.put(ADDRESS, address(scope, selector, at[0]));
-        queried(verb, VerbName.of(verb, surface), arguments, uri);
+        queried(verb, verb.verbName(surface), arguments, uri);
         return switch (verb) {
             case READ, READ_FREE_FIELDS -> {
                 ReadCallForm.Read read = ReadCallForm.read(verb, surface, arguments);
-                Actor actor = reader(read.target().scope());
-                HeadPayload head = verb == ProcessVerb.READ ? calls.read(actor, read, surface)
-                    : calls.readFreeFields(actor, read, surface);
+                Actor actor = reader(read.scope());
+                HeadPayload head = verb == ProcessVerb.READ
+                    ? calls.read(actor, read.scope(), read, surface)
+                    : calls.readFreeFields(actor, read.scope(), read, surface);
                 yield Response.ok(head).tag(head.conflictToken()).build();
             }
             case READ_TEXT -> {
                 ReadCallForm.ReadText read = ReadCallForm.readText(surface, arguments);
-                yield Response.ok(calls.readText(reader(read.target().scope()), read)).build();
+                yield Response.ok(calls.readText(reader(read.scope()), read.scope(), read)).build();
             }
             case READ_OWN_TEXT -> {
                 ReadCallForm.ReadOwnText read = ReadCallForm.readOwnText(surface, arguments);
-                yield Response.ok(calls.readOwnText(reader(read.address().instance().scope()),
+                yield Response.ok(calls.readOwnText(reader(read.scope()), read.scope(),
                     read)).build();
             }
             case READ_TRACE -> {
                 ReadCallForm.ReadTrace read = ReadCallForm.readTrace(surface, arguments);
-                yield Response.ok(calls.readTrace(reader(read.address().scope()), read)).build();
+                yield Response.ok(calls.readTrace(reader(read.scope()),
+                    read.scope(), read)).build();
             }
             case READ_APPENDICES -> {
                 ReadCallForm.ReadAppendices read = ReadCallForm.readAppendices(surface,
                     arguments);
                 yield Response.ok(calls.readAppendices(
-                    reader(read.address().instance().scope()), read)).build();
+                    reader(read.scope()), read.scope(), read)).build();
             }
             default -> throw notHere(surface, CustomMethod.Depth.ITEM);
         };
@@ -321,7 +323,7 @@ public class ProcessResource {
         CustomMethod route = CustomMethod.find(HttpMethod.POST, CustomMethod.Depth.COLLECTION, at[1])
             .orElseThrow(() -> notHere(surface, CustomMethod.Depth.COLLECTION));
         ProcessVerb verb = route.verb();
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
 
         Map<String, Object> arguments = body(call, body);
         closedOutsideTheBody(verb, call, arguments, uri);
@@ -334,7 +336,7 @@ public class ProcessResource {
             CallForm.Create create = CallForm.create(surface, arguments);
             actor = caller.current();
             verbs.resolveScope(actor, create.scope());
-            TaskPayload created = calls.create(actor, create, surface);
+            TaskPayload created = calls.create(actor, create.scope(), create, surface);
             return Response.created(URI.create(path(created.address())))
                 .tag(created.conflictToken())
                 .entity(created)
@@ -349,7 +351,7 @@ public class ProcessResource {
         CallForm.Start start = CallForm.start(surface, arguments);
         actor = caller.current();
         verbs.resolveScope(actor, start.scope());
-        InstancePayload started = calls.start(actor, start, surface);
+        InstancePayload started = calls.start(actor, start.scope(), start, surface);
         return Response.created(URI.create("/api/" + start.scope() + "/" + start.selector()
                 + "/" + started.fields().get("number")))
             .tag(started.conflictToken())
@@ -368,12 +370,12 @@ public class ProcessResource {
             DefinitionForm.Define define = DefinitionForm.define(surface, arguments, added);
             Actor actor = caller.current();
             verbs.resolveScope(actor, define.scope());
-            return calls.define(actor, define);
+            return calls.define(actor, define.scope(), define);
         }
         DefinitionForm.Activate activate = DefinitionForm.activate(surface, arguments);
         Actor actor = caller.current();
         verbs.resolveScope(actor, activate.scope());
-        return calls.activate(actor, activate);
+        return calls.activate(actor, activate.scope(), activate);
     }
 
     /**
@@ -400,7 +402,7 @@ public class ProcessResource {
         CallForm.Update update = CallForm.update(surface, arguments);
         Actor actor = caller.current();
         verbs.resolveScope(actor, update.address().instance().scope());
-        TaskPayload updated = calls.update(actor, update, surface);
+        TaskPayload updated = calls.update(actor, update.scope(), update, surface);
         return Response.ok(updated).tag(updated.conflictToken()).build();
     }
 
@@ -427,7 +429,7 @@ public class ProcessResource {
         CallForm.OnADraft delete = CallForm.onADraft(verb, surface, arguments);
         Actor actor = caller.current();
         verbs.resolveScope(actor, delete.address().instance().scope());
-        return calls.delete(actor, delete);
+        return calls.delete(actor, delete.scope(), delete);
     }
 
     /**
@@ -462,7 +464,7 @@ public class ProcessResource {
             CallForm.OnADraft send = CallForm.onADraft(verb, surface, arguments);
             Actor actor = caller.current();
             verbs.resolveScope(actor, send.address().instance().scope());
-            TaskPayload sent = calls.send(actor, send, surface);
+            TaskPayload sent = calls.send(actor, send.scope(), send, surface);
             return Response.ok(sent).tag(sent.conflictToken()).build();
         }
         if (ON_A_SENT_TASK.contains(verb)) {
@@ -470,7 +472,7 @@ public class ProcessResource {
                 body, http, uri);
             return Response.ok(answered).tag(answered.conflictToken()).build();
         }
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
 
         Map<String, Object> arguments = body(call, body);
         closedOutsideTheBody(verb, call, arguments, uri);
@@ -485,15 +487,16 @@ public class ProcessResource {
             case CONCLUDE, INSTANCE_WITHDRAW -> {
                 CallForm.Close close = CallForm.close(verb, surface, arguments);
                 verbs.resolveScope(actor, close.address().scope());
-                yield verb == ProcessVerb.CONCLUDE ? calls.conclude(actor, close, surface)
-                    : calls.instanceWithdraw(actor, close, surface);
+                yield verb == ProcessVerb.CONCLUDE
+                    ? calls.conclude(actor, close.scope(), close, surface)
+                    : calls.instanceWithdraw(actor, close.scope(), close, surface);
             }
             case REFERENCE_ATTACH, REFERENCE_DETACH -> {
                 CallForm.Refer refer = CallForm.refer(verb, surface, arguments);
                 verbs.resolveScope(actor, refer.address().scope());
                 yield verb == ProcessVerb.REFERENCE_ATTACH
-                    ? calls.referenceAttach(actor, refer, surface)
-                    : calls.referenceDetach(actor, refer, surface);
+                    ? calls.referenceAttach(actor, refer.scope(), refer, surface)
+                    : calls.referenceDetach(actor, refer.scope(), refer, surface);
             }
             default -> throw notHere(surface, CustomMethod.Depth.ITEM);
         };
@@ -509,36 +512,36 @@ public class ProcessResource {
     private TaskPayload onASentTask(ProcessVerb verb, Surface surface, String address,
                                     @Nullable String body, HttpHeaders http, UriInfo uri) {
         Map<String, Object> arguments = onATask(verb, surface, address, body, http, uri);
-        key(VerbName.of(verb, surface), verb, http.getRequestHeader(IDEMPOTENCY_KEY_HEADER))
+        key(verb.verbName(surface), verb, http.getRequestHeader(IDEMPOTENCY_KEY_HEADER))
             .ifPresent(key -> arguments.put(IDEMPOTENCY_KEY, key));
         return switch (verb) {
             case CLAIM -> {
                 CallForm.Claim claim = CallForm.claim(surface, arguments);
-                yield calls.claim(writer(claim.address()), claim, surface);
+                yield calls.claim(writer(claim.address()), claim.scope(), claim, surface);
             }
             case RENEW -> {
                 CallForm.Renew renew = CallForm.renew(surface, arguments);
-                yield calls.renew(writer(renew.address()), renew, surface);
+                yield calls.renew(writer(renew.address()), renew.scope(), renew, surface);
             }
             case RELEASE -> {
                 CallForm.Release release = CallForm.release(surface, arguments);
-                yield calls.release(writer(release.address()), release, surface);
+                yield calls.release(writer(release.address()), release.scope(), release, surface);
             }
             case DEFER -> {
                 CallForm.Defer defer = CallForm.defer(surface, arguments);
-                yield calls.defer(writer(defer.address()), defer, surface);
+                yield calls.defer(writer(defer.address()), defer.scope(), defer, surface);
             }
             case DELIVER -> {
                 DeliveryCallForm.Deliver deliver = DeliveryCallForm.deliver(surface, arguments);
-                yield calls.deliver(writer(deliver.address()), deliver, surface);
+                yield calls.deliver(writer(deliver.address()), deliver.scope(), deliver, surface);
             }
             case REWORK -> {
                 DeliveryCallForm.Rework rework = DeliveryCallForm.rework(surface, arguments);
-                yield calls.rework(writer(rework.address()), rework, surface);
+                yield calls.rework(writer(rework.address()), rework.scope(), rework, surface);
             }
             case ACCEPT -> {
                 DeliveryCallForm.Accept accept = DeliveryCallForm.accept(surface, arguments);
-                yield calls.accept(writer(accept.address()), accept, surface);
+                yield calls.accept(writer(accept.address()), accept.scope(), accept, surface);
             }
             default -> interrupting(verb, surface, arguments);
         };
@@ -550,31 +553,32 @@ public class ProcessResource {
         return switch (verb) {
             case HOLD -> {
                 CallForm.Hold hold = CallForm.hold(surface, arguments);
-                yield calls.hold(writer(hold.address()), hold, surface);
+                yield calls.hold(writer(hold.address()), hold.scope(), hold, surface);
             }
             case RESUME -> {
                 CallForm.Resume resume = CallForm.resume(surface, arguments);
-                yield calls.resume(writer(resume.address()), resume, surface);
+                yield calls.resume(writer(resume.address()), resume.scope(), resume, surface);
             }
             case FAIL -> {
                 CallForm.Fail fail = CallForm.fail(surface, arguments);
-                yield calls.fail(writer(fail.address()), fail, surface);
+                yield calls.fail(writer(fail.address()), fail.scope(), fail, surface);
             }
             case REJECT -> {
                 CallForm.Reject reject = CallForm.reject(surface, arguments);
-                yield calls.reject(writer(reject.address()), reject, surface);
+                yield calls.reject(writer(reject.address()), reject.scope(), reject, surface);
             }
             case WITHDRAW -> {
                 CallForm.Withdraw withdraw = CallForm.withdraw(surface, arguments);
-                yield calls.withdraw(writer(withdraw.address()), withdraw, surface);
+                yield calls.withdraw(writer(withdraw.address()), withdraw.scope(),
+                    withdraw, surface);
             }
             case ASK -> {
                 CallForm.Ask ask = CallForm.ask(surface, arguments);
-                yield calls.ask(writer(ask.address()), ask, surface);
+                yield calls.ask(writer(ask.address()), ask.scope(), ask, surface);
             }
             case ANSWER -> {
                 CallForm.Answer answer = CallForm.answer(surface, arguments);
-                yield calls.answer(writer(answer.address()), answer, surface);
+                yield calls.answer(writer(answer.address()), answer.scope(), answer, surface);
             }
             default -> besideTheWork(verb, surface, arguments);
         };
@@ -589,26 +593,30 @@ public class ProcessResource {
         return switch (verb) {
             case ANNOTATE -> {
                 CallForm.Annotate annotate = CallForm.annotate(surface, arguments);
-                yield calls.annotate(writer(annotate.address()), annotate, surface);
+                yield calls.annotate(writer(annotate.address()), annotate.scope(),
+                    annotate, surface);
             }
             case RELATE -> {
                 CallForm.Relate relate = CallForm.relate(surface, arguments);
-                yield calls.relate(writer(relate.address()), relate, surface);
+                yield calls.relate(writer(relate.address()), relate.scope(), relate, surface);
             }
             case UNRELATE -> {
                 CallForm.OnADraft unrelate = CallForm.onADraft(verb, surface, arguments);
-                yield calls.unrelate(writer(unrelate.address()), unrelate, surface);
+                yield calls.unrelate(writer(unrelate.address()), unrelate.scope(),
+                    unrelate, surface);
             }
             case TAG_ATTACH, TAG_DETACH -> {
                 CallForm.Tag tag = CallForm.tag(verb, surface, arguments);
                 Actor actor = writer(tag.address());
-                yield verb == ProcessVerb.TAG_ATTACH ? calls.tagAttach(actor, tag, surface)
-                    : calls.tagDetach(actor, tag, surface);
+                yield verb == ProcessVerb.TAG_ATTACH
+                    ? calls.tagAttach(actor, tag.scope(), tag, surface)
+                    : calls.tagDetach(actor, tag.scope(), tag, surface);
             }
             case APPENDIX_ATTACH -> {
                 AppendixCallForm.AppendixAttach attach = AppendixCallForm.appendixAttach(surface,
                     arguments);
-                yield calls.appendixAttach(writer(attach.address()), attach, surface);
+                yield calls.appendixAttach(writer(attach.address()), attach.scope(),
+                    attach, surface);
             }
             default -> throw notHere(surface, CustomMethod.Depth.ITEM);
         };
@@ -629,7 +637,7 @@ public class ProcessResource {
      */
     private Map<String, Object> onATask(ProcessVerb verb, Surface surface, String address,
                                         @Nullable String body, HttpHeaders http, UriInfo uri) {
-        VerbName call = VerbName.of(verb, surface);
+        VerbName call = verb.verbName(surface);
         Map<String, Object> arguments = body(call, body);
         closedOutsideTheBody(verb, call, arguments, uri);
         once(verb, call, arguments, ADDRESS, address);
