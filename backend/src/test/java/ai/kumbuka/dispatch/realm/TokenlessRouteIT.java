@@ -52,5 +52,6 @@ class TokenlessRouteIT {
             .as("the challenge alone: no refusal envelope and no answer of the protocol")
             .doesNotContain("\"reason\"")
             .doesNotContain("jsonrpc");
+        assertThat(answer.asString()).as("POST /mcp without a token: the body is empty").isEmpty();
     }
 }

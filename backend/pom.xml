@@ -81,7 +81,7 @@
         <enforcer-plugin.version>3.6.3</enforcer-plugin.version>
 
         <!-- The conformance kit, pinned per repository (ADR-0027): test scope only. -->
-        <kumbuka-guards.version>0.1.5</kumbuka-guards.version>
+        <kumbuka-guards.version>0.1.6</kumbuka-guards.version>
         <!-- The canonical form of RFC 8785 the copy surface.CanonicalJson computes with. -->
         <java-json-canonicalization.version>1.1</java-json-canonicalization.version>
         <!--
@@ -425,9 +425,8 @@
                     probe of the profile is measured in every build. The board
                     entry (exec execution kumbuka-guards-board) reads every
                     report after the probes and names every bound probe that
-                    failed or left no report; with check it fails the build
-                    there (the kit's README, "The board entry"), which waits
-                    for the kit that closes the gap named at the board.
+                    failed or left no report, and with check fails the build
+                    there (the kit's README, "The board entry").
                     Under skipITs no board runs, and each execution fails the
                     build itself (profile kumbuka-guards-without-board). The
                     default test execution stops the build as before.
@@ -583,14 +582,13 @@
                         Failsafe, so a red black-box probe is on the board too.
                         Skipped with the integration tests.
 
-                        Without check for now: with check it fails the build
-                        where a probe the profile binds failed or did not run,
-                        and one bound probe stays red for a gap of the kit
-                        0.1.5 that the service cannot close (edition.
-                        EnterpriseCatalogueAbsenceProbe, which reports the type
-                        checks of the store line's migrations and admits no
-                        departure). The entry still names every failing probe;
-                        check returns with the kit that closes the gap.
+                        With check (docs/adopting.md of the kit, "The
+                        conformance board") it fails the build where a probe
+                        the profile binds failed or did not run. The type
+                        checks of V11 of the store line, which edition.
+                        EnterpriseCatalogueAbsenceProbe reports, stand as a
+                        declared departure in the profile since the kit 0.1.6
+                        admits one for a migration.
                     -->
                     <execution>
                         <id>kumbuka-guards-board</id>
@@ -607,6 +605,7 @@
                                 <argument>Kumbuka-ai/kumbuka-dispatch</argument>
                                 <argument>--base</argument>
                                 <argument>${project.basedir}</argument>
+                                <argument>--check</argument>
                             </arguments>
                         </configuration>
                     </execution>
@@ -903,6 +902,29 @@
                                             <classifier>declaration</classifier>
                                         </artifact>
                                     </artifacts>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!--
+                        No board in the library step. The release runs the
+                        suite, the probes and the board with check in the
+                        verify at the tag; this deploy only packs and attaches
+                        what that build made, without tests, so no probe
+                        writes a report here, and the board with check would
+                        find none of this build and fail the step before the
+                        library is published. Outside this profile the board
+                        stays as it is.
+                    -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>kumbuka-guards-board</id>
+                                <configuration>
+                                    <skip>true</skip>
                                 </configuration>
                             </execution>
                         </executions>
