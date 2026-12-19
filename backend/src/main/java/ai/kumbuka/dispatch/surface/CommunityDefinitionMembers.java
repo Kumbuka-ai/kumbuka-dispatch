@@ -12,9 +12,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 
 /**
- * The members the community build adds to the declaration of {@code define}:
- * none. A member beyond the ones {@link ProcessVerb#DEFINE} declares is an
- * unknown member here, refused by the form check (DEC-0055; REA-0027 D22).
+ * The members the community build adds to the declaration of {@code define},
+ * of {@code create} and of {@code start}: none. A member beyond the ones
+ * {@link ProcessVerb} declares is an unknown member here, refused by the form
+ * check (DEC-0055; REA-0027 D22; REA-0029 D10).
  */
 @ApplicationScoped
 public class CommunityDefinitionMembers implements DefinitionMembers {
@@ -26,6 +27,16 @@ public class CommunityDefinitionMembers implements DefinitionMembers {
 
     @Override
     public List<Argument> activity() {
+        return List.of();
+    }
+
+    @Override
+    public List<Argument> task() {
+        return List.of();
+    }
+
+    @Override
+    public List<Argument> instance() {
         return List.of();
     }
 }

@@ -13,7 +13,8 @@ import java.util.List;
  * The members a build adds to the declaration of {@code define}, beyond the
  * members {@link ProcessVerb#DEFINE} declares for an entry of {@code
  * fields.schema} and of {@code fields.activities} (REA-0027 D22; ADR-0018/C5,
- * C12; ADR-0039).
+ * C12; ADR-0039), and to the declaration of the creation of a task and of the
+ * start of an instance (REA-0029 D10).
  *
  * <p><strong>How a build adds them.</strong> The community build carries
  * {@link CommunityDefinitionMembers}, which adds none. A build that adds
@@ -34,6 +35,22 @@ import java.util.List;
  * <p>An added member is declared as every member is, with its type, its
  * requiredness, its fallback and its description; one that repeats the name
  * of a declared member refuses the start of the service.
+ *
+ * <p><strong>The creation of a task and the start of an instance.</strong>
+ * The members of {@link #task()} are added under {@code fields} to {@code
+ * create}, which creates a task; those of {@link #instance()} under {@code
+ * fields} to {@code start} and to {@code create}, whose short form without a
+ * parent starts an instance, and a create with a parent refuses them as
+ * members of the instance it joins. The form check hands each that arrived,
+ * unread and by its declared name, to the check of the added members before
+ * anything is written; the read of a task and of an instance answers under
+ * {@code fields} what the reader of the added members returns for it, and the
+ * declaration of the answer of {@code read} names the members of both lists.
+ * An added member of these two lists is placed under {@code fields}, and one
+ * placed elsewhere, or one that repeats a name the call or the answer of
+ * {@code read} declares, refuses the start of the service. The core names
+ * none of them; the community build adds none, so it refuses each as an
+ * unknown argument (DEC-0055).
  */
 public interface DefinitionMembers {
 
@@ -42,4 +59,21 @@ public interface DefinitionMembers {
 
     /** The members added to an entry of {@code fields.activities}, in their order. */
     List<Argument> activity();
+
+    /**
+     * The members added to the creation of a task, under {@code fields} of
+     * {@code create}, in their order; none where the build adds none.
+     */
+    default List<Argument> task() {
+        return List.of();
+    }
+
+    /**
+     * The members added to the start of an instance, under {@code fields} of
+     * {@code start} and of {@code create}, in their order; none where the
+     * build adds none.
+     */
+    default List<Argument> instance() {
+        return List.of();
+    }
 }
