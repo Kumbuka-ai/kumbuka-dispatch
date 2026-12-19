@@ -131,12 +131,13 @@ class ColumnPrivilegeIT {
     }
 
     /**
-     * And the role must actually reach what it was granted.
+     * Every column of every table of the schema whose UPDATE privilege for the
+     * runtime role differs from {@link #UPDATE_COLUMNS}, read from the catalog
+     * with {@code has_column_privilege} over the administrator's connection.
      *
-     * <p>Without this the suite could be green against a deployment that does
-     * not run: every assertion above is satisfied by a role holding nothing at
-     * all, and a service that cannot read its own table would be reported as
-     * perfectly bounded.
+     * <p>This reads what the catalog grants; it makes no statement under the
+     * runtime role, so it does not show that the role reaches what it is
+     * granted.
      */
     private static List<String> updateColumnDefects(Connection c) throws SQLException {
         List<String> defects = new ArrayList<>();
