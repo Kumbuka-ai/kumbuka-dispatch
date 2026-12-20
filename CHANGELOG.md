@@ -13,6 +13,27 @@ release. The release workflow puts the section of the tagged version into the
 GitHub release. Releases before 0.11.0 are described on the
 [releases page](https://github.com/Kumbuka-ai/kumbuka-dispatch/releases) only.
 
+## 0.16.1
+
+### Callers
+
+- **A technical failure of the tenant resolver answers `UNEXPECTED_FAILURE`
+  on both surfaces.** Where the resolver failed with anything but a refusal
+  (for example because the database of the tenant directory was out of
+  reach), the request filter let the failure out before the adapters: REST
+  answered a 500 without the call under `data.attempted`, and MCP answered
+  an HTTP 500 instead of a JSON-RPC answer. Now the filter binds no tenant
+  and lets the request run on; the next access to the tenant asks the
+  resolver again, and a failure there is answered after C8.3: on MCP a tool
+  error `UNEXPECTED_FAILURE` with a fresh reference under `data.reference`
+  and the call under `data.attempted`, on REST the same code with 500. The
+  reference is in one log line at ERROR with the class names of the failure,
+  never its message. A refusal of the resolver (a
+  `WebApplicationException`, such as 401) is answered at the HTTP boundary as
+  before, and no request runs under a stand-in tenant. Comes with the
+  conformance kit `kumbuka-guards-service` 0.1.7 and its copy of
+  `TenantRequestFilter`.
+
 ## Unreleased
 
 ### Upgrade and rollback
