@@ -22,7 +22,7 @@ package ai.kumbuka.dispatch.domain;
  * answers no, nothing is put in force, and the act, the closing and the rows
  * of the delivery stand as they do either way, its values readable as the
  * values of that delivery. The answer refuses nothing: the task closes as
- * accepted whatever it is. A failure it raises rolls {@code accept} back.
+ * accepted whatever it is.
  */
 public interface ValuesInForceOnAccept {
 
