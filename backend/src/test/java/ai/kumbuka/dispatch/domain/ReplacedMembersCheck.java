@@ -15,11 +15,13 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * A test double of the check of the added members: it records every call it
- * is asked about, and answers the refusal a test arms it with, or one refusal
- * of a code for every member that arrived, in the order the core hands them
- * in, or none (REA-0029 D10). It refuses the kind of the caller's identity
- * for every call one of whose members carries {@link #KIND_REFUSED}.
+ * A test double of the check of the added members: it records every call
+ * whose member refusals the core asks for ({@link #refusals}), and answers the
+ * refusal a test arms it with, or one refusal of a code for every member that
+ * arrived, in the order the core hands them in, or none (REA-0029 D10). It
+ * refuses the kind of the caller's identity for every call one of whose
+ * members carries {@link #KIND_REFUSED}; the question after the kind
+ * ({@link #admitsKind}) it does not record.
  *
  * <p>An alternative without a priority, enabled only by the profile of
  * {@link CommissionSeamIT} (REA-0026 D26).
@@ -53,7 +55,7 @@ public class ReplacedMembersCheck implements AddedMembersCheck {
         return !act.members().all().containsValue(KIND_REFUSED);
     }
 
-    /** Every call asked about since the last reset, in the order asked. */
+    /** Every call whose member refusals were asked for since the last reset, in the order asked. */
     List<AddedMembersAct> calls() {
         return List.copyOf(calls);
     }
