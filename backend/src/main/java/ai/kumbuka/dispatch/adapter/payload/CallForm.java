@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.adapter.payload;
 
+import ai.kumbuka.dispatch.domain.AddedMembers;
 import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.HoldingService;
 import ai.kumbuka.dispatch.domain.IdempotencyKey;
@@ -19,6 +20,7 @@ import ai.kumbuka.dispatch.domain.TransitionService;
 import ai.kumbuka.dispatch.surface.AddressParser;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
+import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.Form;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Refusal;
@@ -426,18 +428,36 @@ public final class CallForm {
             ordinal(verb, call, present.get(VERSION)).orElse(null));
     }
 
-    /** Reads the arguments of {@code start}, or refuses their form. */
+    /** Reads the arguments of {@code start} in a build that adds no member, or refuses their form. */
     public static Start start(Surface surface, Map<String, Object> given) {
+        return start(surface, given, List.of());
+    }
+
+    /**
+     * Reads the arguments of {@code start}, or refuses their form; each
+     * member the build adds to the start of an instance that arrived is
+     * handed on unread, by its declared name (REA-0029 D10).
+     *
+     * @param added the members the build adds to {@code create} and {@code start}
+     */
+    public static Start start(Surface surface, Map<String, Object> given,
+                              DefinitionMembers added) {
+        return start(surface, given, added.instance());
+    }
+
+    private static Start start(Surface surface, Map<String, Object> given,
+                               List<Argument> instanceMembers) {
         ProcessVerb verb = ProcessVerb.START;
         VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
         String scope = name(verb, call, present, SCOPE, Form.SCOPE, AddressParser::scopeOf);
         String selector = name(verb, call, present, SELECTOR, Form.SELECTOR,
             AddressParser::selectorOf);
-        FieldsForm fields = FieldsForm.read(verb, call, present);
+        FieldsForm fields = FieldsForm.read(verb, call, present, instanceMembers);
         return new Start(scope, selector, new InstanceService.Start(
             fields.text(TITLE), fields.optionalText("input"), fields.optionalText(TRIGGER),
-            fields.list("items"), fields.list(REFERENCES), fields.object("values")));
+            fields.list("items"), fields.list(REFERENCES), fields.object("values"),
+            new AddedMembers(Map.of(), fields.added(instanceMembers))));
     }
 
     /** Reads the arguments of {@code conclude} or {@code instance_withdraw}, or refuses their form. */
@@ -464,13 +484,28 @@ public final class CallForm {
             fields.text("value"));
     }
 
+    /** Reads the arguments of {@code create} in a build that adds no member, or refuses their form. */
+    public static Create create(Surface surface, Map<String, Object> given) {
+        return create(surface, given, List.of(), List.of());
+    }
+
     /**
      * Reads the arguments of {@code create}, or refuses their form: a parent
      * outside the grammar of an instance's address, or of another scope or
-     * selector than the call names; a trigger or references beside a parent;
-     * and the form of every field and of the idempotency key.
+     * selector than the call names; a trigger, references or a member the
+     * build adds to the start of an instance beside a parent; and the form of
+     * every field and of the idempotency key. Each member the build adds that
+     * arrived is handed on unread, by its declared name (REA-0029 D10).
+     *
+     * @param added the members the build adds to {@code create} and {@code start}
      */
-    public static Create create(Surface surface, Map<String, Object> given) {
+    public static Create create(Surface surface, Map<String, Object> given,
+                                DefinitionMembers added) {
+        return create(surface, given, added.task(), added.instance());
+    }
+
+    private static Create create(Surface surface, Map<String, Object> given,
+                                 List<Argument> taskMembers, List<Argument> instanceMembers) {
         ProcessVerb verb = ProcessVerb.CREATE;
         VerbName call = verb.verbName(surface);
         Map<String, Object> present = closed(verb, call, given);
@@ -479,7 +514,9 @@ public final class CallForm {
             AddressParser::selectorOf);
         InstanceAddress parent = parent(verb, call, present, scope, selector);
         IdempotencyKey key = IdempotencyKey.of(idempotencyKey(verb, call, present));
-        FieldsForm fields = FieldsForm.read(verb, call, present);
+        List<Argument> addedMembers = new ArrayList<>(taskMembers);
+        addedMembers.addAll(instanceMembers);
+        FieldsForm fields = FieldsForm.read(verb, call, present, addedMembers);
         TaskService.Drafting drafting = new TaskService.Drafting(fields.text(TITLE),
             fields.apparatus(), fields.optionalText(ACTIVITY), fields.task(CONCERNS),
             fields.list(CRITERIA), fields.optionalObject(FREE_FIELDS), fields.optionalText(TEXT));
@@ -491,10 +528,17 @@ public final class CallForm {
                         Form.ONLY_WITHOUT_PARENT));
                 }
             }
+            for (Argument instanceOnly : instanceMembers) {
+                if (fields.has(instanceOnly.name())) {
+                    throw new SurfaceException(Refusal.argumentInvalid(call,
+                        ArgumentPath.of(instanceOnly), Form.ONLY_WITHOUT_PARENT));
+                }
+            }
         }
         return new Create(scope, selector, new TaskService.Create(parent, drafting,
             fields.optionalText(TRIGGER), fields.list(REFERENCES), key,
-            fields.optionalDate(DUE_DATE)));
+            fields.optionalDate(DUE_DATE), new AddedMembers(fields.added(taskMembers),
+                fields.added(instanceMembers))));
     }
 
     /**

@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -64,6 +65,16 @@ public class InstanceService {
     private final Clock clock;
     private final InstanceValueRows values;
 
+    /**
+     * The check of the members the build adds to {@code create} and {@code
+     * start}, injected beside the constructor's parts; the community default
+     * where the service is built by hand (REA-0029 D10).
+     */
+    @Inject AddedMembersCheck addedCheck = new CommunityAddedMembersCheck();
+
+    /** The additional store of the added members, as {@link #addedCheck} is injected. */
+    @Inject AddedMembersStorage addedStorage = new CommunityAddedMembersStorage();
+
     @Inject
     InstanceService(InstanceRepository instances, DefinitionRepository definitions,
                     ActRepository actRows, ActService acts, TransitionService transitions,
@@ -88,15 +99,23 @@ public class InstanceService {
      * @param items      the worklist items the instance serves (D12)
      * @param references the other objects outside the service it serves (D12)
      * @param values     the field values of the start contract, by field name
+     * @param added      the members the build adds to the start of an instance that
+     *                   arrived, unread (REA-0029 D10); none of the creation of a task
      */
     public record Start(String title, @Nullable String input, @Nullable String trigger,
                         List<String> items, List<String> references,
-                        Map<String, Object> values) {
+                        Map<String, Object> values, AddedMembers added) {
 
         public Start {
             items = List.copyOf(items);
             references = List.copyOf(references);
             values = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(values));
+        }
+
+        /** A start that carries no added member. */
+        public Start(String title, @Nullable String input, @Nullable String trigger,
+                     List<String> items, List<String> references, Map<String, Object> values) {
+            this(title, input, trigger, items, references, values, AddedMembers.none());
         }
     }
 
@@ -127,6 +146,13 @@ public class InstanceService {
      * the build carries after its rows are written, in the same transaction
      * (REA-0026 D26).
      *
+     * <p>Before anything is read or written the check of the added members is
+     * asked once, with the members the build adds to the start that arrived,
+     * and its first refusal refuses the start; after everything is written
+     * the instance and those members are handed to the additional store of
+     * the added members, in the same transaction, whose failure rolls the
+     * start back (REA-0029 D10).
+     *
      * @param scope    the scope's name, for the address
      * @param scopeId  the scope as the directory resolved it
      * <p>The version in force is the one the marks of its selector name, read
@@ -135,11 +161,36 @@ public class InstanceService {
      * one made before keeps its own.
      *
      * @throws DispatchException {@code NOT_FOUND} where the selector has no
-     *         version in force; a refusal of the start contract
+     *         version in force; {@code IDENTITY_KIND_REFUSED} or a refusal of a
+     *         member by the check of the added members; a refusal of the start
+     *         contract
      */
     @Transactional
     public InstanceView start(Actor actor, String scope, UUID scopeId, String selector,
                               Start start, Provenance provenance) {
+        refuseAdded(new AddedMembersAct(AddedMembersAct.Verb.START, scopeId, selector, null,
+            actor.subject(), actor.kind(), start.added()));
+        Begun begun = begin(actor, scope, scopeId, selector, start, provenance);
+        addedStorage.storeInstance(begun.placed(), start.added().instance());
+        return begun.view();
+    }
+
+    /**
+     * An instance begun: as its start answers it, and as the additional store
+     * of the added members is handed it.
+     */
+    record Begun(InstanceView view, PlacedInstance placed) {
+    }
+
+    /**
+     * Writes the instance of a start, its act, its references and its values,
+     * without asking the check of the added members and without handing them
+     * to their additional store: {@link #start} does both around it, and the
+     * short form of {@code create}, which starts an instance, does both for
+     * the whole create (REA-0029 D10).
+     */
+    Begun begin(Actor actor, String scope, UUID scopeId, String selector, Start start,
+                Provenance provenance) {
         definitions.fillMarks();
         DefinitionRepository.Declared declared = definitions.selected(scopeId, selector, null)
             .orElseThrow(InstanceService::absent);
@@ -168,8 +219,49 @@ public class InstanceService {
             refer(scopeId, instance, ExternalReference.Kind.REFERENCE, reference, act);
         }
         values.write(scopeId, instance, act, declared, checked);
-        return view(actor, new InstanceAddress(scope, selector, number), instance,
-            declared.version().version());
+        InstanceAddress address = new InstanceAddress(scope, selector, number);
+        return new Begun(view(actor, address, instance, declared.version().version()),
+            placed(scopeId, address, instance));
+    }
+
+    /**
+     * Refuses a call where the check of the added members does not admit the
+     * kind of the caller's identity for it, as {@code activate} refuses a
+     * caller who is not a person, naming no member and no value; otherwise by
+     * the first refusal the check answers for it, by its contract refusal code
+     * and the path of the member, never its value (REA-0029 D10; in the form
+     * of REA-0027 D7; DEC-0059/C13).
+     *
+     * @throws DispatchException {@code IDENTITY_KIND_REFUSED}, or the first
+     *         refusal of the check
+     */
+    void refuseAdded(AddedMembersAct act) {
+        if (!addedCheck.admitsKind(act)) {
+            throw new DispatchException(DispatchException.Reason.IDENTITY_KIND_REFUSED);
+        }
+        List<MemberRefusal> refusals = addedCheck.refusals(act);
+        if (refusals.isEmpty()) {
+            return;
+        }
+        MemberRefusal refusal = refusals.get(0);
+        if (!act.members().all().containsKey(refusal.member())) {
+            throw new IllegalStateException("a refusal of the check of the added members names "
+                + "a member the call carries");
+        }
+        DispatchException.Reason reason = switch (refusal.code()) {
+            case CONTRACT_FIELD_UNDECLARED -> DispatchException.Reason.CONTRACT_FIELD_UNDECLARED;
+            case CONTRACT_FIELD_MISSING -> DispatchException.Reason.CONTRACT_FIELD_MISSING;
+            case CONTRACT_FIELD_MISTYPED -> DispatchException.Reason.CONTRACT_FIELD_MISTYPED;
+            case CONTRACT_VALUE_UNENUMERATED ->
+                DispatchException.Reason.CONTRACT_VALUE_UNENUMERATED;
+        };
+        throw new DispatchException(reason, List.of(refusal.path()));
+    }
+
+    /** An instance written, as the additional store and the reader of the added members take it. */
+    static PlacedInstance placed(UUID scopeId, InstanceAddress address, Instance instance) {
+        return new PlacedInstance(UUID.fromString(Objects.requireNonNull(instance.tenantId,
+            "an instance written carries its tenant")), scopeId, address, instance.id);
     }
 
     /**

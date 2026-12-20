@@ -63,6 +63,20 @@ record FieldsForm(ProcessVerb verb, VerbName call, Map<String, Object> members) 
      * required member of it is refused as missing.
      */
     static FieldsForm read(ProcessVerb verb, VerbName call, Map<String, Object> present) {
+        return read(verb, call, present, List.of());
+    }
+
+    /**
+     * The members of {@code fields} that arrived with a value, as {@link
+     * #read(ProcessVerb, VerbName, Map)} reads them, where a build adds the
+     * members given to the call under {@code fields} (REA-0029 D10): each of
+     * them is a declared member, and the refusal of an undeclared one lists
+     * them after the call's own.
+     *
+     * @param added the members the build adds to the call, each under {@code fields}
+     */
+    static FieldsForm read(ProcessVerb verb, VerbName call, Map<String, Object> present,
+                           List<Argument> added) {
         Object raw = present.get(Argument.FIELDS);
         Map<String, Object> members = new LinkedHashMap<>();
         if (raw != null) {
@@ -75,14 +89,36 @@ record FieldsForm(ProcessVerb verb, VerbName call, Map<String, Object> members) 
                     continue;
                 }
                 String name = String.valueOf(member.getKey());
-                if (verb.field(name).isEmpty()) {
+                if (verb.field(name).isEmpty()
+                        && added.stream().noneMatch(argument -> argument.name().equals(name))) {
+                    List<Argument> accepts = new ArrayList<>(verb.fieldArguments());
+                    accepts.addAll(added);
                     throw new SurfaceException(Refusal.argumentUnknown(call, true,
-                        ArgumentPath.of(verb.fieldArguments())));
+                        ArgumentPath.of(accepts)));
                 }
                 members.put(name, member.getValue());
             }
         }
         return new FieldsForm(verb, call, members);
+    }
+
+    /**
+     * The members a build adds that arrived, by their declared names, in the
+     * order the build declares them, unread (REA-0029 D10); empty where none
+     * arrived.
+     *
+     * @param added the members the build adds, as {@link #read(ProcessVerb,
+     *              VerbName, Map, List)} took them
+     */
+    Map<String, Object> added(List<Argument> added) {
+        Map<String, Object> arrived = new LinkedHashMap<>();
+        for (Argument member : added) {
+            Object value = members.get(member.name());
+            if (value != null) {
+                arrived.put(member.name(), value);
+            }
+        }
+        return arrived;
     }
 
     /** A required string. */

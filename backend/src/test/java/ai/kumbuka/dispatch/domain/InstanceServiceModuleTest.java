@@ -45,6 +45,8 @@ import static org.mockito.Mockito.when;
 class InstanceServiceModuleTest {
 
     private static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-0000000000cc");
+    /** The tenant the store sets on every row it writes; here by hand (REA-0029 D10). */
+    private static final String TENANT = "00000000-0000-0000-0000-0000000000a1";
     private static final String SLUG = "probe";
     private static final String SELECTOR = "sprint";
     private static final String REFERENCE_ROW = "ExternalReference";
@@ -81,6 +83,7 @@ class InstanceServiceModuleTest {
             inserted.add(row);
             if (row instanceof Instance instance) {
                 instance.id = INSTANCE;
+                instance.tenantId = TENANT;
             }
             if (row instanceof FieldValue written) {
                 FieldValue stored = Mockito.mock(FieldValue.class);

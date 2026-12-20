@@ -223,7 +223,7 @@ public class McpAdapter {
                 yield calls.readDefinition(actor, read.scope(), read);
             }
             case START -> {
-                CallForm.Start start = CallForm.start(Surface.MCP, arguments);
+                CallForm.Start start = CallForm.start(Surface.MCP, arguments, added);
                 Actor actor = caller.current();
                 verbs.resolveScope(actor, start.scope());
                 yield calls.start(actor, start.scope(), start, Surface.MCP);
@@ -259,7 +259,7 @@ public class McpAdapter {
                     : calls.referenceDetach(actor, refer.scope(), refer, Surface.MCP);
             }
             case CREATE -> {
-                CallForm.Create create = CallForm.create(Surface.MCP, arguments);
+                CallForm.Create create = CallForm.create(Surface.MCP, arguments, added);
                 Actor actor = caller.current();
                 verbs.resolveScope(actor, create.scope());
                 yield calls.create(actor, create.scope(), create, Surface.MCP);

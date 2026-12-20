@@ -129,6 +129,12 @@ public class TaskService {
     /** The platform's vocabulary of tags. */
     @Inject TagRepository tags;
 
+    /**
+     * The additional store of the members the build adds to {@code create};
+     * the community default where the service is built by hand (REA-0029 D10).
+     */
+    @Inject AddedMembersStorage addedStorage = new CommunityAddedMembersStorage();
+
     @Inject
     TaskService(TaskRepository tasks, InstanceRepository instances,
                 DefinitionRepository definitions, ActRepository actRows, ActService acts,
@@ -179,16 +185,26 @@ public class TaskService {
      * @param key        the caller's idempotency key, or none
      * @param dueDate    the calendar day the task is due; absent where the
      *                   create names none, and the service derives none (D47)
+     * @param added      the members the build adds to the creation of a task and to
+     *                   the start of an instance that arrived, unread (REA-0029 D10);
+     *                   none of the instance with a parent
      */
     public record Create(@Nullable InstanceAddress parent, Drafting drafting,
                          @Nullable String trigger, List<String> references, IdempotencyKey key,
-                         @Nullable LocalDate dueDate) {
+                         @Nullable LocalDate dueDate, AddedMembers added) {
 
         public Create {
             references = List.copyOf(references);
         }
 
-        /** A create that names no due date. */
+        /** A create that carries no added member. */
+        public Create(@Nullable InstanceAddress parent, Drafting drafting,
+                      @Nullable String trigger, List<String> references, IdempotencyKey key,
+                      @Nullable LocalDate dueDate) {
+            this(parent, drafting, trigger, references, key, dueDate, AddedMembers.none());
+        }
+
+        /** A create that names no due date and carries no added member. */
         public Create(@Nullable InstanceAddress parent, Drafting drafting,
                       @Nullable String trigger, List<String> references, IdempotencyKey key) {
             this(parent, drafting, trigger, references, key, null);
@@ -240,19 +256,32 @@ public class TaskService {
      * Creates a task as a draft: in the running instance its parent names, or
      * as the first task of an instance it starts.
      *
+     * <p>Before anything is read or written the check of the added members is
+     * asked once, with every member the build adds that arrived, and its first
+     * refusal refuses the create. After the task, its workspace and its
+     * idempotency key are written, in the same transaction, the additional
+     * store of the added members is handed the instance the short form
+     * started with the members of its start, and then the task with the
+     * members of its creation; a failure of it rolls the whole create back
+     * (REA-0029 D10).
+     *
      * @param scope    the scope's name, for the address
      * @param scopeId  the scope as the directory resolved it
      * @param selector the selector of the instance
      * @throws DispatchException {@code NOT_FOUND}, {@code INSTANCE_CLOSED},
      *         {@code IDEMPOTENCY_KEY_REUSED}, {@code ACTIVITY_MISSING}, {@code
-     *         ACTIVITY_UNDECLARED}, {@code CONCERNS_UNRELATED}, or a refusal of
-     *         the start contract for the short form
+     *         ACTIVITY_UNDECLARED}, {@code CONCERNS_UNRELATED}, {@code
+     *         IDENTITY_KIND_REFUSED} or a refusal of a member by the check of
+     *         the added members, or a refusal of the start contract for the
+     *         short form
      */
     @Transactional
     public TaskView create(Actor actor, String scope, UUID scopeId, String selector,
                            Create create, Provenance provenance) {
-        String digest = digest(scope, selector, create);
         InstanceAddress parent = create.parent();
+        instanceService.refuseAdded(new AddedMembersAct(AddedMembersAct.Verb.CREATE, scopeId,
+            selector, parent, actor.subject(), actor.kind(), create.added()));
+        String digest = digest(scope, selector, create);
         if (parent != null) {
             Instance instance = instances.lockInstance(scopeId, parent.selector(), parent.number())
                 .orElseThrow(TaskService::absent);
@@ -265,24 +294,41 @@ public class TaskService {
                 throw new DispatchException(DispatchException.Reason.INSTANCE_CLOSED,
                     instanceService.standing(actor, parent, instance));
             }
-            return draft(actor, scopeId, instance, parent, create, digest);
+            return stored(draft(actor, scopeId, instance, parent, create, digest), create);
         }
         instances.lockSelector(scopeId, selector).orElseThrow(TaskService::absent);
         Optional<TaskView> repeat = repeat(actor, scope, scopeId, selector, create.key(), digest);
         if (repeat.isPresent()) {
             return repeat.get();
         }
-        InstanceView started = instanceService.start(actor, scope, scopeId, selector,
+        InstanceService.Begun started = instanceService.begin(actor, scope, scopeId, selector,
             new InstanceService.Start(create.drafting().title(), null, create.trigger(),
                 List.of(), create.references(), Map.of()), provenance);
-        Instance instance = instances.lockInstance(scopeId, selector, started.address().number())
+        InstanceAddress address = started.view().address();
+        Instance instance = instances.lockInstance(scopeId, selector, address.number())
             .orElseThrow(() -> new IllegalStateException("an instance started is there"));
-        return draft(actor, scopeId, instance, started.address(), create, digest);
+        Drafted drafted = draft(actor, scopeId, instance, address, create, digest);
+        addedStorage.storeInstance(started.placed(), create.added().instance());
+        return stored(drafted, create);
+    }
+
+    /** A task drafted: as the create answers it, and as the additional store takes it. */
+    private record Drafted(TaskView view, PlacedTask placed) {
+    }
+
+    /**
+     * Hands the task a create wrote and the members of its creation to the
+     * additional store of the added members, the last write of the create
+     * (REA-0029 D10); answers the task.
+     */
+    private TaskView stored(Drafted drafted, Create create) {
+        addedStorage.storeTask(drafted.placed(), create.added().task());
+        return drafted.view();
     }
 
     /** The task in draft, at the next sub of its instance, with its workspace and its key. */
-    private TaskView draft(Actor actor, UUID scopeId, Instance instance, InstanceAddress address,
-                           Create create, String digest) {
+    private Drafted draft(Actor actor, UUID scopeId, Instance instance, InstanceAddress address,
+                          Create create, String digest) {
         Drafting drafting = create.drafting();
         DefinitionRepository.Declared declared = boundTo(scopeId, instance);
         Long activity = drafting.activity() == null ? onlyActivity(declared)
@@ -307,7 +353,10 @@ public class TaskService {
                 throw reused();
             }
         }
-        return view(actor, scopeId, new TaskAddress(address, sub), task, draft);
+        TaskAddress placed = new TaskAddress(address, sub);
+        return new Drafted(view(actor, scopeId, placed, task, draft), new PlacedTask(
+            InstanceService.placed(scopeId, address, instance).tenant(), scopeId, placed,
+            task.id()));
     }
 
     /**
@@ -1134,6 +1183,10 @@ public class TaskService {
         values.addAll(create.references());
         if (create.dueDate() != null) {
             values.add("due_date " + create.dueDate());
+        }
+        if (!create.added().isEmpty()) {
+            values.add("added " + canonical(create.added().task()) + " "
+                + canonical(create.added().instance()));
         }
         return IdempotencyService.digestOf(values);
     }
