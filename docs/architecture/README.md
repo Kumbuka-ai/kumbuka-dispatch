@@ -1,0 +1,328 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
+
+# Architecture of kumbuka-dispatch
+
+This document describes the dispatch service as its code stands in this
+repository. Every statement names its source: a path in this repository, in
+parentheses, or a public document. Paths of Java classes are given below
+`backend/src/main/java/ai/kumbuka/dispatch/` as `<package>/<Class>.java`;
+paths of migrations below `backend/src/main/resources/db/store/`. The diagrams
+are rendered from [workspace.dsl](workspace.dsl) and are never edited by hand.
+
+## Purpose and state
+
+The service holds commissioned work as durable, addressable objects: an
+**instance** is one run of a process a selector declares, its **tasks** are
+the commissions inside it, and every change of control is an **act** that is
+appended and never changed (`domain/Act.java`, `domain/ActService.java`,
+`V1__definition_and_runtime_control.sql`). The state a reader is told is
+derived from the acts and the lease, not stored as the reader sees it
+(`domain/EffectiveState.java`).
+
+What is built at this commit:
+
+- **39 calls**, each declared once with its name, permission, effect class and
+  arguments (`surface/ProcessVerb.java`), served on REST and on MCP through
+  one entry (`surface/VerbSurface.java`).
+- **Process definitions** in versions: `define` writes a draft version,
+  `activate` puts it in force and takes the previous one out of force
+  (`domain/DefinitionService.java`, `V10__lists_secret_ref_and_activation.sql`).
+- **The life of a task**: draft, open, active, on hold, delivered, closed,
+  with holdings, receipts and leases (`domain/TaskService.java`,
+  `domain/HoldingService.java`, `domain/TransitionService.java`), questions
+  to a commissioner (`domain/Question.java`, `V5__elicitation.sql`), deliveries
+  checked against the result contract of the activity
+  (`domain/DeliveryService.java`, `domain/ContractCheck.java`), appendices
+  (`domain/AppendixService.java`, `V8__appendix.sql`).
+- **Control fields** of seven types, single or as a list, checked by a
+  replaceable type check (`domain/CommunityControlFieldTypeCheck.java`); the
+  store also holds the tree of a record (`V11__records_structure.sql`,
+  `domain/FieldTree.java`), which the community type check refuses to define.
+- **Eight extension points**: interfaces with one default each, which a build
+  that composes this service may replace with a CDI alternative
+  (see [Components](#components)).
+
+The service holds no scope table of its own: scopes and tags are the
+platform's, read through two views (`platform/ScopeDirectory.java`,
+`repository/TagRepository.java`). Permissions come from three realm roles of
+the access token, in one class that names itself an interim
+(`surface/InterimRolePermissions.java`).
+
+## Context
+
+![Context](diagrams/context.svg)
+
+| Neighbour | What it does with the service | Protocol | Source |
+|---|---|---|---|
+| Person | commissions, answers questions, accepts or reworks deliveries, keeps process definitions, through a console or a program | REST, JSON | `adapter/rest/ProcessResource.java` |
+| Assistant or agent | takes up, performs and delivers tasks, and commissions its own, as tools `dispatch_<call>` | MCP (JSON-RPC 2.0), or REST with the header `Kumbuka-Surface: assistant` | `adapter/mcp/McpAdapter.java`, `adapter/rest/SurfaceHeaderFilter.java` |
+| OIDC issuer | issues the bearer tokens of the tenant realm; the service checks issuer and audience and takes the subject as principal | OIDC | `backend/src/main/resources/application.properties` (`quarkus.oidc.*`) |
+| kumbuka-server | publishes the views `platform.scope_access` and `platform.tag_access` in the database the service shares; the service holds `SELECT` on them and nothing else | SQL over JDBC | `repository/ScopeAccessRepository.java`, `repository/TagRepository.java`, `backend/src/test/resources/kumbuka-guards-probe.yaml` (`database.grants`) |
+
+The service calls no other service over HTTP: no main class uses an HTTP
+client (`backend/src/main/java`, searched for `RestClient` and
+`java.net.http`). An agent that commissions or performs tasks follows
+[the communication protocol](../communication-protocol.md).
+
+## Container
+
+![Containers](diagrams/container.svg)
+
+| Container | What it is | Source |
+|---|---|---|
+| dispatch service | one Quarkus 3.33 application on Java 21, shipped as the container image `ghcr.io/kumbuka-ai/kumbuka-dispatch`, listening on port 8080, running as user 1000 | `backend/pom.xml`, `backend/Dockerfile`, `.github/workflows/release.yml` |
+| dispatch schema | the PostgreSQL schema `dispatch`, migrated by the service at start under a migrating role of its own | `application.properties` (`quarkus.flyway.*`), `backend/src/main/resources/db/store/` |
+
+Each release also publishes the application as the library
+`ai.kumbuka:kumbuka-dispatch` with its declaration as the attached artefact
+`json:declaration`, for builds that compose on top of the service
+(`.github/workflows/release.yml`, `backend/pom.xml`, profile `declaration`).
+
+The service connects at run time as the role `kumbuka_dispatch`, which the
+first migration creates and which owns nothing; it migrates as a separate role
+that `V1` refuses when it carries superuser or `BYPASSRLS`
+(`V1__definition_and_runtime_control.sql`, `application.properties`).
+
+## Components
+
+![Components](diagrams/components.svg)
+
+One component per package of `backend/src/main/java/ai/kumbuka/dispatch/`.
+The arrows of the diagram are the imports between the packages at this commit.
+
+| Package | What it holds | Depends on |
+|---|---|---|
+| `adapter.rest` | the REST resources under `/api` (`ProcessResource`, `DeclarationResource`, `WhoamiResource`), the request id, the surface header, the reserved scope names and the mapping of refusals to HTTP | `adapter.payload`, `surface`, `domain`, `tenancy` |
+| `adapter.mcp` | the MCP endpoint `POST /mcp`, JSON-RPC 2.0 without an MCP library, and the tool list | `adapter.payload`, `surface`, `domain`, `tenancy` |
+| `adapter.payload` | one record per answer and refusal body, the form checks of request bodies, and the one `ObjectMapperCustomizer` | `surface`, `domain` |
+| `surface` | `VerbSurface`, the one entry both adapters call; the declaration of the calls, permissions, refusal catalogue, texts and start-up guards | `domain`, `platform`, `tenancy` |
+| `domain` | the services, the entities, the replaceable checks and their community defaults | `repository`, `tenancy` |
+| `repository` | every statement against the store, the keyset of listings, and the reads of the platform views | `domain`, `tenancy` |
+| `platform` | the scope directory and the intent of a call in a scope | `repository`, `domain`, `tenancy` |
+| `tenancy` | the configured tenant, its binding to every transaction and migration, and the guard that refuses a start without it | nothing of this service |
+
+The direction is acyclic except for `domain` and `repository`, which import
+each other: the repository maps the entities of the domain, and the domain
+services call the repositories. `tenancy` imports no package of the service,
+and `surface` imports no adapter. The probe `PackageDirectionProbe` of the
+conformance kit [kumbuka-guards](https://github.com/Kumbuka-ai/kumbuka-guards)
+holds exactly this graph on every build (`backend/pom.xml`, execution
+`kumbuka-guards`; the kit's
+[CATALOGUE.md](https://github.com/Kumbuka-ai/kumbuka-guards/blob/v0.1.6/CATALOGUE.md)).
+
+### Extension points
+
+Each interface has one default in this repository, a plain application-scoped
+bean; a build that composes the service replaces one with a CDI alternative
+with a priority, resolved when the application is built.
+
+| Interface | What it decides | Default here |
+|---|---|---|
+| `domain/ControlFieldTypeCheck.java` | whether a definition, a start or a delivery is admissible for its control field types | `domain/CommunityControlFieldTypeCheck.java`: the seven types, lists of at most 1,000 elements, no field with a parent |
+| `domain/ControlFieldReadFilter.java` | what a reader is answered for a control field value | `domain/CommunityControlFieldReadFilter.java`: every value unchanged |
+| `domain/ControlFieldAdditionalStorage.java` | what is stored beside the rows of a `define`, start or delivery, in its transaction | `domain/CommunityControlFieldAdditionalStorage.java`: nothing |
+| `surface/DefinitionMembers.java` | the members a build adds to `define`, `create` and `start` in the declaration | `surface/CommunityDefinitionMembers.java`: none |
+| `domain/AddedMembersCheck.java` | the check of the members added to `create` and `start` | `domain/CommunityAddedMembersCheck.java`: refuses every added member |
+| `domain/AddedMembersStorage.java` | the store of the added members | `domain/CommunityAddedMembersStorage.java`: nothing |
+| `domain/AddedMembersReader.java` | what the read of a task or instance answers for added members | `domain/CommunityAddedMembersReader.java`: none |
+| `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
+
+That the main tree names neither of the types `record` and `versioned_ref` is
+held by `backend/src/test/java/ai/kumbuka/dispatch/architecture/EnterpriseCatalogueAbsenceTest.java`.
+
+## Interfaces
+
+**The calls.** All 39 calls are declared in `surface/ProcessVerb.java`, each
+with the permission `dispatch.<object>.<act>` it checks
+(`domain/DispatchPermission.java`). The service serves the complete,
+machine-readable declaration at `GET /api/declaration`
+(`adapter/rest/DeclarationResource.java`, `surface/SurfaceDeclaration.java`,
+`shape_version` `"3"`); it is the reference of every argument, answer and
+refusal, and this document does not copy it. A declaration that is incomplete
+refuses the start (`surface/DeclarationGuard.java`).
+
+**REST**, under `/api` (`adapter/rest/ProcessResource.java`): object paths
+`/api/{scope}/{selector}` and `/api/{scope}/{selector}/{id}`, a call that is
+not plain CRUD as a colon segment (`adapter/rest/CustomMethod.java`), the
+conflict token in `If-Match` and the idempotency key in `Idempotency-Key`.
+Two literal paths besides: `GET /api/declaration` and `GET /api/whoami`
+(`adapter/rest/WhoamiResource.java`); their names are refused as scope names
+(`adapter/rest/ReservedScopeFilter.java`). The full route table is in the
+[README](../../README.md#the-calls), section "REST and MCP mapping".
+
+**MCP**, `POST /mcp` (`adapter/mcp/McpAdapter.java`): JSON-RPC 2.0, protocol
+version `2025-06-18`, the methods `initialize`, `ping`, `tools/list` and
+`tools/call`, one tool `dispatch_<call>` per call, generated from the
+declaration. The endpoint exists unless the build sets
+`kumbuka.local-mcp.enabled=false` (`@IfBuildProperty` on `McpAdapter`).
+
+**Refusals.** One envelope `{reason, message, data}` on both surfaces, from
+one catalogue (`surface/RefusalCode.java`), mapped to HTTP in
+`adapter/rest/RefusalMapper.java` and to a tool result with `isError` in
+`adapter/mcp/McpAdapter.java`. A catalogue without a message or remedy for a
+code refuses the start (`surface/RefusalCatalogueGuard.java`).
+
+**Request id.** `Kumbuka-Request-Id` is taken where it is a UUID and minted
+otherwise, put into every log line of the request and returned
+(`adapter/rest/RequestIdFilter.java`).
+
+**The protocol for agents.** How an agent takes up, performs and answers a
+task, and how it commissions one, is [docs/communication-protocol.md](../communication-protocol.md);
+its table of acts is driven against the running service by
+`backend/src/test/java/ai/kumbuka/dispatch/contract/CommunicationProtocolIT.java`.
+
+The service emits no events and consumes none: no main class publishes to or
+reads from a queue (`backend/pom.xml` carries no messaging extension).
+
+## Data model
+
+The store is the schema `dispatch`, written by the migration line `V1` to
+`V11` in `backend/src/main/resources/db/store/` and by nothing else:
+Hibernate only validates the mapping (`application.properties`,
+`quarkus.hibernate-orm.database.generation=validate`). After `V11` it holds 40
+tables in groups:
+
+| Group | Tables | Created in |
+|---|---|---|
+| definition | `selector`, `definition_version`, `definition_act`, `definition_tag`, `activity`, `outcome_label` | `V1` |
+| instance and task | `instance`, `task` | `V1` |
+| trace | `act`, `idempotency_key` | `V1` |
+| commission and return | `commission`, `commission_criterion`, `delivery`, `delivery_criterion`, `instance_return` | `V1` |
+| holding | `holding`, `receipt`, `lease` | `V1` |
+| questions | `elicitation_question`, `elicitation_option`, `elicitation_answer`, `elicitation_answer_option`, `elicitation_content` | `V5` |
+| references | `external_reference` | `V1` |
+| control fields | `enumeration`, `enumeration_value`, `control_field`, `contract_field`, `field_value`, `instance_field_value`, `field_list`, `field_list_element`, `instance_field_member` | `V3`, `V4`, `V10` |
+| free fields and content | `free_fields`, `content` | `V2` |
+| draft workspace | `draft`, `draft_criterion`, `draft_free_fields`, `draft_text` | `V2` |
+| appendix | `appendix` | `V8` |
+
+`V4` dropped `hold`, `deferral` and `question` and renamed two columns, and
+`V5` dropped `answer` and `question_option` (`V4__assessment_and_stock.sql`,
+`V5__elicitation.sql`). `V6`, `V7`, `V9`, `V10` and `V11` change existing
+tables by `ALTER TABLE`; each states in its header what it changes and why an
+image of the version before still runs against it, and `V11` names three
+narrowed predicates and the precondition that stops it before any row could
+meet them (`V11__records_structure.sql`). Each of `V7` to `V11` is run against
+the rows of the image before it in a test of its own (see
+[Quality and tests](#quality-and-tests)).
+
+**Tenancy in the store.** Every table carries `tenant_id`; row-level security
+is enabled and forced on every table, with one policy that compares
+`tenant_id` with `current_setting('app.tenant_id', true)` and so matches no row
+when nothing bound a tenant (`V1__definition_and_runtime_control.sql` and the
+policy of each later table). The ORM filters on the tenant as a second layer
+(`application.properties`, `quarkus.hibernate-orm.multitenant=DISCRIMINATOR`;
+`tenancy/HibernateTenantResolver.java`).
+
+**Grants.** The runtime role holds `SELECT` and `INSERT` on the tables of the
+schema, `DELETE` only on `task`, the four draft tables, `idempotency_key` and
+`instance_field_member`, `UPDATE` only on named columns, and no `TRUNCATE`;
+the grants are written out in each migration that adds a table
+(`V1`..`V11`, `GRANT` statements).
+
+The store is explained table by table, with its invariants and assessments,
+in [docs/data-model](../data-model/README.md).
+
+## Configuration and operation
+
+| Setting | Default | Meaning | Source |
+|---|---|---|---|
+| `DISPATCH_DB_JDBC_URL` | `jdbc:postgresql://localhost:5432/kumbuka` | the database of the service and the migrations | `application.properties` |
+| `DISPATCH_DB_USERNAME`, `DISPATCH_DB_PASSWORD` | `kumbuka_dispatch`, a development placeholder | the runtime role | `application.properties` |
+| `DISPATCH_MIGRATOR_USERNAME`, `DISPATCH_MIGRATOR_PASSWORD` | `postgres`, `postgres` | the migrating role; `V1` refuses a superuser | `application.properties`, `V1__definition_and_runtime_control.sql` |
+| `DISPATCH_OIDC_ISSUER`, `DISPATCH_OIDC_CLIENT_ID`, `DISPATCH_OIDC_AUDIENCE` | localhost realm, `kumbuka-dispatch`, `kumbuka-dispatch` | the tenant realm and the audience a token must carry | `application.properties` |
+| `DISPATCH_TENANT_ID` | none | the tenant of the deployment; the start is refused without it | `tenancy/TenancyConfigurationGuard.java` |
+| `DISPATCH_SCOPE_ID` | none | the deployment's own scope; the start is refused without it | `surface/ScopeConfigurationGuard.java` |
+| `kumbuka.local-mcp.enabled` (build property) | on | whether the build carries the MCP endpoint | `adapter/mcp/McpAdapter.java` |
+
+**Start.** On start the service migrates its schema with the migrating role
+and binds the tenant before every migration
+(`tenancy/TenantMigrationCallback.java`). It refuses to start without a
+tenant, without a scope, when the principal would not be the token's subject
+or no audience is checked (`surface/IdentityConfigurationGuard.java`), and on
+an incomplete declaration or refusal catalogue (`surface/DeclarationGuard.java`,
+`surface/RefusalCatalogueGuard.java`).
+
+**Health** is served at `/q/health` by the SmallRye Health extension, without
+checks of the service's own (`application.properties`,
+`quarkus.smallrye-health.root-path`; `backend/pom.xml`).
+
+**Logs.** Every line has the form
+`HH:mm:ss LEVEL [category] (thread) [request id] message` and carries no
+exception; an unexpected failure is logged once under the reference its
+refusal hands the caller (`application.properties`,
+`quarkus.log.console.format`; `surface/UnexpectedFailures.java`,
+`surface/PlatformLog.java`).
+
+**Release.** A tag runs the suite and publishes, from that one build, the
+image under the tag, the bare version and `latest`, the library with its
+declaration to GitHub Packages, and a GitHub release
+(`.github/workflows/release.yml`). The changes per release are in
+[CHANGELOG.md](../../CHANGELOG.md).
+
+## Quality and tests
+
+| Level | What it proves | Where |
+|---|---|---|
+| Unit and module tests (Surefire, 68 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
+| Integration tests (Failsafe, 162 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
+| Conformance kit | the static, declaration and black-box probes of `ai.kumbuka:kumbuka-guards-service` 0.1.6, with every departure declared and reasoned | `backend/pom.xml`, `backend/src/test/resources/kumbuka-guards.yaml`, `backend/src/test/resources/kumbuka-guards-probe.yaml` |
+| Compiler | NullAway as an error on every main source | `backend/pom.xml` (`maven-compiler-plugin`) |
+
+What is proven against a real database, each observing its own red state:
+
+- each of the two tenant layers keeps another tenant's act unread and
+  unwritten with the other layer out of the way
+  (`tenancy/ActTenancyIT.java`);
+- `FORCE` binds the owner: removed, a foreign tenant's row appears under the
+  owner (`tenancy/StoreLineIT.java`);
+- the table privileges of the runtime role, that it owns nothing and that it
+  holds nothing outside its schema but the two platform views are measured by
+  the probes `ServiceRolePrivilegeProbe`, `ServiceRoleConformanceProbe` and
+  `MigratorAttributeProbe` of the kit against `database.grants` in
+  `kumbuka-guards-probe.yaml`; which columns it may update is held column by
+  column against a written expectation (`boundary/ColumnPrivilegeIT.java`);
+- a refused grant is answered as a failure, never as an empty page
+  (`MissingGrantProbe` of the kit);
+- each migration from `V7` to `V11` runs on a database filled with the rows
+  the image before it writes, and its effect on them is held
+  (`tenancy/StoreLineV7IT.java`, `StoreLineV8IT.java`, `StoreLineV9IT.java`,
+  `StoreLineV10IT.java`, `StoreLineV11IT.java`).
+
+The probes of the kit and what each holds are listed in the kit's
+[CATALOGUE.md](https://github.com/Kumbuka-ai/kumbuka-guards/blob/v0.1.6/CATALOGUE.md).
+CI runs `mvn verify`, the image build and scan and the code-quality analysis
+on every pull request against `main` and on every push to it
+(`.github/workflows/ci.yml`), and the shared security
+gates of the organisation (`.github/workflows/security.yml`).
+
+## Open points and risks
+
+- **Permissions from realm roles.** The three roles `dispatch-console`,
+  `dispatch-executor` and `dispatch-reader` stand in for permissions the
+  identity is meant to carry itself; the class says it goes when that source
+  exists (`surface/InterimRolePermissions.java`). Until then every permission
+  holds alike for every scope of the tenant. When does it go?
+- **One tenant per deployment.** The tenant comes from configuration, not
+  from the token (`tenancy/ConfiguredTenantResolver.java`). How a deployment
+  serving several tenants resolves them is not answered in this repository.
+- **The placeholder password.** `V1` creates `kumbuka_dispatch` with a fixed
+  placeholder password so that a cold start needs no manual step
+  (`V1__definition_and_runtime_control.sql`); a deployment has to replace it.
+  Nothing in the service checks that it was replaced.
+- **The default `now()` on `draft.changed_at`.** The service writes the column
+  from its clock, but the column keeps a database default that a guard of the
+  kit counts as a departure (`backend/src/test/resources/kumbuka-guards.yaml`,
+  `ClockUsageProbe`). Is the default dropped, and in which migration?
+- **The data model documentation lags the store.** Its model and diagrams
+  carry `V4`; the store line is at `V11`
+  ([docs/data-model/README.md](../data-model/README.md), section State).
+- **External elements in the diagrams.** The C4-PlantUML export draws the
+  neighbours in the same style as the service itself; the diagrams tell them
+  apart by the boundary alone ([workspace.dsl](workspace.dsl)).
