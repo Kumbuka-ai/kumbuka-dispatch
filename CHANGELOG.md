@@ -101,6 +101,15 @@ GitHub release. Releases before 0.11.0 are described on the
   of the declaration of `define` by its own bean of `DefinitionMembers`; the
   community edition adds none, and such a member stays an unknown member
   there.
+- **A replaceable part at `accept`.** `accept` asks the part
+  `ValuesInForceOnAccept` once, after it has written its act and closed the
+  task, with the scope, the task and the activity of its commission, whether
+  the values of the accepted delivery go in force for the instance; a build
+  replaces it by a CDI alternative with a priority. The task closes as
+  accepted whatever the answer, and the values stay readable as those of the
+  delivery. The community edition answers yes for every activity, so its
+  behaviour does not change: every acceptance puts the values of its delivery
+  in force as before (REA-0029 D11).
 - **`query` compares only the types the core projects.** A filter under a
   control field that every version of the selector declares with a type
   outside boolean, number, date, text, choice, ref and secret_ref is refused

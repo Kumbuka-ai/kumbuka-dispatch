@@ -30,7 +30,8 @@ import java.util.UUID;
  * active task in, checked against the result contract of the activity of its
  * commission; {@code rework} sends the delivery back to the same holder with a
  * remark and a fresh lease; and {@code accept} closes the task as accepted,
- * ends its hold and puts the values of the delivery in force for its instance.
+ * ends its hold and puts the values of the delivery in force for its instance
+ * where the part a build replaces ({@link ValuesInForceOnAccept}) answers yes.
  * What the three hand in is {@link DeliveryCall}'s; the check of a return and
  * the rows of a delivery and of its acceptance are {@link DeliveryRows}'.
  *
@@ -74,15 +75,17 @@ public class DeliveryService {
     private final Clock clock;
     private final TaskStanding standing;
     private final DeliveryRows rows;
+    private final ValuesInForceOnAccept inForce;
 
     @Inject
     DeliveryService(TaskRepository tasks, InstanceRepository instanceRows,
                     HoldingRepository holdings, ActRepository actRows, ActService acts,
                     InstanceService instances, Clock clock, ControlFieldTypeCheck typeCheck,
-                    ControlFieldAdditionalStorage storage) {
+                    ControlFieldAdditionalStorage storage, ValuesInForceOnAccept inForce) {
         this.tasks = tasks;
         this.acts = acts;
         this.clock = clock;
+        this.inForce = inForce;
         this.standing = new TaskStanding(tasks, instanceRows, holdings, actRows);
         this.rows = new DeliveryRows(tasks, instances, typeCheck, storage);
     }
@@ -184,9 +187,12 @@ public class DeliveryService {
     /**
      * Accepts the delivery that waits for its judgement: the act {@code
      * accept}, referring to that delivery; the task closed as accepted, which
-     * ends the hold that stands (D27); and in the same transaction every value
-     * of that delivery put in force for the task's instance, as {@code start}
-     * puts its values in force (D18).
+     * ends the hold that stands (D27); and in the same transaction, where
+     * {@link ValuesInForceOnAccept} answers yes for the task and the activity
+     * of its commission, every value of that delivery put in force for the
+     * task's instance, as {@code start} puts its values in force (D18). Where
+     * it answers no, nothing is put in force, and the values stay those of the
+     * delivery (REA-0029 D11); the act and the closing are the same.
      *
      * @throws DispatchException {@code NOT_FOUND}, {@code
      *         TRANSITION_NOT_PERMITTED}, {@code CONFLICT_TOKEN_MISSING} or {@code
@@ -202,7 +208,10 @@ public class DeliveryService {
         Act act = acts.write(scopeId, call.instanceId(), Act.Kind.ACCEPT, Act.State.CLOSED,
             task.id(), provenance, accepted.id());
         standing.close(scopeId, task, call.at(), act, Task.ACCEPTED, null);
-        rows.putInForce(scopeId, call.instanceId(), accepted, act);
+        if (inForce.putsInForce(new AcceptedDelivery(scopeId, address,
+                task.activityId().orElse(null)))) {
+            rows.putInForce(scopeId, call.instanceId(), accepted, act);
+        }
         return answer(actor, scopeId, address, call);
     }
 

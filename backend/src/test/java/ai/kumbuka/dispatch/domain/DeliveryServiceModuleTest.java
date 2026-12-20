@@ -87,7 +87,7 @@ class DeliveryServiceModuleTest {
         instances = Mockito.mock(InstanceService.class);
         service = new DeliveryService(tasks, instanceRows, holdings, actRows, acts, instances,
             Clock.fixed(NOW, ZoneOffset.UTC), new CommunityControlFieldTypeCheck(),
-            new CommunityControlFieldAdditionalStorage());
+            new CommunityControlFieldAdditionalStorage(), new CommunityValuesInForceOnAccept());
         instance = Instance.started(SCOPE, 1L, 4L, 21L, "a title");
         instance.id = 77L;
         when(instanceRows.lockInstance(SCOPE, "sprint", 4L)).thenReturn(Optional.of(instance));
@@ -220,6 +220,40 @@ class DeliveryServiceModuleTest {
         assertThat(List.of(task.state(), task.resolution().orElseThrow()))
             .containsExactly("closed", "accepted");
         assertThat(answered.open()).isEmpty();
+    }
+
+    @Test
+    void accept_asks_the_part_and_puts_nothing_in_force_where_it_answers_no() {
+        List<AcceptedDelivery> asked = new ArrayList<>();
+        InstanceRepository instanceRows = Mockito.mock(InstanceRepository.class);
+        when(instanceRows.lockInstance(SCOPE, "sprint", 4L)).thenReturn(Optional.of(instance));
+        service = new DeliveryService(tasks, instanceRows, holdings, actRows, acts, instances,
+            Clock.fixed(NOW, ZoneOffset.UTC), new CommunityControlFieldTypeCheck(),
+            new CommunityControlFieldAdditionalStorage(), accepted -> {
+                asked.add(accepted);
+                return false;
+            });
+        Holding holding = holdBy("ada");
+        task.claim();
+        task.deliver();
+        Act pending = act(40L);
+        when(tasks.pendingDelivery(SCOPE, 300L)).thenReturn(Optional.of(pending));
+        FieldValue value = Mockito.mock(FieldValue.class);
+        when(tasks.writtenBy(SCOPE, 40L)).thenReturn(List.of(value));
+        Act accept = act(32L);
+        when(acts.write(SCOPE, 77L, Act.Kind.ACCEPT, Act.State.CLOSED, 300L, CONFIRMING, 40L))
+            .thenReturn(accept);
+
+        service.accept(CORA, ADDRESS, SCOPE, new DeliveryCall.Accept(TOKEN.toString()),
+            CONFIRMING);
+
+        assertThat(asked).as("asked once, with the scope, the task and its activity")
+            .containsExactly(new AcceptedDelivery(SCOPE, ADDRESS, 9L));
+        verify(instances, never()).project(any(), anyLong(), any(), any());
+        verify(instances, never()).projectLists(any(), anyLong(), any());
+        assertThat(holding.open()).as("the acceptance ends the hold all the same").isFalse();
+        assertThat(List.of(task.state(), task.resolution().orElseThrow()))
+            .containsExactly("closed", "accepted");
     }
 
     @Test
