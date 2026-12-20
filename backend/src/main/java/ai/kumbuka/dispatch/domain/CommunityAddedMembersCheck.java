@@ -14,10 +14,14 @@ import java.util.List;
 /**
  * The check of the added members of the community build: every added member
  * that arrived is one the community build does not take, refused as {@code
- * CONTRACT_FIELD_UNDECLARED} at its path, in the order the members arrived
- * (REA-0029 D10). The declaration of the community build adds none, so the
- * form check refuses each as an unknown argument first and this answer is
- * never reached there; a call without an added member is admitted.
+ * CONTRACT_FIELD_UNDECLARED} at its path, in the order of the declaration,
+ * the members of the task before those of the instance, as {@link
+ * AddedMembers#all()} hands them (REA-0029 D10). It never refuses the kind
+ * of the caller's identity: it keeps the default of {@link
+ * AddedMembersCheck#admitsKind}. The declaration of the community build adds
+ * none, so the form check refuses each as an unknown argument first and this
+ * answer is never reached there; a call without an added member is
+ * admitted.
  */
 @ApplicationScoped
 public class CommunityAddedMembersCheck implements AddedMembersCheck {

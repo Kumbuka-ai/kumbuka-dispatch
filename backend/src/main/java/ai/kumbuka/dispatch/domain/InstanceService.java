@@ -161,7 +161,9 @@ public class InstanceService {
      * one made before keeps its own.
      *
      * @throws DispatchException {@code NOT_FOUND} where the selector has no
-     *         version in force; a refusal of the start contract
+     *         version in force; {@code IDENTITY_KIND_REFUSED} or a refusal of a
+     *         member by the check of the added members; a refusal of the start
+     *         contract
      */
     @Transactional
     public InstanceView start(Actor actor, String scope, UUID scopeId, String selector,
@@ -223,13 +225,20 @@ public class InstanceService {
     }
 
     /**
-     * Refuses a call by the first refusal the check of the added members
-     * answers for it, by its contract refusal code and the path of the member,
-     * never its value (REA-0029 D10; in the form of REA-0027 D7).
+     * Refuses a call where the check of the added members does not admit the
+     * kind of the caller's identity for it, as {@code activate} refuses a
+     * caller who is not a person, naming no member and no value; otherwise by
+     * the first refusal the check answers for it, by its contract refusal code
+     * and the path of the member, never its value (REA-0029 D10; in the form
+     * of REA-0027 D7; DEC-0059/C13).
      *
-     * @throws DispatchException the first refusal of the check
+     * @throws DispatchException {@code IDENTITY_KIND_REFUSED}, or the first
+     *         refusal of the check
      */
     void refuseAdded(AddedMembersAct act) {
+        if (!addedCheck.admitsKind(act)) {
+            throw new DispatchException(DispatchException.Reason.IDENTITY_KIND_REFUSED);
+        }
         List<MemberRefusal> refusals = addedCheck.refusals(act);
         if (refusals.isEmpty()) {
             return;

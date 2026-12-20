@@ -15,7 +15,7 @@ import java.util.UUID;
  * A call that carries the members a build adds, as the check of the added
  * members is asked about it before anything is written (REA-0029 D10): which
  * call it is, where it writes, who calls with the kind of the identity, and
- * the members as they arrived.
+ * the members that arrived, in the order of the declaration.
  *
  * @param verb     the call: the creation of a task or the start of an instance
  * @param scopeId  the scope as the directory resolved it
@@ -25,7 +25,8 @@ import java.util.UUID;
  * @param subject  the stable subject of the caller's token
  * @param kind     the kind of the caller's identity as its token names it; absent
  *                 where the token names none (DEC-0059/C13)
- * @param members  the added members that arrived, by their declared names, unread
+ * @param members  the added members that arrived, by their declared names, in the
+ *                 order of the declaration, unread
  */
 public record AddedMembersAct(Verb verb, UUID scopeId, String selector,
                               @Nullable InstanceAddress parent, String subject,

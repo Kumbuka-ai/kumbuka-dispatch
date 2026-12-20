@@ -16,7 +16,8 @@ package ai.kumbuka.dispatch.domain;
  * <p>The service raises the first refusal of a check as the refusal of the
  * call, with the path {@code fields.<member>}; a refusal that names a member
  * the call did not carry is a defect of the check, not an answer to the
- * caller.
+ * caller. The refusal of the kind of the caller's identity is no member
+ * refusal: {@link AddedMembersCheck#admitsKind} answers it, without a path.
  *
  * @param code   the contract refusal code
  * @param member the declared name of the added member

@@ -48,6 +48,7 @@ public class ReplacedMembersCheck implements AddedMembersCheck {
         return refusal == null ? List.of() : List.of(refusal);
     }
 
+    @Override
     public boolean admitsKind(AddedMembersAct act) {
         return !act.members().all().containsValue(KIND_REFUSED);
     }

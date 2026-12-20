@@ -48,7 +48,10 @@ public record AddedMembers(Map<String, Object> task, Map<String, Object> instanc
         return task.isEmpty() && instance.isEmpty();
     }
 
-    /** Every member that arrived, those of the task before those of the instance. */
+    /**
+     * Every member that arrived, in the order of the declaration: those of the
+     * task before those of the instance, whatever order the caller sent them in.
+     */
     public Map<String, Object> all() {
         Map<String, Object> all = new LinkedHashMap<>(task);
         all.putAll(instance);

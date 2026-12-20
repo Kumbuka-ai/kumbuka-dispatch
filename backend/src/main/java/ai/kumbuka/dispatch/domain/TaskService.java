@@ -270,8 +270,10 @@ public class TaskService {
      * @param selector the selector of the instance
      * @throws DispatchException {@code NOT_FOUND}, {@code INSTANCE_CLOSED},
      *         {@code IDEMPOTENCY_KEY_REUSED}, {@code ACTIVITY_MISSING}, {@code
-     *         ACTIVITY_UNDECLARED}, {@code CONCERNS_UNRELATED}, or a refusal of
-     *         the start contract for the short form
+     *         ACTIVITY_UNDECLARED}, {@code CONCERNS_UNRELATED}, {@code
+     *         IDENTITY_KIND_REFUSED} or a refusal of a member by the check of
+     *         the added members, or a refusal of the start contract for the
+     *         short form
      */
     @Transactional
     public TaskView create(Actor actor, String scope, UUID scopeId, String selector,
