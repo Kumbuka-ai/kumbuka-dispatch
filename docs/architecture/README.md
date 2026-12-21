@@ -46,7 +46,7 @@ What is built at this commit:
   `domain/FieldTree.java`), which the community type check refuses to define.
 - **Eight extension points**: interfaces with one default each, which a build
   that composes this service may replace with a CDI alternative
-  (see [Components](#components)).
+  (see [Interfaces](#interfaces)).
 
 The service holds no scope table of its own: scopes and tags are the
 platform's, read through two views (`platform/ScopeDirectory.java`,
@@ -98,43 +98,33 @@ The arrows of the diagram are the imports between the packages at this commit.
 
 | Package | What it holds | Depends on |
 |---|---|---|
-| `adapter.rest` | the REST resources under `/api` (`ProcessResource`, `DeclarationResource`, `WhoamiResource`), the request id, the surface header, the reserved scope names and the mapping of refusals to HTTP | `adapter.payload`, `surface`, `domain`, `tenancy` |
+| `adapter.rest` | the REST resources under `/api`, the request id, the surface header, the reserved scope names and the mapping of refusals to HTTP | `adapter.payload`, `surface`, `domain`, `tenancy` |
 | `adapter.mcp` | the MCP endpoint `POST /mcp`, JSON-RPC 2.0 without an MCP library, and the tool list | `adapter.payload`, `surface`, `domain`, `tenancy` |
-| `adapter.payload` | one record per answer and refusal body, the form checks of request bodies, and the one `ObjectMapperCustomizer` | `surface`, `domain` |
-| `surface` | `VerbSurface`, the one entry both adapters call; the declaration of the calls, permissions, refusal catalogue, texts and start-up guards | `domain`, `platform`, `tenancy` |
+| `adapter.payload` | one record per answer and refusal body, the form checks of request bodies, and the configuration of the JSON mapper | `surface`, `domain` |
+| `surface` | the one entry both adapters call; the declaration of the calls, permissions, refusal catalogue, texts and start-up guards | `domain`, `platform`, `tenancy` |
 | `domain` | the services, the entities, the replaceable checks and their community defaults | `repository`, `tenancy` |
-| `repository` | every statement against the store, the keyset of listings, and the reads of the platform views | `domain`, `tenancy` |
+| `repository` | the statements of the services against the store, the keyset of listings, and the reads of the platform views | `domain`, `tenancy` |
 | `platform` | the scope directory and the intent of a call in a scope | `repository`, `domain`, `tenancy` |
 | `tenancy` | the configured tenant, its binding to every transaction and migration, and the guard that refuses a start without it | nothing of this service |
+
+Two packages execute statements against the store: `repository` those of
+the services, and `tenancy` the binding of the tenant (sources under
+[Data model](#data-model), "Who executes statements").
 
 The direction is acyclic except for `domain` and `repository`, which import
 each other: the repository maps the entities of the domain, and the domain
 services call the repositories. `tenancy` imports no package of the service,
-and `surface` imports no adapter. The probe `PackageDirectionProbe` of the
-conformance kit [kumbuka-guards](https://github.com/Kumbuka-ai/kumbuka-guards)
-holds exactly this graph on every build (`backend/pom.xml`, execution
-`kumbuka-guards`; the kit's
-[CATALOGUE.md](https://github.com/Kumbuka-ai/kumbuka-guards/blob/v0.1.6/CATALOGUE.md)).
-
-### Extension points
-
-Each interface has one default in this repository, a plain application-scoped
-bean; a build that composes the service replaces one with a CDI alternative
-with a priority, resolved when the application is built.
-
-| Interface | What it decides | Default here |
-|---|---|---|
-| `domain/ControlFieldTypeCheck.java` | whether a definition, a start or a delivery is admissible for its control field types | `domain/CommunityControlFieldTypeCheck.java`: the seven types, lists of at most 1,000 elements, no field with a parent |
-| `domain/ControlFieldReadFilter.java` | what a reader is answered for a control field value | `domain/CommunityControlFieldReadFilter.java`: every value unchanged |
-| `domain/ControlFieldAdditionalStorage.java` | what is stored beside the rows of a `define`, start or delivery, in its transaction | `domain/CommunityControlFieldAdditionalStorage.java`: nothing |
-| `surface/DefinitionMembers.java` | the members a build adds to `define`, `create` and `start` in the declaration | `surface/CommunityDefinitionMembers.java`: none |
-| `domain/AddedMembersCheck.java` | the check of the members added to `create` and `start` | `domain/CommunityAddedMembersCheck.java`: refuses every added member |
-| `domain/AddedMembersStorage.java` | the store of the added members | `domain/CommunityAddedMembersStorage.java`: nothing |
-| `domain/AddedMembersReader.java` | what the read of a task or instance answers for added members | `domain/CommunityAddedMembersReader.java`: none |
-| `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
-
-That the main tree names neither of the types `record` and `versioned_ref` is
-held by `backend/src/test/java/ai/kumbuka/dispatch/architecture/EnterpriseCatalogueAbsenceTest.java`.
+and `surface` imports no adapter (the imports in
+`backend/src/main/java/ai/kumbuka/dispatch/`). The probe
+`PackageDirectionProbe` of the conformance kit
+[kumbuka-guards](https://github.com/Kumbuka-ai/kumbuka-guards), in the version
+0.1.6 that `backend/pom.xml` pins (`kumbuka-guards.version`), runs on every
+build and rejects three things: a cycle between packages of any length other
+than the one of `domain` with `repository`, a dependency of `tenancy` on any
+package of the service, and a dependency of `surface` on an adapter (the kit's
+[CATALOGUE.md](https://github.com/Kumbuka-ai/kumbuka-guards/blob/v0.1.6/CATALOGUE.md),
+row `layers.PackageDirectionProbe`). It does not check that the other arrows of
+the diagram exist.
 
 ## Interfaces
 
@@ -168,17 +158,50 @@ one catalogue (`surface/RefusalCode.java`), mapped to HTTP in
 `adapter/mcp/McpAdapter.java`. A catalogue without a message or remedy for a
 code refuses the start (`surface/RefusalCatalogueGuard.java`).
 
+**Extension points.** Each interface has one default in this repository, a
+plain `@ApplicationScoped` bean (the `Community*` classes in the table); a
+build that composes the service replaces one with a CDI alternative with a
+priority, as the interfaces state (for example `domain/ControlFieldTypeCheck.java`,
+`domain/ValuesInForceOnAccept.java`). The replacement is exercised by the
+tests: `backend/src/test/java/ai/kumbuka/dispatch/domain/ReplacedValuesInForce.java`
+is such an alternative, and `domain/AcceptanceSeamIT.java` there runs the
+service with it. Quarkus resolves the alternative when the application is
+built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
+
+| Interface | What it decides | Default here |
+|---|---|---|
+| `domain/ControlFieldTypeCheck.java` | whether a definition, a start or a delivery is admissible for its control field types | `domain/CommunityControlFieldTypeCheck.java`: the seven types, lists of at most 1,000 elements, no field with a parent |
+| `domain/ControlFieldReadFilter.java` | what a reader is answered for a control field value | `domain/CommunityControlFieldReadFilter.java`: every value unchanged |
+| `domain/ControlFieldAdditionalStorage.java` | what is stored beside the rows of a `define`, start or delivery, in its transaction | `domain/CommunityControlFieldAdditionalStorage.java`: nothing |
+| `surface/DefinitionMembers.java` | the members a build adds to `define`, `create` and `start` in the declaration | `surface/CommunityDefinitionMembers.java`: none |
+| `domain/AddedMembersCheck.java` | the check of the members added to `create` and `start` | `domain/CommunityAddedMembersCheck.java`: refuses every added member |
+| `domain/AddedMembersStorage.java` | the store of the added members | `domain/CommunityAddedMembersStorage.java`: nothing |
+| `domain/AddedMembersReader.java` | what the read of a task or instance answers for added members | `domain/CommunityAddedMembersReader.java`: none |
+| `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
+
+The test `backend/src/test/java/ai/kumbuka/dispatch/architecture/EnterpriseCatalogueAbsenceTest.java`
+rejects a string literal of the main Java tree that names the type `record`
+or `versioned_ref`, a SQL literal of the store line that names either outside
+the structure checks of a record it lists, and a text of the declaration that
+names either as a type.
+
 **Request id.** `Kumbuka-Request-Id` is taken where it is a UUID and minted
-otherwise, put into every log line of the request and returned
-(`adapter/rest/RequestIdFilter.java`).
+otherwise, put into the logging context under the key `request_id` for the
+duration of the request, and returned (`adapter/rest/RequestIdFilter.java`).
+Every log line prints that key, so every line of the request carries the id
+(`backend/src/main/resources/application.properties`,
+`quarkus.log.console.format`, `[%X{request_id}]`).
 
 **The protocol for agents.** How an agent takes up, performs and answers a
 task, and how it commissions one, is [docs/communication-protocol.md](../communication-protocol.md);
 its table of acts is driven against the running service by
 `backend/src/test/java/ai/kumbuka/dispatch/contract/CommunicationProtocolIT.java`.
 
-The service emits no events and consumes none: no main class publishes to or
-reads from a queue (`backend/pom.xml` carries no messaging extension).
+The service emits no events and consumes none: `backend/pom.xml` carries no
+messaging extension, and no main source or the POM names a queue or a broker
+(`backend/src/main` and `backend/pom.xml`, searched for `kafka`, `amqp`,
+`rabbit`, `jms`, `nats`, `pulsar`, `mqtt`, `reactive-messaging`, `@Incoming`,
+`@Outgoing`, `Emitter`, `pg_notify`, `LISTEN` and `NOTIFY`).
 
 ## Data model
 
@@ -208,9 +231,10 @@ tables in groups:
 tables by `ALTER TABLE`; each states in its header what it changes and why an
 image of the version before still runs against it, and `V11` names three
 narrowed predicates and the precondition that stops it before any row could
-meet them (`V11__records_structure.sql`). Each of `V7` to `V11` is run against
-the rows of the image before it in a test of its own (see
-[Quality and tests](#quality-and-tests)).
+meet them (`V11__records_structure.sql`). `V7`, `V9`, `V10` and `V11` are each
+run in a test of their own on a database migrated to the version before and
+filled with the rows the image before writes; `V8` is tested on the current
+schema with fresh rows only (see [Quality and tests](#quality-and-tests)).
 
 **Tenancy in the store.** Every table carries `tenant_id`; row-level security
 is enabled and forced on every table, with one policy that compares
@@ -219,6 +243,16 @@ when nothing bound a tenant (`V1__definition_and_runtime_control.sql` and the
 policy of each later table). The ORM filters on the tenant as a second layer
 (`application.properties`, `quarkus.hibernate-orm.multitenant=DISCRIMINATOR`;
 `tenancy/HibernateTenantResolver.java`).
+
+**Who executes statements.** `repository` holds the statements of the
+services. `tenancy` executes one statement of its own in two places: it binds
+the tenant with `set_config('app.tenant_id', ...)` on the transaction
+(`tenancy/TenantDatabaseBinding.java`) and on the connection of each
+migration (`tenancy/TenantMigrationCallback.java`). No other package uses the
+entity manager, a data source or `java.sql` (`backend/src/main/java`,
+searched for `EntityManager`, `DataSource` and `java.sql`); the native
+statements outside `repository` are the two declared in
+`backend/src/test/resources/kumbuka-guards.yaml` (`RawSqlArchitectureProbe`).
 
 **Grants.** The runtime role holds `SELECT` and `INSERT` on the tables of the
 schema, `DELETE` only on `task`, the four draft tables, `idempotency_key` and
@@ -290,10 +324,15 @@ What is proven against a real database, each observing its own red state:
   column against a written expectation (`boundary/ColumnPrivilegeIT.java`);
 - a refused grant is answered as a failure, never as an empty page
   (`MissingGrantProbe` of the kit);
-- each migration from `V7` to `V11` runs on a database filled with the rows
-  the image before it writes, and its effect on them is held
-  (`tenancy/StoreLineV7IT.java`, `StoreLineV8IT.java`, `StoreLineV9IT.java`,
-  `StoreLineV10IT.java`, `StoreLineV11IT.java`).
+- each of the migrations `V7`, `V9`, `V10` and `V11` runs on a database
+  migrated to the version before it and filled with the rows the image before
+  it writes, and its effect on them is held (`tenancy/StoreLineV7IT.java`,
+  `StoreLineV9IT.java`, `StoreLineV10IT.java`, `StoreLineV11IT.java`, each in
+  its `@BeforeAll` through `tenancy/MigrationHarness.java`);
+- `V8` is held on the current schema: `tenancy/StoreLineV8IT.java` runs as a
+  `@QuarkusTest` on the migrated store, plants fresh rows of a new tenant and
+  checks the constraints and grants of `appendix` against them; no test
+  migrates to `V7`, fills it and then runs `V8`.
 
 The probes of the kit and what each holds are listed in the kit's
 [CATALOGUE.md](https://github.com/Kumbuka-ai/kumbuka-guards/blob/v0.1.6/CATALOGUE.md).
@@ -323,6 +362,8 @@ gates of the organisation (`.github/workflows/security.yml`).
 - **The data model documentation lags the store.** Its model and diagrams
   carry `V4`; the store line is at `V11`
   ([docs/data-model/README.md](../data-model/README.md), section State).
-- **External elements in the diagrams.** The C4-PlantUML export draws the
-  neighbours in the same style as the service itself; the diagrams tell them
-  apart by the boundary alone ([workspace.dsl](workspace.dsl)).
+- **No old-data test of `V8`.** `V8` is the one migration from `V7` to `V11`
+  that no test runs over the rows of the image before it
+  (`backend/src/test/java/ai/kumbuka/dispatch/tenancy/StoreLineV8IT.java`).
+  That it leaves the rows of `V7` as they were is therefore not observed.
+  Is such a test written, and when?

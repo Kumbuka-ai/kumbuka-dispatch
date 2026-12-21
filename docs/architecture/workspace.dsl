@@ -23,7 +23,7 @@ workspace "kumbuka-dispatch" "Architecture of kumbuka-dispatch" {
         server = softwareSystem "kumbuka-server" "The platform's management service: scopes, members and the tag vocabulary." {
             tags "External"
             views = container "platform views" "platform.scope_access and platform.tag_access, published in the database the service shares." "PostgreSQL views" {
-                tags "Database"
+                tags "Database" "External"
             }
         }
 
@@ -38,9 +38,9 @@ workspace "kumbuka-dispatch" "Architecture of kumbuka-dispatch" {
                 payload = component "adapter.payload" "Records of every answer and refusal body, and the form checks of request bodies." "Jackson"
                 surface = component "surface" "VerbSurface, the one entry of both adapters; the declaration, permissions, refusals and texts." "Java"
                 domain = component "domain" "The services of instances, tasks, holdings, deliveries and definitions, the entities and the replaceable checks." "Java, JPA entities"
-                repository = component "repository" "Every statement against the store and the read of the platform views." "JPA, native SQL"
+                repository = component "repository" "The statements of the services against the store and the read of the platform views." "JPA, native SQL"
                 platform = component "platform" "The scope directory: resolves a scope name against the platform's read contract." "Java"
-                tenancy = component "tenancy" "Binds the configured tenant to every transaction and every migration, and refuses a start without one." "Hibernate, CDI"
+                tenancy = component "tenancy" "Binds the configured tenant to every transaction and every migration with a statement of its own (set_config), and refuses a start without one." "Hibernate, CDI, native SQL"
             }
             store = container "dispatch schema" "The store line V1 to V11: 40 tables, row-level security forced on each." "PostgreSQL 16 schema" {
                 tags "Database"
