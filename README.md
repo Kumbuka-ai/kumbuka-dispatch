@@ -37,6 +37,7 @@ repository root for the full licence text.
   <a href="#the-calls">The calls</a> ·
   <a href="#configuration">Configuration</a> ·
   <a href="#development">Development</a> ·
+  <a href="#architecture">Architecture</a> ·
   <a href="#license">License</a>
 </p>
 
@@ -75,14 +76,8 @@ the protocol described in
 
 ## How it works
 
-```mermaid
-flowchart LR
-    MCP["MCP client"] -->|"POST /mcp"| SVC
-    REST["REST client or console"] -->|"/api/..."| SVC
-    SVC["kumbuka-dispatch"] -->|"validates bearer tokens"| OIDC["OIDC issuer"]
-    SVC -->|"role kumbuka_dispatch, tenant bound"| DB[("PostgreSQL, schema dispatch")]
-    SVC -->|"SELECT only"| PV[("platform.scope_access and platform.tag_access")]
-```
+The service, its neighbours and its packages are drawn in
+[docs/architecture](docs/architecture/README.md#context).
 
 An **instance** is one run of a declared process, numbered under a selector of a
 scope and addressed as `dispatch://<scope>/<selector>/<number>`. Its **tasks**
@@ -120,55 +115,7 @@ An instance is `running` until it is closed by `conclude` or
 `activate` puts it in force (`active`) and takes the previous one out of force
 (`retired`).
 
-## Quick start
-
-The release workflow publishes a container image for every release tag:
-
-```sh
-docker pull ghcr.io/kumbuka-ai/kumbuka-dispatch:latest
-```
-
-> [!IMPORTANT]
-> The service is a component of a larger deployment, not a standalone
-> application. Before it can serve a request it needs:
->
-> - a **PostgreSQL** database (the test suite uses PostgreSQL 16) that already
->   publishes the platform views `platform.scope_access` and
->   `platform.tag_access`, with `SELECT` granted to the service role;
-> - a **migrating role** that carries `CREATEROLE` and neither superuser nor
->   `BYPASSRLS` (the first migration refuses to run otherwise);
-> - an **OIDC issuer** whose access tokens carry the configured audience and the
->   realm roles `dispatch-console` and/or `dispatch-executor`.
-
-```sh
-docker run --rm -p 8080:8080 \
-  -e DISPATCH_DB_JDBC_URL=jdbc:postgresql://db.example:5432/kumbuka \
-  -e DISPATCH_DB_PASSWORD=... \
-  -e DISPATCH_MIGRATOR_USERNAME=dispatch_migrator \
-  -e DISPATCH_MIGRATOR_PASSWORD=... \
-  -e DISPATCH_OIDC_ISSUER=https://id.example/realms/kumbuka \
-  -e DISPATCH_TENANT_ID=<tenant uuid> \
-  -e DISPATCH_SCOPE_ID=<scope uuid> \
-  ghcr.io/kumbuka-ai/kumbuka-dispatch:latest
-```
-
-On start the service migrates its schema (`dispatch`) and creates its own
-runtime role `kumbuka_dispatch`. Health is served at `/q/health`.
-
-> [!WARNING]
-> The first migration creates `kumbuka_dispatch` with a placeholder password so
-> that a cold start needs no manual step. Any deployment reachable from outside
-> a development machine replaces it with
-> `ALTER ROLE kumbuka_dispatch PASSWORD …` from its own secret store.
-
-To build the image from source instead:
-
-```sh
-cd backend
-docker build -t kumbuka-dispatch .
-```
-
-## The calls
+### The calls
 
 The service offers **39 calls**. Each is a tool `dispatch_<call>` on the MCP
 surface and a verb on the REST surface, and each checks one permission named
@@ -188,9 +135,11 @@ surface and a verb on the REST surface, and each checks one permission named
 | Beside the work | `annotate`, `relate`, `unrelate`, `tag_attach`, `tag_detach`, `appendix_attach`, `read_appendices` |
 
 Until the platform hands permissions to the identity directly, the service
-derives them from two realm roles of the access token, in one place:
-`dispatch-console` and `dispatch-executor`, and both roles for the union. A
-token with neither holds no permission of this service.
+derives them from three realm roles of the access token, in one place:
+`dispatch-console` (commissioning, deciding, keeping definitions),
+`dispatch-executor` (taking tasks up and working them) and `dispatch-reader`
+(reading heads and free fields only); a token with several holds the union,
+and a token with none of them holds no permission of this service.
 
 Every request carries a **request id**: `Kumbuka-Request-Id` is taken where it
 is a UUID and minted otherwise, stands in every log line of the request and is
@@ -439,7 +388,7 @@ call to an unknown tool. The endpoint is present unless the build sets
 
 </details>
 
-## Control fields
+### Control fields
 
 A version declares its control fields, each with a name, a type and the mark
 `many`. The type check in this repository carries seven types; a value of each
@@ -482,11 +431,13 @@ check (see below) can admit them.
 
 </details>
 
-### Extension points
+#### Extension points
 
 The checking, reading and additional storing of control field values go through
 public interfaces in `ai.kumbuka.dispatch.domain` and
-`ai.kumbuka.dispatch.surface`. Each has one default in this repository, a plain
+`ai.kumbuka.dispatch.surface`, and so do the members a build adds to the
+creation of a task and the start of an instance, and the decision whether an
+accepted delivery puts its values in force. Each has one default in this repository, a plain
 application-scoped bean; a downstream build may replace one with a CDI
 alternative with a priority.
 
@@ -495,9 +446,13 @@ alternative with a priority.
 | `ControlFieldTypeCheck` | once per `define`, before anything is written, and once per start and delivery, before anything is written; it answers an ordered list of refusals, and the service raises the first | the seven types above, lists of at most 1,000 elements, no field with a parent |
 | `ControlFieldReadFilter` | for every control field value the service answers: once per single value, once per whole list | answers every value unchanged |
 | `ControlFieldAdditionalStorage` | once per `define`, start and delivery, inside its transaction, after the service wrote its rows; a failure rolls the act back | writes nothing |
-| `DefinitionMembers` | when the declaration and the tool list are built: members added to the entries of `define` | adds none |
+| `DefinitionMembers` | when the declaration and the tool list are built: members added to the entries of `define`, to `create` and to `start` | adds none |
+| `AddedMembersCheck` | once per `create` and `start`, before anything is written: the check of the added members that arrived | refuses every added member |
+| `AddedMembersStorage` | once per `create` and `start`, in its transaction, after the service wrote its rows | writes nothing |
+| `AddedMembersReader` | once per read of a task or an instance: what it answers for the added members | answers none |
+| `ValuesInForceOnAccept` | once per `accept`, under its locks: whether the delivered values go in force for the instance | yes, for every activity |
 
-## How isolation is built
+### How isolation is built
 
 Four mechanisms, each of which can be removed independently.
 
@@ -518,10 +473,11 @@ store, and `StoreLineIT` removes `FORCE`, watches a foreign tenant's row appear
 under the owner, and puts it back.
 
 **The operator boundary is a missing grant.** No privilege exists that would let
-the provider's role read a task. `MissingGrantProbeIT` observes the refusal,
-then grants the privilege, watches the access succeed, and revokes it. The role
-it uses carries `BYPASSRLS` on purpose, so the refusal cannot be attributed to
-row-level security.
+the provider's role read a task: no role but the service role and the migrating
+role holds a privilege in the schema. The probe `MissingGrantProbe` of the
+conformance kit [kumbuka-guards](https://github.com/Kumbuka-ai/kumbuka-guards)
+measures this on every build, and that a refused grant is answered as a
+failure, never as an empty page.
 
 <details>
 <summary><b>Roles and grants</b></summary>
@@ -540,14 +496,63 @@ and `instance_field_member`, and `UPDATE` only on projection columns and, of
 `definition_version`, on `state`, `activated_at` and `left_force_at`. It has no
 `TRUNCATE`, which would bypass row-level security, and nothing on
 `flyway_schema_history`. An act, a content, a field value and a list with its
-elements are never changed and never deleted. `StoreLineIT` reads the catalog
-and holds the privileges to the expected enumeration in both directions, and
-`ServiceRoleConformanceIT` refuses any grant outside the schema beyond the two
-platform views. A later migration that forgets its grant produces a service
+elements are never changed and never deleted. The probes
+`ServiceRolePrivilegeProbe` and `ServiceRoleConformanceProbe` of the
+conformance kit hold the table privileges to the expected enumeration and
+refuse any grant outside the schema beyond the two platform views, and
+`ColumnPrivilegeIT` holds the columns the role may update, one by one. A later migration that forgets its grant produces a service
 that cannot read its own new table: loudly and immediately, rather than
 silently and permanently.
 
 </details>
+
+## Quick start
+
+The release workflow publishes a container image for every release tag:
+
+```sh
+docker pull ghcr.io/kumbuka-ai/kumbuka-dispatch:latest
+```
+
+> [!IMPORTANT]
+> The service is a component of a larger deployment, not a standalone
+> application. Before it can serve a request it needs:
+>
+> - a **PostgreSQL** database (the test suite uses PostgreSQL 16) that already
+>   publishes the platform views `platform.scope_access` and
+>   `platform.tag_access`, with `SELECT` granted to the service role;
+> - a **migrating role** that carries `CREATEROLE` and neither superuser nor
+>   `BYPASSRLS` (the first migration refuses to run otherwise);
+> - an **OIDC issuer** whose access tokens carry the configured audience and the
+>   realm roles `dispatch-console`, `dispatch-executor` or `dispatch-reader`.
+
+```sh
+docker run --rm -p 8080:8080 \
+  -e DISPATCH_DB_JDBC_URL=jdbc:postgresql://db.example:5432/kumbuka \
+  -e DISPATCH_DB_PASSWORD=... \
+  -e DISPATCH_MIGRATOR_USERNAME=dispatch_migrator \
+  -e DISPATCH_MIGRATOR_PASSWORD=... \
+  -e DISPATCH_OIDC_ISSUER=https://id.example/realms/kumbuka \
+  -e DISPATCH_TENANT_ID=<tenant uuid> \
+  -e DISPATCH_SCOPE_ID=<scope uuid> \
+  ghcr.io/kumbuka-ai/kumbuka-dispatch:latest
+```
+
+On start the service migrates its schema (`dispatch`) and creates its own
+runtime role `kumbuka_dispatch`. Health is served at `/q/health`.
+
+> [!WARNING]
+> The first migration creates `kumbuka_dispatch` with a placeholder password so
+> that a cold start needs no manual step. Any deployment reachable from outside
+> a development machine replaces it with
+> `ALTER ROLE kumbuka_dispatch PASSWORD …` from its own secret store.
+
+To build the image from source instead:
+
+```sh
+cd backend
+docker build -t kumbuka-dispatch .
+```
 
 ## Configuration
 
@@ -575,18 +580,6 @@ Every log line has the form
 `HH:mm:ss LEVEL [category] (thread) [request id] message` and carries no
 exception: an unexpected failure is logged once, under the reference its
 refusal hands the caller.
-
-## Releases
-
-Each release tag runs the full suite and publishes, from that one build:
-
-- the container image `ghcr.io/kumbuka-ai/kumbuka-dispatch:<tag>` (also under
-  the bare version and `latest`);
-- the library `ai.kumbuka:kumbuka-dispatch:<version>` and its declaration
-  `ai.kumbuka:kumbuka-dispatch:<version>:json:declaration` in GitHub Packages,
-  for builds that compose on top of this service.
-
-What changes per release is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Development
 
@@ -622,6 +615,18 @@ tested.
 | [`release.yml`](.github/workflows/release.yml) | at a tag: suite, image, library and GitHub release |
 | [`docs-fragment-check.yml`](.github/workflows/docs-fragment-check.yml) | checks that a documentation fragment can be produced, without publishing it |
 
+### Releases
+
+Each release tag runs the full suite and publishes, from that one build:
+
+- the container image `ghcr.io/kumbuka-ai/kumbuka-dispatch:<tag>` (also under
+  the bare version and `latest`);
+- the library `ai.kumbuka:kumbuka-dispatch:<version>` and its declaration
+  `ai.kumbuka:kumbuka-dispatch:<version>:json:declaration` in GitHub Packages,
+  for builds that compose on top of this service.
+
+What changes per release is in [CHANGELOG.md](CHANGELOG.md).
+
 ## Project layout
 
 ```text
@@ -638,11 +643,19 @@ backend/
     messages/     the English texts of tools, arguments and refusals
   Dockerfile
 docs/
+  architecture/               the architecture: context, containers, components, interfaces, data, operation
   communication-protocol.md   the protocol for agents that commission or perform tasks
   data-model/                 the store explained: tables, rules, assessments
 migration/        one-off SQL of the move from the previous store
 scripts/          diagram generation and measurements for the data-model documentation
 ```
+
+## Architecture
+
+One Quarkus service in eight packages, with REST and MCP as two adapters over
+one verb surface, and a PostgreSQL schema of its own under row-level security.
+The architecture documentation is in
+[docs/architecture](docs/architecture/README.md).
 
 ## Part of Kumbuka
 
