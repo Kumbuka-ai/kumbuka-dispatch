@@ -339,8 +339,7 @@ public class ReadService {
      * the filter, in the scope its address names (REA-0027 D26).
      */
     private CallerFactsOnce facts(Actor actor, UUID scopeId, InstanceAddress address) {
-        return new CallerFactsOnce(new CommunityCallerFactsSource(), actor, scopeId,
-            address.scope());
+        return new CallerFactsOnce(factsSource, actor, scopeId, address.scope());
     }
 
     /**

@@ -168,13 +168,17 @@ is such an alternative, and `domain/AcceptanceSeamIT.java` there runs the
 service with it; `domain/ReplacedTaskVisibility.java` and
 `domain/ReplacedTakeUpAdmission.java` are two more, enabled by
 `domain/TaskSeamProfile.java` for `domain/TaskVisibilitySeamIT.java`,
-`domain/ListingVisibilitySeamIT.java` and `domain/TakeUpSeamIT.java`. Quarkus resolves the alternative when the application is
+`domain/ListingVisibilitySeamIT.java` and `domain/TakeUpSeamIT.java`;
+`domain/ReplacedReadFilter.java` and `domain/ReplacedCallerFactsSource.java`
+are enabled by `domain/ReadFilterSeamProfile.java` for
+`domain/ReadFilterSeamIT.java`. Quarkus resolves the alternative when the application is
 built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 
 | Interface | What it decides | Default here |
 |---|---|---|
 | `domain/ControlFieldTypeCheck.java` | whether a definition, a start or a delivery is admissible for its control field types | `domain/CommunityControlFieldTypeCheck.java`: the seven types, lists of at most 1,000 elements, no field with a parent |
-| `domain/ControlFieldReadFilter.java` | what a reader is answered for a control field value | `domain/CommunityControlFieldReadFilter.java`: every value unchanged |
+| `domain/ControlFieldReadFilter.java` | what a reader is answered for a control field value, and whether a caller may list by a control field: asked by `query` of instances once per field it names, before the value, the cursor or a row is read; a field refused answers `ROLE_INSUFFICIENT`. Both questions are told the facts of the call (`domain/CallerFacts.java`) | `domain/CommunityControlFieldReadFilter.java`: every value unchanged, every listing admitted |
+| `domain/CallerFactsSource.java` | the facts of a call the read filter is told: the subject and the names of the rights in the scope addressed, asked at most once per call and only where the call asks the filter (`domain/CallerFactsOnce.java`) | `domain/CommunityCallerFactsSource.java`: the subject and the names of the caller's permissions |
 | `domain/ControlFieldAdditionalStorage.java` | what is stored beside the rows of a `define`, start or delivery, in its transaction | `domain/CommunityControlFieldAdditionalStorage.java`: nothing |
 | `surface/DefinitionMembers.java` | the members a build adds to `define`, `create` and `start` in the declaration | `surface/CommunityDefinitionMembers.java`: none |
 | `domain/AddedMembersCheck.java` | the check of the members added to `create` and `start` | `domain/CommunityAddedMembersCheck.java`: refuses every added member |
@@ -312,8 +316,8 @@ declaration to GitHub Packages, and a GitHub release
 
 | Level | What it proves | Where |
 |---|---|---|
-| Unit and module tests (Surefire, 69 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
-| Integration tests (Failsafe, 168 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
+| Unit and module tests (Surefire, 72 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
+| Integration tests (Failsafe, 169 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
 | Conformance kit | the static, declaration and black-box probes of `ai.kumbuka:kumbuka-guards-service` 0.1.7, with every departure declared and reasoned | `backend/pom.xml`, `backend/src/test/resources/kumbuka-guards.yaml`, `backend/src/test/resources/kumbuka-guards-probe.yaml` |
 | Compiler | NullAway as an error on every main source | `backend/pom.xml` (`maven-compiler-plugin`) |
 

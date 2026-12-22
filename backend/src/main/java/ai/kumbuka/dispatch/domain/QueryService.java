@@ -404,6 +404,7 @@ public class QueryService {
     private Page<Listing.Entry> instancesOf(Located at, Listing.Query query) {
         Listing.InstanceFilter filter = query.instances();
         Map<String, List<ControlField>> declared = declaredFields(at);
+        refuseUnlistable(at, query, declared);
         InstanceRepository.Narrowing narrowing = new InstanceRepository.Narrowing(
             at.selectorId(), filter.state(), reference(filter),
             matches(at.scopeId(), filter, declared));
