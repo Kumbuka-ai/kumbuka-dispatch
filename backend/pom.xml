@@ -81,7 +81,7 @@
         <enforcer-plugin.version>3.6.3</enforcer-plugin.version>
 
         <!-- The conformance kit, pinned per repository (ADR-0027): test scope only. -->
-        <kumbuka-guards.version>0.1.6</kumbuka-guards.version>
+        <kumbuka-guards.version>0.1.7</kumbuka-guards.version>
         <!-- The canonical form of RFC 8785 the copy surface.CanonicalJson computes with. -->
         <java-json-canonicalization.version>1.1</java-json-canonicalization.version>
         <!--

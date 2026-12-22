@@ -118,11 +118,11 @@ and `surface` imports no adapter (the imports in
 `backend/src/main/java/ai/kumbuka/dispatch/`). The probe
 `PackageDirectionProbe` of the conformance kit
 [kumbuka-guards](https://github.com/Kumbuka-ai/kumbuka-guards), in the version
-0.1.6 that `backend/pom.xml` pins (`kumbuka-guards.version`), runs on every
+0.1.7 that `backend/pom.xml` pins (`kumbuka-guards.version`), runs on every
 build and rejects three things: a cycle between packages of any length other
 than the one of `domain` with `repository`, a dependency of `tenancy` on any
 package of the service, and a dependency of `surface` on an adapter (the kit's
-[CATALOGUE.md](https://github.com/Kumbuka-ai/kumbuka-guards/blob/v0.1.6/CATALOGUE.md),
+[CATALOGUE.md](https://github.com/Kumbuka-ai/kumbuka-guards/blob/v0.1.7/CATALOGUE.md),
 row `layers.PackageDirectionProbe`). It does not check that the other arrows of
 the diagram exist.
 
@@ -305,8 +305,8 @@ declaration to GitHub Packages, and a GitHub release
 | Level | What it proves | Where |
 |---|---|---|
 | Unit and module tests (Surefire, 68 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
-| Integration tests (Failsafe, 162 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
-| Conformance kit | the static, declaration and black-box probes of `ai.kumbuka:kumbuka-guards-service` 0.1.6, with every departure declared and reasoned | `backend/pom.xml`, `backend/src/test/resources/kumbuka-guards.yaml`, `backend/src/test/resources/kumbuka-guards-probe.yaml` |
+| Integration tests (Failsafe, 163 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
+| Conformance kit | the static, declaration and black-box probes of `ai.kumbuka:kumbuka-guards-service` 0.1.7, with every departure declared and reasoned | `backend/pom.xml`, `backend/src/test/resources/kumbuka-guards.yaml`, `backend/src/test/resources/kumbuka-guards-probe.yaml` |
 | Compiler | NullAway as an error on every main source | `backend/pom.xml` (`maven-compiler-plugin`) |
 
 What is proven against a real database, each observing its own red state:
@@ -335,7 +335,7 @@ What is proven against a real database, each observing its own red state:
   migrates to `V7`, fills it and then runs `V8`.
 
 The probes of the kit and what each holds are listed in the kit's
-[CATALOGUE.md](https://github.com/Kumbuka-ai/kumbuka-guards/blob/v0.1.6/CATALOGUE.md).
+[CATALOGUE.md](https://github.com/Kumbuka-ai/kumbuka-guards/blob/v0.1.7/CATALOGUE.md).
 CI runs `mvn verify`, the image build and scan and the code-quality analysis
 on every pull request against `main` and on every push to it
 (`.github/workflows/ci.yml`), and the shared security
