@@ -57,9 +57,12 @@ GitHub release. Releases before 0.11.0 are described on the
   the values of the accepted delivery go in force for the instance; a build
   replaces it by a CDI alternative with a priority. The task closes as
   accepted whatever the answer, and the values stay readable as those of the
-  delivery. The community edition answers yes for every activity, so its
-  behaviour does not change: every acceptance puts the values of its delivery
-  in force as before (REA-0029 D11).
+  delivery. New public type with it: `AcceptedDelivery`, the record
+  `putsInForce` takes, which carries the scope, the task and the activity of
+  the commission; the activity is absent on a task placed without one. The
+  community edition carries `CommunityValuesInForceOnAccept`, which answers
+  yes for every activity, so its behaviour does not change: every acceptance
+  puts the values of its delivery in force as before (REA-0029 D11).
 
 ### Operators
 
@@ -70,7 +73,8 @@ GitHub release. Releases before 0.11.0 are described on the
   that stops the start names the key `dispatch.tenant-id` and the variable,
   never the value.
 - **The scope is checked at the start.** `DISPATCH_SCOPE_ID` absent, blank or
-  no uuid still refuses the start, now with the lines `start refused:
+  no uuid still refuses the start, now checked by `ScopeConfigurationGuard`
+  with the lines `start refused:
   SCOPE_NOT_SET` and `start refused: SCOPE_NOT_A_UUID` under the category
   `ai.kumbuka.dispatch.surface.PlatformLog` instead of
   `ai.kumbuka.dispatch.tenancy.TenancyLog`. The check runs when the
