@@ -13,7 +13,9 @@ release. The release workflow puts the section of the tagged version into the
 GitHub release. Releases before 0.11.0 are described on the
 [releases page](https://github.com/Kumbuka-ai/kumbuka-dispatch/releases) only.
 
-## 0.16.1
+## Unreleased
+
+## 0.17.0
 
 ### Callers
 
@@ -36,8 +38,90 @@ GitHub release. Releases before 0.11.0 are described on the
   before, and no request runs under a stand-in tenant. Comes with the
   conformance kit `kumbuka-guards-service` 0.1.7 and its copy of
   `TenantRequestFilter`.
+- **`ADDRESS_TRUNCATED` for a write at the address of a collection.** A
+  `PATCH` or a `DELETE` sent to `/api/{scope}/{selector}`, which names no task
+  and no instance, is refused with `ADDRESS_TRUNCATED` 405, the message
+  `addressTruncated`, the calls the collection carries under `data.accepts`
+  and the route's methods in `Allow`, instead of `VERB_NOT_CARRIED`; every
+  write of the declaration names the code among its refusals, and the version
+  of the declaration changes with it. A method no address takes, such as
+  `PUT`, stays `VERB_NOT_CARRIED` (C8.7).
+- **The message of the JSON-RPC parse error names what to send.** The parse
+  error -32700 that `POST /mcp` answers for a body that is no JSON reads "the
+  request has to be JSON text; send a JSON-RPC 2.0 envelope as JSON" instead
+  of "the request is no JSON text; send a JSON-RPC 2.0 envelope as JSON"
+  (C12.5); code, status and `id` are unchanged.
+- **A replaceable part at `accept`.** `accept` asks the part
+  `ValuesInForceOnAccept` once, after it has written its act and closed the
+  task, with the scope, the task and the activity of its commission, whether
+  the values of the accepted delivery go in force for the instance; a build
+  replaces it by a CDI alternative with a priority. The task closes as
+  accepted whatever the answer, and the values stay readable as those of the
+  delivery. The community edition answers yes for every activity, so its
+  behaviour does not change: every acceptance puts the values of its delivery
+  in force as before (REA-0029 D11).
 
-## Unreleased
+### Operators
+
+- **An empty tenant is named as empty.** A start whose `DISPATCH_TENANT_ID`
+  is present but blank is refused with the line `start refused: TENANT_EMPTY`
+  instead of `start refused: TENANT_NOT_SET`, which now stands for an absent
+  key alone; a value that is no uuid stays `TENANT_NOT_A_UUID`. The exception
+  that stops the start names the key `dispatch.tenant-id` and the variable,
+  never the value.
+- **The scope is checked at the start.** `DISPATCH_SCOPE_ID` absent, blank or
+  no uuid still refuses the start, now with the lines `start refused:
+  SCOPE_NOT_SET` and `start refused: SCOPE_NOT_A_UUID` under the category
+  `ai.kumbuka.dispatch.surface.PlatformLog` instead of
+  `ai.kumbuka.dispatch.tenancy.TenancyLog`. The check runs when the
+  application starts and no longer before every migration, which checks the
+  tenant alone; no migration of the store line reads the scope.
+- **One line per migration.** Before every migration the service logs at
+  INFO `tenant binding applied: app.tenant_id=<tenant> before a migration`,
+  so that the log of a deployment shows the tenant each migration ran under.
+
+### Library consumers
+
+- **The seam at the commission.** `DefinitionMembers` declares, beside the
+  members a build adds to `define`, the members it adds to the creation of a
+  task (`task()`, under `fields` of `create`) and to the start of an instance
+  (`instance()`, under `fields` of `start` and of a `create` without a
+  parent); both default to none. The declaration of these calls and of the
+  answer of `read` names them; a member placed outside `fields`, or one that
+  repeats a name the call or the answer of `read` declares, refuses the start
+  of the service. Three replaceable parts, each replaced by a CDI alternative
+  with a priority: `AddedMembersCheck` is asked for every `create` and
+  `start` before anything is read or written, first `admitsKind`, refused as
+  `IDENTITY_KIND_REFUSED`, then `refusals`, whose first `MemberRefusal` is the
+  refusal of the call with the path `fields.<member>`; `AddedMembersStorage`
+  is called in the transaction of the call after it has written, and a failure
+  it raises rolls the whole call back; `AddedMembersReader` gives the read of
+  a task and of an instance the added members it answers under `fields`. New
+  public types with them: `AddedMembers`, `AddedMembersAct`, `MemberRefusal`,
+  `PlacedTask` and `PlacedInstance`. The community edition adds no member and
+  carries `CommunityAddedMembersCheck`, `CommunityAddedMembersStorage` and
+  `CommunityAddedMembersReader`, so it refuses every added member as an
+  unknown argument and answers as before (REA-0029 D10).
+- **Every declared call checks its permission over the scope it addresses.**
+  The methods of `DeclaredCalls` take the scope as their second parameter and
+  ask, through `@PermissionsAllowed`, for a `ScopePermission`: the name of the
+  permission and the scope by its name. A build that brings its own source of
+  permissions answers that type; the interim source of the realm roles
+  answers it alike for every scope.
+- **`TenantContext` has `clearThread()`.** The request filter calls it after
+  every response, so that the thread keeps no binding; an implementation of
+  `TenantContext` a build brings has to carry it.
+- **Smaller changes of public types.** The constructors of
+  `DispatchException` take no message any more, and its message is the name
+  of its reason; `VerbName.of(ProcessVerb, Surface)` is replaced by
+  `ProcessVerb.verbName(Surface)`; `PlatformLog.Count` is
+  `ai.kumbuka.dispatch.surface.Count`.
+- **A new runtime dependency.** `io.github.erdtman:java-json-canonicalization`
+  1.1 computes the canonical form of RFC 8785 over which `CanonicalJson`
+  computes the version of the declaration (C5.3); the form of the version,
+  `sha256:` and the hex digest, is unchanged.
+
+## 0.16.0
 
 ### Upgrade and rollback
 
@@ -67,23 +151,13 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Callers
 
-- **`ADDRESS_TRUNCATED` for a write at the address of a collection.** A
-  `PATCH` or a `DELETE` sent to `/api/{scope}/{selector}`, which names no task
-  and no instance, is refused with `ADDRESS_TRUNCATED` 405, the message
-  `addressTruncated`, the calls the collection carries under `data.accepts`
-  and the route's methods in `Allow`, instead of `VERB_NOT_CARRIED`; every
-  write of the declaration names the code among its refusals, and the version
-  of the declaration changes with it. A method no address takes, such as
-  `PUT`, stays `VERB_NOT_CARRIED` (C8.7).
 - **The declaration names what carries rules.** `GET /api/declaration` carries
   `rule_carrying` at its top level, `["definition"]`: a process definition is
   the one kind of object of this service that carries rules for those who read
   it (C5.8). The version of the declaration changes with it.
 - **`POST /mcp` with a body that is no JSON** is answered in the protocol: the
   JSON-RPC parse error -32700 in a 200, with `id` null and nothing of the body
-  repeated, instead of the framework's bare 400 (C7.2). Its message reads
-  "the request has to be JSON text; send a JSON-RPC 2.0 envelope as JSON"
-  (C12.5).
+  repeated, instead of the framework's bare 400 (C7.2).
 - **The permission before the lock.** A write in a locked scope, or in a scope
   the caller may not write to, by a caller without the permission the call
   declares is refused for the permission, 403, and no longer `SCOPE_LOCKED` or
@@ -125,15 +199,6 @@ GitHub release. Releases before 0.11.0 are described on the
   of the declaration of `define` by its own bean of `DefinitionMembers`; the
   community edition adds none, and such a member stays an unknown member
   there.
-- **A replaceable part at `accept`.** `accept` asks the part
-  `ValuesInForceOnAccept` once, after it has written its act and closed the
-  task, with the scope, the task and the activity of its commission, whether
-  the values of the accepted delivery go in force for the instance; a build
-  replaces it by a CDI alternative with a priority. The task closes as
-  accepted whatever the answer, and the values stay readable as those of the
-  delivery. The community edition answers yes for every activity, so its
-  behaviour does not change: every acceptance puts the values of its delivery
-  in force as before (REA-0029 D11).
 - **`query` compares only the types the core projects.** A filter under a
   control field that every version of the selector declares with a type
   outside boolean, number, date, text, choice, ref and secret_ref is refused
