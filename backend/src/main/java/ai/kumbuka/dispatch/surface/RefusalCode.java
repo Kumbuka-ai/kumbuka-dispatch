@@ -217,7 +217,7 @@ public enum RefusalCode {
             case CONTRACT_FIELD_MISTYPED, CONTRACT_VALUE_UNENUMERATED, RETURN_OUTCOME_UNDECLARED,
                  RETURN_BASIS_UNLABELLED, REFERENCE_ABSENT -> ARGUMENT_INVALID;
             case INSTANCE_CLOSED, DRAFT_INCOMPLETE, VERSION_ACTIVATED -> TRANSITION_REFUSED;
-            case IDENTITY_KIND_REFUSED -> ROLE_INSUFFICIENT;
+            case IDENTITY_KIND_REFUSED, TAKE_UP_REFUSED -> ROLE_INSUFFICIENT;
             case ACTIVITY_MISSING -> ARGUMENT_MISSING;
             case ACTIVITY_UNDECLARED, CONCERNS_UNRELATED -> ARGUMENT_INVALID;
         };
@@ -308,6 +308,7 @@ public enum RefusalCode {
         ROLE_APPENDER(RefusalCode.ROLE_INSUFFICIENT, "roleAppender"),
         ROLE_PERMISSION(RefusalCode.ROLE_INSUFFICIENT, "rolePermission"),
         ROLE_PERSON(RefusalCode.ROLE_INSUFFICIENT, "rolePerson"),
+        ROLE_TAKE_UP(RefusalCode.ROLE_INSUFFICIENT, "roleTakeUp"),
         HOLDER_OTHER(RefusalCode.CLAIM_HELD, "holderOther"),
         TEXT_HOLDER_OTHER(RefusalCode.CLAIM_HELD, "textHolderOther"),
         HOLDER_LAPSED(RefusalCode.CLAIM_ABSENT, "holderLapsed"),

@@ -135,6 +135,14 @@ public class TaskService {
      */
     @Inject AddedMembersStorage addedStorage = new CommunityAddedMembersStorage();
 
+    /**
+     * The part that decides whether a caller sees a task, asked by every call
+     * of this class on a task before any other check, and for the task a
+     * draft concerns and the target of a curation (REA-0029 D12 (1)); the
+     * community default where the service is built by hand.
+     */
+    @Inject TaskVisibility visibility = new CommunityTaskVisibility();
+
     @Inject
     TaskService(TaskRepository tasks, InstanceRepository instances,
                 DefinitionRepository definitions, ActRepository actRows, ActService acts,
@@ -333,7 +341,7 @@ public class TaskService {
         DefinitionRepository.Declared declared = boundTo(scopeId, instance);
         Long activity = drafting.activity() == null ? onlyActivity(declared)
             : activity(declared, drafting.activity());
-        Long concerns = concerns(scopeId, instance, address, drafting.concerns(), null);
+        Long concerns = concerns(actor, scopeId, instance, address, drafting.concerns(), null);
 
         int sub = instance.takeSub();
         Instant created = ActService.timeAfter(clock.instant(), null);
@@ -384,6 +392,7 @@ public class TaskService {
             .orElseThrow(() -> new IllegalStateException("a task belongs to an instance"));
         TaskAddress address = new TaskAddress(new InstanceAddress(scope, selector,
             instance.number()), task.sub());
+        sight().require(actor, scopeId, address, task.id());
         return Optional.of(view(actor, scopeId, address, task,
             tasks.draft(scopeId, task.id()).orElse(null)));
     }
@@ -412,6 +421,7 @@ public class TaskService {
         Instance instance = located(scopeId, address);
         Task task = tasks.lockTask(scopeId, instance.id, address.sub())
             .orElseThrow(TaskService::absent);
+        sight().require(actor, scopeId, address, task.id());
         Draft draft = drafted(actor, scopeId, address, task);
         requireToken(actor, scopeId, address, task, draft, update.conflictToken());
 
@@ -419,7 +429,7 @@ public class TaskService {
         Draft.Control control = new Draft.Control(
             update.title() == null ? was.title() : update.title(),
             updatedActivity(scopeId, instance, update, was),
-            updatedConcerns(scopeId, instance, address, task, update, was),
+            updatedConcerns(actor, scopeId, instance, address, task, update, was),
             changed(update, Clearable.APPARATUS, update.apparatus(), was.addressedRole()));
         boolean changed = !control.equals(was);
         changed |= replaceCriteria(scopeId, draft, update.clear().contains(Clearable.CRITERIA)
@@ -457,6 +467,7 @@ public class TaskService {
         Instance instance = located(scopeId, address);
         Task task = tasks.lockTask(scopeId, instance.id, address.sub())
             .orElseThrow(TaskService::absent);
+        sight().require(actor, scopeId, address, task.id());
         Draft draft = drafted(actor, scopeId, address, task);
         requireToken(actor, scopeId, address, task, draft, conflictToken);
         TaskView deleted = view(actor, scopeId, address, task, draft);
@@ -482,6 +493,7 @@ public class TaskService {
             .orElseThrow(TaskService::absent);
         Task task = tasks.lockTask(scopeId, instance.id, address.sub())
             .orElseThrow(TaskService::absent);
+        sight().require(actor, scopeId, address, task.id());
         Draft draft = drafted(actor, scopeId, address, task);
         requireToken(actor, scopeId, address, task, draft, conflictToken);
         long activity = draft.activityId().orElseThrow(() -> new DispatchException(
@@ -580,7 +592,7 @@ public class TaskService {
      */
     private Sent sent(Actor actor, UUID scopeId, TaskAddress address) {
         TaskStanding standing = standing();
-        TaskStanding.Locked locked = standing.lock(scopeId, address);
+        TaskStanding.Locked locked = standing.lock(actor, scopeId, address);
         Task task = locked.task();
         if (task.draft()) {
             throw new DispatchException(DispatchException.Reason.TRANSITION_NOT_PERMITTED,
@@ -622,7 +634,12 @@ public class TaskService {
 
     /** The derivation of where a task stands, over this service's repositories. */
     private TaskStanding standing() {
-        return new TaskStanding(tasks, instances, holdings, actRows);
+        return new TaskStanding(tasks, instances, holdings, actRows, sight());
+    }
+
+    /** Whether a caller sees a task, over the part this service carries. */
+    private TaskSight sight() {
+        return new TaskSight(() -> visibility);
     }
 
     // ======================================================================
@@ -667,6 +684,8 @@ public class TaskService {
         tasks.instance(relate.targetScopeId(), at.selector(), at.number())
             .flatMap(instance -> tasks.task(relate.targetScopeId(), instance.id,
                 relate.target().sub()))
+            .filter(target -> sight().sees(actor, relate.targetScopeId(), relate.target(),
+                target.id()))
             .orElseThrow(TaskService::absent);
         String value = relate.target().complete();
         List<ExternalReference> held = tasks.currentReferences(scopeId, sent.task().id(),
@@ -981,15 +1000,17 @@ public class TaskService {
     }
 
     /** The task a draft concerns after an update: cleared, named, or as it was. */
-    private @Nullable Long updatedConcerns(UUID scopeId, Instance instance, TaskAddress address,
-                                           Task task, Update update, Draft.Control was) {
+    private @Nullable Long updatedConcerns(Actor actor, UUID scopeId, Instance instance,
+                                           TaskAddress address, Task task, Update update,
+                                           Draft.Control was) {
         if (update.clear().contains(Clearable.CONCERNS)) {
             return null;
         }
         if (update.concerns() == null) {
             return was.concernsTaskId();
         }
-        return concerns(scopeId, instance, address.instance(), update.concerns(), task.id());
+        return concerns(actor, scopeId, instance, address.instance(), update.concerns(),
+            task.id());
     }
 
     private DefinitionRepository.Declared boundTo(UUID scopeId, Instance instance) {
@@ -1024,19 +1045,23 @@ public class TaskService {
     }
 
     /**
-     * The task a draft concerns: another task of the same instance.
+     * The task a draft concerns: another task of the same instance, which the
+     * caller sees; one the caller does not see is refused as one the instance
+     * does not hold (REA-0029 D12 (1)).
      *
      * @param self the task the draft belongs to, which it cannot concern;
      *             absent for a task not yet created
      */
-    private @Nullable Long concerns(UUID scopeId, Instance instance, InstanceAddress at,
-                                    @Nullable TaskAddress concerned, @Nullable Long self) {
+    private @Nullable Long concerns(Actor actor, UUID scopeId, Instance instance,
+                                    InstanceAddress at, @Nullable TaskAddress concerned,
+                                    @Nullable Long self) {
         if (concerned == null) {
             return null;
         }
         return Optional.of(concerned)
             .filter(address -> address.in(at))
             .flatMap(address -> tasks.task(scopeId, instance.id, address.sub()))
+            .filter(task -> sight().sees(actor, scopeId, concerned, task.id()))
             .map(Task::id)
             .filter(id -> !id.equals(self))
             .orElseThrow(() -> new DispatchException(DispatchException.Reason.CONCERNS_UNRELATED,

@@ -75,6 +75,13 @@ public class AppendixService {
     private final AppendixRepository appendices;
     private final Clock clock;
 
+    /**
+     * The part that decides whether a caller sees a task, asked by both calls
+     * of this class before any other check (REA-0029 D12 (1)); the community
+     * default where the service is built by hand.
+     */
+    @Inject TaskVisibility visibility = new CommunityTaskVisibility();
+
     @Inject
     AppendixService(TaskRepository tasks, InstanceRepository instances, HoldingRepository holdings,
                     ActRepository actRows, ActService acts, AppendixRepository appendices,
@@ -111,7 +118,7 @@ public class AppendixService {
     public Appended attach(Actor actor, TaskAddress address, UUID scopeId, Attach attach,
                            Provenance provenance) {
         TaskStanding standing = standing();
-        TaskStanding.Locked locked = standing.lock(scopeId, address);
+        TaskStanding.Locked locked = standing.lock(actor, scopeId, address);
         Task task = locked.task();
         Instant now = clock.instant();
         TaskStanding.Situation at = standing.situation(scopeId, task, now);
@@ -215,6 +222,7 @@ public class AppendixService {
         Task task = tasks.instance(scopeId, of.selector(), of.number())
             .flatMap(instance -> tasks.task(scopeId, instance.id, address.sub()))
             .orElseThrow(AppendixService::absent);
+        new TaskSight(() -> visibility).require(actor, scopeId, address, task.id());
         if (task.draft()) {
             TaskStanding standing = standing();
             Instant now = clock.instant();
@@ -250,7 +258,8 @@ public class AppendixService {
 
     /** The derivation of where a task stands, over this service's repositories. */
     private TaskStanding standing() {
-        return new TaskStanding(tasks, instances, holdings, actRows);
+        return new TaskStanding(tasks, instances, holdings, actRows,
+            new TaskSight(() -> visibility));
     }
 
     private static DispatchException absent() {

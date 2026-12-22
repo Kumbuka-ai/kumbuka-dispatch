@@ -93,7 +93,7 @@ class TaskTenancyIT {
             assertThat(holdings.standing(EXECUTOR, sameAddress, scope))
                 .as("B is told no task stands at A's address").isEmpty();
             assertAbsent(() -> reads.task(COMMISSIONER, sameAddress, scope));
-            assertAbsent(() -> reads.taskText(sameAddress, scope, TextPart.DISPATCH));
+            assertAbsent(() -> reads.taskText(COMMISSIONER, sameAddress, scope, TextPart.DISPATCH));
             assertAbsent(() -> holdings.claim(EXECUTOR, sameAddress, scope,
                 new HoldingService.Claim(null, IdempotencyKey.NONE), executing()));
             assertAbsent(() -> transitions.reject(EXECUTOR, sameAddress, scope,
@@ -133,7 +133,7 @@ class TaskTenancyIT {
         try (AutoCloseable ignored = tenantContext.bind(tenantA)) {
             assertThat(reads.task(COMMISSIONER, sameAddress, scope).title())
                 .as("and under A, A's task reads as A's").isEqualTo(A_TITLE);
-            assertThat(reads.taskText(sameAddress, scope, TextPart.DISPATCH).entries())
+            assertThat(reads.taskText(COMMISSIONER, sameAddress, scope, TextPart.DISPATCH).entries())
                 .extracting(TextView.Entry::text).as("with A's commission").contains(A_TEXT);
         }
     }

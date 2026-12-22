@@ -436,8 +436,10 @@ check (see below) can admit them.
 The checking, reading and additional storing of control field values go through
 public interfaces in `ai.kumbuka.dispatch.domain` and
 `ai.kumbuka.dispatch.surface`, and so do the members a build adds to the
-creation of a task and the start of an instance, and the decision whether an
-accepted delivery puts its values in force. Each has one default in this repository, a plain
+creation of a task and the start of an instance, the decision whether an
+accepted delivery puts its values in force, and the two decisions at a task:
+whether a caller sees it, and whether a caller may take it up. Each has one
+default in this repository, a plain
 application-scoped bean; a downstream build may replace one with a CDI
 alternative with a priority.
 
@@ -451,6 +453,8 @@ alternative with a priority.
 | `AddedMembersStorage` | once per `create` and `start`, in its transaction, after the service wrote its rows | writes nothing |
 | `AddedMembersReader` | once per read of a task or an instance: what it answers for the added members | answers none |
 | `ValuesInForceOnAccept` | once per `accept`, under its locks: whether the delivered values go in force for the instance | yes, for every activity |
+| `TaskVisibility` | before every other check of a call that answers a task at its address or acts on it, for a task a call names beside it (`concerns`, the target of `relate`), and once per block of rows `query` and `read_trace` read: which tasks the caller sees. A task it hides answers `NOT_FOUND` as an absent one, and its rows and acts are left out of a page, which fills from the rows that follow | every caller sees every task |
+| `TakeUpAdmission` | once per `claim`, under its locks, after the checks of state and holder and before anything is written, never for an idempotent repeat: admitted, hidden or refused, with a reason of at most 500 characters. A hidden take-up answers `NOT_FOUND`, a refused one `ROLE_INSUFFICIENT`, neither the reason; each writes the act `take_up_refused` with the caller and the reason after the claim's transaction, without changing state, holder or conflict token | admits every take-up; the act is never written |
 
 ### How isolation is built
 
@@ -639,7 +643,7 @@ backend/
     tenancy/      tenant binding, start-up guards, the migration callback
     platform/     the scope directory
   src/main/resources/
-    db/store/     the Flyway migrations V1 to V11
+    db/store/     the Flyway migrations V1 to V12
     messages/     the English texts of tools, arguments and refusals
   Dockerfile
 docs/

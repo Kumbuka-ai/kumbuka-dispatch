@@ -29,13 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The service starts under the test configuration and nothing besides it,
  * against a database Flyway builds with the store line, {@code db/store} V1 to
- * V5, and Hibernate's validation of the entities {@code Instance} and {@code
+ * V12, and Hibernate's validation of the entities {@code Instance} and {@code
  * Act} against that schema is green.
  *
  * <p>The start is the statement: the service boots with {@code validate}, so a
  * mapping that does not match the store line refuses the start, and every test
  * of this class with it. What the class reads besides is what tells this start
- * from another one: the history of the migration tool holds the five versions
+ * from another one: the history of the migration tool holds the twelve versions
  * of the store line and nothing of the line before it, the tables of that line
  * are not there, and the persistence unit carries the two entities.
  */
@@ -58,9 +58,10 @@ class StoreLineStartIT {
         try (Connection c = Db.asAdmin()) {
             assertThat(strings(c, "SELECT version FROM dispatch.flyway_schema_history "
                     + "WHERE success AND version IS NOT NULL ORDER BY installed_rank"))
-                .as("the database holds the eleven versions of the store line, in their order, "
+                .as("the database holds the twelve versions of the store line, in their order, "
                     + "and no version of the line before it")
-                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
+                .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11",
+                    "12");
             assertThat(strings(c, "SELECT table_name FROM information_schema.tables "
                     + "WHERE table_schema = 'dispatch' AND table_name IN "
                     + "('instance', 'act', 'task_text', 'task_tag', 'task_idempotency_key') "

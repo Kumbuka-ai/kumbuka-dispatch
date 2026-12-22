@@ -24,6 +24,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -100,6 +102,20 @@ public class HoldingService {
     private final Clock clock;
     private final TaskStanding standing;
 
+    /**
+     * The part that decides whether a caller sees a task, asked by every call
+     * of this class before any other check (REA-0029 D12 (1)); the community
+     * default where the service is built by hand.
+     */
+    @Inject TaskVisibility visibility = new CommunityTaskVisibility();
+
+    /**
+     * The part that decides whether a caller may take a task up, asked by
+     * {@code claim} (REA-0029 D12 (2)); the community default where the
+     * service is built by hand.
+     */
+    @Inject TakeUpAdmission admission = new CommunityTakeUpAdmission();
+
     @Inject
     HoldingService(TaskRepository tasks, InstanceRepository instances, HoldingRepository holdings,
                    ActRepository actRows, ActService acts, Clock clock) {
@@ -107,7 +123,8 @@ public class HoldingService {
         this.holdings = holdings;
         this.acts = acts;
         this.clock = clock;
-        this.standing = new TaskStanding(tasks, instances, holdings, actRows);
+        this.standing = new TaskStanding(tasks, instances, holdings, actRows,
+            new TaskSight(() -> visibility));
     }
 
     /**
@@ -159,29 +176,85 @@ public class HoldingService {
     // ======================================================================
 
     /**
+     * What the transaction of a claim decided: the task taken up, or a
+     * take-up the part that admits it did not admit, which is recorded after
+     * that transaction has ended, by {@link #recordRefusal}.
+     *
+     * @param taken   the task as the claim answers it; absent where the take-up
+     *                was not admitted
+     * @param refused the take-up the part hid or refused; absent where it was taken
+     */
+    public record Claimed(@Nullable TaskView taken, @Nullable TakeUpRefusal refused) {
+    }
+
+    /**
+     * A take-up the part that admits it hid or refused (REA-0029 D12 (2)):
+     * where, which task, what it decided and why, and where the claim came
+     * from, for the act {@code take_up_refused} that records it.
+     */
+    public record TakeUpRefusal(UUID scopeId, TaskAddress address, TakeUpDecision decision,
+                                Provenance provenance) {
+    }
+
+    /**
      * Takes an open task up: the act {@code claim}, a holding with its first
      * receipt and its first lease, and the task active, its deferral spent.
      * Answers the task with the receipt and the end of the lease.
+     *
+     * <p>The transaction of a claim, for a caller that holds its own: a
+     * take-up the part that admits it does not admit is a defect of such a
+     * caller and fails, unrecorded, as one. A claim made over a surface goes
+     * through {@link TakeUpService}, which records it.
      *
      * @throws DispatchException {@code NOT_FOUND}, {@code DEFERRAL_PENDING},
      *         {@code CLAIM_HELD}, {@code TRANSITION_NOT_PERMITTED}, {@code
      *         LEASE_END_INVALID}, {@code IDEMPOTENCY_KEY_REUSED}, or for a
      *         repeat the caller no longer holds {@code LEASE_LAPSED} or {@code
      *         CLAIM_REQUIRED}
+     * @throws IllegalStateException where the part did not admit the take-up
      */
     @Transactional
     public TaskView claim(Actor actor, TaskAddress address, UUID scopeId, Claim claim,
                           Provenance provenance) {
+        Claimed claimed = take(actor, address, scopeId, claim, provenance);
+        if (claimed.taken() == null) {
+            throw new IllegalStateException("a take-up the part did not admit is recorded "
+                + "after the transaction of its claim, which TakeUpService makes");
+        }
+        return claimed.taken();
+    }
+
+    /**
+     * The transaction of a claim (REA-0029 D12): under the locks of the
+     * task's instance and of the task, the caller is found to see the task,
+     * a repeat under a key the caller spent is answered as one, the state and
+     * the holder of the task admit the claim, and then the part that admits a
+     * take-up is asked, before anything is written. Where it admits it, the
+     * claim is written and answered as {@link #claim} answers it; where it
+     * hides or refuses it, nothing is written and the take-up is answered for
+     * {@link #recordRefusal} to record once this transaction has ended.
+     *
+     * @throws DispatchException as {@link #claim}
+     */
+    @Transactional
+    public Claimed take(Actor actor, TaskAddress address, UUID scopeId, Claim claim,
+                        Provenance provenance) {
         String digest = digest(address, claim);
-        TaskStanding.Locked locked = standing.lock(scopeId, address);
+        TaskStanding.Locked locked = standing.lock(actor, scopeId, address);
         Task task = locked.task();
         Instant now = clock.instant();
         Optional<TaskView> repeat = repeat(actor, address, scopeId, task, claim.key(), digest, now);
         if (repeat.isPresent()) {
-            return repeat.get();
+            return new Claimed(repeat.get(), null);
         }
         TaskStanding.Situation at = standing.situation(scopeId, task, now);
         admit(actor, scopeId, address, task, at, now);
+        TakeUpDecision decided = Objects.requireNonNull(admission.decide(new TakeUp(
+                TaskCaller.of(actor), scopeId, new TaskAsked(address, task.id()))),
+            "the part answers a decision");
+        if (!decided.admits()) {
+            return new Claimed(null, new TakeUpRefusal(scopeId, address, decided, provenance));
+        }
 
         Act act = acts.write(scopeId, locked.instance().id, Act.Kind.CLAIM, Act.State.ACTIVE,
             task.id(), provenance);
@@ -199,8 +272,39 @@ public class HoldingService {
             }
         }
         tasks.flush();
-        return standing.view(actor, scopeId, address, task,
-            standing.situation(scopeId, task, now), now, receipt);
+        return new Claimed(standing.view(actor, scopeId, address, task,
+            standing.situation(scopeId, task, now), now, receipt), null);
+    }
+
+    /**
+     * Records a take-up the part that admits it hid or refused, in a
+     * transaction of its own after the one of the claim has ended: the act
+     * {@code take_up_refused} on the task, under the lock of its instance and
+     * then of the task, with the caller, the subject it acts for and the
+     * reason, leading the task to the state it stands in. Neither its state
+     * nor its holder nor its conflict token change (REA-0029 D12 (2)).
+     * Answers nothing: the refusal the claim is answered with comes from the
+     * decision, by {@link TakeUpService}, once this has been written.
+     *
+     * <p>Raises no refusal: a task no longer found, like every other failure
+     * of the write, fails the claim as an unexpected failure, which names
+     * neither the task nor the reason, and is never answered as a refusal
+     * without its act.
+     *
+     * @throws IllegalStateException where the scope no longer holds the task
+     */
+    @Transactional
+    public void recordRefusal(TakeUpRefusal refused) {
+        UUID scopeId = refused.scopeId();
+        TaskStanding.Locked locked = standing.locked(scopeId, refused.address())
+            .orElseThrow(() -> new IllegalStateException("the task of a take-up not admitted "
+                + "is no longer found to record it"));
+        Task task = locked.task();
+        acts.writeTakeUpRefusal(scopeId, locked.instance(), task.id(),
+            Act.State.valueOf(task.state().toUpperCase(Locale.ROOT)),
+            Objects.requireNonNull(refused.decision().reason(), "a refusal carries its reason"),
+            refused.provenance());
+        tasks.flush();
     }
 
     /**
@@ -275,7 +379,7 @@ public class HoldingService {
     @Transactional
     public TaskView renew(Actor actor, TaskAddress address, UUID scopeId, Renew renew,
                           Provenance provenance) {
-        TaskStanding.Locked locked = standing.lock(scopeId, address);
+        TaskStanding.Locked locked = standing.lock(actor, scopeId, address);
         Task task = locked.task();
         Instant now = clock.instant();
         TaskStanding.Situation at = standing.situation(scopeId, task, now);
@@ -301,7 +405,7 @@ public class HoldingService {
     @Transactional
     public TaskView release(Actor actor, TaskAddress address, UUID scopeId, Release release,
                             Provenance provenance) {
-        TaskStanding.Locked locked = standing.lock(scopeId, address);
+        TaskStanding.Locked locked = standing.lock(actor, scopeId, address);
         Task task = locked.task();
         Instant now = clock.instant();
         TaskStanding.Situation at = standing.situation(scopeId, task, now);
@@ -330,7 +434,7 @@ public class HoldingService {
     @Transactional
     public TaskView defer(Actor actor, TaskAddress address, UUID scopeId, Defer defer,
                           Provenance provenance) {
-        TaskStanding.Locked locked = standing.lock(scopeId, address);
+        TaskStanding.Locked locked = standing.lock(actor, scopeId, address);
         Task task = locked.task();
         Instant now = clock.instant();
         TaskStanding.Situation at = standing.situation(scopeId, task, now);
@@ -354,14 +458,17 @@ public class HoldingService {
 
     /**
      * A task as a reader is told it now, without a lock: for a refusal or a
-     * read that names its state. Empty where the scope holds no such task.
+     * read that names its state. Empty where the scope holds no such task, and
+     * where the caller does not see it (REA-0029 D12 (1)).
      */
     @Transactional
     public Optional<TaskView> standing(Actor actor, TaskAddress address, UUID scopeId) {
         InstanceAddress at = address.instance();
         Instant now = clock.instant();
+        TaskSight sight = new TaskSight(() -> visibility);
         return tasks.instance(scopeId, at.selector(), at.number())
             .flatMap(instance -> tasks.task(scopeId, instance.id, address.sub()))
+            .filter(task -> sight.sees(actor, scopeId, address, task.id()))
             .map(task -> standing.view(actor, scopeId, address, task,
                 standing.situation(scopeId, task, now), now, null));
     }

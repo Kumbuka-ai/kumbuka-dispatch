@@ -173,7 +173,10 @@ class StoreLineV11IT {
             policiesBefore = policies(c);
             memberShapeBefore = shape(c, "instance_field_member");
         }
-        harness.migrateLine(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, new TenantMigrationCallback());
+        // Up to V11 and no further, as the state after V11 is what this class
+        // holds. What V12 changes is held by StoreLineV12IT.
+        harness.migrateLineTo(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, "11",
+            new TenantMigrationCallback());
     }
 
     @AfterAll
@@ -190,7 +193,7 @@ class StoreLineV11IT {
     @Test
     void v11_applies_to_an_empty_database() throws SQLException {
         String empty = harness.freshDatabase("store_line_v11_empty", MIGRATOR);
-        harness.migrateLine(empty, MIGRATOR, MIGRATOR_PASSWORD, LINE,
+        harness.migrateLineTo(empty, MIGRATOR, MIGRATOR_PASSWORD, LINE, "11",
             new TenantMigrationCallback());
         try (Connection c = harness.adminConnection(empty)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "

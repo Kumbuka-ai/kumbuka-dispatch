@@ -15,6 +15,68 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ## Unreleased
 
+### Upgrade and rollback
+
+- **Store line V12** adds the kind of act `take_up_refused` to the check
+  `ck_act_kind`, last, after every kind of V11 in its order, and the
+  nullable column `act.refusal_reason`, 1 to 500 characters, which an act
+  `take_up_refused` carries and no other act does (checks
+  `ck_act_refusal_reason` and `ck_act_refusal_reason_kind`). No table, no
+  grant, no index and no existing row changes; every act the store holds
+  satisfies the widened and the new checks with the column empty.
+- **Rollback.** The image before this release names neither the kind nor the
+  column and runs on V12. The community edition never writes the act. Where a
+  build that replaces the admission of a take-up has written one, the image
+  before reads it in the trace like any act, by its kind and its state, and
+  counts its time in the conflict token of the task, which this release
+  leaves out of it.
+
+### Callers
+
+- **`read_definition` names one more kind of act.** The system enumeration
+  `act_kind` answers the kinds the store admits, now ending on
+  `take_up_refused`. The community edition writes no act of that kind, so
+  `read_trace` answers none.
+- **One more message of the refusal catalogue.** `roleTakeUp` under
+  `ROLE_INSUFFICIENT`, raised by `claim` where a build refuses the take-up to
+  the caller; `data` names the call alone. The community edition never raises
+  it. The version of the declaration changes with it.
+- **`curated_in` names only a task that is there.** The head of a task
+  curated into a task the scope no longer holds (a draft curated into and
+  deleted since) no longer names that address, as the head of a task curated
+  into a task the caller does not see names none either.
+
+### Library consumers
+
+- **Two replaceable parts at a task.** `TaskVisibility` decides whether a
+  caller sees a task: every call that answers a task at its address or acts
+  on it asks it before any other check, a call that names a second task (the
+  task a draft `concerns`, the target of `relate`) asks it for that one too,
+  and `query` and `read_trace` ask it once per block of rows they read. A task
+  it hides answers `NOT_FOUND` as an absent one, on REST and MCP, whatever a
+  later check would have answered; a page fills from the rows that follow, and
+  its cursor stands after the last task or act the page shows, so it names
+  none the caller does not see. `TakeUpAdmission` decides whether a caller
+  may take a task up: `claim` asks it after the checks of state and holder
+  and before anything is written, never for an idempotent repeat. It answers a `TakeUpDecision`: admitted, hidden (`NOT_FOUND`) or
+  refused (`ROLE_INSUFFICIENT` with the message `roleTakeUp`), the two last
+  with a reason of at most 500 characters that no answer and no log line
+  carries; either is recorded by the act `take_up_refused` with the caller
+  and the reason, written after the claim's transaction by `TakeUpService`;
+  where that act cannot be written, the claim fails as an unexpected failure.
+  `TakeUpDecision.toString` names the outcome and whether a reason is there,
+  never the reason. The community defaults `CommunityTaskVisibility` and
+  `CommunityTakeUpAdmission` see every task and admit every take-up. A build
+  replaces each by a CDI alternative with a priority. New public types with
+  them: `TaskCaller`, `TaskAsked`, `TakeUp`, `TakeUpDecision`.
+- **`claim` is made outside a transaction.** `TakeUpService.claim` opens no
+  transaction around the claim and refuses to run inside one
+  (`@Transactional(NEVER)`); `VerbSurface.claim` carries no annotation, opens
+  none either, and is refused inside one by that call. `HoldingService.claim`
+  stays the claim's own transaction for a caller that holds one.
+  `ReadService.taskText` and `ReadService.trace` take the calling `Actor` as
+  their first argument.
+
 ## 0.17.1
 
 The tag v0.17.0 published neither the image nor the library, because the

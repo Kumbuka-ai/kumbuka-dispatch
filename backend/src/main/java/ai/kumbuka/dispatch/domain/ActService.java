@@ -154,6 +154,26 @@ public class ActService {
             provenance).answering(outcome));
     }
 
+    /**
+     * Appends the act {@code take_up_refused} of a task, which records a
+     * claim the part that admits a take-up hid or refused, and answers it as
+     * written: as {@link #write(UUID, long, Act.Kind, Act.State, Long,
+     * Provenance)}, with the reason in its column (REA-0029 D12 (2)), but on
+     * the instance the caller already holds locked, which it does not look up
+     * again: the write raises no refusal, so a record that fails is never
+     * answered as one.
+     *
+     * @param instance the task's instance, locked by the caller's transaction
+     * @param standing the state the task stands in, which the act leaves it in
+     * @param reason   why the part hid or refused it, 1 to 500 characters
+     */
+    @Transactional
+    public Act writeTakeUpRefusal(UUID scopeId, Instance instance, long taskId,
+                                  Act.State standing, String reason, Provenance provenance) {
+        return acts.append(Act.of(placeOn(scopeId, instance), Act.Kind.TAKE_UP_REFUSED,
+            standing, taskId, provenance, null).refusing(reason));
+    }
+
     /** The next act of a task, numbered and timed under its instance's lock, not yet written. */
     private Act next(UUID scopeId, long instanceId, Act.Kind kind, Act.State toState, long taskId,
                      Provenance provenance) {
@@ -162,9 +182,13 @@ public class ActService {
 
     /** The place of the next act of an instance: locked, numbered and timed under its lock. */
     private Act.Place place(UUID scopeId, long instanceId) {
-        Instance instance = locked(scopeId, instanceId);
-        return new Act.Place(instance, acts.lastSequence(scopeId, instanceId) + 1,
-            nextTime(scopeId, instanceId));
+        return placeOn(scopeId, locked(scopeId, instanceId));
+    }
+
+    /** The place of the next act of an instance the caller holds locked, numbered and timed. */
+    private Act.Place placeOn(UUID scopeId, Instance instance) {
+        return new Act.Place(instance, acts.lastSequence(scopeId, instance.id) + 1,
+            nextTime(scopeId, instance.id));
     }
 
     private Instance locked(UUID scopeId, long instanceId) {

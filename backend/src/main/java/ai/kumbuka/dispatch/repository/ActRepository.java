@@ -120,17 +120,19 @@ public class ActRepository {
     }
 
     /**
-     * The time of the last act on a task but a {@code tag}, an {@code untag}
-     * or an {@code appendix_attach}: its conflict token from its first send on
-     * (D29 with the line of the catalogue on tags, which leave the token as it
-     * stands, and D46 on appendices, which do the same). Empty where the task
-     * has no such act, as a draft never sent.
+     * The time of the last act on a task but a {@code tag}, an {@code untag},
+     * an {@code appendix_attach} or a {@code take_up_refused}: its conflict
+     * token from its first send on (D29 with the line of the catalogue on
+     * tags, which leave the token as it stands, D46 on appendices, which do
+     * the same, and REA-0029 D12 (2) on a refused take-up, which changes
+     * nothing of the task). Empty where the task has no such act, as a draft
+     * never sent.
      */
     @Transactional
     public Optional<Instant> lastTaskAt(UUID scopeId, long taskId) {
         return Optional.ofNullable(em.createQuery("""
                 SELECT MAX(a.at) FROM Act a WHERE a.taskId = :task AND a.scopeId = :scope
-                  AND a.kind NOT IN ('tag', 'untag', 'appendix_attach')
+                  AND a.kind NOT IN ('tag', 'untag', 'appendix_attach', 'take_up_refused')
                 """, Instant.class)
             .setParameter("task", taskId)
             .setParameter(P_SCOPE, scopeId)

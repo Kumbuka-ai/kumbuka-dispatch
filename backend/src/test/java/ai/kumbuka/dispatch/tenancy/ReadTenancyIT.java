@@ -225,7 +225,7 @@ class ReadTenancyIT {
 
         for (TextPart part : List.of(TextPart.DISPATCH, TextPart.RETURN, TextPart.INPUT)) {
             textOfA("read_text of the task, " + part,
-                asA(() -> reads.taskText(TASK, scope, part)));
+                asA(() -> reads.taskText(READER, TASK, scope, part)));
         }
         textOfA("read_own_text of the task by its commissioner",
             asA(() -> reads.ownTaskText(COMMISSIONER, TASK, scope, TextPart.RETURN)));
@@ -245,7 +245,7 @@ class ReadTenancyIT {
         long own = actsOfInstanceOne(tenantA);
         assertThat(actsOfInstanceOne(tenantB)).as("B's instance 1 has acts that could be counted")
             .isPositive();
-        assertThat((long) asA(() -> reads.trace(INSTANCE, scope, PageRequest.first()))
+        assertThat((long) asA(() -> reads.trace(READER, INSTANCE, scope, PageRequest.first()))
                 .objects().size())
             .as("read_trace counts A's acts of the instance and none of B's")
             .isEqualTo(own)
@@ -257,7 +257,7 @@ class ReadTenancyIT {
         Map<String, Callable<?>> calls = new LinkedHashMap<>();
         calls.put("read of the task", () -> reads.task(READER, ONLY_B_TASK, scope));
         calls.put("read of the instance", () -> reads.instance(READER, ONLY_B, scope));
-        calls.put("read_text of the task", () -> reads.taskText(ONLY_B_TASK, scope,
+        calls.put("read_text of the task", () -> reads.taskText(READER, ONLY_B_TASK, scope,
             TextPart.DISPATCH));
         calls.put("read_own_text of the task", () -> reads.ownTaskText(COMMISSIONER, ONLY_B_TASK,
             scope, TextPart.DISPATCH));
@@ -267,7 +267,7 @@ class ReadTenancyIT {
             scope));
         calls.put("read_free_fields of the instance", () -> reads.instanceFreeFields(READER,
             ONLY_B, scope));
-        calls.put("read_trace", () -> reads.trace(ONLY_B, scope, PageRequest.first()));
+        calls.put("read_trace", () -> reads.trace(READER, ONLY_B, scope, PageRequest.first()));
         calls.forEach((read, call) -> assertThatThrownBy(() -> asA(call))
             .as("%s of an address only B holds, bound to A", read)
             .satisfies(thrown -> assertThat(refusal(thrown).reason())
