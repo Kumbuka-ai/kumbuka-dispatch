@@ -55,6 +55,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li>A task a call names as a second task -- the task a draft concerns,
  *       the target of a curation -- answers, hidden, as one that is not
  *       there, and the call writes nothing.</li>
+ *   <li><b>P3</b> The head of a task curated into a hidden task and the head
+ *       of one curated into a task that is gone are the same: neither names
+ *       its curation.</li>
  * </ul>
  *
  * <p>Every request carries the arguments of its form, with a conflict token
@@ -71,6 +74,7 @@ class TaskVisibilitySeamIT {
     private static final String TITLE = "title";
     private static final String CONCERNS = "concerns";
     private static final String ABSENT_SUB = ".99";
+    private static final String CURATED_IN = "curated_in";
 
     @Inject TestIdentityAssociation identity;
     @Inject ReplacedTaskVisibility part;
@@ -218,7 +222,75 @@ class TaskVisibilitySeamIT {
             .as("the closed task keeps its token").isEqualTo(closed.get(InstanceWire.TOKEN));
     }
 
+    /**
+     * P3: the head of a task curated into a task the caller does not see and
+     * the head of a task curated into a task that no longer is -- a draft,
+     * deleted after the curation -- are the same, on both surfaces, but for
+     * what tells the two curated tasks apart: neither names a curation, so a
+     * hidden target cannot be told from an absent one.
+     */
+    @Test
+    void a_hidden_curation_target_and_an_absent_one_give_the_same_head() {
+        String target = sent("the target");
+        Map<String, Object> draft = ReadWire.drafted(selector, instance,
+            Map.of(TITLE, "a draft target"));
+        String gone = String.valueOf(draft.get(InstanceWire.ADDRESS));
+        String intoHidden = curated(target);
+        String intoAbsent = curated(gone);
+        InstanceWire.answer(Mcp.call(TaskWire.DELETE, TaskWire.on(draft, Map.of())));
+        part.hide(target);
+
+        for (boolean rest : List.of(false, true)) {
+            Map<String, Object> hiddenHead = head(rest, intoHidden);
+            Map<String, Object> absentHead = head(rest, intoAbsent);
+            assertThat(List.of(ReadWire.fields(hiddenHead).containsKey(CURATED_IN),
+                    ReadWire.fields(absentHead).containsKey(CURATED_IN)))
+                .as("RED STATE, expected before the fix: the head of the task curated into the "
+                    + "deleted draft names it, the one curated into the hidden task does not. "
+                    + "On %s neither names a curation", rest ? "REST" : "MCP")
+                .containsExactly(false, false);
+            assertThat(normalised(hiddenHead, intoHidden))
+                .as("on %s the two heads are the same but for the address, the token and "
+                    + "the times of each curated task", rest ? "REST" : "MCP")
+                .isEqualTo(normalised(absentHead, intoAbsent));
+            assertThat(String.valueOf(hiddenHead)).doesNotContain(target);
+            assertThat(String.valueOf(absentHead)).doesNotContain(gone);
+        }
+    }
+
     // -----------------------------------------------------------------------
+
+    /**
+     * A task of the planted selector, sent, withdrawn and so closed, and then
+     * curated into the target given; answers its address.
+     */
+    private String curated(String target) {
+        Map<String, Object> closed = InstanceWire.answer(Mcp.call("dispatch_withdraw",
+            TaskWire.on(ReadWire.sent(selector, instance, Map.of(TITLE, "a curated task")),
+                Map.of())));
+        InstanceWire.answer(Mcp.call("dispatch_relate", TaskWire.on(closed,
+            Map.of(InstanceWire.FIELDS, Map.of(CURATED_IN, target)))));
+        return String.valueOf(closed.get(InstanceWire.ADDRESS));
+    }
+
+    /** The head of a task, on the surface given. */
+    private static Map<String, Object> head(boolean rest, String address) {
+        if (!rest) {
+            return ReadWire.head(address);
+        }
+        Response read = ReadWire.rest(address, null, Map.of());
+        assertThat(read.statusCode()).as(read.asString()).isEqualTo(200);
+        return read.jsonPath().getMap("");
+    }
+
+    /**
+     * A head as text with what tells one curated task from another taken out:
+     * its own address and every instant, its conflict token among them.
+     */
+    private static String normalised(Map<String, Object> head, String address) {
+        return String.valueOf(head).replace(address, "<task>")
+            .replaceAll("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z", "<instant>");
+    }
 
     /**
      * The calls of the declaration made on a task, as {@link ProbeCatalogue}

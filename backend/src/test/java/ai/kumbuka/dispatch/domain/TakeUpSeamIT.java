@@ -61,6 +61,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       instance, the admitted one holding the locks: no deadlock, and the
  *       acts of the instance numbered without a gap and without a number
  *       twice.</li>
+ *   <li><b>P4</b> The act that records a hidden or a refused take-up cannot
+ *       be written: the claim is an unexpected failure on both surfaces and
+ *       leaves the task as it was.</li>
  * </ul>
  *
  * <p>Runs against a real PostgreSQL under the runtime role; every expectation
@@ -217,6 +220,61 @@ class TakeUpSeamIT {
         assertThat(visibility.calls()).as("the visibility holds for the repeat as well")
             .anySatisfy(call -> assertThat(call.asked()).contains(task));
         assertThat(refusals(task)).as("and nothing was refused").isEmpty();
+    }
+
+    // -----------------------------------------------------------------------
+    // P4: the record fails
+    // -----------------------------------------------------------------------
+
+    /**
+     * Where writing the act {@code take_up_refused} fails in the store -- a
+     * trigger the test lays on {@code dispatch.act} as the administrator, for
+     * that kind and that task alone -- a hidden and a refused take-up are each
+     * answered {@code UNEXPECTED_FAILURE} on both surfaces, never as a quiet
+     * refusal: no act, no holder, the state and the token as they were, and
+     * the reason in no answer and no log line.
+     */
+    @Test
+    void a_take_up_whose_record_fails_is_an_unexpected_failure_and_writes_nothing() {
+        for (TakeUpDecision decision : List.of(TakeUpDecision.hidden(HIDDEN_REASON),
+                TakeUpDecision.refused(REFUSED_REASON))) {
+            String task = sent("unrecorded " + decision.outcome());
+            Map<String, Object> head = ReadWire.head(task);
+            String trigger = "zz_unrecorded_" + InstanceWire.suffix().replace('-', '_');
+            PlatformFixture.run("CREATE FUNCTION dispatch." + trigger + "() RETURNS trigger "
+                    + "LANGUAGE plpgsql AS $$ BEGIN IF NEW.kind = '" + KIND + "' AND NEW.task_id = "
+                    + TaskWire.taskId(task) + " THEN RAISE EXCEPTION 'the probe refuses the "
+                    + "record'; END IF; RETURN NEW; END $$",
+                "CREATE TRIGGER " + trigger + " BEFORE INSERT ON dispatch.act FOR EACH ROW "
+                    + "EXECUTE FUNCTION dispatch." + trigger + "()");
+            try {
+                part.arm(SurfaceFixture.EXECUTOR, decision);
+                SurfaceFixture.asExecutor(identity);
+                List<String> logged = new ArrayList<>();
+                Response overRest = logged(logged, () -> TaskWire.rest("POST", task, "claim",
+                    Map.of(), null));
+                Response overMcp = logged(logged, () -> Mcp.call("dispatch_claim",
+                    Map.of(InstanceWire.ADDRESS, task)));
+
+                assertThat(List.of(ProbeCatalogue.seenOnRest("claim", overRest).reason(),
+                        ProbeCatalogue.seenOnMcp("dispatch_claim", overMcp).reason()))
+                    .as("%s, its record failing: an unexpected failure on both surfaces",
+                        decision.outcome())
+                    .containsExactly("UNEXPECTED_FAILURE", "UNEXPECTED_FAILURE");
+                assertThat(overRest.statusCode()).as(overRest.asString()).isEqualTo(500);
+                assertUnchanged(task, head);
+                assertThat(refusals(task)).as("no act take_up_refused").isEmpty();
+                assertThat(List.of(overRest.asString(), overMcp.asString()))
+                    .as("no answer carries the reason or the task")
+                    .noneMatch(body -> body.contains("zz-") || body.contains(task));
+                assertThat(logged).as("no log line carries the reason")
+                    .noneMatch(line -> line.contains("zz-"));
+            } finally {
+                PlatformFixture.run("DROP TRIGGER " + trigger + " ON dispatch.act",
+                    "DROP FUNCTION dispatch." + trigger + "()");
+                part.reset();
+            }
+        }
     }
 
     // -----------------------------------------------------------------------
