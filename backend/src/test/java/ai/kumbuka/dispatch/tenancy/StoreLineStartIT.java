@@ -29,13 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The service starts under the test configuration and nothing besides it,
  * against a database Flyway builds with the store line, {@code db/store} V1 to
- * V5, and Hibernate's validation of the entities {@code Instance} and {@code
+ * V12, and Hibernate's validation of the entities {@code Instance} and {@code
  * Act} against that schema is green.
  *
  * <p>The start is the statement: the service boots with {@code validate}, so a
  * mapping that does not match the store line refuses the start, and every test
  * of this class with it. What the class reads besides is what tells this start
- * from another one: the history of the migration tool holds the five versions
+ * from another one: the history of the migration tool holds the twelve versions
  * of the store line and nothing of the line before it, the tables of that line
  * are not there, and the persistence unit carries the two entities.
  */

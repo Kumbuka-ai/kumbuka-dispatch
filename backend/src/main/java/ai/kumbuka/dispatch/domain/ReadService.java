@@ -204,8 +204,9 @@ public class ReadService {
      * The complete address of the task a task was curated into, where the
      * caller sees its scope and the task; absent where the task carries no
      * curation, where the caller may not see the scope the address names,
-     * whose name the address would tell (C6.5), and where the caller does not
-     * see the task it names (REA-0029 D12 (1)).
+     * whose name the address would tell (C6.5), and where the address names
+     * no task the scope holds or one the caller does not see, which answer
+     * alike (REA-0029 D12 (1)).
      */
     private @Nullable String curatedIn(Actor actor, UUID scopeId, Task task) {
         return tasks.currentReferences(scopeId, task.id(), ExternalReference.Kind.CURATION)
@@ -219,10 +220,11 @@ public class ReadService {
     }
 
     /**
-     * Whether the caller sees the task a complete address names in the scope
-     * given, as a curation recorded it: {@code dispatch://<scope>/<selector>/
-     * <number>.<sub>}. An address that names no task the scope holds is
-     * answered as it always was.
+     * Whether the task a complete address names in the scope given, as a
+     * curation recorded it ({@code dispatch://<scope>/<selector>/
+     * <number>.<sub>}), is one the scope holds and the caller sees. An
+     * address that names no task the scope holds is answered as one the
+     * caller does not see, so the head tells neither from the other.
      */
     private boolean seesTarget(Actor actor, UUID scopeId, String address) {
         String path = address.substring(address.indexOf("://") + "://".length());
@@ -234,7 +236,7 @@ public class ReadService {
         return tasks.instance(scopeId, target.instance().selector(), target.instance().number())
             .flatMap(instance -> tasks.task(scopeId, instance.id, target.sub()))
             .map(found -> sight().sees(actor, scopeId, target, found.id()))
-            .orElse(true);
+            .orElse(false);
     }
 
     /** The scope a complete address names: its part between the scheme and the selector. */
@@ -490,8 +492,11 @@ public class ReadService {
         List<TraceEntryView> entries = new Trace(scopeId, address, instance, shown).entries();
         Optional<String> next = Optional.empty();
         if (more) {
-            next = Optional.of(new PageCursor(binding,
-                Objects.requireNonNull(checked, "a page that is followed checked an act"))
+            // After the last act the page shows, not the last one it checked:
+            // a cursor names no act of a task the caller does not see, and the
+            // acts left out after the one shown are checked again by the next
+            // page (REA-0029 D12 (1)).
+            next = Optional.of(new PageCursor(binding, positionOf(shown.get(shown.size() - 1)))
                 .encode());
         }
         return new Page<>(entries, next);

@@ -17,8 +17,12 @@ import java.util.Objects;
  * #REASON_MAX} characters.
  *
  * <p>The reason is recorded with the act {@code take_up_refused} and never
- * answered to the caller, nor written to a log line. It names no task and no
- * content of a tenant; it says why, in the words of the part that decided.
+ * answered to the caller, nor written to a log line; {@link #toString} names
+ * whether there is one, never the text, so a record that holds a decision does
+ * not carry it into a line either. That the reason names no task and no
+ * content of a tenant, and says why in the words of the part that decided, is
+ * the duty of the build that replaces the part: the core checks that it is
+ * there and how long it is, and nothing else.
  *
  * @param outcome what the part decided
  * @param reason  why the take-up is hidden or refused, 1 to {@value
@@ -74,5 +78,12 @@ public record TakeUpDecision(Outcome outcome, @Nullable String reason) {
     /** Whether the take-up goes ahead. */
     public boolean admits() {
         return outcome == Outcome.ADMITTED;
+    }
+
+    /** The outcome and whether a reason is there; never the reason. */
+    @Override
+    public String toString() {
+        return "TakeUpDecision[outcome=" + outcome + ", reason="
+            + (reason == null ? "absent" : "present") + "]";
     }
 }

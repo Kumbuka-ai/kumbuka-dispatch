@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -111,25 +112,22 @@ final class TaskStanding {
      *         task, or the caller does not see it
      */
     Locked lock(Actor actor, UUID scopeId, TaskAddress address) {
-        Locked locked = lock(scopeId, address);
+        Locked locked = locked(scopeId, address).orElseThrow(TaskStanding::absent);
         sight.require(actor, scopeId, address, locked.task().id());
         return locked;
     }
 
     /**
      * The instance and the task an address names, locked in that order and
-     * refreshed under the lock (C11.1), whoever calls: for the write that
-     * records a refusal already decided.
-     *
-     * @throws DispatchException {@code NOT_FOUND} where the scope holds no such task
+     * refreshed under the lock (C11.1), whoever calls; empty where the scope
+     * holds no such task. Raises no refusal: the write that records a refusal
+     * already decided fails on an empty answer as an unexpected failure.
      */
-    Locked lock(UUID scopeId, TaskAddress address) {
+    Optional<Locked> locked(UUID scopeId, TaskAddress address) {
         InstanceAddress at = address.instance();
-        Instance instance = instances.lockInstance(scopeId, at.selector(), at.number())
-            .orElseThrow(TaskStanding::absent);
-        Task task = tasks.lockTask(scopeId, instance.id, address.sub())
-            .orElseThrow(TaskStanding::absent);
-        return new Locked(instance, task);
+        return instances.lockInstance(scopeId, at.selector(), at.number())
+            .flatMap(instance -> tasks.lockTask(scopeId, instance.id, address.sub())
+                .map(task -> new Locked(instance, task)));
     }
 
     /** Where a task stands at an instant: its effective state and its youngest open holding. */

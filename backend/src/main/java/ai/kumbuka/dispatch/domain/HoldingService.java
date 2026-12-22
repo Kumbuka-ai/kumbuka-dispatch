@@ -283,24 +283,28 @@ public class HoldingService {
      * then of the task, with the caller, the subject it acts for and the
      * reason, leading the task to the state it stands in. Neither its state
      * nor its holder nor its conflict token change (REA-0029 D12 (2)).
-     * Answers the refusal the claim is answered with: {@code NOT_FOUND} for a
-     * hidden take-up, as a task the scope does not hold, and {@code
-     * TAKE_UP_REFUSED} for a refused one; neither carries the reason.
+     * Answers nothing: the refusal the claim is answered with comes from the
+     * decision, by {@link TakeUpService}, once this has been written.
+     *
+     * <p>Raises no refusal: a task no longer found, like every other failure
+     * of the write, fails the claim as an unexpected failure, which names
+     * neither the task nor the reason, and is never answered as a refusal
+     * without its act.
+     *
+     * @throws IllegalStateException where the scope no longer holds the task
      */
     @Transactional
-    public DispatchException recordRefusal(TakeUpRefusal refused) {
+    public void recordRefusal(TakeUpRefusal refused) {
         UUID scopeId = refused.scopeId();
-        TaskStanding.Locked locked = standing.lock(scopeId, refused.address());
+        TaskStanding.Locked locked = standing.locked(scopeId, refused.address())
+            .orElseThrow(() -> new IllegalStateException("the task of a take-up not admitted "
+                + "is no longer found to record it"));
         Task task = locked.task();
-        acts.writeTakeUpRefusal(scopeId, locked.instance().id, task.id(),
+        acts.writeTakeUpRefusal(scopeId, locked.instance(), task.id(),
             Act.State.valueOf(task.state().toUpperCase(Locale.ROOT)),
             Objects.requireNonNull(refused.decision().reason(), "a refusal carries its reason"),
             refused.provenance());
         tasks.flush();
-        return new DispatchException(
-            refused.decision().outcome() == TakeUpDecision.Outcome.HIDDEN
-                ? DispatchException.Reason.NOT_FOUND
-                : DispatchException.Reason.TAKE_UP_REFUSED);
     }
 
     /**

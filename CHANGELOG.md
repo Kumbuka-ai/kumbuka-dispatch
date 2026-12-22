@@ -41,10 +41,10 @@ GitHub release. Releases before 0.11.0 are described on the
   `ROLE_INSUFFICIENT`, raised by `claim` where a build refuses the take-up to
   the caller; `data` names the call alone. The community edition never raises
   it. The version of the declaration changes with it.
-- **The cursor of `query` stands after the last row a page checked.** Where
-  a filter by `state`, `verdict` or `outcome` passes over rows after the last
-  task shown, the cursor now continues after them rather than after that
-  task; the pages read through the cursors are the same.
+- **`curated_in` names only a task that is there.** The head of a task
+  curated into a task the scope no longer holds (a draft curated into and
+  deleted since) no longer names that address, as the head of a task curated
+  into a task the caller does not see names none either.
 
 ### Library consumers
 
@@ -54,22 +54,25 @@ GitHub release. Releases before 0.11.0 are described on the
   task a draft `concerns`, the target of `relate`) asks it for that one too,
   and `query` and `read_trace` ask it once per block of rows they read. A task
   it hides answers `NOT_FOUND` as an absent one, on REST and MCP, whatever a
-  later check would have answered; a page fills from the rows that follow and
-  its cursor stands after the last row checked. `TakeUpAdmission` decides
-  whether a caller may take a task up: `claim` asks it after the checks of
-  state and holder and before anything is written, never for an idempotent
-  repeat. It answers a `TakeUpDecision`: admitted, hidden (`NOT_FOUND`) or
+  later check would have answered; a page fills from the rows that follow, and
+  its cursor stands after the last task or act the page shows, so it names
+  none the caller does not see. `TakeUpAdmission` decides whether a caller
+  may take a task up: `claim` asks it after the checks of state and holder
+  and before anything is written, never for an idempotent repeat. It answers a `TakeUpDecision`: admitted, hidden (`NOT_FOUND`) or
   refused (`ROLE_INSUFFICIENT` with the message `roleTakeUp`), the two last
   with a reason of at most 500 characters that no answer and no log line
   carries; either is recorded by the act `take_up_refused` with the caller
-  and the reason, written after the claim's transaction by `TakeUpService`.
-  The community defaults `CommunityTaskVisibility` and
+  and the reason, written after the claim's transaction by `TakeUpService`;
+  where that act cannot be written, the claim fails as an unexpected failure.
+  `TakeUpDecision.toString` names the outcome and whether a reason is there,
+  never the reason. The community defaults `CommunityTaskVisibility` and
   `CommunityTakeUpAdmission` see every task and admit every take-up. A build
   replaces each by a CDI alternative with a priority. New public types with
   them: `TaskCaller`, `TaskAsked`, `TakeUp`, `TakeUpDecision`.
-- **`claim` is made outside a transaction.** `VerbSurface.claim` and
-  `TakeUpService.claim` open no transaction of their own around the claim and
-  refuse to run inside one (`@Transactional(NEVER)`); `HoldingService.claim`
+- **`claim` is made outside a transaction.** `TakeUpService.claim` opens no
+  transaction around the claim and refuses to run inside one
+  (`@Transactional(NEVER)`); `VerbSurface.claim` carries no annotation, opens
+  none either, and is refused inside one by that call. `HoldingService.claim`
   stays the claim's own transaction for a caller that holds one.
   `ReadService.taskText` and `ReadService.trace` take the calling `Actor` as
   their first argument.

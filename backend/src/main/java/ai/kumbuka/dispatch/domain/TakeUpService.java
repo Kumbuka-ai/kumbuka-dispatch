@@ -11,6 +11,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -28,7 +29,10 @@ import java.util.UUID;
  * writes nothing where the take-up is not admitted; the act is written next
  * and committed though the claim is refused. Where writing it fails, the claim
  * fails as an unexpected failure: it is never admitted, and never refused
- * without its act.
+ * without its act. The write raises no refusal of its own -- a task looked up
+ * again and not found fails it as an unexpected failure too -- so the refusal
+ * a claim is answered with comes from the decision alone, once the act is
+ * written.
  *
  * <p>Holds no state and logs nothing (DEC-0051, C4).
  */
@@ -49,6 +53,9 @@ public class TakeUpService {
      * @throws DispatchException the refusals of {@link HoldingService#claim};
      *         {@code NOT_FOUND} for a hidden take-up and {@code
      *         TAKE_UP_REFUSED} for a refused one, each once its act is written
+     * @throws IllegalStateException where the task is no longer found to
+     *         write the act; it names neither the task nor the reason, and is
+     *         answered, as every failure of the write, as an unexpected failure
      */
     @Transactional(Transactional.TxType.NEVER)
     public TaskView claim(Actor actor, TaskAddress address, UUID scopeId,
@@ -57,8 +64,21 @@ public class TakeUpService {
             provenance);
         HoldingService.TakeUpRefusal refused = claimed.refused();
         if (refused != null) {
-            throw holdings.recordRefusal(refused);
+            holdings.recordRefusal(refused);
+            throw refusal(refused.decision());
         }
-        return java.util.Objects.requireNonNull(claimed.taken(), "a claim admitted is taken");
+        return Objects.requireNonNull(claimed.taken(), "a claim admitted is taken");
+    }
+
+    /**
+     * The refusal of a take-up the part did not admit, from its decision
+     * alone: {@code NOT_FOUND} for a hidden one, as a task the scope does not
+     * hold, and {@code TAKE_UP_REFUSED} for a refused one; neither carries
+     * the reason.
+     */
+    private static DispatchException refusal(TakeUpDecision decision) {
+        return new DispatchException(decision.outcome() == TakeUpDecision.Outcome.HIDDEN
+            ? DispatchException.Reason.NOT_FOUND
+            : DispatchException.Reason.TAKE_UP_REFUSED);
     }
 }

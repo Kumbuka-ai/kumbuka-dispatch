@@ -172,7 +172,7 @@ public class QueryService {
         while (!more && !exhausted) {
             List<Task> read = tasks.listed(at.scopeId(), narrowing.get(), page, after);
             more = scan.take(read);
-            after = scan.after();
+            after = scan.checked();
             exhausted = read.size() < page.pageSize() + 1;
         }
         List<Shown> shown = scan.shown();
@@ -185,8 +185,8 @@ public class QueryService {
             .toList();
         Optional<String> next = Optional.empty();
         if (more) {
-            next = Optional.of(new PageCursor(binding, Objects.requireNonNull(scan.after(),
-                "a page that is followed checked a row")).encode());
+            next = Optional.of(new PageCursor(binding,
+                positionOf(shown.get(shown.size() - 1).task())).encode());
         }
         return new Page<>(entries, next);
     }
@@ -213,7 +213,7 @@ public class QueryService {
         private final PageRequest page;
         private final List<Shown> shown = new ArrayList<>();
         private final Map<Long, DefinitionRepository.Declared> declared = new HashMap<>();
-        private PageCursor.@Nullable Position after;
+        private PageCursor.@Nullable Position checked;
 
         Scan(Located at, Listing.TaskFilter filter, PageRequest page) {
             this.at = at;
@@ -242,7 +242,7 @@ public class QueryService {
             for (int row = 0; row < read.size(); row++) {
                 Task task = read.get(row);
                 if (!seen.contains(task.id())) {
-                    after = positionOf(task);
+                    checked = positionOf(task);
                     continue;
                 }
                 TaskAddress address = block.get(row).address();
@@ -253,7 +253,7 @@ public class QueryService {
                     }
                     shown.add(new Shown(task, view));
                 }
-                after = positionOf(task);
+                checked = positionOf(task);
             }
             return false;
         }
@@ -299,12 +299,14 @@ public class QueryService {
         }
 
         /**
-         * The position after the last row checked: the cursor of a page that
-         * is followed, which the next page continues after, so a row hidden
-         * or not listed is read once.
+         * The position after the last row checked, where the next statement
+         * of the same call reads on. It never leaves the call: the cursor of a
+         * page that is followed stands after the last task the page shows, so
+         * it names no row the caller does not see (REA-0029 D12 (1)), and rows
+         * left out after that task are checked again by the next page.
          */
-        PageCursor.@Nullable Position after() {
-            return after;
+        PageCursor.@Nullable Position checked() {
+            return checked;
         }
 
         List<Shown> shown() {
