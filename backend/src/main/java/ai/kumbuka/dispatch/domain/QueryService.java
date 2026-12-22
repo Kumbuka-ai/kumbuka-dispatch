@@ -67,6 +67,12 @@ import java.util.UUID;
  * scope, the selector, the object listed, every filter, the sort and the
  * direction (ADR-0049), and a cursor of another listing is refused as foreign.
  *
+ * <p><strong>The read filter is asked before a row is read.</strong> A
+ * listing of instances asks the read filter once for every field it names
+ * whether the caller may list by it, told the facts of the call, and refuses
+ * a field it does not let the caller list by before anything else is checked
+ * of the field or read of the instances (REA-0027 D26, D14).
+ *
  * <p>Reads only: no act, no row, no lock. Logs nothing (DEC-0051, C4).
  */
 @ApplicationScoped
@@ -106,6 +112,20 @@ public class QueryService {
      */
     @Inject TaskVisibility visibility = new CommunityTaskVisibility();
 
+    /**
+     * The read filter the build carries, asked by a listing of instances once
+     * for every field it names before anything else is checked of it
+     * (REA-0027 D26); the community default where the service is built by hand.
+     */
+    @Inject ControlFieldReadFilter readFilter = new CommunityControlFieldReadFilter();
+
+    /**
+     * The source of the facts of a call the read filter is told, asked at
+     * most once by a listing, and only where it asks the filter (REA-0027
+     * D26); the community default where the service is built by hand.
+     */
+    @Inject CallerFactsSource factsSource = new CommunityCallerFactsSource();
+
     @Inject
     QueryService(TaskRepository tasks, InstanceRepository instances, TagRepository tags,
                  ReadService reads, InstanceService instanceService, Clock clock) {
@@ -124,8 +144,8 @@ public class QueryService {
      * @param scopeId the scope as the directory resolved it
      * @throws DispatchException {@code NOT_FOUND} for a selector the scope
      *         does not declare; {@code CURSOR_MALFORMED}, {@code CURSOR_FOREIGN};
-     *         of instances {@code FILTER_FIELD_UNKNOWN}, {@code
-     *         FILTER_VALUE_REFUSED} and {@code SORT_UNDECLARED}
+     *         of instances {@code LISTING_REFUSED}, {@code FILTER_FIELD_UNKNOWN},
+     *         {@code FILTER_VALUE_REFUSED} and {@code SORT_UNDECLARED}
      */
     @Transactional
     public Page<Listing.Entry> query(Actor actor, String scope, UUID scopeId, String selector,
@@ -491,6 +511,45 @@ public class QueryService {
             }
         }
         return declared;
+    }
+
+    /**
+     * Asks the read filter whether the caller may list by each field the call
+     * names, once per name, and refuses the first it does not let the caller
+     * list by (REA-0027 D26). The names under {@code fields} come first, in
+     * the order the checks after this one take them up -- with a value, with
+     * a list or an object, with a null -- and then the name of {@code sort};
+     * a name in both places is asked once, as a name under {@code fields}.
+     * Asked as soon as the declarations of the selector show the name a field
+     * without a parent, and before the form or the type of its value is
+     * checked, the cursor is read or a row of the instances is read, since
+     * the membership of an instance in the answer would tell the value (D14).
+     * A name no version declares is not asked: it stays the refusal it is.
+     *
+     * @throws DispatchException {@code LISTING_REFUSED} naming the field by
+     *         its path, beside {@code sort} where only the sort named it, and
+     *         nothing of the value or the reason
+     */
+    private void refuseUnlistable(Located at, Listing.Query query,
+                                  Map<String, List<ControlField>> declared) {
+        Listing.InstanceFilter filter = query.instances();
+        Map<String, List<String>> named = new LinkedHashMap<>();
+        List<String> sent = new ArrayList<>(filter.fields().keySet());
+        sent.addAll(filter.composite());
+        sent.addAll(filter.unset());
+        sent.forEach(name -> named.putIfAbsent(name, List.of(FIELDS + name)));
+        String sorted = query.sortField();
+        if (sorted != null) {
+            named.putIfAbsent(sorted, List.of(SORT, FIELDS + sorted));
+        }
+        CallerFactsOnce facts = new CallerFactsOnce(factsSource, at.actor(), at.scopeId(),
+            at.scope());
+        for (Map.Entry<String, List<String>> name : named.entrySet()) {
+            List<ControlField> fields = declared.get(name.getKey());
+            if (fields != null && !readFilter.listable(List.copyOf(fields), facts.get())) {
+                throw DispatchException.listingRefused(name.getValue());
+            }
+        }
     }
 
     /**

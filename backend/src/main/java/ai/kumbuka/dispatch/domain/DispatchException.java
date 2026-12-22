@@ -333,7 +333,16 @@ public class DispatchException extends RuntimeException {
          * may not take it up. Carries nothing: the reason the part gave is
          * recorded with the act {@code take_up_refused} and never answered.
          */
-        TAKE_UP_REFUSED
+        TAKE_UP_REFUSED,
+
+        /**
+         * A listing named a control field the read filter does not let this
+         * caller list by (REA-0027 D26): its own reason beside the permission,
+         * because the caller holds the permission to list and still may not
+         * list by this field. Names the field by its path, beside {@code sort}
+         * where the sort named it, and nothing of the value or the rule.
+         */
+        LISTING_REFUSED
     }
 
     private final transient Reason reason;
@@ -441,6 +450,17 @@ public class DispatchException extends RuntimeException {
         this.task = null;
         this.versionState = null;
         this.unprojected = unprojected;
+    }
+
+    /**
+     * A listing by a control field the read filter does not let the caller
+     * list by, {@link Reason#LISTING_REFUSED}, naming the field by its path
+     * and nothing of the value or the rule (REA-0027 D26).
+     *
+     * @param offenders the path of the field, beside {@code sort} where the sort named it
+     */
+    public static DispatchException listingRefused(List<String> offenders) {
+        return new DispatchException(Reason.LISTING_REFUSED, offenders);
     }
 
     /**

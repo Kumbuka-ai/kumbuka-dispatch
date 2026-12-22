@@ -644,6 +644,18 @@ Section 5 adds one message, no code: `roleTakeUp` under `ROLE_INSUFFICIENT`, `da
 call alone. The message is the service's proposal, as D12 leaves its wording to it. No call, no
 argument and no permission changes.
 
+## The second amendment of 2026-12-22: a listing by a field a build does not admit (REA-0027 D26)
+
+From REA-0027 D26 (platform-specs, accepted), step S4, as the order of 2026-12-22 carries it:
+before a listing reads a row, the service asks the read filter once for every control field the
+call names under `fields` or in `sort` whether this caller may list by it. A field it does not
+admit is refused `ROLE_INSUFFICIENT` with the argument and without a value. Section 5 adds one
+message, no code: `roleListing` under `ROLE_INSUFFICIENT`, `data.offenders` naming the field by
+its path as the other refusals of `query` at the same place do (`fields.<name>`, for the sort
+`sort` and `fields.<name>`). The declaration of `query` named `ROLE_INSUFFICIENT` before, as
+every call's does, so no declaration changes. The message is the service's proposal. No call, no
+argument and no permission changes.
+
 # Where `canonical-forms.md` came from
 
 `canonical-forms.md` is the shared table of canonical forms of REA-0026 D23

@@ -466,6 +466,18 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
             Data.attempted(call));
     }
 
+    /**
+     * A listing by a control field the read filter does not let this caller
+     * list by (REA-0027 D26): {@code ROLE_INSUFFICIENT} with the service's own
+     * message, which says that this caller may not list by the field and names
+     * no rule. {@code data.offenders} names the field by its path, beside
+     * {@code sort} where the sort named it; no value, no right and no rule.
+     */
+    public static Refusal listingRefused(VerbName call, List<String> offenders) {
+        return of(Message.ROLE_LISTING, Texts.refusals().roleListing(call),
+            Data.attempted(call).offenders(offenders));
+    }
+
     // ======================================================================
     // The ones about a draft the caller may see
     // ======================================================================

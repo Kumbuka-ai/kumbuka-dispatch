@@ -9,7 +9,9 @@ package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.surface.CommunityDefinitionMembers;
 import ai.kumbuka.dispatch.surface.DefinitionMembers;
+import ai.kumbuka.dispatch.platform.PlatformFixture;
 import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.surface.ReadWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -40,6 +42,8 @@ class CommunityDefaultsIT {
 
     @Inject ControlFieldTypeCheck typeCheck;
     @Inject ControlFieldReadFilter readFilter;
+    @Inject CallerFactsSource factsSource;
+    @Inject io.quarkus.test.security.TestIdentityAssociation identity;
     @Inject ControlFieldAdditionalStorage storage;
     @Inject DefinitionMembers added;
 
@@ -57,6 +61,68 @@ class CommunityDefaultsIT {
             .containsExactly(CommunityControlFieldTypeCheck.class,
                 CommunityControlFieldReadFilter.class,
                 CommunityControlFieldAdditionalStorage.class);
+    }
+
+    /**
+     * The source of the facts of a call is the community default too, and the
+     * read filter of the community build lets every field be listed by
+     * (REA-0027 D26): a listing by a field, a sort by it and both answer on
+     * the wire as before, and the refusals of a listing keep their codes and
+     * their order. {@code ReadFilterSeamIT} finds the doubles under its
+     * profile; that is the red state of the first check.
+     */
+    @Test
+    void the_facts_source_is_the_community_default_and_every_listing_by_a_field_goes_ahead() {
+        assertThat(ClientProxy.unwrap(factsSource).getClass())
+            .as("the ordinary build carries the community source, and no double")
+            .isEqualTo(CommunityCallerFactsSource.class);
+
+        PlatformFixture.grantDirectoryAccess();
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        String selector = ReadWire.plant("community-listing");
+        for (int amount = 1; amount <= 3; amount++) {
+            ReadWire.started(selector, Map.of("title", "instance " + amount, "values",
+                Map.of(DeliveryFixture.AMOUNT, amount)));
+        }
+        String byAmount = "fields." + DeliveryFixture.AMOUNT;
+        Map<String, Object> listing = new java.util.LinkedHashMap<>(Map.of("scope",
+            InstanceWire.SLUG, "selector", selector, "object", "instance"));
+        listing.put("fields", Map.of(DeliveryFixture.AMOUNT, 2));
+        assertThat(objects(InstanceWire.answer(InstanceWire.mcp("dispatch_query", listing))))
+            .as("a filter by the field").hasSize(1);
+        listing.put("sort", byAmount);
+        assertThat(objects(InstanceWire.answer(InstanceWire.mcp("dispatch_query", listing))))
+            .as("a filter and a sort by it").hasSize(1);
+        listing.remove("fields");
+        assertThat(objects(InstanceWire.answer(InstanceWire.mcp("dispatch_query", listing))))
+            .as("a sort by it").hasSize(3);
+        assertThat(io.restassured.RestAssured.given().queryParam("object", "instance")
+                .queryParam(byAmount, 2).queryParam("sort", byAmount)
+                .get("/api/" + InstanceWire.SLUG + "/" + selector).statusCode())
+            .as("and on REST").isEqualTo(200);
+
+        Map<String, Object> faults = new java.util.LinkedHashMap<>(Map.of("scope",
+            InstanceWire.SLUG, "selector", selector, "object", "instance"));
+        Map<String, Object> fields = new java.util.LinkedHashMap<>();
+        fields.put(DeliveryFixture.AMOUNT, "zz-not-a-number");
+        fields.put("owner", "x");
+        faults.put("fields", fields);
+        assertThat(InstanceWire.refusal(InstanceWire.mcp("dispatch_query", faults))
+                .get(InstanceWire.REASON))
+            .as("of a malformed value and an undeclared name, the value is refused first, as "
+                + "before")
+            .isEqualTo("ARGUMENT_INVALID");
+        faults.put("fields", Map.of("owner", "x"));
+        faults.put("sort", "fields.priority");
+        assertThat(InstanceWire.refusal(InstanceWire.mcp("dispatch_query", faults))
+                .get(InstanceWire.REASON))
+            .as("of an undeclared name and a sort by a choice, the name is refused first")
+            .isEqualTo("ARGUMENT_UNKNOWN");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Object> objects(Map<String, Object> page) {
+        return (List<Object>) page.get("objects");
     }
 
     /**

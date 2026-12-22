@@ -456,6 +456,9 @@ public interface RefusalMessages {
     String roleTakeUp(VerbName call);
 
     @Message
+    String roleListing(VerbName call);
+
+    @Message
     String filterFieldUndeclared(VerbName call);
 
     @Message

@@ -9,15 +9,22 @@ package ai.kumbuka.dispatch.domain;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.util.List;
+
 /**
  * The read filter of the community build: every value is answered as it is
- * (DEC-0060/C11).
+ * (DEC-0060/C11), and every field may be listed by (REA-0027 D26).
  */
 @ApplicationScoped
 public class CommunityControlFieldReadFilter implements ControlFieldReadFilter {
 
     @Override
-    public Object answered(ControlField field, Actor caller, Object value) {
+    public Object answered(ControlField field, CallerFacts caller, Object value) {
         return value;
+    }
+
+    @Override
+    public boolean listable(List<ControlField> declarations, CallerFacts caller) {
+        return true;
     }
 }
