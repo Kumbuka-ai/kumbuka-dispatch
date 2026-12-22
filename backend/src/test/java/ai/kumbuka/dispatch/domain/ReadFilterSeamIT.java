@@ -490,8 +490,9 @@ class ReadFilterSeamIT {
     /**
      * A selector of two versions: version 1 in force declares the number
      * {@code amount}, the text {@code note}, the list of texts {@code tags}
-     * and the number {@code size}, each optional in its start contract;
-     * version 2, a draft, declares {@code size} a text. Three instances are
+     * and the number {@code size}, each optional in its start contract, and
+     * the activity {@code review}; version 2, a draft, declares {@code size} a
+     * text. Three instances are
      * started on version 1, with the amounts 1, 2 and 3.
      */
     private static String plant(String prefix) {
@@ -505,6 +506,7 @@ class ReadFilterSeamIT {
                 plant.field(first, SIZE, "number", null))) {
             plant.startField(first, field, false);
         }
+        plant.activity(first, "review", false, false, false, "text", true);
         long second = plant.version(selector, 2, "draft", true, false, false);
         plant.field(second, SIZE, "text", null);
         for (int amount = 1; amount <= 3; amount++) {
