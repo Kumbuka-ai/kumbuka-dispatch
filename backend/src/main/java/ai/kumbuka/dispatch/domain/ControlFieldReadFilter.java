@@ -10,8 +10,8 @@ package ai.kumbuka.dispatch.domain;
 import java.util.List;
 
 /**
- * The read filter of control field values, one of the three parts a build
- * replaces (DEC-0060/C11; REA-0026 D5, D26).
+ * The read filter of control field values, one of the parts a build replaces
+ * (DEC-0060/C11; REA-0026 D5, D26).
  *
  * <p>The community build carries {@link CommunityControlFieldReadFilter},
  * which answers every value unchanged and lets every field be listed by. An

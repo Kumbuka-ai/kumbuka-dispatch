@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * The community build answers with its defaults (DEC-0060/C11; REA-0026 D26):
  * where no profile enables an alternative, the type check, the read filter
- * and the additional store the service is handed are the three community
+ * and the additional store the service is handed are their community
  * defaults, and no double of the test tree.
  *
  * <p>The same check under the profile that enables the doubles finds the

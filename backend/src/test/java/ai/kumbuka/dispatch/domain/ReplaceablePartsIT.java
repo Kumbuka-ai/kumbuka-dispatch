@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 /**
- * The build test of the three replaceable parts of the control field values
+ * The build test of three of the replaceable parts of the control field values
  * (DEC-0060/C11; REA-0026 D5, D26): the type check, the read filter and the
  * additional store, each replaced by a test double, and each observed called
  * where the service has to call it.
