@@ -165,7 +165,10 @@ priority, as the interfaces state (for example `domain/ControlFieldTypeCheck.jav
 `domain/ValuesInForceOnAccept.java`). The replacement is exercised by the
 tests: `backend/src/test/java/ai/kumbuka/dispatch/domain/ReplacedValuesInForce.java`
 is such an alternative, and `domain/AcceptanceSeamIT.java` there runs the
-service with it. Quarkus resolves the alternative when the application is
+service with it; `domain/ReplacedTaskVisibility.java` and
+`domain/ReplacedTakeUpAdmission.java` are two more, enabled by
+`domain/TaskSeamProfile.java` for `domain/TaskVisibilitySeamIT.java`,
+`domain/ListingVisibilitySeamIT.java` and `domain/TakeUpSeamIT.java`. Quarkus resolves the alternative when the application is
 built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 
 | Interface | What it decides | Default here |
@@ -178,6 +181,8 @@ built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 | `domain/AddedMembersStorage.java` | the store of the added members | `domain/CommunityAddedMembersStorage.java`: nothing |
 | `domain/AddedMembersReader.java` | what the read of a task or instance answers for added members | `domain/CommunityAddedMembersReader.java`: none |
 | `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
+| `domain/TaskVisibility.java` | whether a caller sees a task: asked before every other check of a call on a task, and once per block of rows by `query` and `read_trace`; a task it hides answers `NOT_FOUND` as an absent one | `domain/CommunityTaskVisibility.java`: every task |
+| `domain/TakeUpAdmission.java` | whether a caller may take a task up: asked by `claim` after the checks of state and holder, before anything is written; a hidden or refused take-up is recorded by the act `take_up_refused` after the claim's transaction (`domain/TakeUpService.java`) | `domain/CommunityTakeUpAdmission.java`: every take-up |
 
 The test `backend/src/test/java/ai/kumbuka/dispatch/architecture/EnterpriseCatalogueAbsenceTest.java`
 rejects a string literal of the main Java tree that names the type `record`
@@ -206,9 +211,9 @@ messaging extension, and no main source or the POM names a queue or a broker
 ## Data model
 
 The store is the schema `dispatch`, written by the migration line `V1` to
-`V11` in `backend/src/main/resources/db/store/` and by nothing else:
+`V12` in `backend/src/main/resources/db/store/` and by nothing else:
 Hibernate only validates the mapping (`application.properties`,
-`quarkus.hibernate-orm.database.generation=validate`). After `V11` it holds 40
+`quarkus.hibernate-orm.database.generation=validate`). After `V12` it holds 40
 tables in groups:
 
 | Group | Tables | Created in |
@@ -227,12 +232,15 @@ tables in groups:
 
 `V4` dropped `hold`, `deferral` and `question` and renamed two columns, and
 `V5` dropped `answer` and `question_option` (`V4__assessment_and_stock.sql`,
-`V5__elicitation.sql`). `V6`, `V7`, `V9`, `V10` and `V11` change existing
-tables by `ALTER TABLE`; each states in its header what it changes and why an
-image of the version before still runs against it, and `V11` names three
-narrowed predicates and the precondition that stops it before any row could
-meet them (`V11__records_structure.sql`). `V7`, `V9`, `V10` and `V11` are each
-run in a test of their own on a database migrated to the version before and
+`V5__elicitation.sql`). `V6`, `V7`, `V9`, `V10`, `V11` and `V12` change
+existing tables by `ALTER TABLE`; each states in its header what it changes
+and why an image of the version before still runs against it, and `V11` names
+three narrowed predicates and the precondition that stops it before any row
+could meet them (`V11__records_structure.sql`). `V12` adds the kind of act
+`take_up_refused` to `ck_act_kind` and the nullable column
+`act.refusal_reason` of 1 to 500 characters, carried by that kind alone
+(`V12__take_up_refused.sql`). `V7`, `V9`, `V10`, `V11` and `V12` are each run
+in a test of their own on a database migrated to the version before and
 filled with the rows the image before writes; `V8` is tested on the current
 schema with fresh rows only (see [Quality and tests](#quality-and-tests)).
 
@@ -304,8 +312,8 @@ declaration to GitHub Packages, and a GitHub release
 
 | Level | What it proves | Where |
 |---|---|---|
-| Unit and module tests (Surefire, 68 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
-| Integration tests (Failsafe, 163 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
+| Unit and module tests (Surefire, 69 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
+| Integration tests (Failsafe, 168 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
 | Conformance kit | the static, declaration and black-box probes of `ai.kumbuka:kumbuka-guards-service` 0.1.7, with every departure declared and reasoned | `backend/pom.xml`, `backend/src/test/resources/kumbuka-guards.yaml`, `backend/src/test/resources/kumbuka-guards-probe.yaml` |
 | Compiler | NullAway as an error on every main source | `backend/pom.xml` (`maven-compiler-plugin`) |
 
@@ -324,11 +332,12 @@ What is proven against a real database, each observing its own red state:
   column against a written expectation (`boundary/ColumnPrivilegeIT.java`);
 - a refused grant is answered as a failure, never as an empty page
   (`MissingGrantProbe` of the kit);
-- each of the migrations `V7`, `V9`, `V10` and `V11` runs on a database
-  migrated to the version before it and filled with the rows the image before
-  it writes, and its effect on them is held (`tenancy/StoreLineV7IT.java`,
-  `StoreLineV9IT.java`, `StoreLineV10IT.java`, `StoreLineV11IT.java`, each in
-  its `@BeforeAll` through `tenancy/MigrationHarness.java`);
+- each of the migrations `V7`, `V9`, `V10`, `V11` and `V12` runs on a
+  database migrated to the version before it and filled with the rows the
+  image before it writes, and its effect on them is held
+  (`tenancy/StoreLineV7IT.java`, `StoreLineV9IT.java`, `StoreLineV10IT.java`,
+  `StoreLineV11IT.java`, `StoreLineV12IT.java`, each in its `@BeforeAll`
+  through `tenancy/MigrationHarness.java`);
 - `V8` is held on the current schema: `tenancy/StoreLineV8IT.java` runs as a
   `@QuarkusTest` on the migrated store, plants fresh rows of a new tenant and
   checks the constraints and grants of `appendix` against them; no test
@@ -360,9 +369,9 @@ gates of the organisation (`.github/workflows/security.yml`).
   kit counts as a departure (`backend/src/test/resources/kumbuka-guards.yaml`,
   `ClockUsageProbe`). Is the default dropped, and in which migration?
 - **The data model documentation lags the store.** Its model and diagrams
-  carry `V4`; the store line is at `V11`
+  carry `V4`; the store line is at `V12`
   ([docs/data-model/README.md](../data-model/README.md), section State).
-- **No old-data test of `V8`.** `V8` is the one migration from `V7` to `V11`
+- **No old-data test of `V8`.** `V8` is the one migration from `V7` to `V12`
   that no test runs over the rows of the image before it
   (`backend/src/test/java/ai/kumbuka/dispatch/tenancy/StoreLineV8IT.java`).
   That it leaves the rows of `V7` as they were is therefore not observed.

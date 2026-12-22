@@ -124,6 +124,15 @@ public class ReadService {
      */
     @Inject AddedMembersReader addedReader = new CommunityAddedMembersReader();
 
+    /**
+     * The part that decides whether a caller sees a task, asked by every read
+     * of a task before any other check, once for each block of acts {@code
+     * read_trace} reads, and for the task the head names as the one a task was
+     * curated into (REA-0029 D12 (1)); the community default where the service
+     * is built by hand.
+     */
+    @Inject TaskVisibility visibility = new CommunityTaskVisibility();
+
     @Inject
     ReadService(TaskRepository tasks, InstanceRepository instances, HoldingRepository holdings,
                 ActRepository acts, ElicitationRepository elicitations,
@@ -135,7 +144,8 @@ public class ReadService {
         this.elicitations = elicitations;
         this.instanceService = instanceService;
         this.clock = clock;
-        this.standing = new TaskStanding(tasks, instances, holdings, acts);
+        this.standing = new TaskStanding(tasks, instances, holdings, acts,
+            new TaskSight(() -> visibility));
     }
 
     // ======================================================================
@@ -187,22 +197,44 @@ public class ReadService {
                 .orElse(null),
             written.heads(), new TaskHeadView.References(
                 tags.tokens(scopeId, List.of(task.id())).getOrDefault(task.id(), List.of()),
-                curatedIn(scopeId, task), appendices.count(scopeId, task.id())), added);
+                curatedIn(actor, scopeId, task), appendices.count(scopeId, task.id())), added);
     }
 
     /**
      * The complete address of the task a task was curated into, where the
-     * caller sees its scope; absent where the task carries no curation, and
-     * where the caller may not see the scope the address names, whose name the
-     * address would tell (C6.5).
+     * caller sees its scope and the task; absent where the task carries no
+     * curation, where the caller may not see the scope the address names,
+     * whose name the address would tell (C6.5), and where the caller does not
+     * see the task it names (REA-0029 D12 (1)).
      */
-    private @Nullable String curatedIn(UUID scopeId, Task task) {
+    private @Nullable String curatedIn(Actor actor, UUID scopeId, Task task) {
         return tasks.currentReferences(scopeId, task.id(), ExternalReference.Kind.CURATION)
             .stream()
             .map(ExternalReference::value)
-            .filter(address -> directory.findBySlug(scopeOf(address)).isPresent())
+            .filter(address -> directory.findBySlug(scopeOf(address))
+                .filter(scope -> seesTarget(actor, scope.scopeId(), address))
+                .isPresent())
             .findFirst()
             .orElse(null);
+    }
+
+    /**
+     * Whether the caller sees the task a complete address names in the scope
+     * given, as a curation recorded it: {@code dispatch://<scope>/<selector>/
+     * <number>.<sub>}. An address that names no task the scope holds is
+     * answered as it always was.
+     */
+    private boolean seesTarget(Actor actor, UUID scopeId, String address) {
+        String path = address.substring(address.indexOf("://") + "://".length());
+        String[] parts = path.split("/");
+        int dot = parts[2].indexOf('.');
+        TaskAddress target = new TaskAddress(new InstanceAddress(parts[0], parts[1],
+            Long.parseLong(parts[2].substring(0, dot))),
+            Integer.parseInt(parts[2].substring(dot + 1)));
+        return tasks.instance(scopeId, target.instance().selector(), target.instance().number())
+            .flatMap(instance -> tasks.task(scopeId, instance.id, target.sub()))
+            .map(found -> sight().sees(actor, scopeId, target, found.id()))
+            .orElse(true);
     }
 
     /** The scope a complete address names: its part between the scheme and the selector. */
@@ -316,8 +348,8 @@ public class ReadService {
      * @throws DispatchException {@code NOT_FOUND} where the scope holds no such task
      */
     @Transactional
-    public TextView taskText(TaskAddress address, UUID scopeId, TextPart part) {
-        Located at = locate(scopeId, address);
+    public TextView taskText(Actor actor, TaskAddress address, UUID scopeId, TextPart part) {
+        Located at = locate(actor, scopeId, address);
         return text(scopeId, address, at, part);
     }
 
@@ -332,7 +364,7 @@ public class ReadService {
      */
     @Transactional
     public TextView ownTaskText(Actor actor, TaskAddress address, UUID scopeId, TextPart part) {
-        Located at = locate(scopeId, address);
+        Located at = locate(actor, scopeId, address);
         Instant now = clock.instant();
         TaskStanding.Situation situation = standing.situation(scopeId, at.task(), now);
         boolean commissioner = at.draft() == null && tasks.youngestOfKind(scopeId,
@@ -422,7 +454,8 @@ public class ReadService {
      *         cursor continues another instance
      */
     @Transactional
-    public Page<TraceEntryView> trace(InstanceAddress address, UUID scopeId, PageRequest page) {
+    public Page<TraceEntryView> trace(Actor actor, InstanceAddress address, UUID scopeId,
+                                      PageRequest page) {
         Instance instance = located(scopeId, address);
         PageCursor.Binding binding = PageCursor.Binding.of(scopeId, address.selector(),
             "instance " + address.number(), page);
@@ -434,17 +467,62 @@ public class ReadService {
             // this listing handed out carries a larger one.
             throw PageCursor.malformed();
         }
-        List<Act> read = acts.trace(scopeId, instance.id, page, after);
-        boolean more = read.size() > page.pageSize();
-        List<Act> shown = more ? read.subList(0, page.pageSize()) : read;
+        List<Act> shown = new ArrayList<>();
+        PageCursor.Position checked = after;
+        boolean more = false;
+        boolean exhausted = false;
+        while (!more && !exhausted) {
+            List<Act> read = acts.trace(scopeId, instance.id, page, checked);
+            Set<Long> seen = seenTasks(actor, scopeId, address, read);
+            for (Act act : read) {
+                boolean hidden = act.taskId().filter(task -> !seen.contains(task)).isPresent();
+                if (!hidden && shown.size() == page.pageSize()) {
+                    more = true;
+                    break;
+                }
+                if (!hidden) {
+                    shown.add(act);
+                }
+                checked = positionOf(act);
+            }
+            exhausted = read.size() < page.pageSize() + 1;
+        }
         List<TraceEntryView> entries = new Trace(scopeId, address, instance, shown).entries();
         Optional<String> next = Optional.empty();
         if (more) {
-            Act last = shown.get(shown.size() - 1);
             next = Optional.of(new PageCursor(binding,
-                new PageCursor.Position(last.sequence(), 0, last.at())).encode());
+                Objects.requireNonNull(checked, "a page that is followed checked an act"))
+                .encode());
         }
         return new Page<>(entries, next);
+    }
+
+    /** The keyset of an act: its sequence and its time. */
+    private static PageCursor.Position positionOf(Act act) {
+        return new PageCursor.Position(act.sequence(), 0, act.at());
+    }
+
+    /**
+     * The tasks the caller sees among those the acts of one block of the
+     * trace are about, by their surrogates: the part asked once for the block,
+     * with each task once in the order its first act was read, and not at all
+     * for a block of acts about the instance alone (REA-0029 D12 (1)).
+     */
+    private Set<Long> seenTasks(Actor actor, UUID scopeId, InstanceAddress address,
+                                List<Act> block) {
+        Map<Long, TaskAsked> asked = new LinkedHashMap<>();
+        for (Act act : block) {
+            act.taskId().ifPresent(id -> asked.computeIfAbsent(id, task -> new TaskAsked(
+                new TaskAddress(address, tasks.task(scopeId, task).orElseThrow(() ->
+                    new IllegalStateException("an act names a task of its instance")).sub()),
+                task)));
+        }
+        return sight().seen(actor, scopeId, List.copyOf(asked.values()));
+    }
+
+    /** Whether a caller sees a task, over the part this service carries. */
+    private TaskSight sight() {
+        return new TaskSight(() -> visibility);
     }
 
     // ======================================================================
@@ -476,10 +554,14 @@ public class ReadService {
         }
     }
 
-    /** The task of an address, unlocked; refused where the scope holds none. */
-    private Located locate(UUID scopeId, TaskAddress address) {
+    /**
+     * The task of an address, unlocked; refused where the scope holds none,
+     * and as such where the caller does not see it (REA-0029 D12 (1)).
+     */
+    private Located locate(Actor actor, UUID scopeId, TaskAddress address) {
         Instance instance = located(scopeId, address.instance());
         Task task = tasks.task(scopeId, instance.id, address.sub()).orElseThrow(ReadService::absent);
+        sight().require(actor, scopeId, address, task.id());
         Draft draft = task.draft() ? tasks.draft(scopeId, task.id()).orElse(null) : null;
         return new Located(instance, task, draft);
     }
@@ -496,7 +578,7 @@ public class ReadService {
      * last change while it is a draft (D29).
      */
     private Read read(Actor actor, TaskAddress address, UUID scopeId) {
-        Located at = locate(scopeId, address);
+        Located at = locate(actor, scopeId, address);
         Instant now = clock.instant();
         TaskStanding.Situation situation = standing.situation(scopeId, at.task(), now);
         return new Read(at, situation,

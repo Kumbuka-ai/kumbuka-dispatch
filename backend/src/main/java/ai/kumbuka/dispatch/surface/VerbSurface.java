@@ -32,6 +32,7 @@ import ai.kumbuka.dispatch.domain.ReadService;
 import ai.kumbuka.dispatch.domain.TaskAddress;
 import ai.kumbuka.dispatch.domain.TaskHeadView;
 import ai.kumbuka.dispatch.domain.TaskService;
+import ai.kumbuka.dispatch.domain.TakeUpService;
 import ai.kumbuka.dispatch.domain.TaskView;
 import ai.kumbuka.dispatch.domain.TextPart;
 import ai.kumbuka.dispatch.domain.TextView;
@@ -54,9 +55,11 @@ import java.util.UUID;
  *
  * <p>The adapter reads a call, checks its form against the declaration and
  * calls one method of this class, which resolves the scope the caller names
- * and makes exactly one call of the kernel in one transaction (C1.4). Nothing
- * here decides whether an act is permitted, and nothing here composes two
- * kernel calls into one act.
+ * and makes exactly one call of the kernel in one transaction (C1.4); {@code
+ * claim} alone makes its one call outside a transaction, since the kernel
+ * records a refused take-up after the claim's own transaction has ended (see
+ * there). Nothing here decides whether an act is permitted, and nothing here
+ * composes two kernel calls into one act.
  *
  * <p>Each call enters this class in the same change that declares it in
  * {@link ProcessVerb}; a call is never offered before it is bound here.
@@ -95,6 +98,7 @@ public class VerbSurface {
     @Inject InstanceService instances;
     @Inject TaskService tasks;
     @Inject HoldingService holdings;
+    @Inject TakeUpService takeUps;
     @Inject TransitionService transitions;
     @Inject DeliveryService deliveries;
     @Inject ReadService reads;
@@ -215,12 +219,18 @@ public class VerbSurface {
             resolved.scopeId(), conflictToken, provenance(actor, ProcessVerb.SEND)));
     }
 
-    /** {@code claim}: takes an open task up, with a receipt and a lease. */
-    @Transactional
+    /**
+     * {@code claim}: takes an open task up, with a receipt and a lease. The
+     * one call made outside a transaction of this class: the kernel's claim
+     * runs in a transaction of its own, and a take-up the part that admits it
+     * hid or refused is recorded in a second one after it (REA-0029 D12 (2)),
+     * which a transaction around both would block. The scope is resolved
+     * before, in a transaction of its own.
+     */
     public TaskView claim(Actor actor, TaskAddress address, HoldingService.Claim claim) {
         ScopeDirectory.ScopeAccess resolved = resolve(actor, address.instance().scope(),
             Access.WRITE);
-        return written(ProcessVerb.CLAIM, resolved, holdings.claim(actor, address,
+        return written(ProcessVerb.CLAIM, resolved, takeUps.claim(actor, address,
             resolved.scopeId(), claim, provenance(actor, ProcessVerb.CLAIM)));
     }
 
@@ -360,7 +370,8 @@ public class VerbSurface {
     /** {@code read_text} of a task: one part of its texts. */
     @Transactional
     public TextView readTaskText(Actor actor, TaskAddress address, TextPart part) {
-        return reads.taskText(address, readable(actor, address.instance().scope()), part);
+        return reads.taskText(actor, address, readable(actor, address.instance().scope()),
+            part);
     }
 
     /** {@code read_text} of an instance: its input or its return. */
@@ -393,7 +404,7 @@ public class VerbSurface {
     @Transactional
     public Page<TraceEntryView> readTrace(Actor actor, InstanceAddress address,
                                           PageRequest page) {
-        return reads.trace(address, readable(actor, address.scope()), page);
+        return reads.trace(actor, address, readable(actor, address.scope()), page);
     }
 
     /** {@code query}: one page of the tasks or the instances of a selector. */

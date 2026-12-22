@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import java.lang.reflect.Field;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -125,7 +126,9 @@ class TaskReissueRefusalModuleTest {
             Mockito.mock(ActRepository.class), acts, Clock.fixed(NOW, ZoneOffset.UTC));
         TaskAddress address = new TaskAddress(new InstanceAddress("probe", "sprint", 4), 1);
         HoldingService.Claim claim = new HoldingService.Claim(null, IdempotencyKey.of("again"));
-        Task task = Task.drafted(SCOPE, 77L, 1);
+        // A stored task has its surrogate, with which the visibility of the
+        // task is asked before the key is looked at (REA-0029 D12 (1)).
+        Task task = withId(Task.drafted(SCOPE, 77L, 1), 300L);
         when(tasks.lockTask(SCOPE, 77L, 1)).thenReturn(Optional.of(task));
         IdempotencyRecord spent = Mockito.mock(IdempotencyRecord.class);
         when(spent.sameArguments(HoldingService.digest(address, claim))).thenReturn(true);
@@ -151,5 +154,17 @@ class TaskReissueRefusalModuleTest {
         return new TaskService.Create(new InstanceAddress("probe", "sprint", 4),
             new TaskService.Drafting("a title", null, null, null, List.of(), null, null), null,
             List.of(), IdempotencyKey.of("again"));
+    }
+
+    /** A row with the surrogate the store would have drawn for it. */
+    private static <T> T withId(T row, long id) {
+        try {
+            Field field = RuntimeRow.class.getDeclaredField("id");
+            field.setAccessible(true);
+            field.set(row, id);
+            return row;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

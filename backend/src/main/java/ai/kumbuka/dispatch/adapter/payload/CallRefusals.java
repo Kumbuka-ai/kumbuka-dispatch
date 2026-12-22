@@ -166,6 +166,7 @@ public final class CallRefusals {
                     ProcessVerb.DEFINE.verbName(surface)))
                 .orElseGet(() -> UnexpectedFailures.refuse(call, refused));
             case IDENTITY_KIND_REFUSED -> Refusal.ofPerson(call);
+            case TAKE_UP_REFUSED -> Refusal.takeUpRefused(call);
             case ACTIVITY_MISSING -> Refusal.ofDraft(call, RefusalCode.Message.ACTIVITY_MISSING,
                 refused.offenders());
             case ACTIVITY_UNDECLARED -> Refusal.ofDraft(call,

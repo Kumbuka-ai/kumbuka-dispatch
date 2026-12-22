@@ -80,6 +80,13 @@ public class TransitionService {
     private final Clock clock;
     private final TaskStanding standing;
 
+    /**
+     * The part that decides whether a caller sees a task, asked by every call
+     * of this class before any other check (REA-0029 D12 (1)); the community
+     * default where the service is built by hand.
+     */
+    @Inject TaskVisibility visibility = new CommunityTaskVisibility();
+
     @Inject
     TransitionService(TaskRepository tasks, InstanceRepository instances,
                       HoldingRepository holdings, ActRepository actRows,
@@ -89,7 +96,8 @@ public class TransitionService {
         this.elicitations = elicitations;
         this.acts = acts;
         this.clock = clock;
-        this.standing = new TaskStanding(tasks, instances, holdings, actRows);
+        this.standing = new TaskStanding(tasks, instances, holdings, actRows,
+            new TaskSight(() -> visibility));
     }
 
     /**
@@ -206,7 +214,7 @@ public class TransitionService {
     @Transactional
     public TaskView hold(Actor actor, TaskAddress address, UUID scopeId, Hold hold,
                          Provenance provenance) {
-        Decided call = decide(scopeId, address);
+        Decided call = decide(actor, scopeId, address);
         Task task = call.task();
         standing.holderOf(actor, scopeId, address, task, call.at(), hold.receipt(), ACTIVE);
         standing.requireToken(actor, scopeId, address, task, call.at(), call.now(),
@@ -234,7 +242,7 @@ public class TransitionService {
     @Transactional
     public TaskView resume(Actor actor, TaskAddress address, UUID scopeId, Resume resume,
                            Provenance provenance) {
-        Decided call = decide(scopeId, address);
+        Decided call = decide(actor, scopeId, address);
         Task task = call.task();
         EffectiveState state = call.at().state();
         if (Task.ON_HOLD.equals(state.state())
@@ -282,7 +290,7 @@ public class TransitionService {
     @Transactional
     public TaskView ask(Actor actor, TaskAddress address, UUID scopeId, Ask ask,
                         Provenance provenance) {
-        Decided call = decide(scopeId, address);
+        Decided call = decide(actor, scopeId, address);
         Task task = call.task();
         if (!askable(call.at().state())) {
             throw standing.refused(actor, scopeId, address, task, call.at(), call.now());
@@ -353,7 +361,7 @@ public class TransitionService {
     @Transactional
     public TaskView answer(Actor actor, TaskAddress address, UUID scopeId, Answer answer,
                            Provenance provenance) {
-        Decided call = decide(scopeId, address);
+        Decided call = decide(actor, scopeId, address);
         Task task = call.task();
         EffectiveState state = call.at().state();
         if (!Task.ON_HOLD.equals(state.state()) || state.parked()
@@ -417,7 +425,7 @@ public class TransitionService {
     @Transactional
     public TaskView fail(Actor actor, TaskAddress address, UUID scopeId, Fail fail,
                          Provenance provenance) {
-        Decided call = decide(scopeId, address);
+        Decided call = decide(actor, scopeId, address);
         Task task = call.task();
         standing.holderOf(actor, scopeId, address, task, call.at(), fail.receipt(), FAILABLE);
         standing.requireToken(actor, scopeId, address, task, call.at(), call.now(),
@@ -441,7 +449,7 @@ public class TransitionService {
     @Transactional
     public TaskView reject(Actor actor, TaskAddress address, UUID scopeId, Reject reject,
                            Provenance provenance) {
-        Decided call = decide(scopeId, address);
+        Decided call = decide(actor, scopeId, address);
         Task task = call.task();
         requireState(actor, scopeId, address, call, Set.of(Task.OPEN));
         standing.requireToken(actor, scopeId, address, task, call.at(), call.now(),
@@ -466,7 +474,7 @@ public class TransitionService {
     @Transactional
     public TaskView withdraw(Actor actor, TaskAddress address, UUID scopeId, Withdraw withdraw,
                              Provenance provenance) {
-        Decided call = decide(scopeId, address);
+        Decided call = decide(actor, scopeId, address);
         Task task = call.task();
         requireState(actor, scopeId, address, call, WITHDRAWABLE);
         standing.requireToken(actor, scopeId, address, task, call.at(), call.now(),
@@ -492,8 +500,8 @@ public class TransitionService {
     // ======================================================================
 
     /** The rows of the task an address names, locked, and where it stands now. */
-    private Decided decide(UUID scopeId, TaskAddress address) {
-        TaskStanding.Locked locked = standing.lock(scopeId, address);
+    private Decided decide(Actor actor, UUID scopeId, TaskAddress address) {
+        TaskStanding.Locked locked = standing.lock(actor, scopeId, address);
         Instant now = clock.instant();
         return new Decided(locked, now, standing.situation(scopeId, locked.task(), now));
     }

@@ -46,13 +46,15 @@ final class TaskStanding {
     private final InstanceRepository instances;
     private final HoldingRepository holdings;
     private final ActRepository actRows;
+    private final TaskSight sight;
 
     TaskStanding(TaskRepository tasks, InstanceRepository instances, HoldingRepository holdings,
-                 ActRepository actRows) {
+                 ActRepository actRows, TaskSight sight) {
         this.tasks = tasks;
         this.instances = instances;
         this.holdings = holdings;
         this.actRows = actRows;
+        this.sight = sight;
     }
 
     /** The rows a call decides on, locked: the task's instance, then the task. */
@@ -100,7 +102,24 @@ final class TaskStanding {
 
     /**
      * The instance and the task an address names, locked in that order and
-     * refreshed under the lock (C11.1).
+     * refreshed under the lock (C11.1), once the caller is found to see the
+     * task: asked before every other check of the call, so a task the caller
+     * does not see is refused as one the scope does not hold, whatever a later
+     * check would have answered (REA-0029 D12 (1)).
+     *
+     * @throws DispatchException {@code NOT_FOUND} where the scope holds no such
+     *         task, or the caller does not see it
+     */
+    Locked lock(Actor actor, UUID scopeId, TaskAddress address) {
+        Locked locked = lock(scopeId, address);
+        sight.require(actor, scopeId, address, locked.task().id());
+        return locked;
+    }
+
+    /**
+     * The instance and the task an address names, locked in that order and
+     * refreshed under the lock (C11.1), whoever calls: for the write that
+     * records a refusal already decided.
      *
      * @throws DispatchException {@code NOT_FOUND} where the scope holds no such task
      */
@@ -333,7 +352,8 @@ final class TaskStanding {
 
     /**
      * The task's conflict token: the time of its last act but a {@code tag},
-     * an {@code untag} or an {@code appendix_attach} (D29, D46).
+     * an {@code untag}, an {@code appendix_attach} or a {@code
+     * take_up_refused} (D29, D46; REA-0029 D12 (2)).
      */
     String token(UUID scopeId, Task task) {
         return actRows.lastTaskAt(scopeId, task.id()).map(Object::toString).orElse("");

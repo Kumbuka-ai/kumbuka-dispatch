@@ -42,7 +42,7 @@ workspace "kumbuka-dispatch" "Architecture of kumbuka-dispatch" {
                 platform = component "platform" "The scope directory: resolves a scope name against the platform's read contract." "Java"
                 tenancy = component "tenancy" "Binds the configured tenant to every transaction and every migration with a statement of its own (set_config), and refuses a start without one." "Hibernate, CDI, native SQL"
             }
-            store = container "dispatch schema" "The store line V1 to V11: 40 tables, row-level security forced on each." "PostgreSQL 16 schema" {
+            store = container "dispatch schema" "The store line V1 to V12: 40 tables, row-level security forced on each." "PostgreSQL 16 schema" {
                 tags "Database"
             }
         }

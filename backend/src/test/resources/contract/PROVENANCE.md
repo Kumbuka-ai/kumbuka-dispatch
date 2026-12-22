@@ -634,6 +634,16 @@ of a task or an instance takes, is refused with it instead of `VERB_NOT_CARRIED`
 address takes stays `VERB_NOT_CARRIED`. Every write declares the code. The message
 `addressTruncated` and the remedy are the service's proposal.
 
+## The amendment of 2026-12-22: a take-up a build refuses (REA-0029 D12)
+
+From REA-0029 D12 part (2) (platform-specs, accepted), as the order of 2026-12-22 carries it: a
+claim the replaceable part that admits a take-up refuses is refused `ROLE_INSUFFICIENT` with a
+message of the service that says this caller may not take the task up and names no rule; the
+reason the part gave never reaches the answer. A claim it hides is `NOT_FOUND` as an absent task.
+Section 5 adds one message, no code: `roleTakeUp` under `ROLE_INSUFFICIENT`, `data` naming the
+call alone. The message is the service's proposal, as D12 leaves its wording to it. No call, no
+argument and no permission changes.
+
 # Where `canonical-forms.md` came from
 
 `canonical-forms.md` is the shared table of canonical forms of REA-0026 D23

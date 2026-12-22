@@ -77,6 +77,13 @@ public class DeliveryService {
     private final DeliveryRows rows;
     private final ValuesInForceOnAccept inForce;
 
+    /**
+     * The part that decides whether a caller sees a task, asked by every call
+     * of this class before any other check (REA-0029 D12 (1)); the community
+     * default where the service is built by hand.
+     */
+    @Inject TaskVisibility visibility = new CommunityTaskVisibility();
+
     @Inject
     DeliveryService(TaskRepository tasks, InstanceRepository instanceRows,
                     HoldingRepository holdings, ActRepository actRows, ActService acts,
@@ -86,7 +93,8 @@ public class DeliveryService {
         this.acts = acts;
         this.clock = clock;
         this.inForce = inForce;
-        this.standing = new TaskStanding(tasks, instanceRows, holdings, actRows);
+        this.standing = new TaskStanding(tasks, instanceRows, holdings, actRows,
+            new TaskSight(() -> visibility));
         this.rows = new DeliveryRows(tasks, instances, typeCheck, storage);
     }
 
@@ -130,7 +138,7 @@ public class DeliveryService {
     @Transactional
     public TaskView deliver(Actor actor, TaskAddress address, UUID scopeId,
                             DeliveryCall.Deliver deliver, Provenance provenance) {
-        Decided call = decide(scopeId, address);
+        Decided call = decide(actor, scopeId, address);
         Task task = call.task();
         EffectiveState state = call.at().state();
         boolean lapsedOpen = Task.OPEN.equals(state.state())
@@ -221,7 +229,7 @@ public class DeliveryService {
      */
     private Decided delivered(Actor actor, UUID scopeId, TaskAddress address,
                               @Nullable String conflictToken) {
-        Decided call = decide(scopeId, address);
+        Decided call = decide(actor, scopeId, address);
         Task task = call.task();
         if (!Task.DELIVERED.equals(call.at().state().state())) {
             throw standing.refused(actor, scopeId, address, task, call.at(), call.now());
@@ -240,8 +248,8 @@ public class DeliveryService {
     // ======================================================================
 
     /** The rows of the task an address names, locked, and where it stands now. */
-    private Decided decide(UUID scopeId, TaskAddress address) {
-        TaskStanding.Locked locked = standing.lock(scopeId, address);
+    private Decided decide(Actor actor, UUID scopeId, TaskAddress address) {
+        TaskStanding.Locked locked = standing.lock(actor, scopeId, address);
         return new Decided(locked, standing.situation(scopeId, locked.task(), clock.instant()));
     }
 

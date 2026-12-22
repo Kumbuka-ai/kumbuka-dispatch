@@ -2,7 +2,7 @@
 type: contract-copy
 title: "The dispatch service's verb surface: thirty-nine calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-12-15
+amended: 2026-12-22
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -26,6 +26,7 @@ sources:
   - "REA-0027 step S2a with D7 and D22 (platform-specs cf16c48) as the order of 2026-12-14 carries them: define carries parent at an entry of its schema; the type of a field is the type check's, so invalidFieldType leaves the table and invalidParentPosition joins it; the refusals of the type check of the definition are worded by definitionEntryMissing, definitionEntryUndeclared, definitionEntryMistyped and definitionEntryUnenumerated, each naming the entry by its position; the description of parent and the messages are the service's proposal"
   - "REA-0027 step S2b with D24 (platform-specs b5a217e): query compares only the types the core projects; a filter under a field every version declares with another type is refused at the field with the message filterFieldUnprojected, and a member of a record is no field a listing names"
   - "code-conventions/service-contract.md C8.7 (platform-specs), the row of a write to an address without identifier, as the shared code table of the conformance kit kumbuka-guards 0.1.5 binds it for every service: ADDRESS_TRUNCATED 405 with accepts; the message addressTruncated and its remedy are the service's proposal"
+  - "REA-0029 D12 (2) (platform-specs, accepted), the take-up a build refuses: claim is refused ROLE_INSUFFICIENT with a message of the service that names no rule; the message roleTakeUp is the service's proposal"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -696,6 +697,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidEnumerationValue` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a value of an enumeration has 1 to {max} characters.` |
 | `versionActivated` | `TRANSITION_REFUSED` | `{call} puts a draft in force, and this version is or was in force, as data.state shows. To go back, write a new version with {define} and put it in force.` |
 | `rolePerson` | `ROLE_INSUFFICIENT` | `{call} is made by a person: the access token of this call names its identity technical or internal, or names no kind of identity.` |
+| `roleTakeUp` | `ROLE_INSUFFICIENT` | `{call} of this task is not permitted to the identity of this call.` |
 
 ## 6. The declaration
 

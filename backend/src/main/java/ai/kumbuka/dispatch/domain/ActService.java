@@ -154,6 +154,22 @@ public class ActService {
             provenance).answering(outcome));
     }
 
+    /**
+     * Appends the act {@code take_up_refused} of a task, which records a
+     * claim the part that admits a take-up hid or refused, and answers it as
+     * written: as {@link #write(UUID, long, Act.Kind, Act.State, Long,
+     * Provenance)}, with the reason in its column (REA-0029 D12 (2)).
+     *
+     * @param standing the state the task stands in, which the act leaves it in
+     * @param reason   why the part hid or refused it, 1 to 500 characters
+     */
+    @Transactional
+    public Act writeTakeUpRefusal(UUID scopeId, long instanceId, long taskId,
+                                  Act.State standing, String reason, Provenance provenance) {
+        return acts.append(next(scopeId, instanceId, Act.Kind.TAKE_UP_REFUSED, standing, taskId,
+            provenance).refusing(reason));
+    }
+
     /** The next act of a task, numbered and timed under its instance's lock, not yet written. */
     private Act next(UUID scopeId, long instanceId, Act.Kind kind, Act.State toState, long taskId,
                      Provenance provenance) {

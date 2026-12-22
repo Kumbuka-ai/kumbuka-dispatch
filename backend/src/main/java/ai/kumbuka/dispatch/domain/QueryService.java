@@ -99,6 +99,13 @@ public class QueryService {
     private final InstanceService instanceService;
     private final Clock clock;
 
+    /**
+     * The part that decides whether a caller sees a task, asked once for
+     * every block of rows a listing of tasks reads (REA-0029 D12 (1)); the
+     * community default where the service is built by hand.
+     */
+    @Inject TaskVisibility visibility = new CommunityTaskVisibility();
+
     @Inject
     QueryService(TaskRepository tasks, InstanceRepository instances, TagRepository tags,
                  ReadService reads, InstanceService instanceService, Clock clock) {
@@ -178,8 +185,8 @@ public class QueryService {
             .toList();
         Optional<String> next = Optional.empty();
         if (more) {
-            next = Optional.of(new PageCursor(binding,
-                positionOf(shown.get(shown.size() - 1).task())).encode());
+            next = Optional.of(new PageCursor(binding, Objects.requireNonNull(scan.after(),
+                "a page that is followed checked a row")).encode());
         }
         return new Page<>(entries, next);
     }
@@ -216,15 +223,29 @@ public class QueryService {
 
         /**
          * Takes the rows a statement read, in their order, up to the first
-         * admitted one past the page.
+         * admitted one past the page. The part that decides whether the caller
+         * sees a task is asked once for the block, and a row it hides is
+         * checked and left out as a row the filter does not list is
+         * (REA-0029 D12 (1)).
          *
          * @return whether another page follows
          */
         boolean take(List<Task> read) {
+            List<TaskAsked> block = new ArrayList<>();
             for (Task task : read) {
-                TaskAddress address = new TaskAddress(at.instance(task.instanceNumber()
+                block.add(new TaskAsked(new TaskAddress(at.instance(task.instanceNumber()
                     .orElseThrow(() -> new IllegalStateException("a listed task has its copy"))),
-                    task.sub());
+                    task.sub()), task.id()));
+            }
+            Set<Long> seen = new TaskSight(() -> visibility).seen(at.actor(), at.scopeId(),
+                block);
+            for (int row = 0; row < read.size(); row++) {
+                Task task = read.get(row);
+                if (!seen.contains(task.id())) {
+                    after = positionOf(task);
+                    continue;
+                }
+                TaskAddress address = block.get(row).address();
                 TaskView view = reads.entry(at.actor(), at.scopeId(), address, task, at.now());
                 if (admitted(task, view)) {
                     if (shown.size() == page.pageSize()) {
@@ -277,6 +298,11 @@ public class QueryService {
             return ReadService.labelName(version, label);
         }
 
+        /**
+         * The position after the last row checked: the cursor of a page that
+         * is followed, which the next page continues after, so a row hidden
+         * or not listed is read once.
+         */
         PageCursor.@Nullable Position after() {
             return after;
         }

@@ -43,7 +43,7 @@ public class Act {
     public enum Kind {
         START, SEND, RECALL, CLAIM, RENEW, RELEASE, DEFER, ASK, ANSWER, HOLD, RESUME, DELIVER,
         REWORK, ACCEPT, REJECT, FAIL, WITHDRAW, CONCLUDE, ANNOTATE, TAG, UNTAG, REFER, UNREFER,
-        RELATE, UNRELATE, IMPORT, APPENDIX_ATTACH;
+        RELATE, UNRELATE, IMPORT, APPENDIX_ATTACH, TAKE_UP_REFUSED;
 
         /** The kind as the store writes it. */
         public String wireName() {
@@ -141,6 +141,14 @@ public class Act {
     @Column(name = "answer_outcome", updatable = false)
     private @Nullable String answerOutcome;
 
+    /**
+     * Absent but on an act {@code take_up_refused}: why the part that admits
+     * a take-up hid or refused it, as it said it, 1 to 500 characters
+     * (REA-0029 D12 (2)). Never answered to a caller.
+     */
+    @Column(name = "refusal_reason", updatable = false)
+    private @Nullable String refusalReason;
+
     /** For the persistence provider only. */
     protected Act() {
         // The provider fills every column from the row it reads.
@@ -221,6 +229,15 @@ public class Act {
      */
     Act answering(Reply.Outcome outcome) {
         this.answerOutcome = outcome.wireName();
+        return this;
+    }
+
+    /**
+     * The act with the reason of a refused take-up, set before it is written:
+     * every column is written once, at the insert.
+     */
+    Act refusing(String reason) {
+        this.refusalReason = reason;
         return this;
     }
 
@@ -313,5 +330,10 @@ public class Act {
     /** How the bundle an {@code answer} answers was answered; empty on every other act. */
     public Optional<String> answerOutcome() {
         return Optional.ofNullable(answerOutcome);
+    }
+
+    /** Why a take-up was hidden or refused; empty on every other act. */
+    public Optional<String> refusalReason() {
+        return Optional.ofNullable(refusalReason);
     }
 }

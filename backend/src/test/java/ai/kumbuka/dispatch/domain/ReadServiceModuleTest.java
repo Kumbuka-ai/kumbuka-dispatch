@@ -136,7 +136,7 @@ class ReadServiceModuleTest {
     void the_thread_holds_the_questions_the_answers_the_remark_and_the_return_sent_back() {
         writtenCourse();
 
-        TextView thread = service.taskText(ADDRESS, SCOPE, TextPart.THREAD);
+        TextView thread = service.taskText(CAROL, ADDRESS, SCOPE, TextPart.THREAD);
 
         assertThat(thread.entries()).extracting(TextView.Entry::type, TextView.Entry::text,
                 TextView.Entry::question, TextView.Entry::act)
@@ -156,7 +156,7 @@ class ReadServiceModuleTest {
         when(tasks.youngestOfKind(SCOPE, 300L, "send"))
             .thenReturn(Optional.of(onTheTask.get(0)));
 
-        TextView dispatch = service.taskText(ADDRESS, SCOPE, TextPart.DISPATCH);
+        TextView dispatch = service.taskText(CAROL, ADDRESS, SCOPE, TextPart.DISPATCH);
         assertThat(dispatch.entries()).extracting(TextView.Entry::type, TextView.Entry::text,
                 TextView.Entry::criterion, TextView.Entry::createdAt)
             .as("the commission first, then each criterion, at the time of the send")
@@ -164,7 +164,7 @@ class ReadServiceModuleTest {
                 tuple("criterion", "the first criterion", "c1", at(2)));
         assertThat(dispatch.addenda()).as("two addenda supplement the commission").isEqualTo(2);
 
-        TextView addenda = service.taskText(ADDRESS, SCOPE, TextPart.ADDENDA);
+        TextView addenda = service.taskText(CAROL, ADDRESS, SCOPE, TextPart.ADDENDA);
         assertThat(addenda.entries()).extracting(TextView.Entry::type, TextView.Entry::suffix,
                 TextView.Entry::text, TextView.Entry::question)
             .containsExactly(tuple("dispatch", "a", "more to it", null),
@@ -176,7 +176,7 @@ class ReadServiceModuleTest {
     void the_return_of_a_task_that_is_neither_delivered_nor_accepted_is_empty() {
         writtenCourse();
 
-        TextView returned = service.taskText(ADDRESS, SCOPE, TextPart.RETURN);
+        TextView returned = service.taskText(CAROL, ADDRESS, SCOPE, TextPart.RETURN);
 
         assertThat(returned.entries()).as("an active task has no return in force").isEmpty();
         assertThat(returned.addenda()).isZero();
@@ -246,7 +246,7 @@ class ReadServiceModuleTest {
         assertRefused(() -> service.task(ADA, new TaskAddress(INSTANCE, 9), SCOPE),
             DispatchException.Reason.NOT_FOUND);
         when(tasks.instance(SCOPE, "sprint", 5L)).thenReturn(Optional.empty());
-        assertRefused(() -> service.trace(new InstanceAddress("probe", "sprint", 5), SCOPE,
+        assertRefused(() -> service.trace(CAROL, new InstanceAddress("probe", "sprint", 5), SCOPE,
             PageRequest.first()), DispatchException.Reason.NOT_FOUND);
         verifyNoInteractions(elicitations);
     }
@@ -278,7 +278,7 @@ class ReadServiceModuleTest {
             .thenReturn(Optional.of(new Lease(SCOPE, 5L, 31L, at(9))));
         when(acts.find(SCOPE, 31L)).thenReturn(Optional.of(claim));
 
-        Page<TraceEntryView> read = service.trace(INSTANCE, SCOPE, page);
+        Page<TraceEntryView> read = service.trace(CAROL, INSTANCE, SCOPE, page);
 
         assertThat(read.objects()).extracting(TraceEntryView::sequence, TraceEntryView::kind,
                 TraceEntryView::task, TraceEntryView::actor, TraceEntryView::owner)
@@ -314,11 +314,11 @@ class ReadServiceModuleTest {
             new PageCursor.Position(Integer.MAX_VALUE + 1L, 0, at(1))).encode();
         String within = new PageCursor(listing, new PageCursor.Position(2, 0, at(1))).encode();
 
-        assertRefused(() -> service.trace(INSTANCE, SCOPE, new PageRequest(2, SortKey.ID,
+        assertRefused(() -> service.trace(CAROL, INSTANCE, SCOPE, new PageRequest(2, SortKey.ID,
             SortKey.Direction.ASC, Optional.of(beyond))), DispatchException.Reason.CURSOR_MALFORMED);
         Mockito.verify(acts, Mockito.never()).trace(any(), Mockito.anyLong(), any(), any());
 
-        assertThat(service.trace(INSTANCE, SCOPE, new PageRequest(2, SortKey.ID,
+        assertThat(service.trace(CAROL, INSTANCE, SCOPE, new PageRequest(2, SortKey.ID,
                 SortKey.Direction.ASC, Optional.of(within))).objects())
             .as("RED STATE, observed: the same cursor with a sequence of four bytes is read")
             .isEmpty();

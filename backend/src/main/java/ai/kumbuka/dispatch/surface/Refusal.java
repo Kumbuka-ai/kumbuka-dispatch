@@ -454,6 +454,18 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
         return of(Message.ROLE_PERSON, Texts.refusals().rolePerson(call), Data.attempted(call));
     }
 
+    /**
+     * A take-up the part that admits it refused for this caller (REA-0029 D12
+     * (2)): {@code ROLE_INSUFFICIENT} with the service's own message, which
+     * says that this caller may not take the task up and names no rule; the
+     * reason the part gave is never answered. {@code data} names the call
+     * alone.
+     */
+    public static Refusal takeUpRefused(VerbName call) {
+        return of(Message.ROLE_TAKE_UP, Texts.refusals().roleTakeUp(call),
+            Data.attempted(call));
+    }
+
     // ======================================================================
     // The ones about a draft the caller may see
     // ======================================================================

@@ -324,7 +324,16 @@ public class DispatchException extends RuntimeException {
          * D7, D29; DEC-0058/C1). Its own reason beside the permission, because
          * the caller holds the permission and still may not make the call.
          */
-        IDENTITY_KIND_REFUSED
+        IDENTITY_KIND_REFUSED,
+
+        /**
+         * A claim the part that admits a take-up refused for this caller
+         * (REA-0029 D12 (2)): its own reason beside the permission, because the
+         * caller holds the permission and the task stands open to it, and still
+         * may not take it up. Carries nothing: the reason the part gave is
+         * recorded with the act {@code take_up_refused} and never answered.
+         */
+        TAKE_UP_REFUSED
     }
 
     private final transient Reason reason;

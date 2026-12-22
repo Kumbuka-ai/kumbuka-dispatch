@@ -161,7 +161,7 @@ class StoreLineV12IT {
         assertRefused("take_up_refused", "", "ck_act_refusal_reason");
         assertRefused("take_up_refused", null, "ck_act_refusal_reason_kind");
         assertRefused("claim", "a reason on another kind", "ck_act_refusal_reason_kind");
-        assertRefused("take_up", "r", "ck_act_kind");
+        assertRefused("take_up", null, "ck_act_kind");
     }
 
     @Test
