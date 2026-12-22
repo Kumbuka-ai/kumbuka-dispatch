@@ -360,6 +360,63 @@ class ReadServiceModuleTest {
                 "accepted_at", at(3))));
     }
 
+    /**
+     * The read filter is told the facts of the call the source answers, not
+     * the caller: the subject and every name of a right the source answers,
+     * one outside the catalogue among them; the source is asked once per read,
+     * with the scope the address names, and not by a read that answers no
+     * value (REA-0027 D26).
+     */
+    @Test
+    void the_head_of_an_instance_tells_the_filter_the_facts_the_source_answers_once() {
+        String outside = "zz-right-outside-the-catalogue";
+        List<String> asked = new ArrayList<>();
+        List<CallerFacts> told = new ArrayList<>();
+        service.factsSource = (caller, scopeId, scope) -> {
+            asked.add(caller.subject() + " " + scopeId + " " + scope);
+            return new CallerFacts(caller.subject(), java.util.Set.of(outside));
+        };
+        service.readFilter = new ControlFieldReadFilter() {
+            @Override
+            public Object answered(ControlField field, CallerFacts caller, Object value) {
+                told.add(caller);
+                return value;
+            }
+
+            @Override
+            public boolean listable(List<ControlField> declarations, CallerFacts caller) {
+                return true;
+            }
+        };
+        when(instances.standing(ADA, INSTANCE, instance)).thenReturn(new InstanceView(77L,
+            INSTANCE, 1, "a title", "running", null, "token", List.of()));
+        when(instanceRows.currentReferences(SCOPE, 77L)).thenReturn(List.of());
+        FieldValue started = Mockito.mock(FieldValue.class);
+        when(started.controlFieldId()).thenReturn(61L);
+        when(started.value()).thenReturn(TypedValue.ofNumber(new BigDecimal("3")));
+        FieldValue accepted = Mockito.mock(FieldValue.class);
+        when(accepted.controlFieldId()).thenReturn(62L);
+        when(accepted.value()).thenReturn(TypedValue.ofChoice(81L));
+        when(instanceRows.valuesInForce(SCOPE, 77L)).thenReturn(List.of(
+            new InstanceRepository.ValueRow(started, at(1), null),
+            new InstanceRepository.ValueRow(accepted, at(2), at(3))));
+        when(acts.youngestOnInstance(eq(SCOPE), eq(77L), any())).thenReturn(Optional.empty());
+
+        service.instance(ADA, INSTANCE, SCOPE);
+
+        assertThat(asked).as("RED STATE, expected before the source: never asked. Asked once, "
+            + "with the caller and the scope the address names")
+            .containsExactly("ada " + SCOPE + " probe");
+        assertThat(told).as("the filter told the facts the source answered, for each value")
+            .containsExactly(new CallerFacts("ada", java.util.Set.of(outside)),
+                new CallerFacts("ada", java.util.Set.of(outside)));
+
+        asked.clear();
+        when(instanceRows.valuesInForce(SCOPE, 77L)).thenReturn(List.of());
+        service.instance(ADA, INSTANCE, SCOPE);
+        assertThat(asked).as("a read that answers no value asks no source").isEmpty();
+    }
+
     // -----------------------------------------------------------------------
 
     /**

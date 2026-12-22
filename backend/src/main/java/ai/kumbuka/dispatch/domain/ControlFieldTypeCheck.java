@@ -14,7 +14,7 @@ import java.util.Map;
 
 /**
  * The type check of the field values of an act and of the version {@code
- * define} would write, one of the three parts a build replaces (DEC-0060/C11;
+ * define} would write, one of the parts a build replaces (DEC-0060/C11;
  * REA-0026 D5, D26; REA-0027 D7, D22).
  *
  * <p>The community build carries {@link CommunityControlFieldTypeCheck}, the

@@ -118,6 +118,14 @@ public class ReadService {
     @Inject ControlFieldReadFilter readFilter;
 
     /**
+     * The source of the facts of a call the read filter is told in place of
+     * the caller, asked at most once by a read, and only where the read asks
+     * the filter (REA-0027 D26); the community default where the service is
+     * built by hand.
+     */
+    @Inject CallerFactsSource factsSource = new CommunityCallerFactsSource();
+
+    /**
      * The reader of the members the build adds to {@code create} and {@code
      * start}, asked once by the head of a task and of an instance; the
      * community default where the service is built by hand (REA-0029 D10).
@@ -193,7 +201,8 @@ public class ReadService {
                 .map(CommissionCriterion::identifier).toList(),
             bundle(scopeId, task, state),
             deliveryInForce(scopeId, task, state.state())
-                .map(act -> deliveryHead(actor, scopeId, act, declared))
+                .map(act -> deliveryHead(facts(actor, scopeId, address.instance()), scopeId,
+                    act, declared))
                 .orElse(null),
             written.heads(), new TaskHeadView.References(
                 tags.tokens(scopeId, List.of(task.id())).getOrDefault(task.id(), List.of()),
@@ -280,7 +289,8 @@ public class ReadService {
                 .filter(row -> !ExternalReference.Kind.TRIGGER.wireName().equals(row.kind()))
                 .map(row -> new InstanceHeadView.Reference(row.kind(), row.value()))
                 .toList(),
-            valuesInForce(actor, scopeId, instance, declared), outcome, texts,
+            valuesInForce(facts(actor, scopeId, address), scopeId, instance, declared), outcome,
+            texts,
             addedReader.instance(InstanceService.placed(scopeId, address, instance)));
     }
 
@@ -291,15 +301,15 @@ public class ReadService {
      * an empty list as an empty one, and a record as a JSON object of its
      * members sent by their names (REA-0027 D5, D22). A field never written
      * has none (DEC-0060/C4). Each value, and each list or record as a whole,
-     * is answered as the read filter answers it for the caller.
+     * is answered as the read filter answers it for the facts of the call.
      */
-    private List<InstanceHeadView.Value> valuesInForce(Actor actor, UUID scopeId,
+    private List<InstanceHeadView.Value> valuesInForce(CallerFactsOnce facts, UUID scopeId,
                                                        Instance instance,
                                                        DefinitionRepository.Declared declared) {
         List<InstanceHeadView.Value> values = new ArrayList<>();
         instances.valuesInForce(scopeId, instance.id).forEach(row -> {
             ControlField field = field(declared, row.written().controlFieldId());
-            values.add(new InstanceHeadView.Value(field.name(), answered(actor, field,
+            values.add(new InstanceHeadView.Value(field.name(), answered(facts, field,
                 rendered(row.written().value(), declared)), row.writtenAt(), row.acceptedAt()));
         });
         List<InstanceRepository.ListRow> lists = instances.listsInForce(scopeId, instance.id);
@@ -307,17 +317,29 @@ public class ReadService {
             lists.stream().map(InstanceRepository.ListRow::list).toList(), declared);
         lists.forEach(row -> {
             ControlField field = field(declared, row.list().controlFieldId());
-            values.add(new InstanceHeadView.Value(field.name(), answered(actor, field,
+            values.add(new InstanceHeadView.Value(field.name(), answered(facts, field,
                 Objects.requireNonNull(trees.get(row.list().id()),
                     "a list is read back")), row.writtenAt(), row.acceptedAt()));
         });
         return List.copyOf(values);
     }
 
-    /** A control field value, or the whole list of a field marked many, as the read filter answers it. */
-    private Object answered(Actor actor, ControlField field, Object value) {
-        return Objects.requireNonNull(readFilter.answered(field, actor, value),
+    /**
+     * A control field value, or the whole list of a field marked many, as the
+     * read filter answers it for the facts of the call, which are asked of
+     * their source here, by the first value a read answers.
+     */
+    private Object answered(CallerFactsOnce facts, ControlField field, Object value) {
+        return Objects.requireNonNull(readFilter.answered(field, facts.get(), value),
             "the read filter answers a value");
+    }
+
+    /**
+     * The facts of a read, asked of their source when the read first asks
+     * the filter, in the scope its address names (REA-0027 D26).
+     */
+    private CallerFactsOnce facts(Actor actor, UUID scopeId, InstanceAddress address) {
+        return new CallerFactsOnce(factsSource, actor, scopeId, address.scope());
     }
 
     /**
@@ -669,22 +691,23 @@ public class ReadService {
     /**
      * A delivery by its control: its verdict, its label, its reports and its
      * values, each value and each list or record as a whole as the read
-     * filter answers it for the caller.
+     * filter answers it for the facts of the call.
      */
-    private TaskHeadView.DeliveryHead deliveryHead(Actor actor, UUID scopeId, Act delivered,
+    private TaskHeadView.DeliveryHead deliveryHead(CallerFactsOnce facts, UUID scopeId,
+                                                   Act delivered,
                                                    DefinitionRepository.Declared declared) {
         Optional<TaskRepository.DeliveryRow> row = tasks.deliveriesOf(scopeId,
             List.of(delivered.id())).stream().findFirst();
         Map<String, Object> values = new LinkedHashMap<>();
         for (FieldValue value : tasks.writtenBy(scopeId, delivered.id())) {
             ControlField field = field(declared, value.controlFieldId());
-            values.put(field.name(), answered(actor, field, rendered(value.value(), declared)));
+            values.put(field.name(), answered(facts, field, rendered(value.value(), declared)));
         }
         List<FieldList> lists = instances.listsWrittenBy(scopeId, delivered.id());
         Map<Long, Object> trees = trees(scopeId, lists, declared);
         lists.forEach(list -> {
             ControlField field = field(declared, list.controlFieldId());
-            values.put(field.name(), answered(actor, field, Objects.requireNonNull(trees.get(list.id()),
+            values.put(field.name(), answered(facts, field, Objects.requireNonNull(trees.get(list.id()),
                 "a list is read back")));
         });
         return new TaskHeadView.DeliveryHead(

@@ -41,6 +41,15 @@ GitHub release. Releases before 0.11.0 are described on the
   `ROLE_INSUFFICIENT`, raised by `claim` where a build refuses the take-up to
   the caller; `data` names the call alone. The community edition never raises
   it. The version of the declaration changes with it.
+- **One more message of the refusal catalogue: `roleListing`.** Under
+  `ROLE_INSUFFICIENT`, raised by `query` of instances where a build does not
+  let the caller list by a control field the call names under `fields` or in
+  `sort`; `data.offenders` names the field by its path (`fields.<name>`, for
+  the sort `sort` and `fields.<name>`) and no value. No new code: the
+  declaration of `query` named `ROLE_INSUFFICIENT` before. The community
+  edition never raises it, so every answer of `query`, every refusal and the
+  order of its checks stay as they were. The version of the declaration
+  changes with the message.
 - **`curated_in` names only a task that is there.** The head of a task
   curated into a task the scope no longer holds (a draft curated into and
   deleted since) no longer names that address, as the head of a task curated
@@ -69,6 +78,38 @@ GitHub release. Releases before 0.11.0 are described on the
   `CommunityTakeUpAdmission` see every task and admit every take-up. A build
   replaces each by a CDI alternative with a priority. New public types with
   them: `TaskCaller`, `TaskAsked`, `TakeUp`, `TakeUpDecision`.
+- **Breaking for a build that replaces the read filter: it is told the
+  facts of the call, and asked a second question.**
+  `ControlFieldReadFilter.answered` takes a `CallerFacts` in place of the
+  `Actor`: the subject of the caller and the names of the rights it holds in
+  the scope the call addresses, as an unmodifiable set of strings. Nothing
+  else about it changes: the same calls, in the same order, one per value and
+  one per whole list. The new method `listable(List<ControlField>
+  declarations, CallerFacts caller)` answers whether the caller may list by a
+  control field; `query` of instances asks it once for every field the call
+  names under `fields` (with a value, with a list or an object, with a null,
+  in the order of the existing checks) and then in `sort`, a name in both
+  places once, with every declaration of the name (one per version that
+  declares it as a field without a parent). It asks before the value or its
+  type is checked, the cursor is read or a row of the instances is read, and
+  every following page asks again; a name no version declares is not asked
+  and keeps its refusal. A field it does not admit is refused
+  `ROLE_INSUFFICIENT` with the message `roleListing`. A build that replaces
+  the filter adapts the signature of `answered` and implements `listable`;
+  the community default `CommunityControlFieldReadFilter` answers every value
+  unchanged and admits every listing.
+- **A replaceable source of the facts of a call.** `CallerFactsSource`
+  answers the `CallerFacts` of a call, told the `Actor` and the scope the call
+  addresses (its identity and its name). A call asks it at most once, and
+  only where it asks the read filter; the core hands the facts on and reads
+  no name out of them, and its own permission checks stay on the `Actor`. An
+  answer that is absent or names another subject than the caller's fails the
+  call as `UNEXPECTED_FAILURE`, with nothing of the answer in the reply or the
+  log. The community default `CommunityCallerFactsSource` answers the subject
+  and the wire names of the permissions the caller holds, alike in every
+  scope. A build replaces it by a CDI alternative with a priority. New public
+  types: `CallerFacts`, `CallerFactsSource`, `CommunityCallerFactsSource`;
+  new reason `DispatchException.Reason.LISTING_REFUSED`.
 - **`claim` is made outside a transaction.** `TakeUpService.claim` opens no
   transaction around the claim and refuses to run inside one
   (`@Transactional(NEVER)`); `VerbSurface.claim` carries no annotation, opens

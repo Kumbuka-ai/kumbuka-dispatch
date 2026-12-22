@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * The additional store of control field values and of what a version keeps
- * beyond the rows of the service, one of the three parts a build replaces
+ * beyond the rows of the service, one of the parts a build replaces
  * (DEC-0060/C11; REA-0026 D5, D26; REA-0027 D7).
  *
  * <p>The community build carries {@link CommunityControlFieldAdditionalStorage},

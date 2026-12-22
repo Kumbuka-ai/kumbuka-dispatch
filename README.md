@@ -437,7 +437,8 @@ The checking, reading and additional storing of control field values go through
 public interfaces in `ai.kumbuka.dispatch.domain` and
 `ai.kumbuka.dispatch.surface`, and so do the members a build adds to the
 creation of a task and the start of an instance, the decision whether an
-accepted delivery puts its values in force, and the two decisions at a task:
+accepted delivery puts its values in force, the source of the facts of a call
+the read filter is told, and the two decisions at a task:
 whether a caller sees it, and whether a caller may take it up. Each has one
 default in this repository, a plain
 application-scoped bean; a downstream build may replace one with a CDI
@@ -446,7 +447,8 @@ alternative with a priority.
 | Interface | When the service calls it | Default here |
 |---|---|---|
 | `ControlFieldTypeCheck` | once per `define`, before anything is written, and once per start and delivery, before anything is written; it answers an ordered list of refusals, and the service raises the first | the seven types above, lists of at most 1,000 elements, no field with a parent |
-| `ControlFieldReadFilter` | for every control field value the service answers: once per single value, once per whole list | answers every value unchanged |
+| `ControlFieldReadFilter` | for every control field value the service answers: once per single value, once per whole list; and in `query` of instances once per field named under `fields` or in `sort`, before the value, the cursor or a row is read: whether the caller may list by it, a field refused answering `ROLE_INSUFFICIENT`. Both questions are told the facts of the call (`CallerFacts`), not the caller | answers every value unchanged and admits every listing |
+| `CallerFactsSource` | at most once per call, and only where the call asks the read filter: the subject and the names of the rights the caller holds in the scope addressed. An answer that is absent or names another subject fails the call as an unexpected failure | the subject and the names of the caller's permissions, alike in every scope |
 | `ControlFieldAdditionalStorage` | once per `define`, start and delivery, inside its transaction, after the service wrote its rows; a failure rolls the act back | writes nothing |
 | `DefinitionMembers` | when the declaration and the tool list are built: members added to the entries of `define`, to `create` and to `start` | adds none |
 | `AddedMembersCheck` | once per `create` and `start`, before anything is written: the check of the added members that arrived | refuses every added member |

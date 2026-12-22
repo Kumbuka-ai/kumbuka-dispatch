@@ -27,6 +27,7 @@ sources:
   - "REA-0027 step S2b with D24 (platform-specs b5a217e): query compares only the types the core projects; a filter under a field every version declares with another type is refused at the field with the message filterFieldUnprojected, and a member of a record is no field a listing names"
   - "code-conventions/service-contract.md C8.7 (platform-specs), the row of a write to an address without identifier, as the shared code table of the conformance kit kumbuka-guards 0.1.5 binds it for every service: ADDRESS_TRUNCATED 405 with accepts; the message addressTruncated and its remedy are the service's proposal"
   - "REA-0029 D12 (2) (platform-specs, accepted), the take-up a build refuses: claim is refused ROLE_INSUFFICIENT with a message of the service that names no rule; the message roleTakeUp is the service's proposal"
+  - "REA-0027 D26 (platform-specs, accepted), step S4, a listing by a field the read filter does not admit: query is refused ROLE_INSUFFICIENT naming the field by its path and no value; the message roleListing is the service's proposal"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -698,6 +699,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `versionActivated` | `TRANSITION_REFUSED` | `{call} puts a draft in force, and this version is or was in force, as data.state shows. To go back, write a new version with {define} and put it in force.` |
 | `rolePerson` | `ROLE_INSUFFICIENT` | `{call} is made by a person: the access token of this call names its identity technical or internal, or names no kind of identity.` |
 | `roleTakeUp` | `ROLE_INSUFFICIENT` | `{call} of this task is not permitted to the identity of this call.` |
+| `roleListing` | `ROLE_INSUFFICIENT` | `{call} lists by the control field data.offenders names, and listing by it is not permitted to the identity of this call.` |
 
 ## 6. The declaration
 
