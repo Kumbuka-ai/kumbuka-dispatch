@@ -250,8 +250,8 @@ class TaskVisibilitySeamIT {
                     + "On %s neither names a curation", rest ? "REST" : "MCP")
                 .containsExactly(false, false);
             assertThat(normalised(hiddenHead, intoHidden))
-                .as("on %s the two heads are the same but for the address, the token and "
-                    + "the times of each curated task", rest ? "REST" : "MCP")
+                .as("on %s the two heads are the same but for the address, the sub, the "
+                    + "token and the times of each curated task", rest ? "REST" : "MCP")
                 .isEqualTo(normalised(absentHead, intoAbsent));
             assertThat(String.valueOf(hiddenHead)).doesNotContain(target);
             assertThat(String.valueOf(absentHead)).doesNotContain(gone);
@@ -285,10 +285,12 @@ class TaskVisibilitySeamIT {
 
     /**
      * A head as text with what tells one curated task from another taken out:
-     * its own address and every instant, its conflict token among them.
+     * its own address, its sub and every instant, its conflict token among
+     * them.
      */
     private static String normalised(Map<String, Object> head, String address) {
         return String.valueOf(head).replace(address, "<task>")
+            .replaceAll("\\bsub=\\d+", "sub=<sub>")
             .replaceAll("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z", "<instant>");
     }
 
