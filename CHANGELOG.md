@@ -15,6 +15,13 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ## Unreleased
 
+## 0.17.1
+
+The tag v0.17.0 published neither the image nor the library, because the
+release workflow could not read the conformance kit from GitHub Packages.
+0.17.1 is the first published release with the content of the section 0.17.0
+below; whoever pins the library takes 0.17.1.
+
 ## 0.17.0
 
 ### Callers
