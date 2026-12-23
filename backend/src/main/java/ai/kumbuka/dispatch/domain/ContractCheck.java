@@ -15,6 +15,7 @@ import java.math.BigInteger;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,19 +23,23 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
  * The checks of what a call hands in against the version of its instance:
  * the field values of a start against the start contract and the schema
- * (DEC-0056/C7), the return of a closing against what the version requires
+ * (DEC-0056/C7), the field values of a call a part added against every field
+ * without a parent of the version (REA-0029 D15 (3)), the return of a closing against what the version requires
  * of it, and the return of a delivery with its field values against the
  * result contract of the activity of the task's commission (DEC-0056 C7, C21;
  * TAR-0004 2.4; REA-0010 D9, D38).
  *
- * <p>One check of the values and one of the return serve all three: the
- * values are checked against the fields of the contract they are given for,
- * the start contract or a result contract, and the return is checked for its
+ * <p>One check of the values serves the start, the delivery and the call a
+ * part added, and one of the return the closing and the delivery: the values
+ * are checked against the fields of the contract they are given for, the
+ * start contract, a result contract, or for a call a part added every field
+ * without a parent of the version, none required; the return is checked for its
  * verdict, its outcome label and its translation basis against the
  * requirements and the labels of the version for an instance, of the
  * activity for a task. A task whose commission names no activity, as the
@@ -142,6 +147,51 @@ final class ContractCheck {
             .filter(row -> row.activityId().filter(activity.id()::equals).isPresent())
             .toList();
         return values(typeCheck, declared, rows, given);
+    }
+
+    /**
+     * The field values a call a part added writes to an instance, each
+     * checked against every field without a parent of the version the
+     * instance is bound to, none of them required, in the order of the
+     * declaration (REA-0029 D15 (3); DEC-0056/C8), as the values of a start
+     * are against the start contract.
+     *
+     * @param given the values by field name, each a whole value: for a list the
+     *              whole new list
+     * @throws DispatchException as {@link #startValues} does, against rows of
+     *         which none is required
+     */
+    static List<CheckedField> instanceValues(ControlFieldTypeCheck typeCheck, UUID scopeId,
+                                             DefinitionRepository.Declared declared,
+                                             Map<String, Object> given) {
+        return values(typeCheck, declared, topFields(declared).values().stream()
+            .map(field -> new ContractField(scopeId, declared.version(), null, field, false))
+            .toList(), given);
+    }
+
+    /**
+     * Refuses the names of fields a version does not declare without a
+     * parent, as {@link #instanceValues} refuses them: naming the fields it
+     * declares, never the name sent.
+     *
+     * @throws DispatchException {@code CONTRACT_FIELD_UNDECLARED}
+     */
+    static void refuseUndeclared(DefinitionRepository.Declared declared,
+                                 Collection<String> names) {
+        Set<String> declaredNames = topFields(declared).keySet();
+        if (!declaredNames.containsAll(names)) {
+            throw new DispatchException(DispatchException.Reason.CONTRACT_FIELD_UNDECLARED,
+                declaredNames.stream().map(name -> VALUES + name).toList());
+        }
+    }
+
+    /** The fields without a parent of a version, by name, in the order of the declaration. */
+    static Map<String, ControlField> topFields(DefinitionRepository.Declared declared) {
+        Map<String, ControlField> top = new LinkedHashMap<>();
+        declared.fields().stream()
+            .filter(field -> field.parentFieldId().isEmpty())
+            .forEach(field -> top.put(field.name(), field));
+        return top;
     }
 
     /** The values given, checked against the rows of one contract, in the order of its rows. */

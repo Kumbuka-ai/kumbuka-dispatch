@@ -22,8 +22,8 @@ import java.util.Map;
  * it by a CDI alternative with a priority (ADR-0018/C5).
  *
  * <p>The service asks the check once for every act that writes field values,
- * a start and a delivery, after it has refused a field the contract does not
- * name and before anything is written; it raises the first refusal answered
+ * a start, a delivery and an {@code added_call}, after it has refused a field
+ * the contract does not name and before anything is written; it raises the first refusal answered
  * as the refusal of the act and admits the act when the list is empty. For
  * an admitted act it then asks the check for the tree of each value sent
  * ({@link #checked}); turning that tree into stored rows stays with the
@@ -43,7 +43,10 @@ public interface ControlFieldTypeCheck {
      * by them; empty where the act is admitted.
      *
      * @param version  the version of the act's object, with everything it declares
-     * @param contract the rows of the contract the act is checked against, in their order
+     * @param contract the rows of the contract the act is checked against, in their order;
+     *                 for an {@code added_call} one row per field without a parent of the
+     *                 version, none required, made by the service and never stored
+     *                 (REA-0029 D15 (3))
      * @param values   the values of the act by field name, as the service read them from
      *                 the wire: JSON objects as maps, arrays as lists, strings, booleans, and
      *                 every number as an exact decimal; a value not sent is absent, never

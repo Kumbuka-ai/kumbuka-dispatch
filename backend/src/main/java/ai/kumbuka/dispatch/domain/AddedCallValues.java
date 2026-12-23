@@ -7,11 +7,17 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.repository.DefinitionRepository;
+import ai.kumbuka.dispatch.repository.InstanceRepository;
 import ai.kumbuka.dispatch.tenancy.TenantBound;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -94,14 +100,97 @@ public class AddedCallValues {
         }
     }
 
+    private final InstanceRepository instances;
+    private final InstanceService instanceService;
+    private final ActService acts;
+    private final ControlFieldTypeCheck typeCheck;
+    private final InstanceValueRows rows;
+
+    @Inject
+    AddedCallValues(InstanceRepository instances, InstanceService instanceService,
+                    ActService acts, ControlFieldTypeCheck typeCheck,
+                    ControlFieldAdditionalStorage storage) {
+        this.instances = instances;
+        this.instanceService = instanceService;
+        this.acts = acts;
+        this.typeCheck = typeCheck;
+        this.rows = new InstanceValueRows(instances, typeCheck, storage);
+    }
+
     /**
-     * Not yet built: the red state of the probes of the port.
+     * Writes the values of a call a part added to an instance in one act
+     * {@code added_call}, and answers the act and the values it put in force.
      *
-     * @throws UnsupportedOperationException always
+     * @param actor      the caller, for the instance a refusal names
+     * @param address    the instance, by its selector and number
+     * @param scopeId    the scope as the directory resolved it
+     * @param callName   the declared name of the call
+     * @param entries    the fields the call writes, each named by one entry at most
+     * @param provenance who made the call, how, and the name of the permission the
+     *                   part declared for it
+     * @throws DispatchException {@code NOT_FOUND} where the scope holds no such
+     *         instance; {@code INSTANCE_CLOSED} naming it where it is closed;
+     *         {@code CONTRACT_FIELD_UNDECLARED} for a field the version does not
+     *         declare without a parent, naming the ones it does; {@code
+     *         CONTRACT_FIELD_MISTYPED} at the path of an entry that appends to a
+     *         field not marked many or appends no list; and the first refusal of
+     *         the type check, at the path of its field
+     * @throws IllegalArgumentException where two entries name one field, a defect
+     *         of the call that uses the port
      */
     @Transactional
     public Written write(Actor actor, InstanceAddress address, UUID scopeId, String callName,
                          List<Entry> entries, Provenance.Named provenance) {
-        throw new UnsupportedOperationException("the port is not built yet");
+        Objects.requireNonNull(callName, "callName");
+        Instance instance = instances.lockInstance(scopeId, address.selector(), address.number())
+            .orElseThrow(() -> new DispatchException(DispatchException.Reason.NOT_FOUND));
+        if (!instance.running()) {
+            throw new DispatchException(DispatchException.Reason.INSTANCE_CLOSED,
+                instanceService.standing(actor, address, instance));
+        }
+        DefinitionRepository.Declared declared = instanceService.declared(scopeId, instance);
+
+        Map<String, Entry> byField = new LinkedHashMap<>();
+        for (Entry entry : entries) {
+            if (byField.put(entry.field(), entry) != null) {
+                throw new IllegalArgumentException("a field is named by one entry at most");
+            }
+        }
+        ContractCheck.refuseUndeclared(declared, byField.keySet());
+        Map<String, ControlField> fields = ContractCheck.topFields(declared);
+        Map<String, Object> given = new LinkedHashMap<>();
+        for (Entry entry : byField.values()) {
+            given.put(entry.field(), entry.mode() == Mode.WHOLE ? entry.value()
+                : appended(scopeId, instance, declared, Objects.requireNonNull(
+                    fields.get(entry.field()), "an entry names a declared field"), entry));
+        }
+        List<CheckedField> checked = ContractCheck.instanceValues(typeCheck, scopeId, declared,
+            given);
+
+        Act act = acts.writeAddedCall(scopeId, instance, callName, provenance);
+        rows.writeAddedCall(scopeId, instance, act, declared, checked);
+        return new Written(act, checked);
+    }
+
+    /**
+     * The whole new list of an entry that appends: the list in force of its
+     * field, read under the lock of the instance, in its order, and the
+     * values given after it.
+     *
+     * @throws DispatchException {@code CONTRACT_FIELD_MISTYPED} at the path of
+     *         the entry where its field is not marked many or the value is no list
+     */
+    private List<Object> appended(UUID scopeId, Instance instance,
+                                  DefinitionRepository.Declared declared, ControlField field,
+                                  Entry entry) {
+        if (!field.many() || !(entry.value() instanceof List<?> added)) {
+            throw new DispatchException(DispatchException.Reason.CONTRACT_FIELD_MISTYPED,
+                List.of(ContractCheck.VALUES + field.name()));
+        }
+        Object inForce = rows.listInForce(scopeId, instance, field, declared,
+            value -> ReadService.rendered(value, declared));
+        List<Object> whole = new ArrayList<>((List<?>) inForce);
+        whole.addAll(added);
+        return whole;
     }
 }

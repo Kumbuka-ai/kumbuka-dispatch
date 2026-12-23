@@ -103,10 +103,36 @@ class PayloadsTest {
         assertThat(trace.has("next_cursor")).as("the last page names no cursor").isFalse();
         JsonNode act = trace.at("/objects/0");
         assertThat(List.of("task", "refers_to", "permission", "path", HOLD_REASON, NOT_BEFORE,
-                "outcome", "verdict", LEASE_EXPIRES_AT, "reference_kind", "lapsed_at"))
+                "outcome", "verdict", LEASE_EXPIRES_AT, "reference_kind", "lapsed_at", "call_name"))
             .as("an act of the trace without a value of its control writes no such member")
             .noneMatch(act::has);
         assertThat(act.get("kind").asText()).isEqualTo("send");
+    }
+
+    /**
+     * An act {@code added_call} of the trace, as {@code read_trace} answers it
+     * on both surfaces: its kind, the declared name of its call under {@code
+     * call_name}, the permission as the name the part declared, and no task
+     * (REA-0029 D15 (1), (2)).
+     */
+    @Test
+    void an_added_call_of_the_trace_names_its_call_and_no_task() {
+        JsonNode trace = JSON.valueToTree(Payloads.trace(new Page<>(List.of(addedCall()),
+            Optional.empty())));
+        JsonNode act = trace.at("/objects/0");
+
+        assertThat(act.get("kind").asText()).isEqualTo("added_call");
+        assertThat(act.get("call_name").asText()).isEqualTo("record_figures");
+        assertThat(act.get("permission").asText()).isEqualTo("example.figures.record");
+        assertThat(act.has("task")).as("on the instance alone").isFalse();
+    }
+
+    /** An act {@code added_call} of the trace, with the name of its call. */
+    private static TraceEntryView addedCall() {
+        return new TraceEntryView(3, "added_call", null, FROM_THE_CLOCK, "running", null,
+            "a-commissioner", "a-commissioner", "example.figures.record", "interface",
+            new TraceEntryView.Control(null, null, null, null, null, null, null,
+                "record_figures"));
     }
 
     /** A task as a call on it answers it, with no step of {@code next} and nothing waited for. */

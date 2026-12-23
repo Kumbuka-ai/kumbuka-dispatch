@@ -195,7 +195,7 @@ public final class Payloads {
             entry.toState(), entry.refersTo(), entry.actor(), entry.owner(), entry.permission(),
             entry.path(), control.holdReason(), control.notBefore(), control.outcome(),
             control.verdict(), control.leaseExpiresAt(), control.referenceKind(),
-            control.lapsedAt());
+            control.lapsedAt(), control.callName());
     }
 
     /**

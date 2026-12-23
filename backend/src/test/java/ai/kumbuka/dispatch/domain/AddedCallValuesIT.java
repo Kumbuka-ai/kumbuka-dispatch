@@ -187,6 +187,18 @@ class AddedCallValuesIT {
     // R7: a closed instance
     // =======================================================================
 
+    /** A write to an instance the scope does not hold is refused as absent. */
+    @Test
+    void a_write_to_an_absent_instance_is_refused_as_absent() {
+        String selector = AddedCallFixture.plant("added-absent");
+        AddedCallFixture.started(instances, selector, Map.of());
+        InstanceAddress absent = new InstanceAddress(InstanceWire.SLUG, selector, 999);
+
+        assertThatThrownBy(() -> AddedCallFixture.write(port, absent, whole(AMOUNT, 7)))
+            .isInstanceOfSatisfying(DispatchException.class, refused ->
+                assertThat(refused.reason()).isEqualTo(DispatchException.Reason.NOT_FOUND));
+    }
+
     /** A write to a closed instance is refused as every act on one is, and writes nothing. */
     @Test
     void a_write_to_a_closed_instance_is_refused_and_writes_nothing() {

@@ -21,8 +21,9 @@ import java.util.List;
  * with a priority (ADR-0018/C5).
  *
  * <p>The service calls it once for every act that writes field values, a
- * start and a delivery, in the transaction of that act and after the service
- * has written the rows of the act. A failure it raises rolls the act back.
+ * start, a delivery and an {@code added_call} (REA-0029 D12 (3)), in the
+ * transaction of that act and after the service has written the rows of the
+ * act. A failure it raises rolls the act back.
  *
  * <p>It calls it once for every {@code define}, in the transaction of {@code
  * define} and after the service has written the version, its rows and its

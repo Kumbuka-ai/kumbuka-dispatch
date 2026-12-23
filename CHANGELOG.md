@@ -17,6 +17,15 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Upgrade and rollback
 
+- **Store line V14** adds the kind of act `added_call` to the check
+  `ck_act_kind`, last, takes it into `ck_act_object` among the kinds that act
+  on the instance alone, and adds the nullable column `act.call_name`, which
+  an act `added_call` carries and no other act does (check
+  `ck_act_call_name_kind`). No table, no grant, no index and no existing row
+  changes; every act the store holds satisfies the widened and the new checks
+  with the column empty.
+- **Rollback.** The image before this release names neither the kind nor the
+  column and runs on V14. The community edition never writes the act.
 - **Store line V13** drops the two partial unique indexes of V11 that hold a
   choice and a ref once under a parent element,
   `uq_field_list_element_choice_parent` and `uq_field_list_element_ref_parent`,
@@ -48,6 +57,10 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Callers
 
+- **`read_definition` names one more kind of act, and `read_trace` one more
+  member.** The system enumeration `act_kind` now ends on `added_call`; an
+  act of that kind stands in the trace with `call_name` and without `task`.
+  The community edition writes no such act.
 - **`read_definition` names one more kind of act.** The system enumeration
   `act_kind` answers the kinds the store admits, now ending on
   `take_up_refused`. The community edition writes no act of that kind, so
@@ -143,6 +156,16 @@ GitHub release. Releases before 0.11.0 are described on the
   `InstanceRepository.SortedBy` carry the surrogates of those declarations
   (`declarations`, a `Set<Long>`, refused empty). Answers on an unchanged
   schema are unchanged.
+- **A port through which a call a part added writes values of an
+  instance.** `AddedCallValues.write` checks every entry against the fields
+  without a parent of the instance's version, none required, writes them
+  whole or appends to a list marked many, under one act `added_call` with the
+  declared name of the call and the permission name the caller hands in
+  (`Provenance.Named`), puts them in force and hands them to
+  `ControlFieldAdditionalStorage`; one refused entry writes nothing. New
+  kind `Act.Kind.ADDED_CALL`, `Act.callName()`, and
+  `TraceEntryView.Control.callName()`, a new last component of the record.
+  Nothing in the community edition calls the port.
 
 ## 0.17.1
 

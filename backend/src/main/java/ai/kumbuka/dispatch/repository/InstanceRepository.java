@@ -92,7 +92,8 @@ public class InstanceRepository {
      * @param written    the field value the projection names
      * @param writtenAt  the time of the act that wrote it
      * @param acceptedAt the time of the act that put it in force by an
-     *                   acceptance; absent for a value the start wrote
+     *                   acceptance; absent for a value the start or an {@code
+     *                   added_call} wrote
      */
     public record ValueRow(FieldValue written, Instant writtenAt, @Nullable Instant acceptedAt) {
     }
@@ -163,20 +164,23 @@ public class InstanceRepository {
      * The list in force of a field of an instance, with when it was written
      * and when it was accepted (REA-0026 D22).
      *
-     * @param list       the list the start or an accepted delivery wrote
+     * @param list       the list the start, an accepted delivery or an {@code
+     *                   added_call} wrote
      * @param writtenAt  the time of the act that wrote it
      * @param acceptedAt the time of the act that put it in force by an
-     *                   acceptance; absent for a list the start wrote
+     *                   acceptance; absent for a list the start or an {@code
+     *                   added_call} wrote
      */
     public record ListRow(FieldList list, Instant writtenAt, @Nullable Instant acceptedAt) {
     }
 
     /**
-     * The lists in force for an instance, one per field marked many that the
-     * start or an accepted delivery wrote, in the order of their fields: of
-     * the lists of a field, the one whose start or acceptance came last
-     * (DEC-0056/C10). Read from the acts, since an empty list in force has no
-     * member to name it.
+     * The lists in force for an instance, one per field held as a list that
+     * the start, an accepted delivery or an {@code added_call} wrote, in the
+     * order of their fields: of the lists of a field, the one whose start,
+     * acceptance or {@code added_call} came last (DEC-0056/C10; REA-0029 D12
+     * (3)). Read from the acts, since an empty list in force has no member to
+     * name it.
      */
     @Transactional
     public List<ListRow> listsInForce(UUID scopeId, long instanceId) {
@@ -187,13 +191,14 @@ public class InstanceRepository {
                 LEFT JOIN Act ac ON ac.scopeId = :scope AND ac.refersToActId = w.id
                     AND ac.kind = :accept
                 WHERE l.scopeId = :scope AND w.scopeId = :scope AND w.instanceId = :instance
-                  AND (w.kind = :start OR ac.id IS NOT NULL)
+                  AND (w.kind IN (:start, :addedCall) OR ac.id IS NOT NULL)
                 ORDER BY l.controlFieldId, coalesce(ac.id, w.id)
                 """, Object[].class)
             .setParameter(P_SCOPE, scopeId)
             .setParameter(P_INSTANCE, instanceId)
             .setParameter("start", Act.Kind.START.wireName())
             .setParameter("accept", Act.Kind.ACCEPT.wireName())
+            .setParameter("addedCall", Act.Kind.ADDED_CALL.wireName())
             .getResultList();
         Map<Long, ListRow> latest = new LinkedHashMap<>();
         for (Object[] row : rows) {

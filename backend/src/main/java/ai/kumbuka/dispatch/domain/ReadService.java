@@ -1045,7 +1045,8 @@ public class ReadService {
                 TraceEntryView.Control control = new TraceEntryView.Control(
                     act.holdReason().orElse(null), act.notBefore().orElse(null), outcome,
                     delivery == null ? null : delivery.verdict(), leases.get(act.id()),
-                    referenceKind(act, references), lapses.get(act.id()), null);
+                    referenceKind(act, references), lapses.get(act.id()),
+                    act.callName().orElse(null));
                 entries.add(new TraceEntryView(act.sequence(), act.kind(),
                     act.taskId().map(task -> addresses.computeIfAbsent(task, this::taskAddress))
                         .orElse(null),
@@ -1153,7 +1154,7 @@ public class ReadService {
      * ref or a secret_ref as it was given, or the value of the enumeration a
      * choice names.
      */
-    private static Object rendered(TypedValue value, DefinitionRepository.Declared declared) {
+    static Object rendered(TypedValue value, DefinitionRepository.Declared declared) {
         if (value.booleanValue() != null) {
             return value.booleanValue();
         }

@@ -122,7 +122,10 @@ class StoreLineV13IT {
             choiceDefinitionBefore = definition(c, CHOICE_INDEX);
             refDefinitionBefore = definition(c, REF_INDEX);
         }
-        harness.migrateLine(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, new TenantMigrationCallback());
+        // Up to V13 and no further, as the state after V13 is what this class
+        // holds. What V14 changes is held by StoreLineV14IT.
+        harness.migrateLineTo(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, "13",
+            new TenantMigrationCallback());
     }
 
     @AfterAll
@@ -287,7 +290,7 @@ class StoreLineV13IT {
             assertCatalogue(c);
         }
         String empty = harness.freshDatabase("store_line_v13_empty", MIGRATOR);
-        harness.migrateLine(empty, MIGRATOR, MIGRATOR_PASSWORD, LINE,
+        harness.migrateLineTo(empty, MIGRATOR, MIGRATOR_PASSWORD, LINE, "13",
             new TenantMigrationCallback());
         try (Connection c = harness.adminConnection(empty)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "

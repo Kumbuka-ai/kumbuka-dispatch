@@ -117,6 +117,31 @@ class AddedCallSeamIT {
             .containsEntry(TAGS, "[a, b, c]");
     }
 
+    /** An append whose value is no list refuses the whole write at its path. */
+    @Test
+    void an_append_of_no_list_refuses_the_whole_write_at_its_path() {
+        InstanceAddress instance = planted("added-append-no-list");
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+
+        assertRefused(() -> AddedCallFixture.write(port, instance, whole(AMOUNT, 7),
+                append(TAGS, "c")),
+            DispatchException.Reason.CONTRACT_FIELD_MISTYPED, List.of(VALUES + TAGS));
+        assertNothingWritten(instance, before);
+    }
+
+    /** Two entries for one field are a defect of the caller, and nothing is written. */
+    @Test
+    void two_entries_for_one_field_write_nothing() {
+        InstanceAddress instance = planted("added-twice");
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+
+        assertThatThrownBy(() -> AddedCallFixture.write(port, instance, whole(AMOUNT, 7),
+                whole(AMOUNT, 8)))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("a field is named by one entry at most");
+        assertNothingWritten(instance, before);
+    }
+
     // =======================================================================
     // R8: the additional store
     // =======================================================================
