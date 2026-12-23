@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -91,9 +92,11 @@ public class ReplacedReadFilter implements ControlFieldReadFilter {
      */
     private static void runApart(Runnable action) {
         AtomicReference<Throwable> failed = new AtomicReference<>();
+        AtomicBoolean ended = new AtomicBoolean();
         Thread apart = new Thread(() -> {
             try {
                 action.run();
+                ended.set(true);
             } catch (RuntimeException | AssertionError failure) {
                 failed.set(failure);
             }
@@ -110,6 +113,9 @@ public class ReplacedReadFilter implements ControlFieldReadFilter {
         }
         if (failed.get() != null) {
             throw new IllegalStateException("the action failed", failed.get());
+        }
+        if (!ended.get()) {
+            throw new IllegalStateException("the action ended without completing");
         }
     }
 
