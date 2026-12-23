@@ -17,6 +17,21 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Upgrade and rollback
 
+- **Store line V13** drops the two partial unique indexes of V11 that hold a
+  choice and a ref once under a parent element,
+  `uq_field_list_element_choice_parent` and `uq_field_list_element_ref_parent`,
+  and creates them again under their names with `member_field_id` right after
+  `parent_element_id` in the key; the predicates and the SHA-256 digest of a
+  ref are unchanged. A record can now hold two members with the same ref (a
+  `reporter` and an `owner` with one address) or with the same choice of one
+  enumeration; until now the write ended as a database error. Under a list,
+  whose children all carry the member of the list, the rule stays: the same
+  choice or ref twice is refused. No column, check, table, grant or trigger
+  changes. The new key is the old one with one column more, so every row the
+  store holds satisfies the new index. The community edition writes no record
+  and is not affected.
+- **Rollback.** The image before this release names neither index and runs on
+  V13: a row the old indexes admitted, the new ones admit as well.
 - **Store line V12** adds the kind of act `take_up_refused` to the check
   `ck_act_kind`, last, after every kind of V11 in its order, and the
   nullable column `act.refusal_reason`, 1 to 500 characters, which an act
