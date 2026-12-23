@@ -16,7 +16,7 @@ class act <<system>> {
   instance_id : -> instance
   sequence : integer
   task_id : -> task  [0..1]
-  kind : ActKind, 26 values
+  kind : ActKind, 29 values
   actor_subject : string
   actor_owner_subject : string  [0..1]
   permission : string  [0..1]
@@ -28,6 +28,7 @@ class act <<system>> {
   hold_reason : dependency | external  [0..1]
   not_before : datetime  [0..1]
   free_text_admitted : boolean  [0..1]
+  call_name : string  [0..1]
 }
 note bottom of act : updates: never (no UPDATE grant)
 class idempotency_key <<system>> {

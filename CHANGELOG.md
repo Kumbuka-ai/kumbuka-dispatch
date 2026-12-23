@@ -21,9 +21,11 @@ GitHub release. Releases before 0.11.0 are described on the
   `ck_act_kind`, last, takes it into `ck_act_object` among the kinds that act
   on the instance alone, and adds the nullable column `act.call_name`, which
   an act `added_call` carries and no other act does (check
-  `ck_act_call_name_kind`). No table, no grant, no index and no existing row
-  changes; every act the store holds satisfies the widened and the new checks
-  with the column empty.
+  `ck_act_call_name_kind`). An act `added_call` is an entry of the audit: the
+  store refuses one whose call name or permission is empty or of whitespace
+  alone, or that names no path (check `ck_act_added_call_audit`). No table, no
+  grant, no index and no existing row changes; every act the store holds
+  satisfies the widened and the new checks with the column empty.
 - **Rollback.** The image before this release names neither the kind nor the
   column in a statement, so the acts it writes satisfy the checks of V14 as
   they did those of V13; an insert in its form under the runtime role is held

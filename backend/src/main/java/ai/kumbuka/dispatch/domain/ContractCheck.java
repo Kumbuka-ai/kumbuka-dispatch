@@ -57,9 +57,11 @@ import java.util.regex.Pattern;
  *
  * <p>Each check refuses with a typed refusal that names its rule by its
  * reason and the field by its path, and never the value (DEC-0056/C21). A
- * field the contract does not name is not repeated either, since its name is
- * the caller's: the refusal names the fields the contract names instead. The
- * checks read the declaration of the version and nothing else; they write
+ * field the contract of a start or a delivery does not name is not repeated
+ * either, since its name is the caller's: the refusal names the fields the
+ * contract names instead. An entry of a call a part added whose field the
+ * version does not declare is refused at its own path ({@link
+ * #refuseUndeclared}; REA-0029 D15 (3)). The checks read the declaration of the version and nothing else; they write
  * nothing, and are made before anything is written.
  */
 final class ContractCheck {
@@ -157,7 +159,8 @@ final class ContractCheck {
      * are against the start contract.
      *
      * @param given the values by field name, each a whole value: for a list the
-     *              whole new list
+     *              whole new list; their names are held to declared fields by
+     *              {@link #refuseUndeclared} before
      * @throws DispatchException as {@link #startValues} does, against rows of
      *         which none is required
      */
@@ -170,18 +173,23 @@ final class ContractCheck {
     }
 
     /**
-     * Refuses the names of fields a version does not declare without a
-     * parent, as {@link #instanceValues} refuses them: naming the fields it
-     * declares, never the name sent.
+     * Refuses the first of the names of the entries of a call a part added
+     * that the version does not declare without a parent, at the path of that
+     * entry (REA-0029 D15 (3)): with the code a start is refused with for a
+     * field its contract does not name, but naming the entry, not the fields
+     * the version declares. The start and the delivery keep their refusal.
      *
+     * @param names the field names of the entries, in the order of the entries
      * @throws DispatchException {@code CONTRACT_FIELD_UNDECLARED}
      */
     static void refuseUndeclared(DefinitionRepository.Declared declared,
                                  Collection<String> names) {
         Set<String> declaredNames = topFields(declared).keySet();
-        if (!declaredNames.containsAll(names)) {
-            throw new DispatchException(DispatchException.Reason.CONTRACT_FIELD_UNDECLARED,
-                declaredNames.stream().map(name -> VALUES + name).toList());
+        for (String name : names) {
+            if (!declaredNames.contains(name)) {
+                throw new DispatchException(DispatchException.Reason.CONTRACT_FIELD_UNDECLARED,
+                    List.of(VALUES + name));
+            }
         }
     }
 

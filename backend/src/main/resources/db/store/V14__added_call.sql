@@ -26,11 +26,13 @@
 -- V8 and V12 took a kind of act: two checks widened by the new kind, which
 -- every row the store holds satisfies, since no row carries that kind; one
 -- nullable column and one check on it, which every row satisfies with the
--- column empty. No drop of a column or a table, no rename, no narrowing
--- constraint, no trigger, no grant, and nothing of V1 to V13 changed. N-1
--- compatible as held by the author: the image before this one names neither
--- the column nor the kind in a statement, so it writes the rows it wrote
--- before, and they satisfy the new checks as they did the old ones.
+-- column empty; one check of the audit, which every row satisfies, since it
+-- binds the kind added_call alone. No drop of a column or a table, no rename,
+-- no narrowing constraint on a kind of V13, no trigger, no grant, and
+-- nothing of V1 to V13 changed. N-1 compatible as held by the author: the
+-- image before this one names neither the column nor the kind in a
+-- statement, so it writes the rows it wrote before, and they satisfy the new
+-- checks as they did the old ones.
 --
 -- 1. ck_act_kind takes the kind added_call: the check is dropped and added
 --    again under its name with the kinds of V12 in their order and the new
@@ -41,9 +43,17 @@
 --    name, every other kind as before, and validated once against every act.
 --
 -- 3. act.call_name, a nullable text, the declared name of the call, carried
---    by an act added_call and by no act of another kind. The runtime role
---    inserts it with the act, under the INSERT it holds on the table, and
---    never changes it: it holds no UPDATE on act.
+--    by an act added_call and by no act of another kind, and on that act
+--    never empty and never of whitespace alone. The runtime role inserts it
+--    with the act, under the INSERT it holds on the table, and never changes
+--    it: it holds no UPDATE on act.
+--
+-- 4. ck_act_added_call_audit makes an act added_call an entry of the audit
+--    (D15 (1)): its permission is present and neither empty nor of
+--    whitespace alone, and its path is present, which ck_act_path of V1
+--    holds to interface or console. The permission and the path of every
+--    other kind stay as V1 left them, empty where an imported act carries
+--    none.
 -- ===========================================================================
 
 -- ---------------------------------------------------------------------------
@@ -78,8 +88,21 @@ ALTER TABLE dispatch.act
 -- ---------------------------------------------------------------------------
 ALTER TABLE dispatch.act
     ADD COLUMN call_name TEXT,
-    ADD CONSTRAINT ck_act_call_name_kind
-        CHECK ((kind = 'added_call') = (call_name IS NOT NULL));
+    ADD CONSTRAINT ck_act_call_name_kind CHECK (CASE
+        WHEN kind = 'added_call'
+            THEN call_name IS NOT NULL AND call_name ~ '[^[:space:]]'
+        ELSE call_name IS NULL
+    END);
 
 COMMENT ON COLUMN dispatch.act.call_name IS
     'The declared name of the call a part added, on an act added_call alone.';
+
+-- ---------------------------------------------------------------------------
+-- 4. An act added_call is an entry of the audit.
+-- ---------------------------------------------------------------------------
+ALTER TABLE dispatch.act
+    ADD CONSTRAINT ck_act_added_call_audit CHECK (CASE
+        WHEN kind = 'added_call'
+            THEN permission IS NOT NULL AND permission ~ '[^[:space:]]' AND path IS NOT NULL
+        ELSE true
+    END);

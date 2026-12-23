@@ -124,24 +124,31 @@ public class AddedCallValues {
      * @param actor      the caller, for the instance a refusal names
      * @param address    the instance, by its selector and number
      * @param scopeId    the scope as the directory resolved it
-     * @param callName   the declared name of the call
+     * @param callName   the declared name of the call, neither empty nor of
+     *                   whitespace alone
      * @param entries    the fields the call writes, each named by one entry at most
      * @param provenance who made the call, how, and the name of the permission the
      *                   part declared for it
      * @throws DispatchException {@code NOT_FOUND} where the scope holds no such
      *         instance; {@code INSTANCE_CLOSED} naming it where it is closed;
-     *         {@code CONTRACT_FIELD_UNDECLARED} for a field the version does not
-     *         declare without a parent, naming the ones it does; {@code
+     *         {@code CONTRACT_FIELD_UNDECLARED} at the path of the first entry
+     *         whose field the version does not declare without a parent; {@code
      *         CONTRACT_FIELD_MISTYPED} at the path of an entry that appends to a
      *         field not marked many or appends no list; and the first refusal of
      *         the type check, at the path of its field
-     * @throws IllegalArgumentException where two entries name one field, a defect
-     *         of the call that uses the port
+     * @throws NullPointerException where the call name is missing, a defect of the
+     *         call that uses the port, naming the parameter and never a value
+     * @throws IllegalArgumentException where the call name is empty or of whitespace
+     *         alone, refused before the instance is locked, or where two entries name
+     *         one field; each a defect of the call that uses the port, naming no value
      */
     @Transactional
     public Written write(Actor actor, InstanceAddress address, UUID scopeId, String callName,
                          List<Entry> entries, Provenance.Named provenance) {
         Objects.requireNonNull(callName, "callName");
+        if (callName.isBlank()) {
+            throw new IllegalArgumentException("callName");
+        }
         Instance instance = instances.lockInstance(scopeId, address.selector(), address.number())
             .orElseThrow(() -> new DispatchException(DispatchException.Reason.NOT_FOUND));
         if (!instance.running()) {

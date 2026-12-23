@@ -84,6 +84,14 @@ enums:
       import:
         description: Starts the trace of an instance copied from the bracket store; its actor is the person
           who ran the copy.
+      appendix_attach:
+        description: Attaches an appendix to a task (V8).
+      take_up_refused:
+        description: Records a take-up of a task that the part admitting take-ups hid or refused, with
+          its reason (V12).
+      added_call:
+        description: Records the values a call a replaceable part added wrote to an instance, with the
+          declared name of the call; about the instance alone (V14).
 classes:
   Act:
     is_a: TenantScoped
@@ -175,6 +183,11 @@ classes:
         in_subset:
         - system
         range: boolean
+      call_name:
+        description: The declared name of the call a part added; set exactly on an added_call, and there
+          never empty and never of whitespace alone (V14).
+        in_subset:
+        - system
     unique_keys:
       sequence_per_instance:
         unique_key_slots:
@@ -193,6 +206,11 @@ classes:
     - description: 'The object follows the kind: start, conclude, refer, unrefer, import and, from
         V14, added_call act on the instance alone; withdraw, tag and untag on either; every other kind
         on a task (ck_act_object).'
+    - description: 'call_name exactly on an added_call, and there with a character other than whitespace
+        (ck_act_call_name_kind, V14).'
+    - description: 'An added_call is an entry of the audit: its permission is present and has a character
+        other than whitespace, and its path is present (ck_act_added_call_audit, V14). The permission and
+        the path of every other kind stay optional.'
     - description: authentication_level only on the console path (ck_act_authentication_level).
     - description: 'hold_reason exactly on a hold, not_before only on a defer, free_text_admitted exactly
         on an ask: one check each (V4).'

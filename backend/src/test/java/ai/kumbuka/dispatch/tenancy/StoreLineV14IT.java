@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the new, nullable column {@code call_name}, which no act of another kind
  * carries. An act {@code added_call} is an entry of the audit: the store
  * refuses one whose call name or permission is empty or holds nothing but
- * spaces, or that names no path (D15 (1)); the acts of every other kind keep
+ * whitespace, or that names no path (D15 (1)); the acts of every other kind keep
  * their rules.
  *
  * <p>Every expectation is written here, never read from the migration: the
