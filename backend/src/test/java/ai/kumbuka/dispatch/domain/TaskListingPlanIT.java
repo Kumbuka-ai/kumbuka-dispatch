@@ -110,9 +110,14 @@ class TaskListingPlanIT {
     private static final Pattern TUPLE = Pattern.compile("\\(\\s*([\\w.]+(?:\\s*,\\s*[\\w.]+)+)"
         + "\\s*\\)\\s*(<=|>=|<|>)\\s*\\(\\s*(\\?(?:\\s*,\\s*\\?)+)\\s*\\)",
         Pattern.CASE_INSENSITIVE);
-    /** A column compared with a list of parameters, as a set of declarations is bound. */
+    /**
+     * A column compared with a list of parameters, as a set of declarations is
+     * bound: the column alone, or as the expression of the column plus zero,
+     * whose zero may stand as a parameter, perhaps closed by a parenthesis.
+     */
     private static final Pattern IN_LIST = Pattern.compile(
-        "([\\w.]+)\\s+in\\s*\\(\\s*(\\?(?:\\s*,\\s*\\?)*)\\s*\\)",
+        "([\\w.]+)((?:\\s*\\+\\s*(?:0|\\?))?\\s*\\)?\\s+in\\s*\\(\\s*)"
+            + "(\\?(?:\\s*,\\s*\\?)*)(\\s*\\))",
         Pattern.CASE_INSENSITIVE);
     /** The operators a comparison of a column with a parameter takes, in the order tried. */
     private static final List<String> OPERATORS = List.of("=", "<>", "!=", "<=", ">=", "<", ">");
@@ -539,7 +544,8 @@ class TaskListingPlanIT {
      * A recorded statement with every parameter written in as the constant of
      * the column it is compared with: one by one, a tuple of the keyset by its
      * columns in order, each parameter of a list after {@code IN} as the
-     * constant of its column, and the rows a page reads.
+     * constant of its column, a zero added to that column where it stands as
+     * a parameter as zero, and the rows a page reads.
      */
     static String bound(String sql, Map<String, String> constants) {
         StringBuilder tuples = new StringBuilder();
@@ -562,8 +568,9 @@ class TaskListingPlanIT {
         Matcher list = IN_LIST.matcher(tuples.toString());
         while (list.find()) {
             String value = constant(list.group(1), constants, sql);
-            list.appendReplacement(listed, Matcher.quoteReplacement(list.group(1) + " in ("
-                + list.group(2).replace("?", value) + ")"));
+            list.appendReplacement(listed, Matcher.quoteReplacement(list.group(1)
+                + list.group(2).replace("?", "0") + list.group(3).replace("?", value)
+                + list.group(4)));
         }
         list.appendTail(listed);
 

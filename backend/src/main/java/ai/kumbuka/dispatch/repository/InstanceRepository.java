@@ -696,7 +696,11 @@ public class InstanceRepository {
      * after the position given. Walks the index of the field's type, which
      * begins with the tenant, the scope, the selector and the field's name and
      * ends on the number (V7); the condition on the name stays beside the one
-     * on the declarations for that index.
+     * on the declarations for that index. The declarations are compared as
+     * the expression {@code controlFieldId + 0}, which no index over the
+     * column answers, so the indexes of V4 that begin with
+     * {@code control_field_id} and end on the surrogate of the instance offer
+     * the planner no way in that would leave the order to a sort.
      *
      * @param rows  how many rows to read at most
      * @param after the position the rows continue after; absent for the first rows
@@ -708,7 +712,7 @@ public class InstanceRepository {
         Statement statement = new Statement("SELECT i, v." + sorted.column()
             + " FROM InstanceFieldValue v, Instance i\n"
             + "WHERE v.scopeId = :scope AND v.selectorId = :selector AND v.fieldName = :sorted\n"
-            + "  AND v.controlFieldId IN :" + P_SORTED_DECLARATIONS + "\n"
+            + "  AND v.controlFieldId + 0 IN :" + P_SORTED_DECLARATIONS + "\n"
             + "  AND i.scopeId = :scope AND i.id = v.instanceId\n"
             + "  AND v." + sorted.column() + " IS NOT NULL\n");
         statement.put(P_SCOPE, scopeId);
