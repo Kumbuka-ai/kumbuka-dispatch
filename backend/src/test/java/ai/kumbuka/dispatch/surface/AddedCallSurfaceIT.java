@@ -566,7 +566,9 @@ class AddedCallSurfaceIT {
      * dispatch.instance.conclude} only without a scope, refused an added call
      * or {@code conclude}, is named in {@code next} the steps whose permission
      * it holds over the scope, and not {@code conclude}, on both surfaces. A
-     * read is not a refusal and answers its {@code next} as before.
+     * read is not a refusal and answers its {@code next} as before. A caller
+     * holding the read and the added call's permission over the scope, refused
+     * {@code conclude}, is named the added call.
      */
     @Test
     void a_refusal_names_only_the_steps_held_over_the_scope() {
@@ -596,6 +598,20 @@ class AddedCallSurfaceIT {
             .as("the read keeps its next: only the refusal is narrowed to the scope")
             .isEqualTo(List.of("dispatch_conclude", "dispatch_reference_attach",
                 "dispatch_reference_detach"));
+
+        holdingOnly(Set.of(READ), Set.of(READ, PERMISSION));
+        for (boolean overRest : List.of(false, true)) {
+            Response concluding = overRest
+                ? InstanceWire.rest(address, "conclude", Map.of(FIELDS, Map.of("text", "t")),
+                    token)
+                : InstanceWire.mcp("dispatch_conclude", Map.of(ADDRESS, address,
+                    "conflict_token", token, FIELDS, Map.of("text", "t")));
+            Map<String, Object> core = envelope(concluding, overRest);
+            assertThat(core.get(REASON)).isEqualTo(ROLE_INSUFFICIENT);
+            assertThat(steps(data(core)))
+                .as("an added call whose permission the caller holds over the scope is named")
+                .isEqualTo(List.of(overRest ? CALL : TOOL));
+        }
         assertThat(part.made()).isEmpty();
     }
 
