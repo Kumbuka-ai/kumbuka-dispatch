@@ -17,6 +17,7 @@ import ai.kumbuka.dispatch.surface.Refusal;
 import ai.kumbuka.dispatch.surface.Surface;
 import ai.kumbuka.dispatch.surface.SurfaceException;
 import ai.kumbuka.dispatch.surface.VerbName;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -78,35 +79,43 @@ public final class AddedCallForm {
     /** The members of {@code fields} that arrived, each in the form its declaration names. */
     private static Map<String, Object> fields(AddedCall call, VerbName name,
                                               Map<String, Object> present) {
-        Object raw = present.get(Argument.FIELDS);
-        Map<String, Object> members = new LinkedHashMap<>();
-        if (raw != null) {
-            if (!(raw instanceof Map<?, ?> map)) {
-                throw new SurfaceException(Refusal.argumentInvalid(name, ArgumentPath.FIELDS,
-                    Form.FIELDS_OBJECT));
-            }
-            for (Map.Entry<?, ?> member : map.entrySet()) {
-                if (member.getValue() == null) {
-                    continue;
-                }
-                String field = String.valueOf(member.getKey());
-                if (call.field(field).isEmpty()) {
-                    throw new SurfaceException(Refusal.argumentUnknown(name, true,
-                        ArgumentPath.of(call.fieldArguments())));
-                }
-                members.put(field, member.getValue());
-            }
-        }
+        Map<String, Object> members = arrived(call, name, present.get(Argument.FIELDS));
         for (Argument argument : call.fieldArguments()) {
             Object value = members.get(argument.name());
-            if (value == null) {
-                if (argument.required()) {
-                    throw new SurfaceException(Refusal.argumentMissing(name,
-                        ArgumentPath.of(argument)));
-                }
-                continue;
+            if (value != null) {
+                requireForm(name, argument, value);
+            } else if (argument.required()) {
+                throw new SurfaceException(Refusal.argumentMissing(name,
+                    ArgumentPath.of(argument)));
             }
-            requireForm(name, argument, value);
+        }
+        return members;
+    }
+
+    /**
+     * The members of {@code fields} that arrived with a value, after refusing
+     * a {@code fields} that is no object and a member the call does not
+     * declare there; none where {@code fields} is absent.
+     */
+    private static Map<String, Object> arrived(AddedCall call, VerbName name,
+                                               @Nullable Object raw) {
+        Map<String, Object> members = new LinkedHashMap<>();
+        if (raw == null) {
+            return members;
+        }
+        if (!(raw instanceof Map<?, ?> map)) {
+            throw new SurfaceException(Refusal.argumentInvalid(name, ArgumentPath.FIELDS,
+                Form.FIELDS_OBJECT));
+        }
+        for (Map.Entry<?, ?> member : map.entrySet()) {
+            String field = String.valueOf(member.getKey());
+            if (member.getValue() != null && call.field(field).isEmpty()) {
+                throw new SurfaceException(Refusal.argumentUnknown(name, true,
+                    ArgumentPath.of(call.fieldArguments())));
+            }
+            if (member.getValue() != null) {
+                members.put(field, member.getValue());
+            }
         }
         return members;
     }
