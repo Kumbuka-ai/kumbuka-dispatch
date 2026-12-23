@@ -24,9 +24,9 @@ GitHub release. Releases before 0.11.0 are described on the
   `parent_element_id` in the key; the predicates and the SHA-256 digest of a
   ref are unchanged. A record can now hold two members with the same ref (a
   `reporter` and an `owner` with one address) or with the same choice of one
-  enumeration; until now the write ended as a database error. Under a list,
-  whose children all carry the member of the list, the rule stays: the same
-  choice or ref twice is refused. No column, check, table, grant or trigger
+  enumeration; until now the write ended as a database error. Under a list
+  whose children carry the member of the list, as the service writes them, the
+  rule stays: the same choice or ref twice is refused. No column, check, table, grant or trigger
   changes. The new key is the old one with one column more, so every row the
   store holds satisfies the new index. The community edition writes no record
   and is not affected.

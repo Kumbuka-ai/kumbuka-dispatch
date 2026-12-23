@@ -33,12 +33,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@code member_field_id} right after {@code parent_element_id} in their key,
  * under their names, with their predicates and the digest of a ref unchanged.
  *
- * <p>The parent of an element is a list or a record. Under a list every child
- * carries the member of the list, so the rule there is the one of V11: the
- * same choice or the same ref twice is refused. Under a record the children
- * are different members, and two of them may hold the same ref (a reporter
- * and an owner) or the same choice of one enumeration (a severity and a
- * priority).
+ * <p>The parent of an element is a list or a record. Under a list whose
+ * children carry the member of the list, as the service writes them, the rule
+ * there is the one of V11: the same choice or the same ref twice is refused.
+ * Under a record the children are different members, and two of them may
+ * hold the same ref (a reporter and an owner) or the same choice of one
+ * enumeration (a severity and a priority).
  *
  * <p>Every expectation is written here, never read from the migration: the
  * keys of the indexes as literals, the definitions after V13 as those of V12

@@ -233,8 +233,9 @@ under their names, each with `member_field_id` right after `parent_element_id` i
 predicates and the digest of a ref are unchanged. Nothing else changes: no column, check, table,
 grant or trigger.
 
-- **Under a list** every child carries the member of the list, so the rule there is the one of V11:
-  the same choice or the same ref twice in one list is refused.
+- **Under a list** whose children carry the member of the list, as the service writes them, the rule
+  is the one of V11: the same choice or the same ref twice in one list is refused. That a child fits
+  its parent is kept before the write, not by the store (REA-0027 D6).
 - **Under a record** the children are different members. Two members of type `ref` with the same
   address (a `reporter` and an `owner`), or two members of type `choice` of one enumeration with the
   same value, are taken; under V11 they violated the index. The same member twice with the same
