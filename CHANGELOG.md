@@ -132,6 +132,17 @@ GitHub release. Releases before 0.11.0 are described on the
   stays the claim's own transaction for a caller that holds one.
   `ReadService.taskText` and `ReadService.trace` take the calling `Actor` as
   their first argument.
+- **A listing of instances is bound to the declarations the read filter was
+  asked about.** `query` filters and sorts by a control field only through
+  values and members written under the declarations of the name it read once
+  and asked `ControlFieldReadFilter.listable` about; a version put in force
+  after the question, which declares the name anew, decides neither the
+  membership nor the order of the answer nor its `next_cursor`, and an
+  instance whose value stands under such a declaration counts as one without
+  a value in a sort. `InstanceRepository.FieldMatch` and
+  `InstanceRepository.SortedBy` carry the surrogates of those declarations
+  (`declarations`, a `Set<Long>`, refused empty). Answers on an unchanged
+  schema are unchanged.
 
 ## 0.17.1
 

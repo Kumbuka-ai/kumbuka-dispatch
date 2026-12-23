@@ -141,10 +141,11 @@ class MemberListingPlanIT {
 
     /**
      * The statements recorded per type, the selector they list by its
-     * surrogate, and the constant of the most frequent value of each type.
+     * surrogate, the constant of the most frequent value of each type, and
+     * the surrogate of the field of each type, which a filter is bound to.
      */
     private record Staged(Map<String, String> statements, long selector,
-                          Map<String, String> frequent) {
+                          Map<String, String> frequent, Map<String, Long> fields) {
     }
 
     @BeforeEach
@@ -273,7 +274,7 @@ class MemberListingPlanIT {
         for (String type : TYPES) {
             constants.put(type, constant(type, frequent.get(type), planted));
         }
-        return new Staged(recorded, planted.selector(), constants);
+        return new Staged(recorded, planted.selector(), constants, planted.fields());
     }
 
     /**
@@ -505,6 +506,7 @@ class MemberListingPlanIT {
         constants.put("scope_id", "'" + SCOPE + "'::uuid");
         constants.put("selector_id", String.valueOf(current().selector()));
         constants.put("field_name", "'many_" + type + "'");
+        constants.put("control_field_id", String.valueOf(current().fields().get(type)));
         constants.put(column(type), value);
         String digested = DIGESTED.matcher(sql).replaceAll(Matcher.quoteReplacement(
             "replace(" + value + ","));

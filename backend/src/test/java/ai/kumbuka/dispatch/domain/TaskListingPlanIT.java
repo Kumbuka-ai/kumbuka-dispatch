@@ -110,6 +110,10 @@ class TaskListingPlanIT {
     private static final Pattern TUPLE = Pattern.compile("\\(\\s*([\\w.]+(?:\\s*,\\s*[\\w.]+)+)"
         + "\\s*\\)\\s*(<=|>=|<|>)\\s*\\(\\s*(\\?(?:\\s*,\\s*\\?)+)\\s*\\)",
         Pattern.CASE_INSENSITIVE);
+    /** A column compared with a list of parameters, as a set of declarations is bound. */
+    private static final Pattern IN_LIST = Pattern.compile(
+        "([\\w.]+)\\s+in\\s*\\(\\s*(\\?(?:\\s*,\\s*\\?)*)\\s*\\)",
+        Pattern.CASE_INSENSITIVE);
     /** The operators a comparison of a column with a parameter takes, in the order tried. */
     private static final List<String> OPERATORS = List.of("=", "<>", "!=", "<=", ">=", "<", ">");
     private static final Pattern ROWS_READ = Pattern.compile("(fetch\\s+(?:first|next)|limit)\\s+\\?",
@@ -129,9 +133,12 @@ class TaskListingPlanIT {
 
     @Inject TestIdentityAssociation identity;
 
-    /** The statements recorded per case, and the selectors they list, by their surrogates. */
+    /**
+     * The statements recorded per case, the selectors they list, by their
+     * surrogates, and the control fields of the selector of instances, by name.
+     */
     private record Staged(Map<String, String> statements, long taskSelector,
-                          long instanceSelector) {
+                          long instanceSelector, Map<String, Long> fieldIds) {
     }
 
     @BeforeEach
@@ -289,7 +296,7 @@ class TaskListingPlanIT {
         long tasks = selectorId(taskSelector);
         long instances = selectorId(fields.selector());
         plantRows(tasks, fields, instances);
-        return new Staged(recorded, tasks, instances);
+        return new Staged(recorded, tasks, instances, fields.ids());
     }
 
     /** The control fields of the selector of instances, by name. */
@@ -492,13 +499,15 @@ class TaskListingPlanIT {
 
     /**
      * The constants of the instances' statements, by column; the name of the
-     * field sorted by where there is one.
+     * field sorted by where there is one, and the surrogate of its one
+     * declaration, which the sort is bound to.
      */
     private static Map<String, String> instances(@Nullable String field) {
         Map<String, String> constants = constants();
         constants.put("selector_id", String.valueOf(current().instanceSelector()));
         if (field != null) {
             constants.put("field_name", "'" + field + "'");
+            constants.put("control_field_id", String.valueOf(current().fieldIds().get(field)));
         }
         return constants;
     }
@@ -529,7 +538,8 @@ class TaskListingPlanIT {
     /**
      * A recorded statement with every parameter written in as the constant of
      * the column it is compared with: one by one, a tuple of the keyset by its
-     * columns in order, and the rows a page reads.
+     * columns in order, each parameter of a list after {@code IN} as the
+     * constant of its column, and the rows a page reads.
      */
     static String bound(String sql, Map<String, String> constants) {
         StringBuilder tuples = new StringBuilder();
@@ -548,8 +558,17 @@ class TaskListingPlanIT {
         }
         tuple.appendTail(tuples);
 
+        StringBuilder listed = new StringBuilder();
+        Matcher list = IN_LIST.matcher(tuples.toString());
+        while (list.find()) {
+            String value = constant(list.group(1), constants, sql);
+            list.appendReplacement(listed, Matcher.quoteReplacement(list.group(1) + " in ("
+                + list.group(2).replace("?", value) + ")"));
+        }
+        list.appendTail(listed);
+
         StringBuilder compared = new StringBuilder();
-        String text = tuples.toString();
+        String text = listed.toString();
         int from = 0;
         for (Comparison comparison : comparisons(text)) {
             compared.append(text, from, comparison.start()).append(comparison.column())

@@ -36,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -69,6 +70,7 @@ public class InstanceRepository {
     private static final String P_SELECTOR = "selector";
     private static final String P_FIELD = "field";
     private static final String P_SORTED = "sorted";
+    private static final String P_SORTED_DECLARATIONS = "sortedDeclarations";
     private static final String TEXT_COLUMN = "value.textValue";
 
     @Inject EntityManager em;
@@ -523,21 +525,33 @@ public class InstanceRepository {
      * is compared with, one per type the versions declare the name with as a
      * field of one value, and the values a list in force is asked to contain,
      * one per type they declare it with marked many; any one of them matches
-     * (REA-0010 D42, REA-0026 D31).
+     * (REA-0010 D42, REA-0026 D31). Only a value or a member written under one
+     * of the declarations given is compared: those the read filter was asked
+     * about for the name in this call, so that a declaration of the name put
+     * in force after the question decides nothing (REA-0027 D26, D14).
+     *
+     * @param declarations the surrogates of the declarations of the name the
+     *                     read filter was asked about, at least one
      */
-    public record FieldMatch(String name, List<Typed> alternatives, List<Member> members) {
+    public record FieldMatch(String name, Set<Long> declarations, List<Typed> alternatives,
+                             List<Member> members) {
 
         public FieldMatch {
+            declarations = Set.copyOf(declarations);
             alternatives = List.copyOf(alternatives);
             members = List.copyOf(members);
+            if (declarations.isEmpty()) {
+                throw new IllegalArgumentException("a field match binds to at least one "
+                    + "declaration");
+            }
             if (alternatives.isEmpty() && members.isEmpty()) {
                 throw new IllegalArgumentException("a field match compares at least one value");
             }
         }
 
         /** A field of one value in every version that declares it. */
-        public FieldMatch(String name, List<Typed> alternatives) {
-            this(name, alternatives, List.of());
+        public FieldMatch(String name, Set<Long> declarations, List<Typed> alternatives) {
+            this(name, declarations, alternatives, List.of());
         }
     }
 
@@ -641,14 +655,24 @@ public class InstanceRepository {
     }
 
     /**
-     * The control field a listing of instances is sorted by.
+     * The control field a listing of instances is sorted by. Only a value in
+     * force written under one of the declarations given counts as a value of
+     * the field: those the read filter was asked about for the name in this
+     * call, so that a declaration of the name put in force after the question
+     * decides neither the order nor a cursor (REA-0027 D26, D14).
      *
-     * @param field  the name of the field, as its value in force copies it
-     * @param column the typed column the field's type sorts by, of {@link #COLUMNS}
+     * @param field        the name of the field, as its value in force copies it
+     * @param declarations the surrogates of the declarations of the name the
+     *                     read filter was asked about, at least one
+     * @param column       the typed column the field's type sorts by, of {@link #COLUMNS}
      */
-    public record SortedBy(String field, String column) {
+    public record SortedBy(String field, Set<Long> declarations, String column) {
 
         public SortedBy {
+            declarations = Set.copyOf(declarations);
+            if (declarations.isEmpty()) {
+                throw new IllegalArgumentException("a sort binds to at least one declaration");
+            }
             if (!COLUMNS.contains(column)) {
                 throw new IllegalArgumentException("no typed column " + column);
             }
@@ -667,10 +691,12 @@ public class InstanceRepository {
 
     /**
      * One page's rows of the first part of a listing of instances sorted by a
-     * control field: the instances with a value in force of the field, by the
-     * value and then the number, after the position given. Walks the index of
-     * the field's type, which begins with the tenant, the scope, the selector
-     * and the field's name and ends on the number (V7).
+     * control field: the instances with a value in force of the field under
+     * one of the declarations of the sort, by the value and then the number,
+     * after the position given. Walks the index of the field's type, which
+     * begins with the tenant, the scope, the selector and the field's name and
+     * ends on the number (V7); the condition on the name stays beside the one
+     * on the declarations for that index.
      *
      * @param rows  how many rows to read at most
      * @param after the position the rows continue after; absent for the first rows
@@ -682,11 +708,13 @@ public class InstanceRepository {
         Statement statement = new Statement("SELECT i, v." + sorted.column()
             + " FROM InstanceFieldValue v, Instance i\n"
             + "WHERE v.scopeId = :scope AND v.selectorId = :selector AND v.fieldName = :sorted\n"
+            + "  AND v.controlFieldId IN :" + P_SORTED_DECLARATIONS + "\n"
             + "  AND i.scopeId = :scope AND i.id = v.instanceId\n"
             + "  AND v." + sorted.column() + " IS NOT NULL\n");
         statement.put(P_SCOPE, scopeId);
         statement.put(P_SELECTOR, narrowing.selectorId());
         statement.put(P_SORTED, sorted.field());
+        statement.put(P_SORTED_DECLARATIONS, sorted.declarations());
         narrowInstances(statement, narrowing);
         if (after != null) {
             statement.line(keyset.after());
@@ -703,11 +731,13 @@ public class InstanceRepository {
 
     /**
      * One page's rows of the second part of a listing of instances sorted by
-     * a control field: the instances without a value in force of the field, by
-     * their number in the direction of the sort, after the number given. An
-     * instance whose row of the field carries nothing in the sorted column,
-     * which the first part passes over, stands here, so that each instance
-     * is listed once. Walks the index of the address of V1.
+     * a control field: the instances without a value in force of the field
+     * under one of the declarations of the sort, by their number in the
+     * direction of the sort, after the number given. An instance whose row of
+     * the field carries nothing in the sorted column, or stands under a
+     * declaration the sort does not name, which the first part passes over,
+     * stands here, so that each instance is listed once. Walks the index of
+     * the address of V1.
      *
      * @param sorted the field and the column the first part sorts by
      * @param rows   how many rows to read at most
@@ -721,8 +751,10 @@ public class InstanceRepository {
         statement.line("  AND NOT EXISTS (SELECT w FROM InstanceFieldValue w"
             + " WHERE w.scopeId = :scope\n"
             + "                  AND w.instanceId = i.id AND w.fieldName = :sorted"
+            + " AND w.controlFieldId IN :" + P_SORTED_DECLARATIONS
             + " AND w." + sorted.column() + " IS NOT NULL)\n");
         statement.put(P_SORTED, sorted.field());
+        statement.put(P_SORTED_DECLARATIONS, sorted.declarations());
         if (after != null) {
             statement.line(keyset.after());
         }
@@ -768,7 +800,10 @@ public class InstanceRepository {
     /**
      * The condition that an instance carries a value in force of one field
      * equal to any of the alternatives given, or a list in force of it that
-     * contains any of the members given, under the alias given.
+     * contains any of the members given, under the alias given; either
+     * written under one of the declarations of the match. The condition on
+     * the name stays beside the one on the declarations, as the indexes of
+     * V7 and V10 begin with the name.
      */
     private static void narrowByField(Statement statement, FieldMatch match, String alias) {
         List<String> conditions = new ArrayList<>();
@@ -782,15 +817,16 @@ public class InstanceRepository {
             }
             conditions.add("EXISTS (SELECT " + alias + " FROM InstanceFieldValue " + alias
                 + " WHERE " + alias + ".scopeId = :scope AND " + alias + ".instanceId = i.id AND "
-                + alias + ".fieldName = :" + alias + "n AND (" + String.join(" OR ", alternatives)
-                + "))");
+                + alias + ".fieldName = :" + alias + "n AND " + alias + ".controlFieldId IN :"
+                + alias + "d AND (" + String.join(" OR ", alternatives) + "))");
         }
         for (int m = 0; m < match.members().size(); m++) {
             conditions.add(member(statement, match.members().get(m), alias + "m" + m,
-                alias + "n"));
+                alias + "n", alias + "d"));
         }
         statement.line("  AND (" + String.join("\n       OR ", conditions) + ")\n");
         statement.put(alias + "n", match.name());
+        statement.put(alias + "d", match.declarations());
     }
 
     /**
@@ -800,13 +836,15 @@ public class InstanceRepository {
      * adds, the scope, the selector and the field's name, the type as a
      * constant, the value -- a text, a ref and a secret_ref by its digest and
      * then by the text itself -- and the instance by its number, which the
-     * index ends on. The instance is named by the copies of its selector and
+     * index ends on; and the declaration the member was written under, one of
+     * those named by the parameter given, beside the name the index begins
+     * with. The instance is named by the copies of its selector and
      * its number, which are unique within a scope like its surrogate, so that
      * the walk of the index finds it rather than a walk of all the members of
      * the instance.
      */
     private static String member(Statement statement, Member member, String alias,
-                                 String name) {
+                                 String name, String declarations) {
         String column = alias + "." + MEMBER_COLUMNS.get(member.type());
         String parameter = alias + "v";
         statement.put(parameter, member.value());
@@ -817,7 +855,8 @@ public class InstanceRepository {
         }
         return "EXISTS (SELECT " + alias + " FROM InstanceFieldMember " + alias + " WHERE "
             + alias + ".scopeId = :scope AND " + alias + ".selectorId = :selector AND "
-            + alias + ".fieldName = :" + name + " AND " + alias + ".valueType = '"
+            + alias + ".fieldName = :" + name + " AND " + alias + ".controlFieldId IN :"
+            + declarations + " AND " + alias + ".valueType = '"
             + member.type() + "' AND " + compared + " AND " + alias + ".instanceNumber = i.number)";
     }
 
