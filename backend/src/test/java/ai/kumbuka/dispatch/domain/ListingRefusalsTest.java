@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -360,6 +361,9 @@ class ListingRefusalsTest {
     /** The store of a selector with the declarations of {@link #listed}, and no instance. */
     private static class Declared extends InstanceRepository {
 
+        /** The surrogates of the declarations written here, each drawn once. */
+        private static final AtomicLong SURROGATES = new AtomicLong(100);
+
         @Override
         public Optional<Selector> selector(UUID scopeId, String selector) {
             return Optional.of(new Selector() {
@@ -392,8 +396,18 @@ class ListingRefusalsTest {
             return field(name, type, enumeration, false);
         }
 
+        /**
+         * A declaration without a parent, with a surrogate of its own, as the
+         * listing binds its filter and its sort to the surrogates it read.
+         */
         static ControlField field(String name, String type, Long enumeration, boolean many) {
+            long id = SURROGATES.incrementAndGet();
             return new ControlField() {
+                @Override
+                public Long id() {
+                    return id;
+                }
+
                 @Override
                 public boolean many() {
                     return many;

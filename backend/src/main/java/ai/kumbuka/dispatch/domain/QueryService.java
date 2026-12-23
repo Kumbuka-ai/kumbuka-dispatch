@@ -410,7 +410,9 @@ public class QueryService {
             matches(at.scopeId(), filter, declared));
         String field = query.sortField();
         if (field != null) {
-            return sortedByField(at, query, narrowing, field, sortColumn(declared, field));
+            String column = sortColumn(declared, field);
+            return sortedByField(at, query, narrowing, new InstanceRepository.SortedBy(field,
+                declarations(declared.getOrDefault(field, List.of())), column));
         }
         PageRequest page = query.page();
         PageCursor.Binding binding = PageCursor.Binding.of(at.scopeId(), at.selector(),
@@ -433,12 +435,15 @@ public class QueryService {
 
     /**
      * One page of instances sorted by a control field: the instances with a
-     * value in force of it first, by the value and the number, then those
-     * without one by their number, both in the direction asked for (D41).
+     * value in force of it under a declaration the sort names first, by the
+     * value and the number, then those without one by their number, both in
+     * the direction asked for (D41).
      */
     private Page<Listing.Entry> sortedByField(Located at, Listing.Query query,
                                               InstanceRepository.Narrowing narrowing,
-                                              String field, String column) {
+                                              InstanceRepository.SortedBy sorted) {
+        String field = sorted.field();
+        String column = sorted.column();
         PageRequest page = query.page();
         PageCursor.Binding binding = PageCursor.Binding.of(at.scopeId(), at.selector(),
             query.filter(), page, field);
@@ -446,7 +451,6 @@ public class QueryService {
             .map(raw -> PageCursor.decode(raw).continuingField(binding, INSTANCE_FILTERS))
             .orElse(null);
         int rows = page.pageSize() + 1;
-        InstanceRepository.SortedBy sorted = new InstanceRepository.SortedBy(field, column);
         List<Positioned> read = new ArrayList<>();
         if (after == null || after.valued()) {
             InstanceRepository.ValuedAfter from = after == null ? null
@@ -526,6 +530,11 @@ public class QueryService {
      * checked, the cursor is read or a row of the instances is read, since
      * the membership of an instance in the answer would tell the value (D14).
      * A name no version declares is not asked: it stays the refusal it is.
+     * The declarations asked about are the ones the listing then binds its
+     * filter and its sort to ({@link InstanceRepository.FieldMatch}, {@link
+     * InstanceRepository.SortedBy}): a declaration of the name put in force
+     * after the question is not asked about and decides neither which
+     * instances the listing answers, nor their order, nor its cursor.
      *
      * @throws DispatchException {@code LISTING_REFUSED} naming the field by
      *         its path, beside {@code sort} where only the sort named it, and
@@ -648,7 +657,20 @@ public class QueryService {
         if (alternatives.isEmpty() && members.isEmpty()) {
             throw valueRefused(name);
         }
-        return new InstanceRepository.FieldMatch(name, alternatives, members);
+        return new InstanceRepository.FieldMatch(name, declarations(fields), alternatives,
+            members);
+    }
+
+    /**
+     * The surrogates of the declarations of a name, as the one reading of the
+     * call found them and the read filter was asked about them.
+     */
+    private static Set<Long> declarations(List<ControlField> fields) {
+        Set<Long> ids = new LinkedHashSet<>();
+        for (ControlField field : fields) {
+            ids.add(field.id());
+        }
+        return ids;
     }
 
     private static <T> void addOnce(List<T> list, T element) {

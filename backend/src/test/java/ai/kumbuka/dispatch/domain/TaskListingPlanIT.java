@@ -129,9 +129,12 @@ class TaskListingPlanIT {
 
     @Inject TestIdentityAssociation identity;
 
-    /** The statements recorded per case, and the selectors they list, by their surrogates. */
+    /**
+     * The statements recorded per case, the selectors they list, by their
+     * surrogates, and the control fields of the selector of instances, by name.
+     */
     private record Staged(Map<String, String> statements, long taskSelector,
-                          long instanceSelector) {
+                          long instanceSelector, Map<String, Long> fieldIds) {
     }
 
     @BeforeEach
@@ -289,7 +292,7 @@ class TaskListingPlanIT {
         long tasks = selectorId(taskSelector);
         long instances = selectorId(fields.selector());
         plantRows(tasks, fields, instances);
-        return new Staged(recorded, tasks, instances);
+        return new Staged(recorded, tasks, instances, fields.ids());
     }
 
     /** The control fields of the selector of instances, by name. */
@@ -492,13 +495,15 @@ class TaskListingPlanIT {
 
     /**
      * The constants of the instances' statements, by column; the name of the
-     * field sorted by where there is one.
+     * field sorted by where there is one, and the surrogate of its one
+     * declaration, which the sort is bound to.
      */
     private static Map<String, String> instances(@Nullable String field) {
         Map<String, String> constants = constants();
         constants.put("selector_id", String.valueOf(current().instanceSelector()));
         if (field != null) {
             constants.put("field_name", "'" + field + "'");
+            constants.put("control_field_id", String.valueOf(current().fieldIds().get(field)));
         }
         return constants;
     }
@@ -529,7 +534,8 @@ class TaskListingPlanIT {
     /**
      * A recorded statement with every parameter written in as the constant of
      * the column it is compared with: one by one, a tuple of the keyset by its
-     * columns in order, and the rows a page reads.
+     * columns in order, each parameter of a list after {@code IN} as the
+     * constant of its column, and the rows a page reads.
      */
     static String bound(String sql, Map<String, String> constants) {
         StringBuilder tuples = new StringBuilder();
@@ -549,7 +555,7 @@ class TaskListingPlanIT {
         tuple.appendTail(tuples);
 
         StringBuilder compared = new StringBuilder();
-        String text = tuples.toString();
+        String text = listsBound(tuples.toString(), constants, sql);
         int from = 0;
         for (Comparison comparison : comparisons(text)) {
             compared.append(text, from, comparison.start()).append(comparison.column())
@@ -563,6 +569,38 @@ class TaskListingPlanIT {
         String bound = OFFSET.matcher(paged).replaceAll("offset 0");
         assertThat(bound).as("every parameter placed by its column: %s", sql).doesNotContain("?");
         return bound;
+    }
+
+    /**
+     * A statement with each parameter of a list after {@code in} written in
+     * as the constant of the column before it, as a set of declarations is
+     * bound: a column, a blank, {@code in}, and in parentheses parameters
+     * alone, separated by commas. A scan over the characters, so each is read
+     * a bounded number of times.
+     */
+    static String listsBound(String text, Map<String, String> constants, String sql) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        StringBuilder bound = new StringBuilder();
+        int from = 0;
+        int at = lower.indexOf(" in", from);
+        while (at >= 0) {
+            int columnStart = at;
+            while (columnStart > from && columnCharacter(text.charAt(columnStart - 1))) {
+                columnStart--;
+            }
+            int open = blanksFrom(text, at + 3);
+            int close = open < text.length() && text.charAt(open) == '('
+                ? text.indexOf(')', open) : -1;
+            String list = close < 0 ? "" : text.substring(open + 1, close);
+            if (columnStart < at && list.contains("?")
+                    && list.replace("?", "").replace(",", "").isBlank()) {
+                String value = constant(text.substring(columnStart, at), constants, sql);
+                bound.append(text, from, open + 1).append(list.replace("?", value)).append(')');
+                from = close + 1;
+            }
+            at = lower.indexOf(" in", Math.max(at + 3, from));
+        }
+        return bound.append(text, from, text.length()).toString();
     }
 
     /**

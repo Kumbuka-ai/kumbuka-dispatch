@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,7 +63,7 @@ class QueryServiceModuleTest {
     private static final long SELECTOR = 5L;
     /** The field a number declares and the column its values are compared in. */
     private static final InstanceRepository.SortedBy ESTIMATE =
-        new InstanceRepository.SortedBy("estimate", "value.numberValue");
+        new InstanceRepository.SortedBy("estimate", Set.of(41L), "value.numberValue");
 
     private TaskRepository tasks;
     private InstanceRepository instances;
@@ -262,7 +263,7 @@ class QueryServiceModuleTest {
 
     @Test
     void a_field_no_version_declares_is_refused_naming_the_declared_ones_and_not_the_sent() {
-        declare(field("estimate", "number"), field("due", "date"));
+        declare(field(1L, "estimate", "number"), field(2L, "due", "date"));
 
         assertThatThrownBy(() -> service.query(CAROL, "probe", SCOPE, "sprint",
                 instanceQuery(Map.of("owner", "x"), null)))
@@ -277,7 +278,7 @@ class QueryServiceModuleTest {
 
     @Test
     void a_value_outside_the_type_of_its_field_is_refused_naming_the_field_and_not_the_value() {
-        declare(field("estimate", "number"));
+        declare(field(3L, "estimate", "number"));
 
         assertThatThrownBy(() -> service.query(CAROL, "probe", SCOPE, "sprint",
                 instanceQuery(Map.of("estimate", "abc"), null)))
@@ -291,7 +292,8 @@ class QueryServiceModuleTest {
 
     @Test
     void a_name_declared_with_two_types_compares_a_value_in_each_type_it_fits() {
-        declare(field("size", "number"), field("size", "text"), field("done", "boolean"));
+        declare(field(4L, "size", "number"), field(5L, "size", "text"),
+            field(6L, "done", "boolean"));
         when(instances.listed(eq(SCOPE), any(), any(), any())).thenReturn(List.of());
 
         service.query(CAROL, "probe", SCOPE, "sprint", instanceQuery(Map.of("size", "3"), null));
@@ -302,21 +304,22 @@ class QueryServiceModuleTest {
             InstanceRepository.Narrowing.class);
         verify(instances, times(2)).listed(eq(SCOPE), narrowing.capture(), any(), any());
         assertThat(narrowing.getAllValues().get(0).fields()).containsExactly(
-            new InstanceRepository.FieldMatch("size", List.of(
+            new InstanceRepository.FieldMatch("size", Set.of(4L, 5L), List.of(
                 new InstanceRepository.Typed("value.numberValue", new BigDecimal("3")),
                 new InstanceRepository.Typed("value.textValue", "3"))));
         assertThat(narrowing.getAllValues().get(1).fields())
             .as("a value that fits one of the types is compared in that one")
             .containsExactlyInAnyOrder(
-                new InstanceRepository.FieldMatch("size", List.of(
+                new InstanceRepository.FieldMatch("size", Set.of(4L, 5L), List.of(
                     new InstanceRepository.Typed("value.textValue", "abc"))),
-                new InstanceRepository.FieldMatch("done", List.of(
+                new InstanceRepository.FieldMatch("done", Set.of(6L), List.of(
                     new InstanceRepository.Typed("value.booleanValue", Boolean.TRUE))));
     }
 
     @Test
     void a_sort_by_a_text_field_a_field_of_two_types_or_an_undeclared_one_is_undeclared() {
-        declare(field("label", "text"), field("size", "number"), field("size", "date"));
+        declare(field(7L, "label", "text"), field(8L, "size", "number"),
+            field(9L, "size", "date"));
 
         for (String sorted : List.of("label", "size", "nope")) {
             assertThatThrownBy(() -> service.query(CAROL, "probe", SCOPE, "sprint",
@@ -342,9 +345,9 @@ class QueryServiceModuleTest {
      */
     @Test
     void a_list_field_narrows_by_membership_and_a_name_declared_both_ways_by_either() {
-        declare(many(field("tags", "text")), field("either", "text"),
-            many(field("either", "text")), many(field("counts", "number")),
-            field("secret", "secret_ref"));
+        declare(many(field(10L, "tags", "text")), field(11L, "either", "text"),
+            many(field(12L, "either", "text")), many(field(13L, "counts", "number")),
+            field(14L, "secret", "secret_ref"));
         when(instances.listed(eq(SCOPE), any(), any(), any())).thenReturn(List.of());
 
         service.query(CAROL, "probe", SCOPE, "sprint", instanceQuery(Map.of("tags", "a",
@@ -354,14 +357,14 @@ class QueryServiceModuleTest {
             InstanceRepository.Narrowing.class);
         verify(instances).listed(eq(SCOPE), narrowing.capture(), any(), any());
         assertThat(narrowing.getValue().fields()).containsExactlyInAnyOrder(
-            new InstanceRepository.FieldMatch("tags", List.of(),
+            new InstanceRepository.FieldMatch("tags", Set.of(10L), List.of(),
                 List.of(new InstanceRepository.Member("text", "a"))),
-            new InstanceRepository.FieldMatch("either",
+            new InstanceRepository.FieldMatch("either", Set.of(11L, 12L),
                 List.of(new InstanceRepository.Typed("value.textValue", "x")),
                 List.of(new InstanceRepository.Member("text", "x"))),
-            new InstanceRepository.FieldMatch("counts", List.of(),
+            new InstanceRepository.FieldMatch("counts", Set.of(13L), List.of(),
                 List.of(new InstanceRepository.Member("number", new BigDecimal("2.50")))),
-            new InstanceRepository.FieldMatch("secret",
+            new InstanceRepository.FieldMatch("secret", Set.of(14L),
                 List.of(new InstanceRepository.Typed("value.textValue", "vault:s"))));
     }
 
@@ -374,7 +377,7 @@ class QueryServiceModuleTest {
      */
     @Test
     void a_sort_by_a_field_a_version_marks_many_names_sort_and_the_field() {
-        declare(field("counts", "number"), many(field("counts", "number")));
+        declare(field(15L, "counts", "number"), many(field(16L, "counts", "number")));
 
         assertThatThrownBy(() -> service.query(CAROL, "probe", SCOPE, "sprint",
                 instanceQuery(Map.of(), "counts")))
@@ -386,7 +389,7 @@ class QueryServiceModuleTest {
 
     @Test
     void a_field_sort_lists_the_instances_with_a_value_and_then_those_without_one() {
-        declare(field("estimate", "number"));
+        declare(field(41L, "estimate", "number"));
         Instance valued = instance(11L, 1L);
         Instance firstUnvalued = instance(12L, 2L);
         Instance secondUnvalued = instance(13L, 3L);
@@ -416,7 +419,7 @@ class QueryServiceModuleTest {
 
     @Test
     void a_field_sort_whose_valued_part_fills_the_page_continues_after_the_last_value() {
-        declare(field("estimate", "number"));
+        declare(field(41L, "estimate", "number"));
         when(instances.valued(eq(SCOPE), any(), any(), any(), anyInt(), any()))
             .thenReturn(List.of(
                 new InstanceRepository.Valued(instance(11L, 1L), new BigDecimal("1")),
@@ -434,6 +437,35 @@ class QueryServiceModuleTest {
             instanceQuery(Map.of(), "estimate", page.nextCursor().orElseThrow()));
         verify(instances).valued(eq(SCOPE), any(), any(), any(), eq(3),
             eq(new InstanceRepository.ValuedAfter(2L, new BigDecimal("2.50"))));
+    }
+
+    /**
+     * A sort and a filter by a name two versions declare are bound to both
+     * declarations the read filter was asked about, by their surrogates, and
+     * to no other (REA-0027 D26).
+     */
+    @Test
+    void a_sort_and_a_filter_carry_every_declaration_of_their_name_from_the_one_reading() {
+        declare(field(42L, "estimate", "number"), field(43L, "estimate", "number"),
+            field(44L, "due", "date"));
+        when(instances.valued(eq(SCOPE), any(), any(), any(), anyInt(), any()))
+            .thenReturn(List.of());
+        when(instances.unvalued(eq(SCOPE), any(), any(), any(), anyInt(), any()))
+            .thenReturn(List.of());
+
+        service.query(CAROL, "probe", SCOPE, "sprint",
+            instanceQuery(Map.of("estimate", "5"), "estimate"));
+
+        InstanceRepository.SortedBy sorted = new InstanceRepository.SortedBy("estimate",
+            Set.of(42L, 43L), "value.numberValue");
+        ArgumentCaptor<InstanceRepository.Narrowing> narrowing = ArgumentCaptor.forClass(
+            InstanceRepository.Narrowing.class);
+        verify(instances).valued(eq(SCOPE), narrowing.capture(), any(), eq(sorted), eq(3),
+            isNull());
+        verify(instances).unvalued(eq(SCOPE), any(), any(), eq(sorted), eq(3), isNull());
+        assertThat(narrowing.getValue().fields()).containsExactly(
+            new InstanceRepository.FieldMatch("estimate", Set.of(42L, 43L), List.of(
+                new InstanceRepository.Typed("value.numberValue", new BigDecimal("5")))));
     }
 
     // -----------------------------------------------------------------------
@@ -521,8 +553,10 @@ class QueryServiceModuleTest {
         return field;
     }
 
-    private static ControlField field(String name, String type) {
+    /** A declaration of a field without a parent, by its surrogate, its name and its type. */
+    private static ControlField field(long id, String name, String type) {
         ControlField field = Mockito.mock(ControlField.class);
+        when(field.id()).thenReturn(id);
         when(field.name()).thenReturn(name);
         when(field.type()).thenReturn(type);
         when(field.enumerationId()).thenReturn(Optional.empty());

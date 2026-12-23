@@ -14,13 +14,20 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A test double of the read filter: it records every value it is asked to
  * filter, and answers {@link #REPLACED} in place of the value of the field
  * named {@link #FIELD}, every other value unchanged; and it records every
  * field it is asked whether the caller may list by, and refuses the names it
- * was armed with (REA-0027 D26).
+ * was armed with (REA-0027 D26). Armed with an action, it runs it once while
+ * it is asked whether the caller may list by a field, before it answers: in a
+ * thread of its own, so in transactions of its own, and waits until the
+ * action has ended, so what the action wrote is committed when the question
+ * is answered.
  *
  * <p>An alternative without a priority, enabled only by the profiles of
  * {@link ReplaceablePartsIT} and {@link ReadFilterSeamProfile} (REA-0026 D26).
@@ -58,6 +65,7 @@ public class ReplacedReadFilter implements ControlFieldReadFilter {
     private final List<Call> calls = new CopyOnWriteArrayList<>();
     private final List<Listing> listings = new CopyOnWriteArrayList<>();
     private final Set<String> refused = ConcurrentHashMap.newKeySet();
+    private final AtomicReference<Runnable> during = new AtomicReference<>();
 
     @Override
     public Object answered(ControlField field, CallerFacts caller, Object value) {
@@ -71,7 +79,52 @@ public class ReplacedReadFilter implements ControlFieldReadFilter {
         String name = declarations.get(0).name();
         listings.add(new Listing(name, declarations.stream().map(ControlField::type).toList(),
             caller.subject(), caller.rights()));
+        Runnable action = during.getAndSet(null);
+        if (action != null) {
+            runApart(action);
+        }
         return !refused.contains(name);
+    }
+
+    /**
+     * Runs an action in a thread of its own and waits until it has ended; a
+     * failure of the action fails the question, so the call that asked it.
+     */
+    private static void runApart(Runnable action) {
+        AtomicReference<Throwable> failed = new AtomicReference<>();
+        AtomicBoolean ended = new AtomicBoolean();
+        Thread apart = new Thread(() -> {
+            try {
+                action.run();
+                ended.set(true);
+            } catch (RuntimeException | AssertionError failure) {
+                failed.set(failure);
+            }
+        }, "read-filter-double-action");
+        apart.start();
+        try {
+            apart.join(TimeUnit.MINUTES.toMillis(2));
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("interrupted while the action ran", interrupted);
+        }
+        if (apart.isAlive()) {
+            throw new IllegalStateException("the action did not end");
+        }
+        if (failed.get() != null) {
+            throw new IllegalStateException("the action failed", failed.get());
+        }
+        if (!ended.get()) {
+            throw new IllegalStateException("the action ended without completing");
+        }
+    }
+
+    /**
+     * Runs the action given once, the next time the double is asked whether
+     * the caller may list by a field, before it answers.
+     */
+    void during(Runnable action) {
+        during.set(action);
     }
 
     /** Lets no caller list by the fields named. */
@@ -89,10 +142,11 @@ public class ReplacedReadFilter implements ControlFieldReadFilter {
         return List.copyOf(listings);
     }
 
-    /** Forgets the calls and lets every field be listed by again. */
+    /** Forgets the calls and an action not yet run, and lets every field be listed by again. */
     void reset() {
         calls.clear();
         listings.clear();
         refused.clear();
+        during.set(null);
     }
 }
