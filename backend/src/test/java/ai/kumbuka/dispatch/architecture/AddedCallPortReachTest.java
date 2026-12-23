@@ -35,7 +35,7 @@ class AddedCallPortReachTest {
 
     /** Each name, and the files of the main tree whose code may name it. */
     private static final Map<String, List<String>> NAMED_ONLY_BY = Map.of(
-        "AddedCallValues", List.of("domain/AddedCallValues.java"),
+        "AddedCallValues", List.of("domain/AddedCallValues.java", "surface/AddedCalls.java"),
         "writeAddedCall", List.of("domain/AddedCallValues.java", "domain/ActService.java",
             "domain/InstanceValueRows.java"),
         "ADDED_CALL", List.of("domain/Act.java", "repository/InstanceRepository.java"),
