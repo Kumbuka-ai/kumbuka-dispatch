@@ -74,6 +74,7 @@ public interface AddedCalls {
         private final UUID scopeId;
         private final Map<String, Object> arguments;
         private final AddedCallValues port;
+        private boolean writing;
         private @Nullable Act written;
 
         Made(AddedCall call, Actor actor, InstanceAddress instance, UUID scopeId,
@@ -115,14 +116,15 @@ public interface AddedCalls {
          * Writes values of the instance through the port, as one act {@code
          * added_call} that names this call and the permission it declares.
          *
-         * @throws IllegalStateException where the call wrote before: one call
-         *                               writes one act at most
+         * @throws IllegalStateException where the call wrote before, or tried
+         *                               to: one call writes one act at most
          * @see AddedCallValues#write
          */
         public AddedCallValues.Written write(List<AddedCallValues.Entry> entries) {
-            if (written != null) {
+            if (writing) {
                 throw new IllegalStateException("a call writes one act at most");
             }
+            writing = true;
             AddedCallValues.Written done = port.write(actor, instance, scopeId, call.name(),
                 entries, new Provenance.Named(actor.subject(), null, call.permission(),
                     Provenance.Path.INTERFACE, null));

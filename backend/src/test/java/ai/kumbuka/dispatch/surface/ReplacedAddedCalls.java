@@ -16,6 +16,7 @@ import jakarta.enterprise.inject.Alternative;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -23,8 +24,10 @@ import java.util.concurrent.atomic.AtomicReference;
  * {@value #CALL}, which writes one value of the instance, the text field
  * {@value #FIELD}, whole, through the port, under the permission {@value
  * #PERMISSION}, which no member of the core's catalogue names (REA-0029 D12
- * (3): "a double that adds a call writing one value"). It records every call
- * it is handed, and refuses on demand, before it writes or after it.
+ * (3): "a double that adds a call writing one value"); beside it the call
+ * takes one optional argument of each further form a part may declare, which
+ * the double does not write. It records every call it is handed, refuses on
+ * demand, before it writes or after it, and on demand writes nothing.
  *
  * <p>An alternative without a priority, enabled only by the profile of the
  * build test of the part (REA-0026 D26). Its names and texts are the test's,
@@ -50,6 +53,16 @@ public class ReplacedAddedCalls implements AddedCalls {
     /** What the argument is. */
     public static final String ARGUMENT = "the summary of the instance, a text";
 
+    /**
+     * The optional arguments beside it, one of each further form a part may
+     * declare, which the double takes and does not write: a flag, a value of
+     * a closed set, an object of the caller's own keys, and a list of texts.
+     */
+    public static final String FLAG = "urgent";
+    public static final String KIND = "kind";
+    public static final String MAP = "extras";
+    public static final String LIST = "refs";
+
     /** What the call does, as next names it. */
     public static final String NEXT = "set the summary of the instance";
 
@@ -67,13 +80,21 @@ public class ReplacedAddedCalls implements AddedCalls {
     }
 
     private final AtomicReference<Refusing> refusing = new AtomicReference<>(Refusing.NEVER);
+    private final AtomicBoolean writingNothing = new AtomicBoolean();
     private final List<AddedCalls.Made> made = new CopyOnWriteArrayList<>();
 
     @Override
     public List<AddedCall> calls() {
         return List.of(new AddedCall(CALL, PERMISSION, EffectClass.ITEM_TRANSITION,
             () -> DESCRIPTION,
-            List.of(Argument.field(FIELD, Argument.STRING, () -> ARGUMENT)),
+            List.of(Argument.field(FIELD, Argument.STRING, () -> ARGUMENT),
+                Argument.field(FLAG, Argument.BOOLEAN, "false", () -> "whether it is urgent"),
+                Argument.oneOf(KIND, Argument.Placement.FIELDS, Argument.UNSET,
+                    List.of(Argument.value("short", () -> "a short summary"),
+                        Argument.value("long", () -> "a long summary")),
+                    () -> "the kind of the summary"),
+                Argument.field(MAP, Argument.OBJECT, Argument.UNSET, () -> "extras of the caller"),
+                Argument.fieldList(LIST, Argument.REFERENCE_PATTERN, () -> "references")),
             () -> NEXT, Set.of(Instance.State.RUNNING), Set.of()));
     }
 
@@ -82,6 +103,9 @@ public class ReplacedAddedCalls implements AddedCalls {
         made.add(call);
         if (refusing.get() == Refusing.BEFORE_WRITING) {
             throw refused();
+        }
+        if (writingNothing.get()) {
+            return;
         }
         call.write(List.of(new AddedCallValues.Entry(FIELD, call.arguments().get(FIELD),
             AddedCallValues.Mode.WHOLE)));
@@ -101,6 +125,11 @@ public class ReplacedAddedCalls implements AddedCalls {
         refusing.set(when);
     }
 
+    /** Makes every call from now on without writing, until the next reset. */
+    void writeNothing() {
+        writingNothing.set(true);
+    }
+
     /** Every call handed to the double since the last reset, in their order. */
     List<AddedCalls.Made> made() {
         return List.copyOf(made);
@@ -109,6 +138,7 @@ public class ReplacedAddedCalls implements AddedCalls {
     /** Refuses nothing again and forgets the calls. */
     void reset() {
         refusing.set(Refusing.NEVER);
+        writingNothing.set(false);
         made.clear();
     }
 }

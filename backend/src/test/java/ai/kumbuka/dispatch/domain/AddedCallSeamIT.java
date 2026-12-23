@@ -92,8 +92,7 @@ class AddedCallSeamIT {
     /**
      * R12: a call name of nothing but a space is a defect of the core code
      * that calls the port, refused with {@link IllegalArgumentException}
-     * before the instance is locked, naming the parameter and never its
-     * value, and nothing is written.
+     * naming the parameter and never its value, and nothing is written.
      */
     @Test
     void a_blank_call_name_writes_nothing() {

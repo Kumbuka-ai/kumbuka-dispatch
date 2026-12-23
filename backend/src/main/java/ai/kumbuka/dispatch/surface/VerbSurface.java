@@ -509,8 +509,9 @@ public class VerbSurface {
      * the act the call wrote. A repeat under a spent key with the same
      * arguments answers the instance and is not handed to the part. A refusal
      * of the part or of the port writes nothing: no act, no value, no key.
-     * The line of the write names the call, the instance's technical address
-     * and the scope's id, and none of the arguments.
+     * An answered call, a repeat among them, writes the line {@code written}
+     * as the core's calls do, naming the call, the instance's technical
+     * address and the scope's id, and none of the arguments.
      *
      * @param arguments the arguments under {@code fields} that passed the form
      *                  check, by their declared names

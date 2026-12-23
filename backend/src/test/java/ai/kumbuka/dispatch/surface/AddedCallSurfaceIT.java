@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.fixture.LogLines;
 import ai.kumbuka.dispatch.platform.PlatformFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -71,6 +72,7 @@ class AddedCallSurfaceIT {
     private static final String PERMISSION = ReplacedAddedCalls.PERMISSION;
     private static final String FIELD = ReplacedAddedCalls.FIELD;
     private static final String CONSOLE = InstanceWire.CONSOLE;
+    private static final String READER = "dispatch-reader";
     private static final String ADDRESS = InstanceWire.ADDRESS;
     private static final String FIELDS = InstanceWire.FIELDS;
     private static final String KEY = "idempotency_key";
@@ -122,11 +124,13 @@ class AddedCallSurfaceIT {
             .containsExactly(TOOL, TOOL, CALL, "ITEM_TRANSITION",
                 ReplacedAddedCalls.DESCRIPTION);
         assertThat(declaration.jsonPath().getList("calls[39].arguments.name", String.class))
-            .containsExactly(ADDRESS, KEY, FIELD);
+            .containsExactly(ADDRESS, KEY, FIELD, ReplacedAddedCalls.FLAG,
+                ReplacedAddedCalls.KIND, ReplacedAddedCalls.MAP, ReplacedAddedCalls.LIST);
         assertThat(declaration.jsonPath().getList("calls[39].arguments.placement",
-            String.class)).containsExactly("TOP", "TOP", "FIELDS");
+            String.class)).containsExactly("TOP", "TOP", "FIELDS", "FIELDS", "FIELDS",
+            "FIELDS", "FIELDS");
         assertThat(declaration.jsonPath().getList("calls[39].arguments.required",
-            Boolean.class)).containsExactly(true, false, true);
+            Boolean.class)).containsExactly(true, false, true, false, false, false, false);
         assertThat(declaration.jsonPath().getString("calls[39].arguments[2].description"))
             .isEqualTo(ReplacedAddedCalls.ARGUMENT);
         assertThat(declaration.jsonPath().getString("calls[39].answer.shape"))
@@ -168,7 +172,10 @@ class AddedCallSurfaceIT {
             .containsExactly(ADDRESS, FIELDS);
         assertThat(tools.jsonPath().getBoolean(schema + "additionalProperties")).isFalse();
         assertThat(tools.jsonPath().getMap(schema + "properties.fields.properties").keySet())
-            .containsExactly(FIELD);
+            .containsExactly(FIELD, ReplacedAddedCalls.FLAG, ReplacedAddedCalls.KIND,
+                ReplacedAddedCalls.MAP, ReplacedAddedCalls.LIST);
+        assertThat(tools.jsonPath().getList(schema + "properties.fields.properties."
+            + ReplacedAddedCalls.KIND + ".enum", String.class)).containsExactly("short", "long");
         assertThat(tools.jsonPath().getString(schema + "properties.fields.properties."
             + FIELD + ".type")).isEqualTo("string");
         assertThat(tools.jsonPath().getList(schema + "properties.fields.required",
@@ -185,7 +192,19 @@ class AddedCallSurfaceIT {
     @Test
     void the_call_over_mcp_writes_the_value_and_the_act_added_call() {
         String address = started("added-mcp");
-        Map<String, Object> answer = InstanceWire.answer(mcp(address, "zz-summary-mcp", null));
+        List<String> lines = new java.util.ArrayList<>();
+        Map<String, Object> answer = new LinkedHashMap<>();
+        LogLines.of(PlatformLog.class, () -> answer.putAll(InstanceWire.answer(
+                mcp(address, "zz-summary-mcp", null))))
+            .forEach(line -> lines.add(LogLines.text(line)));
+
+        assertThat(lines).as("RED STATE, observed: the capture sees the line of the write, "
+                + "naming the call, so its silence on the value below is no capture that saw "
+                + "nothing")
+            .filteredOn(line -> line.startsWith("written: ") && line.contains(TOOL)).hasSize(1);
+        assertThat(lines).as("no line carries the value or the selector (DEC-0056/C21)")
+            .noneMatch(line -> line.contains("zz-summary-mcp")
+                || line.contains(address.split("/")[3]));
 
         assertThat(answer.get(ADDRESS)).isEqualTo(address);
         assertThat(Mcp.field(answer, "state")).isEqualTo("running");
@@ -209,14 +228,21 @@ class AddedCallSurfaceIT {
     @Test
     void the_call_over_rest_writes_the_value_and_the_act_added_call() {
         String address = started("added-rest");
-        Response answered = rest(address, Map.of(FIELDS, Map.of(FIELD, "zz-summary-rest")),
-            null);
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put(FIELD, "zz-summary-rest");
+        fields.put(ReplacedAddedCalls.FLAG, true);
+        fields.put(ReplacedAddedCalls.KIND, "short");
+        fields.put(ReplacedAddedCalls.MAP, Map.of("k", "v"));
+        fields.put(ReplacedAddedCalls.LIST, List.of("ref-1"));
+        Response answered = rest(address, Map.of(FIELDS, fields), null);
 
         assertThat(answered.statusCode()).as(answered.asString()).isEqualTo(200);
         assertThat(answered.jsonPath().getString(ADDRESS)).isEqualTo(address);
         assertThat(answered.getHeader("ETag"))
             .contains(answered.jsonPath().getString("conflict_token"));
         assertThat(inForce(address)).isEqualTo("zz-summary-rest");
+        assertThat(part.made().get(0).arguments()).as("every argument handed on by its name")
+            .isEqualTo(fields);
         assertThat(traced(address, true)).containsExactly("added_call " + CALL + " "
             + PERMISSION);
         assertThat(acts(address)).containsExactly("start", "added_call " + CALL + " "
@@ -245,6 +271,13 @@ class AddedCallSurfaceIT {
         Map<String, Object> fieldUnknown = Map.of(FIELDS, Map.of(FIELD, "x", UNDECLARED, "x"));
         Map<String, Object> missing = Map.of(FIELDS, Map.of());
         Map<String, Object> mistyped = Map.of(FIELDS, Map.of(FIELD, 12));
+        List<Map<String, Object>> invalid = List.of(Map.of(FIELDS, "zz-no-object"),
+            Map.of(FIELDS, Map.of(FIELD, "x", ReplacedAddedCalls.FLAG, "zz-yes")),
+            Map.of(FIELDS, Map.of(FIELD, "x", ReplacedAddedCalls.KIND, "zz-medium")),
+            Map.of(FIELDS, Map.of(FIELD, "x", ReplacedAddedCalls.MAP, "zz-no-map")),
+            Map.of(FIELDS, Map.of(FIELD, "x", ReplacedAddedCalls.LIST, "zz-no-list")),
+            Map.of(FIELDS, Map.of(FIELD, "x", ReplacedAddedCalls.LIST, List.of(12))),
+            Map.of(FIELDS, Map.of(FIELD, "x", ReplacedAddedCalls.LIST, List.of("   "))));
 
         for (boolean overRest : List.of(false, true)) {
             String call = overRest ? CALL : TOOL;
@@ -256,12 +289,21 @@ class AddedCallSurfaceIT {
             Map<String, Object> under = refused(address, fieldUnknown, overRest);
             assertThat(under.get(REASON)).isEqualTo("ARGUMENT_UNKNOWN");
             assertThat(data(under).get(ACCEPTS)).as("what the call takes under fields")
-                .isEqualTo(List.of("fields." + FIELD));
+                .isEqualTo(List.of("fields." + FIELD, "fields." + ReplacedAddedCalls.FLAG,
+                    "fields." + ReplacedAddedCalls.KIND, "fields." + ReplacedAddedCalls.MAP,
+                    "fields." + ReplacedAddedCalls.LIST));
             assertThat(String.valueOf(unknown) + under).doesNotContain(UNDECLARED);
             assertThat(refused(address, missing, overRest).get(REASON))
                 .isEqualTo("ARGUMENT_MISSING");
             assertThat(refused(address, mistyped, overRest).get(REASON))
                 .isEqualTo("ARGUMENT_INVALID");
+            for (Map<String, Object> arguments : invalid) {
+                Map<String, Object> refusal = refused(address, arguments, overRest);
+                assertThat(refusal.get(REASON)).as(String.valueOf(arguments))
+                    .isEqualTo("ARGUMENT_INVALID");
+                assertThat(String.valueOf(refusal)).as("names no value it was sent")
+                    .doesNotContain("zz-");
+            }
         }
 
         assertThat(ProbeStore.fingerprint()).as("no refused call wrote anything")
@@ -307,6 +349,11 @@ class AddedCallSurfaceIT {
             assertThat(refused(address, Map.of(FIELDS, Map.of(FIELD, "x")), overRest)
                 .get(REASON)).as("a scope claim naming the permission grants nothing")
                 .isEqualTo(ROLE_INSUFFICIENT);
+
+            as(false, false, READER);
+            assertThat(refused(address, Map.of(FIELDS, Map.of(FIELD, "x")), overRest)
+                .get(REASON)).as("a caller with read permissions alone, as for a core call")
+                .isEqualTo("SCOPE_READ_ONLY");
         }
 
         assertThat(ProbeStore.fingerprint()).as("no refused call wrote anything")
@@ -351,6 +398,44 @@ class AddedCallSurfaceIT {
         Response other = rest(address, Map.of(FIELDS, Map.of(FIELD, "zz-rest-other")), restKey);
         assertThat(other.jsonPath().getString(REASON)).isEqualTo("IDEMPOTENCY_KEY_REUSED");
         assertThat(inForce(address)).isEqualTo("zz-rest-once");
+
+        Map<String, String> unchanged = ProbeStore.fingerprint();
+        Response inTheBody = rest(address, Map.of(KEY, "zz-key-body",
+            FIELDS, Map.of(FIELD, "x")), null);
+        Response inTheQuery = given().contentType(ContentType.JSON)
+            .body(Map.of(FIELDS, Map.of(FIELD, "x")))
+            .post(InstanceWire.path(address) + ":" + CALL + "?" + KEY + "=zz-key-query");
+        assertThat(List.of(inTheBody.jsonPath().getString(REASON),
+                inTheQuery.jsonPath().getString(REASON)))
+            .as("on REST the key travels in its header and nowhere else")
+            .containsExactly("ARGUMENT_UNKNOWN", "ARGUMENT_UNKNOWN");
+        assertThat(ProbeStore.fingerprint()).isEqualTo(unchanged);
+    }
+
+    /**
+     * R6: a call that writes no act spends its key all the same, on no act and
+     * no task, under the runtime role; its repeat answers the instance and is
+     * not handed to the part, and the key with other arguments is refused.
+     */
+    @Test
+    void a_call_that_writes_nothing_spends_its_key_on_no_act() {
+        String address = started("added-key-nothing");
+        String key = "zz-key-nothing-" + InstanceWire.suffix();
+        part.writeNothing();
+
+        Map<String, Object> first = InstanceWire.answer(mcp(address, "zz-nothing", key));
+        List<Map<String, Object>> keys = InstanceWire.rows("SELECT task_id, act_id, "
+            + "argument_digest IS NOT NULL AS digested FROM dispatch.idempotency_key "
+            + "WHERE caller_subject = ? AND idempotency_key = ?", InstanceWire.SUBJECT, key);
+        assertThat(keys).as("one key").hasSize(1);
+        assertThat(keys.get(0)).as("hung on no act and no task, held against the arguments")
+            .containsEntry("task_id", null).containsEntry("act_id", null)
+            .containsEntry("digested", true);
+        assertThat(InstanceWire.answer(mcp(address, "zz-nothing", key))).isEqualTo(first);
+        assertThat(part.made()).as("the repeat is not handed to the part").hasSize(1);
+        assertThat(Mcp.reason(mcp(address, "zz-something", key)))
+            .isEqualTo("IDEMPOTENCY_KEY_REUSED");
+        assertThat(acts(address)).containsExactly("start");
     }
 
     // =======================================================================
@@ -430,17 +515,21 @@ class AddedCallSurfaceIT {
         as(true, false);
     }
 
+    private void as(boolean holding, boolean claimed) {
+        as(holding, claimed, CONSOLE);
+    }
+
     /**
-     * Calls as the probing member under the console role; holding the
+     * Calls as the probing member under the realm role given; holding the
      * permission of the call where {@code holding}, granted by a checker of
      * the test's over the probing scope; and with the name of the permission
      * in the token's scope claim where {@code claimed}, as quarkus-oidc maps
      * a scope claim into permissions of the identity.
      */
-    private void as(boolean holding, boolean claimed) {
+    private void as(boolean holding, boolean claimed, String role) {
         var builder = QuarkusSecurityIdentity.builder()
             .setPrincipal(new QuarkusPrincipal(InstanceWire.SUBJECT))
-            .addRole(CONSOLE);
+            .addRole(role);
         if (claimed) {
             builder.addPermissionsAsString(Set.of(PERMISSION));
         }

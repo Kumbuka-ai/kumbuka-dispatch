@@ -11,8 +11,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The calls on a running instance, each with the one permission it needs
- * (REA-0010, catalogue "Acts on an instance").
+ * The core's calls on a running instance, each with the one permission it
+ * needs (REA-0010, catalogue "Acts on an instance"); the calls a replaceable
+ * part adds to an instance are {@link AddedInstanceCall}.
  *
  * <p>Which of them are open to a caller is decided here, from the instance's
  * state and the caller's permissions, and nothing else: a closed instance
