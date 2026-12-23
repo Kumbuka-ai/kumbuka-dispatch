@@ -76,9 +76,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * against a real PostgreSQL under the runtime role; every expectation is
  * written here: the instances are named by the numbers their starts drew.
  *
- * <p>RED STATE, expected before the binding: P1 lists the new instance first
- * and its cursor carries the value, P2 and P3 list the new instance. P4 and
- * P5 hold before the binding, as there is one reading of the declarations.
+ * <p>RED STATE, observed 2026-12-23 in the checks of the commit that added
+ * these probes ahead of the binding, on MCP, the first surface of each case:
+ * P1 listed the new instance first, so its page of four ended on the
+ * instance of the amount 1 and the cursor carried the value {@code 1} where
+ * no value was expected; P2 and P3 listed the new instance. P4 and P5 held,
+ * as there is one reading of the declarations.
  */
 @QuarkusTest
 @TestProfile(ReadFilterSeamProfile.class)
@@ -146,9 +149,10 @@ class ListingBindingIT {
             assertThat(cursor).as("%s: a page of four of five hands out a cursor", over)
                 .isNotNull();
             assertThat(lastField(String.valueOf(cursor)))
-                .as("RED STATE, expected before the binding: the cursor carries the value of "
-                    + "the instance under the declaration not asked. %s: the page ends with "
-                    + "an instance without a value, and the cursor carries no value", over)
+                .as("RED STATE, observed before the binding: the new instance leads the page, "
+                    + "which ends on the instance of the amount 1, and the cursor carries its "
+                    + "value. %s: the page ends with the new instance among those without a "
+                    + "value, and the cursor carries no value", over)
                 .isEmpty();
             filter.reset();
             listed.addAll(numbers(page(over, planted.selector(), sortedAfter(sorted, cursor), 4)));
