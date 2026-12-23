@@ -30,7 +30,10 @@ import java.util.UUID;
  * transaction: a field without a row takes one, and a field with one has its
  * projection carried forward to the value written, the accepting act and the
  * copy of the typed value. Deliveries of a field are ordered by their
- * acceptance, so the one accepted last is the one in force.
+ * acceptance, so the one accepted last is the one in force. An {@code
+ * added_call} writes its values in its own transaction in the same way, a
+ * field with a row carried forward to the value it wrote, and leaves the
+ * accepting act empty, as the start does (REA-0029 D12 (3)).
  *
  * <p>The instance and the field stay; the update names the changed columns of
  * the projection alone, the ones on which the runtime role holds {@code UPDATE}
@@ -50,7 +53,7 @@ public class InstanceFieldValue extends RuntimeRow {
     @Column(name = "field_value_id", nullable = false)
     private Long fieldValueId;
 
-    /** Absent where the value in force is the one the start wrote. */
+    /** Absent where the value in force is one the start or an {@code added_call} wrote. */
     @Column(name = "accepted_by_act_id")
     private @Nullable Long acceptedByActId;
 
@@ -132,6 +135,19 @@ public class InstanceFieldValue extends RuntimeRow {
     void acceptedFrom(FieldValue written, long acceptedBy, @Nullable Integer choiceOrdinal) {
         this.fieldValueId = written.id();
         this.acceptedByActId = acceptedBy;
+        this.value = written.value();
+        this.choiceOrdinal = choiceOrdinal;
+    }
+
+    /**
+     * Carries the projection forward to a value an act puts in force without
+     * an acceptance, an {@code added_call} (REA-0029 D12 (3)): the value
+     * written, no accepting act, its typed copy, and the place of a choice in
+     * its enumeration.
+     */
+    void writtenFrom(FieldValue written, @Nullable Integer choiceOrdinal) {
+        this.fieldValueId = written.id();
+        this.acceptedByActId = null;
         this.value = written.value();
         this.choiceOrdinal = choiceOrdinal;
     }

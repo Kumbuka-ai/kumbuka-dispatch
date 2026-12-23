@@ -176,10 +176,10 @@ built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 
 | Interface | What it decides | Default here |
 |---|---|---|
-| `domain/ControlFieldTypeCheck.java` | whether a definition, a start or a delivery is admissible for its control field types | `domain/CommunityControlFieldTypeCheck.java`: the seven types, lists of at most 1,000 elements, no field with a parent |
+| `domain/ControlFieldTypeCheck.java` | whether a definition, a start, a delivery or the values a call a part added writes through `domain/AddedCallValues.java` are admissible for their control field types | `domain/CommunityControlFieldTypeCheck.java`: the seven types, lists of at most 1,000 elements, no field with a parent |
 | `domain/ControlFieldReadFilter.java` | what a reader is answered for a control field value, and whether a caller may list by a control field: asked by `query` of instances once per field it names, before the value, the cursor or a row is read; a field refused answers `ROLE_INSUFFICIENT`. Both questions are told the facts of the call (`domain/CallerFacts.java`) | `domain/CommunityControlFieldReadFilter.java`: every value unchanged, every listing admitted |
 | `domain/CallerFactsSource.java` | the facts of a call the read filter is told: the subject and the names of the rights in the scope addressed, asked at most once per call and only where the call asks the filter (`domain/CallerFactsOnce.java`) | `domain/CommunityCallerFactsSource.java`: the subject and the names of the caller's permissions |
-| `domain/ControlFieldAdditionalStorage.java` | what is stored beside the rows of a `define`, start or delivery, in its transaction | `domain/CommunityControlFieldAdditionalStorage.java`: nothing |
+| `domain/ControlFieldAdditionalStorage.java` | what is stored beside the rows of a `define`, start, delivery or `added_call`, in its transaction | `domain/CommunityControlFieldAdditionalStorage.java`: nothing |
 | `surface/DefinitionMembers.java` | the members a build adds to `define`, `create` and `start` in the declaration | `surface/CommunityDefinitionMembers.java`: none |
 | `domain/AddedMembersCheck.java` | the check of the members added to `create` and `start` | `domain/CommunityAddedMembersCheck.java`: refuses every added member |
 | `domain/AddedMembersStorage.java` | the store of the added members | `domain/CommunityAddedMembersStorage.java`: nothing |
@@ -187,6 +187,23 @@ built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 | `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
 | `domain/TaskVisibility.java` | whether a caller sees a task: asked before every other check of a call on a task, and once per block of rows by `query` and `read_trace`; a task it hides answers `NOT_FOUND` as an absent one | `domain/CommunityTaskVisibility.java`: every task |
 | `domain/TakeUpAdmission.java` | whether a caller may take a task up: asked by `claim` after the checks of state and holder, before anything is written; a hidden or refused take-up is recorded by the act `take_up_refused` after the claim's transaction (`domain/TakeUpService.java`) | `domain/CommunityTakeUpAdmission.java`: every take-up |
+
+**The port for added calls.** `domain/AddedCallValues.java` is a bean of the
+core, not an extension point: a call a replaceable part adds to an instance
+writes values of that instance through it (REA-0029 D12 (3), D15). Under the
+lock of the instance it refuses a closed instance, checks every entry against
+every field without a parent of the instance's version, none required, with
+the type check of the build, writes one act `added_call` on the instance alone
+with the declared name of the call (`act.call_name`) and the permission the
+part declared as text, writes the values under it, puts them in force as the
+start does and hands act and values to the additional store; one refused entry
+refuses the write before anything is written. An entry writes its field whole,
+or appends to the list in force of a field marked many, the whole new list
+under the act. The port checks neither the caller's permission nor the form
+of the call, and no class of the main tree names it but its own
+(`domain/AddedCallValuesIT.java`, `domain/AddedCallSeamIT.java`,
+`domain/AddedCallRecordIT.java`); `read_trace` shows the act with its
+`call_name` and no task.
 
 The test `backend/src/test/java/ai/kumbuka/dispatch/architecture/EnterpriseCatalogueAbsenceTest.java`
 rejects a string literal of the main Java tree that names the type `record`
@@ -215,9 +232,9 @@ messaging extension, and no main source or the POM names a queue or a broker
 ## Data model
 
 The store is the schema `dispatch`, written by the migration line `V1` to
-`V13` in `backend/src/main/resources/db/store/` and by nothing else:
+`V14` in `backend/src/main/resources/db/store/` and by nothing else:
 Hibernate only validates the mapping (`application.properties`,
-`quarkus.hibernate-orm.database.generation=validate`). After `V13` it holds 40
+`quarkus.hibernate-orm.database.generation=validate`). After `V14` it holds 40
 tables in groups:
 
 | Group | Tables | Created in |
@@ -236,7 +253,7 @@ tables in groups:
 
 `V4` dropped `hold`, `deferral` and `question` and renamed two columns, and
 `V5` dropped `answer` and `question_option` (`V4__assessment_and_stock.sql`,
-`V5__elicitation.sql`). `V6`, `V7`, `V9`, `V10`, `V11` and `V12` change
+`V5__elicitation.sql`). `V6`, `V7`, `V9`, `V10`, `V11`, `V12` and `V14` change
 existing tables by `ALTER TABLE`; each states in its header what it changes
 and why an image of the version before still runs against it, and `V11` names
 three narrowed predicates and the precondition that stops it before any row
@@ -248,9 +265,13 @@ could meet them (`V11__records_structure.sql`). `V12` adds the kind of act
 under their names with `member_field_id` in the key, an exception to the
 additive rule the operator admitted for this case, as the new index is wider
 than the one it replaces
-(`V13__member_keyed_parent_uniqueness.sql`). `V7`, `V9`, `V10`, `V11` and
-`V12` are each run in a test of their own on a database migrated to the
-version before and filled with the rows the image before writes; `V13` on a
+(`V13__member_keyed_parent_uniqueness.sql`). `V14` adds the kind of act
+`added_call` to `ck_act_kind`, takes it into `ck_act_object` among the kinds
+about the instance alone, and adds the nullable column `act.call_name`, the
+declared name of the call, carried by that kind alone
+(`ck_act_call_name_kind`, `V14__added_call.sql`). `V7`, `V9`, `V10`, `V11`,
+`V12` and `V14` are each run in a test of their own on a database migrated to
+the version before and filled with the rows the image before writes; `V13` on a
 database at `V12` filled with records whose elements have parents, which the
 community image does not write and a build that admits records does; `V8` is
 tested on the current
@@ -324,8 +345,8 @@ declaration to GitHub Packages, and a GitHub release
 
 | Level | What it proves | Where |
 |---|---|---|
-| Unit and module tests (Surefire, 73 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
-| Integration tests (Failsafe, 171 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
+| Unit and module tests (Surefire, 74 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
+| Integration tests (Failsafe, 175 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
 | Conformance kit | the static, declaration and black-box probes of `ai.kumbuka:kumbuka-guards-service` 0.1.7, with every departure declared and reasoned | `backend/pom.xml`, `backend/src/test/resources/kumbuka-guards.yaml`, `backend/src/test/resources/kumbuka-guards-probe.yaml` |
 | Compiler | NullAway as an error on every main source | `backend/pom.xml` (`maven-compiler-plugin`) |
 

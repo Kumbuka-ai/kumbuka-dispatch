@@ -26,8 +26,9 @@ import java.time.Instant;
  * @param actor      the subject of the identity that acted (D17)
  * @param owner      the subject of the person that identity belongs to (D13,
  *                   D17); the actor's own where the act names no other
- * @param permission the permission the call checked; absent on an act copied
- *                   from a stock that recorded none
+ * @param permission the permission the call checked, on an {@code added_call}
+ *                   the name the part declared; absent on an act copied from a
+ *                   stock that recorded none
  * @param path       the path the call came by; absent as the permission is
  * @param control    the control its kind carries
  */
@@ -52,10 +53,12 @@ public record TraceEntryView(int sequence, String kind, @Nullable String task, I
      * @param lapsedAt       the end of the lease at which the hold a {@code
      *                       claim} opened lapsed; absent on a hold that holds or
      *                       an act ended
+     * @param callName       the declared name of the call an {@code added_call}
+     *                       records (REA-0029 D15 (1))
      */
     public record Control(@Nullable String holdReason, @Nullable Instant notBefore,
                           @Nullable String outcome, @Nullable String verdict,
                           @Nullable Instant leaseExpiresAt, @Nullable String referenceKind,
-                          @Nullable Instant lapsedAt) {
+                          @Nullable Instant lapsedAt, @Nullable String callName) {
     }
 }

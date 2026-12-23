@@ -15,6 +15,7 @@ import java.math.BigInteger;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,19 +23,23 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
  * The checks of what a call hands in against the version of its instance:
  * the field values of a start against the start contract and the schema
- * (DEC-0056/C7), the return of a closing against what the version requires
+ * (DEC-0056/C7), the field values of a call a part added against every field
+ * without a parent of the version (REA-0029 D15 (3)), the return of a closing against what the version requires
  * of it, and the return of a delivery with its field values against the
  * result contract of the activity of the task's commission (DEC-0056 C7, C21;
  * TAR-0004 2.4; REA-0010 D9, D38).
  *
- * <p>One check of the values and one of the return serve all three: the
- * values are checked against the fields of the contract they are given for,
- * the start contract or a result contract, and the return is checked for its
+ * <p>One check of the values serves the start, the delivery and the call a
+ * part added, and one of the return the closing and the delivery: the values
+ * are checked against the fields of the contract they are given for, the
+ * start contract, a result contract, or for a call a part added every field
+ * without a parent of the version, none required; the return is checked for its
  * verdict, its outcome label and its translation basis against the
  * requirements and the labels of the version for an instance, of the
  * activity for a task. A task whose commission names no activity, as the
@@ -52,9 +57,11 @@ import java.util.regex.Pattern;
  *
  * <p>Each check refuses with a typed refusal that names its rule by its
  * reason and the field by its path, and never the value (DEC-0056/C21). A
- * field the contract does not name is not repeated either, since its name is
- * the caller's: the refusal names the fields the contract names instead. The
- * checks read the declaration of the version and nothing else; they write
+ * field the contract of a start or a delivery does not name is not repeated
+ * either, since its name is the caller's: the refusal names the fields the
+ * contract names instead. An entry of a call a part added whose field the
+ * version does not declare is refused at its own path ({@link
+ * #refuseUndeclared}; REA-0029 D15 (3)). The checks read the declaration of the version and nothing else; they write
  * nothing, and are made before anything is written.
  */
 final class ContractCheck {
@@ -142,6 +149,57 @@ final class ContractCheck {
             .filter(row -> row.activityId().filter(activity.id()::equals).isPresent())
             .toList();
         return values(typeCheck, declared, rows, given);
+    }
+
+    /**
+     * The field values a call a part added writes to an instance, each
+     * checked against every field without a parent of the version the
+     * instance is bound to, none of them required, in the order of the
+     * declaration (REA-0029 D15 (3); DEC-0056/C8), as the values of a start
+     * are against the start contract.
+     *
+     * @param given the values by field name, each a whole value: for a list the
+     *              whole new list; their names are held to declared fields by
+     *              {@link #refuseUndeclared} before
+     * @throws DispatchException as {@link #startValues} does, against rows of
+     *         which none is required
+     */
+    static List<CheckedField> instanceValues(ControlFieldTypeCheck typeCheck, UUID scopeId,
+                                             DefinitionRepository.Declared declared,
+                                             Map<String, Object> given) {
+        return values(typeCheck, declared, topFields(declared).values().stream()
+            .map(field -> new ContractField(scopeId, declared.version(), null, field, false))
+            .toList(), given);
+    }
+
+    /**
+     * Refuses the first of the names of the entries of a call a part added
+     * that the version does not declare without a parent, at the path of that
+     * entry (REA-0029 D15 (3)): with the code a start is refused with for a
+     * field its contract does not name, but naming the entry, not the fields
+     * the version declares. The start and the delivery keep their refusal.
+     *
+     * @param names the field names of the entries, in the order of the entries
+     * @throws DispatchException {@code CONTRACT_FIELD_UNDECLARED}
+     */
+    static void refuseUndeclared(DefinitionRepository.Declared declared,
+                                 Collection<String> names) {
+        Set<String> declaredNames = topFields(declared).keySet();
+        for (String name : names) {
+            if (!declaredNames.contains(name)) {
+                throw new DispatchException(DispatchException.Reason.CONTRACT_FIELD_UNDECLARED,
+                    List.of(VALUES + name));
+            }
+        }
+    }
+
+    /** The fields without a parent of a version, by name, in the order of the declaration. */
+    static Map<String, ControlField> topFields(DefinitionRepository.Declared declared) {
+        Map<String, ControlField> top = new LinkedHashMap<>();
+        declared.fields().stream()
+            .filter(field -> field.parentFieldId().isEmpty())
+            .forEach(field -> top.put(field.name(), field));
+        return top;
     }
 
     /** The values given, checked against the rows of one contract, in the order of its rows. */

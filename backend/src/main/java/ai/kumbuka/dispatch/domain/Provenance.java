@@ -58,4 +58,36 @@ public record Provenance(String actorSubject, @Nullable String actorOwnerSubject
         Objects.requireNonNull(permission, "permission");
         Objects.requireNonNull(path, "path");
     }
+
+    /** This provenance with its permission as the store writes it. */
+    public Named named() {
+        return new Named(actorSubject, actorOwnerSubject, permission.wireName(), path,
+            authenticationLevel);
+    }
+
+    /**
+     * Where an act comes from, with its permission as a name: the form the
+     * store writes, and the form of an act whose permission is not one of
+     * {@link DispatchPermission}. A call a replaceable part adds to an
+     * instance is checked by a permission the part declares, which the core
+     * records as the name it is handed and does not know otherwise (REA-0029
+     * D15 (2)); {@link DispatchPermission} stays the catalogue of the core's
+     * own calls.
+     *
+     * @param permission the name of the one permission the call checked about
+     *                   its caller, not blank
+     * @see Provenance
+     */
+    public record Named(String actorSubject, @Nullable String actorOwnerSubject,
+                        String permission, Path path, @Nullable String authenticationLevel) {
+
+        public Named {
+            Objects.requireNonNull(actorSubject, "actorSubject");
+            Objects.requireNonNull(permission, "permission");
+            Objects.requireNonNull(path, "path");
+            if (permission.isBlank()) {
+                throw new IllegalArgumentException("a permission has a name");
+            }
+        }
+    }
 }

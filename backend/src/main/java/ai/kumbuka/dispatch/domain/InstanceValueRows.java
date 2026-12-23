@@ -21,12 +21,13 @@ import java.util.function.Function;
  * The rows of the control field values of an instance: the values of a
  * start checked by the type check the build carries and written under the
  * start act, handed with that act to the additional store the build carries
- * (REA-0026 D26), and the values and lists of an act put in force for the
- * instance (D18; REA-0026 D3, D4, D22).
+ * (REA-0026 D26), the values of an {@code added_call} written and handed on
+ * in the same way (REA-0029 D12 (3)), and the values and lists of an act put
+ * in force for the instance (D18; REA-0026 D3, D4, D22).
  *
- * <p>A plain object of the domain, made by {@link InstanceService} from what
- * it holds, so that it runs in that service's transaction and under its
- * tenant binding. It decides nothing about the state of the instance, and
+ * <p>A plain object of the domain, made by {@link InstanceService} and by
+ * {@link AddedCallValues} from what each holds, so that it runs in that
+ * bean's transaction and under its tenant binding. It decides nothing about the state of the instance, and
  * logs nothing (DEC-0051, C4).
  */
 final class InstanceValueRows {
@@ -75,6 +76,65 @@ final class InstanceValueRows {
             }
         }
         storage.store(act, values);
+    }
+
+    /**
+     * Writes the checked values of an {@code added_call} under its act and
+     * puts each in force for the instance as {@link #write} does for a start,
+     * and hands the act with its values to the additional store, in the same
+     * transaction (REA-0029 D12 (3), D15 (4)). A single value of a field that
+     * already has one in force has the row of the projection carried forward
+     * to it, without an accepting act; a list replaces the members of its
+     * field as a set, as the start's does.
+     *
+     * @param declared the version of the instance, with everything it declares
+     * @param values   the values of the act, each a whole value; for a list the
+     *                 whole new list
+     */
+    void writeAddedCall(UUID scopeId, Instance instance, Act act,
+                        DefinitionRepository.Declared declared, List<CheckedField> values) {
+        FieldTree tree = new FieldTree(declared);
+        for (CheckedField checked : values) {
+            if (tree.heldAsList(checked.field())) {
+                FieldList list = writeList(scopeId, act, tree, checked);
+                putListInForce(scopeId, instance, checked.field(), list);
+            } else {
+                FieldValue written = instances.insert(new FieldValue(scopeId, act.id(),
+                    checked.field(), checked.value()));
+                Optional<InstanceFieldValue> inForce = instances.fieldInForce(scopeId,
+                    instance.id, written.controlFieldId());
+                if (inForce.isPresent()) {
+                    inForce.get().writtenFrom(written, ordinalOf(scopeId, written));
+                } else {
+                    inForce(scopeId, instance, written, null);
+                }
+            }
+        }
+        instances.flush();
+        storage.store(act, values);
+    }
+
+    /**
+     * The list in force of a field held as a list, read back as the tree of
+     * its field in the form the wire carries it (REA-0027 D22), for a call
+     * that hands it to the type check again; an empty list where the field
+     * has none in force. Read under the lock of the instance, which the
+     * caller holds.
+     *
+     * @param rendered a value as the wire carries it
+     */
+    Object listInForce(UUID scopeId, Instance instance, ControlField field,
+                       DefinitionRepository.Declared declared,
+                       Function<TypedValue, Object> rendered) {
+        Optional<FieldList> list = instances.listsInForce(scopeId, instance.id).stream()
+            .map(InstanceRepository.ListRow::list)
+            .filter(candidate -> candidate.controlFieldId().equals(field.id()))
+            .findFirst();
+        if (list.isEmpty()) {
+            return List.of();
+        }
+        return new FieldTree(declared).read(field,
+            instances.elementsOf(scopeId, List.of(list.get().id())), rendered);
     }
 
     /**
@@ -153,7 +213,8 @@ final class InstanceValueRows {
 
     /**
      * Replaces the members of a field of an instance by the elements of the
-     * list put in force, as a set: the old members are removed and one is
+     * list put in force, as a set, for a start, an acceptance and an {@code
+     * added_call} alike: the old members are removed and one is
      * written per element, with the copies of its instance and field. An
      * empty list leaves no member (REA-0026 D4). Only an element without a
      * parent of a field of a projected type becomes a member (REA-0027 D5,

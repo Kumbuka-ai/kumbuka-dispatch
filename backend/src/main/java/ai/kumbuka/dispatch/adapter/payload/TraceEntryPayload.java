@@ -29,6 +29,8 @@ import java.time.Instant;
  * @param leaseExpiresAt absent but on an act that started a lease
  * @param referenceKind  absent but on a {@code refer} and an {@code unrefer}
  * @param lapsedAt       absent but on a {@code claim} whose hold lapsed
+ * @param callName       absent but on an {@code added_call}: the declared name of
+ *                       the call a part added
  */
 public record TraceEntryPayload(
     @JsonProperty("sequence") int sequence,
@@ -47,5 +49,6 @@ public record TraceEntryPayload(
     @JsonProperty("verdict") @Nullable String verdict,
     @JsonProperty("lease_expires_at") @Nullable Instant leaseExpiresAt,
     @JsonProperty("reference_kind") @Nullable String referenceKind,
-    @JsonProperty("lapsed_at") @Nullable Instant lapsedAt) {
+    @JsonProperty("lapsed_at") @Nullable Instant lapsedAt,
+    @JsonProperty("call_name") @Nullable String callName) {
 }

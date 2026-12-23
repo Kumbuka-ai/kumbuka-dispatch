@@ -64,7 +64,8 @@ public record InstanceHeadView(InstanceView view, @Nullable String trigger,
      *                   many the list in force, in the order of its places
      * @param writtenAt  when the act that wrote it was made
      * @param acceptedAt when the acceptance that put it in force was made;
-     *                   absent for a value the start wrote
+     *                   absent for a value the start or an {@code added_call}
+     *                   wrote
      */
     public record Value(String field, Object value, Instant writtenAt,
                         @Nullable Instant acceptedAt) {

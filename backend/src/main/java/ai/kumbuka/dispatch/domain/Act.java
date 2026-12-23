@@ -43,7 +43,17 @@ public class Act {
     public enum Kind {
         START, SEND, RECALL, CLAIM, RENEW, RELEASE, DEFER, ASK, ANSWER, HOLD, RESUME, DELIVER,
         REWORK, ACCEPT, REJECT, FAIL, WITHDRAW, CONCLUDE, ANNOTATE, TAG, UNTAG, REFER, UNREFER,
-        RELATE, UNRELATE, IMPORT, APPENDIX_ATTACH, TAKE_UP_REFUSED;
+        RELATE, UNRELATE, IMPORT, APPENDIX_ATTACH, TAKE_UP_REFUSED,
+
+        /**
+         * The write of values of an instance by a call a replaceable part
+         * added to it, through the port {@link AddedCallValues} (REA-0029
+         * D12 (3), D15): about the instance alone, with the declared name of
+         * the call in its column and the name of the permission the part
+         * declared for it as its permission. The community build adds no call,
+         * and no class of it but the port names the port.
+         */
+        ADDED_CALL;
 
         /** The kind as the store writes it. */
         public String wireName() {
@@ -149,13 +159,20 @@ public class Act {
     @Column(name = "refusal_reason", updatable = false)
     private @Nullable String refusalReason;
 
+    /**
+     * Absent but on an act {@code added_call}: the declared name of the call
+     * a part added (REA-0029 D15 (1)).
+     */
+    @Column(name = "call_name", updatable = false)
+    private @Nullable String callName;
+
     /** For the persistence provider only. */
     protected Act() {
         // The provider fills every column from the row it reads.
     }
 
     private Act(Place place, Kind kind, State toState, @Nullable Long taskId,
-                Provenance provenance, @Nullable Long refersToActId) {
+                Provenance.Named provenance, @Nullable Long refersToActId) {
         this.scopeId = place.instance().scopeId;
         this.instanceId = place.instance().id;
         this.sequence = place.sequence();
@@ -164,7 +181,7 @@ public class Act {
         this.taskId = taskId;
         this.actorSubject = provenance.actorSubject();
         this.actorOwnerSubject = provenance.actorOwnerSubject();
-        this.permission = provenance.permission().wireName();
+        this.permission = provenance.permission();
         this.path = provenance.path().wireName();
         this.authenticationLevel = provenance.authenticationLevel();
         this.at = place.at();
@@ -185,7 +202,24 @@ public class Act {
      */
     static Act of(Place place, Kind kind, State toState, @Nullable Long taskId,
                   Provenance provenance, @Nullable Long refersToActId) {
-        return new Act(place, kind, toState, taskId, provenance, refersToActId);
+        return new Act(place, kind, toState, taskId, provenance.named(), refersToActId);
+    }
+
+    /**
+     * The act {@code added_call} on an instance, about no task, which leaves
+     * the instance in the state it stands in, with the declared name of the
+     * call and the permission named by the part that added it, as text
+     * (REA-0029 D15 (1), (2)).
+     *
+     * @param place    the instance, the act's number in its sequence and its instant
+     * @param standing the state the instance stands in
+     * @param callName the declared name of the call
+     */
+    static Act addedCall(Place place, State standing, String callName,
+                         Provenance.Named provenance) {
+        Act act = new Act(place, Kind.ADDED_CALL, standing, null, provenance, null);
+        act.callName = callName;
+        return act;
     }
 
     /**
@@ -292,7 +326,11 @@ public class Act {
         return Optional.ofNullable(actorOwnerSubject);
     }
 
-    /** The permission the call checked, as the store wrote it; empty where none was recorded. */
+    /**
+     * The permission the call checked, as the store wrote it: a permission of
+     * this service, or on an {@code added_call} the name the part declared;
+     * empty where none was recorded.
+     */
     public Optional<String> permission() {
         return Optional.ofNullable(permission);
     }
@@ -335,5 +373,10 @@ public class Act {
     /** Why a take-up was hidden or refused; empty on every other act. */
     public Optional<String> refusalReason() {
         return Optional.ofNullable(refusalReason);
+    }
+
+    /** The declared name of the call an {@code added_call} records; empty on every other act. */
+    public Optional<String> callName() {
+        return Optional.ofNullable(callName);
     }
 }

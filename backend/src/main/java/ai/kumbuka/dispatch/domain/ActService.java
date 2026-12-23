@@ -174,6 +174,28 @@ public class ActService {
             standing, taskId, provenance, null).refusing(reason));
     }
 
+    /**
+     * Appends the act {@code added_call} of an instance, which records the
+     * write of its values by a call a replaceable part added, and answers it
+     * as written: about the instance alone, leading it to {@code running},
+     * the state of the running instance the caller writes it on, with the
+     * declared name of the call in its column and the permission
+     * as the name the part declared (REA-0029 D12 (3), D15 (1), (2)); on the
+     * instance the caller already holds locked, which it does not look up
+     * again.
+     *
+     * @param instance   the instance, locked by the caller's transaction
+     * @param callName   the declared name of the call
+     * @param provenance who made the call, how, and the name of the permission
+     *                   it was checked by
+     */
+    @Transactional
+    public Act writeAddedCall(UUID scopeId, Instance instance, String callName,
+                              Provenance.Named provenance) {
+        return acts.append(Act.addedCall(placeOn(scopeId, instance), Act.State.RUNNING,
+            callName, provenance));
+    }
+
     /** The next act of a task, numbered and timed under its instance's lock, not yet written. */
     private Act next(UUID scopeId, long instanceId, Act.Kind kind, Act.State toState, long taskId,
                      Provenance provenance) {

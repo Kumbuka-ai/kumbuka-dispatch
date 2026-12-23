@@ -446,10 +446,10 @@ alternative with a priority.
 
 | Interface | When the service calls it | Default here |
 |---|---|---|
-| `ControlFieldTypeCheck` | once per `define`, before anything is written, and once per start and delivery, before anything is written; it answers an ordered list of refusals, and the service raises the first | the seven types above, lists of at most 1,000 elements, no field with a parent |
+| `ControlFieldTypeCheck` | once per `define`, before anything is written, and once per start, delivery and write through the port for added calls, before anything is written; it answers an ordered list of refusals, and the service raises the first | the seven types above, lists of at most 1,000 elements, no field with a parent |
 | `ControlFieldReadFilter` | for every control field value the service answers: once per single value, once per whole list; and in `query` of instances once per field named under `fields` or in `sort`, before the value, the cursor or a row is read: whether the caller may list by it, a field refused answering `ROLE_INSUFFICIENT`. Both questions are told the facts of the call (`CallerFacts`), not the caller | answers every value unchanged and admits every listing |
 | `CallerFactsSource` | at most once per call, and only where the call asks the read filter: the subject and the names of the rights the caller holds in the scope addressed. An answer that is absent or names another subject fails the call as an unexpected failure | the subject and the names of the caller's permissions, alike in every scope |
-| `ControlFieldAdditionalStorage` | once per `define`, start and delivery, inside its transaction, after the service wrote its rows; a failure rolls the act back | writes nothing |
+| `ControlFieldAdditionalStorage` | once per `define`, start, delivery and `added_call`, inside its transaction, after the service wrote its rows; a failure rolls the act back | writes nothing |
 | `DefinitionMembers` | when the declaration and the tool list are built: members added to the entries of `define`, to `create` and to `start` | adds none |
 | `AddedMembersCheck` | once per `create` and `start`, before anything is written: the check of the added members that arrived | refuses every added member |
 | `AddedMembersStorage` | once per `create` and `start`, in its transaction, after the service wrote its rows | writes nothing |
@@ -645,7 +645,7 @@ backend/
     tenancy/      tenant binding, start-up guards, the migration callback
     platform/     the scope directory
   src/main/resources/
-    db/store/     the Flyway migrations V1 to V13
+    db/store/     the Flyway migrations V1 to V14
     messages/     the English texts of tools, arguments and refusals
   Dockerfile
 docs/
