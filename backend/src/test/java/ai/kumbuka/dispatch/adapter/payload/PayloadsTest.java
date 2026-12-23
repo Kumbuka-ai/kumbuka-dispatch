@@ -120,13 +120,13 @@ class PayloadsTest {
         return new TraceEntryView(2, "claim", TASK.complete(), FROM_THE_CLOCK, "active", null,
             "an-executor", "dispatch", "dispatch.task.execute", "interface",
             new TraceEntryView.Control(null, FROM_THE_CLOCK, null, null, FROM_THE_CLOCK, null,
-                FROM_THE_CLOCK));
+                FROM_THE_CLOCK, null));
     }
 
     /** An act of the trace with no member of its control. */
     private static TraceEntryView sent() {
         return new TraceEntryView(1, "send", null, FROM_THE_CLOCK, "open", null, "a-commissioner",
             "dispatch", null, null,
-            new TraceEntryView.Control(null, null, null, null, null, null, null));
+            new TraceEntryView.Control(null, null, null, null, null, null, null, null));
     }
 }

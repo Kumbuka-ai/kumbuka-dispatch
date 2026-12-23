@@ -1045,7 +1045,7 @@ public class ReadService {
                 TraceEntryView.Control control = new TraceEntryView.Control(
                     act.holdReason().orElse(null), act.notBefore().orElse(null), outcome,
                     delivery == null ? null : delivery.verdict(), leases.get(act.id()),
-                    referenceKind(act, references), lapses.get(act.id()));
+                    referenceKind(act, references), lapses.get(act.id()), null);
                 entries.add(new TraceEntryView(act.sequence(), act.kind(),
                     act.taskId().map(task -> addresses.computeIfAbsent(task, this::taskAddress))
                         .orElse(null),
