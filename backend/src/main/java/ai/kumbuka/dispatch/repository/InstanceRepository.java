@@ -71,6 +71,7 @@ public class InstanceRepository {
     private static final String P_FIELD = "field";
     private static final String P_SORTED = "sorted";
     private static final String P_SORTED_DECLARATIONS = "sortedDeclarations";
+    private static final String AND = " AND ";
     private static final String TEXT_COLUMN = "value.textValue";
 
     @Inject EntityManager em;
@@ -895,14 +896,14 @@ public class InstanceRepository {
         statement.put(parameter, member.value());
         String compared = column + " = :" + parameter;
         if (TEXT_COLUMN.equals(MEMBER_COLUMNS.get(member.type()))) {
-            compared = DIGEST_OF + column + ") = " + DIGEST_OF + ":" + parameter + ") AND "
+            compared = DIGEST_OF + column + ") = " + DIGEST_OF + ":" + parameter + ")" + AND
                 + compared;
         }
         return "EXISTS (SELECT " + alias + " FROM InstanceFieldMember " + alias + " WHERE "
-            + alias + ".scopeId = :scope AND " + alias + ".selectorId = :selector AND "
-            + alias + ".fieldName = :" + name + " AND " + alias + ".controlFieldId IN :"
-            + declarations + " AND " + alias + ".valueType = '"
-            + member.type() + "' AND " + compared + " AND " + alias + ".instanceNumber = i.number)";
+            + alias + ".scopeId = :scope" + AND + alias + ".selectorId = :selector" + AND
+            + alias + ".fieldName = :" + name + AND + alias + ".controlFieldId IN :"
+            + declarations + AND + alias + ".valueType = '"
+            + member.type() + "'" + AND + compared + AND + alias + ".instanceNumber = i.number)";
     }
 
     /**

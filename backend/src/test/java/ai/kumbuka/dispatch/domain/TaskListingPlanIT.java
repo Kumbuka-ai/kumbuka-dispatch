@@ -110,10 +110,6 @@ class TaskListingPlanIT {
     private static final Pattern TUPLE = Pattern.compile("\\(\\s*([\\w.]+(?:\\s*,\\s*[\\w.]+)+)"
         + "\\s*\\)\\s*(<=|>=|<|>)\\s*\\(\\s*(\\?(?:\\s*,\\s*\\?)+)\\s*\\)",
         Pattern.CASE_INSENSITIVE);
-    /** A column compared with a list of parameters, as a set of declarations is bound. */
-    private static final Pattern IN_LIST = Pattern.compile(
-        "([\\w.]+)\\s+in\\s*\\(\\s*(\\?(?:\\s*,\\s*\\?)*)\\s*\\)",
-        Pattern.CASE_INSENSITIVE);
     /** The operators a comparison of a column with a parameter takes, in the order tried. */
     private static final List<String> OPERATORS = List.of("=", "<>", "!=", "<=", ">=", "<", ">");
     private static final Pattern ROWS_READ = Pattern.compile("(fetch\\s+(?:first|next)|limit)\\s+\\?",
@@ -558,17 +554,8 @@ class TaskListingPlanIT {
         }
         tuple.appendTail(tuples);
 
-        StringBuilder listed = new StringBuilder();
-        Matcher list = IN_LIST.matcher(tuples.toString());
-        while (list.find()) {
-            String value = constant(list.group(1), constants, sql);
-            list.appendReplacement(listed, Matcher.quoteReplacement(list.group(1) + " in ("
-                + list.group(2).replace("?", value) + ")"));
-        }
-        list.appendTail(listed);
-
         StringBuilder compared = new StringBuilder();
-        String text = listed.toString();
+        String text = listsBound(tuples.toString(), constants, sql);
         int from = 0;
         for (Comparison comparison : comparisons(text)) {
             compared.append(text, from, comparison.start()).append(comparison.column())
@@ -582,6 +569,38 @@ class TaskListingPlanIT {
         String bound = OFFSET.matcher(paged).replaceAll("offset 0");
         assertThat(bound).as("every parameter placed by its column: %s", sql).doesNotContain("?");
         return bound;
+    }
+
+    /**
+     * A statement with each parameter of a list after {@code in} written in
+     * as the constant of the column before it, as a set of declarations is
+     * bound: a column, a blank, {@code in}, and in parentheses parameters
+     * alone, separated by commas. A scan over the characters, so each is read
+     * a bounded number of times.
+     */
+    static String listsBound(String text, Map<String, String> constants, String sql) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        StringBuilder bound = new StringBuilder();
+        int from = 0;
+        int at = lower.indexOf(" in", from);
+        while (at >= 0) {
+            int columnStart = at;
+            while (columnStart > from && columnCharacter(text.charAt(columnStart - 1))) {
+                columnStart--;
+            }
+            int open = blanksFrom(text, at + 3);
+            int close = open < text.length() && text.charAt(open) == '('
+                ? text.indexOf(')', open) : -1;
+            String list = close < 0 ? "" : text.substring(open + 1, close);
+            if (columnStart < at && list.contains("?")
+                    && list.replace("?", "").replace(",", "").isBlank()) {
+                String value = constant(text.substring(columnStart, at), constants, sql);
+                bound.append(text, from, open + 1).append(list.replace("?", value)).append(')');
+                from = close + 1;
+            }
+            at = lower.indexOf(" in", Math.max(at + 3, from));
+        }
+        return bound.append(text, from, text.length()).toString();
     }
 
     /**
