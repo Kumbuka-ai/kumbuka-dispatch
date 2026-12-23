@@ -549,10 +549,7 @@ public class InstanceRepository {
             }
         }
 
-        /**
-         * A match of values in force alone, with no member to compare: where
-         * no declaration of the name marks it many.
-         */
+        /** A match of values in force alone, with no member to compare. */
         public FieldMatch(String name, Set<Long> declarations, List<Typed> alternatives) {
             this(name, declarations, alternatives, List.of());
         }
