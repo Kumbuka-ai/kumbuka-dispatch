@@ -83,12 +83,15 @@ class StoreLineV13IT {
     private static String refDefinitionBefore;
 
     /**
-     * What the fill planted: the version, the start act, the enumeration
-     * level with its values high and low, and the declarations of the record
-     * issue with its members reporter and owner (ref), severity and priority
-     * (choice of level), links (ref, many) and levels (choice of level, many).
+     * What the fill planted: the version; the start act of the instance the
+     * probes write on, and that of a second instance that holds the rows
+     * written before V13, as an act holds one list of a field; the
+     * enumeration level with its values high and low; and the declarations of
+     * the record issue with its members reporter and owner (ref), severity and
+     * priority (choice of level), links (ref, many) and levels (choice of
+     * level, many).
      */
-    private record Planted(long version, long start, long levels, long high, long low,
+    private record Planted(long version, long start, long stock, long levels, long high, long low,
                            long issue, long reporter, long owner, long severity, long priority,
                            long links, long levelList) {
     }
@@ -102,7 +105,7 @@ class StoreLineV13IT {
             new TenantMigrationCallback());
         try (Connection c = harness.adminConnection(url)) {
             planted = fill(c);
-            long list = recordList(c);
+            long list = recordList(c, planted.stock());
             long issue = issue(c, list, 0);
             ref(c, list, issue, 0, planted.reporter(), "'https://example.org/item/1'");
             ref(c, list, issue, 1, planted.owner(), "'https://example.org/item/2'");
@@ -331,7 +334,7 @@ class StoreLineV13IT {
 
     /**
      * A selector with one active version; on it the enumeration level with
-     * the values high and low, an instance with its start act, and the
+     * the values high and low, two instances with their start acts, and the
      * declarations of the record issue.
      */
     private static Planted fill(Connection c) throws SQLException {
@@ -349,12 +352,8 @@ class StoreLineV13IT {
         long low = id(c, "INSERT INTO dispatch.enumeration_value (tenant_id, scope_id, "
             + "enumeration_id, value, ordinal) VALUES (" + at() + ", " + levels
             + ", 'low', 2) RETURNING id");
-        long instance = id(c, "INSERT INTO dispatch.instance (tenant_id, scope_id, selector_id, "
-            + "number, definition_version_id, title) VALUES (" + at() + ", " + selector
-            + ", 1, " + version + ", 'an instance') RETURNING id");
-        long start = id(c, "INSERT INTO dispatch.act (tenant_id, scope_id, instance_id, "
-            + "sequence, kind, actor_subject, at, to_state) VALUES (" + at() + ", " + instance
-            + ", 1, 'start', 'probe-subject', now(), 'running') RETURNING id");
+        long start = start(c, selector, version, 1);
+        long stock = start(c, selector, version, 2);
         long issue = declare(c, version, "issue", "record", null, false, null);
         long reporter = declare(c, version, "reporter", "ref", issue, false, null);
         long owner = declare(c, version, "owner", "ref", issue, false, null);
@@ -362,8 +361,19 @@ class StoreLineV13IT {
         long priority = declare(c, version, "priority", "choice", issue, false, levels);
         long links = declare(c, version, "links", "ref", issue, true, null);
         long levelList = declare(c, version, "levels", "choice", issue, true, levels);
-        return new Planted(version, start, levels, high, low, issue, reporter, owner, severity,
-            priority, links, levelList);
+        return new Planted(version, start, stock, levels, high, low, issue, reporter, owner,
+            severity, priority, links, levelList);
+    }
+
+    /** An instance of the number given with its start act; returns the act. */
+    private static long start(Connection c, long selector, long version, int number)
+            throws SQLException {
+        long instance = id(c, "INSERT INTO dispatch.instance (tenant_id, scope_id, selector_id, "
+            + "number, definition_version_id, title) VALUES (" + at() + ", " + selector + ", "
+            + number + ", " + version + ", 'an instance') RETURNING id");
+        return id(c, "INSERT INTO dispatch.act (tenant_id, scope_id, instance_id, "
+            + "sequence, kind, actor_subject, at, to_state) VALUES (" + at() + ", " + instance
+            + ", 1, 'start', 'probe-subject', now(), 'running') RETURNING id");
     }
 
     private static long declare(Connection c, long version, String name, String type,
@@ -375,11 +385,16 @@ class StoreLineV13IT {
             + many + ", " + parent + ") RETURNING id");
     }
 
-    /** A list of the record field issue on the start act. */
-    private static long recordList(Connection c) throws SQLException {
+    /** The list of the record field issue on the act given. */
+    private static long recordList(Connection c, long act) throws SQLException {
         return id(c, "INSERT INTO dispatch.field_list (tenant_id, scope_id, act_id, "
-            + "control_field_id, value_type) VALUES (" + at() + ", " + planted.start() + ", "
+            + "control_field_id, value_type) VALUES (" + at() + ", " + act + ", "
             + planted.issue() + ", 'record') RETURNING id");
+    }
+
+    /** The list of the record field issue on the start act the probes write on. */
+    private static long recordList(Connection c) throws SQLException {
+        return recordList(c, planted.start());
     }
 
     /** A record element issue at the top of the list. */
