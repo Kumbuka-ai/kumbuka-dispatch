@@ -18,9 +18,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The first answer to a caller's idempotency key: a row of {@code
+ * A caller's spent idempotency key: a row of {@code
  * dispatch.idempotency_key} of the store line (C10.4, data model "Idempotency
- * keys", REA-0010 D30).
+ * keys", REA-0010 D30). It holds what the first call targeted and the digest
+ * of its arguments, and no answer: a repeat answers the object the first call
+ * created or described as it stands now, and writes no second act.
  *
  * <p>Mapped with what a {@code create}, a {@code claim}, an {@code annotate},
  * an {@code appendix_attach} and a call a replaceable part added write: the

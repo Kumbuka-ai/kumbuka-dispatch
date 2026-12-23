@@ -19,10 +19,12 @@ import java.util.List;
  * <p>The rule a key carries has three outcomes (C10.4): no key, or one the
  * caller did not spend in this scope in the last twenty-four hours, and the
  * call runs; the same key on the same call with the same arguments, and the
- * call answers what the first one produced; the same key on another call or
- * other arguments, and {@code IDEMPOTENCY_KEY_REUSED}. What is here is the
- * comparison those outcomes turn on; the ledger that keeps them is the store
- * line's {@code idempotency_key}.
+ * call answers the object the first one created or described, as it stands
+ * now, and is not made a second time: no second act; the same key on another
+ * call or other arguments, and {@code IDEMPOTENCY_KEY_REUSED}. What is here
+ * is the comparison those outcomes turn on; the ledger of the spent keys,
+ * each with what the first call targeted and its digest and no answer, is the
+ * store line's {@code idempotency_key}.
  */
 public final class IdempotencyService {
 

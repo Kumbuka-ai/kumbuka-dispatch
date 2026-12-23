@@ -28,8 +28,10 @@ import jakarta.inject.Inject;
  *
  * <p>One method per call rather than one for all, because the permission is
  * the call's: a single method would check one for every call or none. Both
- * adapters make every call here, once they have checked its form and resolved
- * the scope it names; it is the part of the adapter both surfaces share, as
+ * adapters make every call of the core here, once they have checked its form
+ * and resolved the scope it names, and every call a replaceable part added at
+ * {@link AddedCallGate}, whose permission is a name known only when the build
+ * runs; it is the part of the adapter both surfaces share, as
  * the form check is (C1.2, C27.1). A caller without the permission is refused
  * before the call is made, with the security layer's exception, which the
  * adapter's edge answers through {@link CallRefusals#ofPermission}: as {@code

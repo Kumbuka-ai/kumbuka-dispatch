@@ -374,19 +374,20 @@ class AddedCallSurfaceIT {
     // =======================================================================
 
     /**
-     * R6: a repeat with the same key and the same arguments answers the first
-     * answer and writes no second act, over MCP with the argument and over REST
-     * with the header; the same key with other arguments is refused, and
-     * writes nothing.
+     * R6: a repeat with the same key and the same arguments answers the
+     * instance the first call wrote, as it stands now, and writes no second
+     * act, over MCP with the argument and over REST with the header (C10.4;
+     * nothing acted between, so it stands as the first call answered it); the
+     * same key with other arguments is refused, and writes nothing.
      */
     @Test
-    void a_repeat_with_the_same_key_answers_the_first_answer_and_writes_once() {
+    void a_repeat_with_the_same_key_answers_the_instance_and_writes_once() {
         String address = started("added-key");
         String key = "zz-key-" + InstanceWire.suffix();
 
         Map<String, Object> first = InstanceWire.answer(mcp(address, "zz-once", key));
         Map<String, Object> repeat = InstanceWire.answer(mcp(address, "zz-once", key));
-        assertThat(repeat).as("the repeat answers what the first call answered")
+        assertThat(repeat).as("the repeat answers the instance, as the first call left it")
             .isEqualTo(first);
         assertThat(acts(address)).containsExactly("start", "added_call " + CALL + " "
             + PERMISSION);

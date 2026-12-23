@@ -103,7 +103,11 @@ GitHub release. Releases before 0.11.0 are described on the
   community default `CommunityAddedCalls` adds none: its declaration (same
   version), tool list, routes and `next` are unchanged. `Actor` and
   `InstanceView` each gain a component (`named`, `added`); their former
-  constructors stay.
+  constructors stay. A refusal of a missing permission, of a core call or an
+  added one, reads the object for its `next` only for a caller holding
+  `dispatch.instance.read` over the scope and then names only the steps held
+  over it, and an added call is never offered on a closed instance: one that
+  names the state `CLOSED` refuses the start.
 
 - **Two replaceable parts at a task.** `TaskVisibility` decides whether a
   caller sees a task: every call that answers a task at its address or acts

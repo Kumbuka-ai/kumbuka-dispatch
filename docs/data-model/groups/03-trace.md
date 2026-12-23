@@ -16,14 +16,16 @@ Physical level: store line V1 (`act`, `idempotency_key`). Diagram: `../diagrams/
 Every change to an instance or a task is an act: who acted, under which permission, by which path,
 when, and into which state (TAR-0004 2.5). The ordered acts of an instance are its trace. The trace is
 the record the platform owes an auditor and the source every projection is folded from. An idempotency
-key lets a caller repeat a call after a lost answer and receive the same object instead of a second one.
+key lets a caller repeat a call after a lost answer: the repeat answers the object the first call created or
+described, as it stands now, and makes no second act (C10.4); the key holds the target and the digest of the
+arguments, no answer.
 
 ## Concepts
 
 | Concept | Table | In one sentence |
 |---|---|---|
 | Act | `act` | One act of an identity on an instance or one of its tasks, at its place in the trace. |
-| Idempotency key | `idempotency_key` | The first answer to a caller's key: the task a create made or the act a call wrote; neither for a call a part added that wrote no act. |
+| Idempotency key | `idempotency_key` | A caller's spent key: what the first call targeted, the task a create made or the act a call wrote (neither for a call a part added that wrote no act), and the digest of its arguments; no answer. |
 
 ## Invariants and what keeps them
 

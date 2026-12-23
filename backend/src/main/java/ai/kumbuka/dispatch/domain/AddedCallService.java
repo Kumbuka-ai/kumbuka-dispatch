@@ -18,6 +18,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -112,11 +113,17 @@ public class AddedCallService {
     /**
      * The digest of a call's arguments that an idempotency key is held
      * against: the call's name, the instance, and the canonical text of its
-     * arguments.
+     * arguments, the one the core's own calls are compared by ({@code
+     * TaskService.canonical}): keys in order, numbers as exact decimals, so
+     * that {@code 1.0} and {@code 1} are one argument and two numbers a
+     * double cannot tell apart are two.
+     *
+     * @param arguments the arguments under {@code fields}, by their declared names
      */
-    public static String digest(String call, InstanceAddress address, String arguments) {
+    public static String digest(String call, InstanceAddress address,
+                                Map<String, Object> arguments) {
         return IdempotencyService.digestOf(List.of("added_call", call, address.complete(),
-            arguments));
+            TaskService.canonical(arguments)));
     }
 
     private static DispatchException reused() {

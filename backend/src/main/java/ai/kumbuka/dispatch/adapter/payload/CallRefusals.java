@@ -82,8 +82,13 @@ public final class CallRefusals {
      * refused a call that declares another, is refused {@code SCOPE_READ_ONLY}
      * with the call alone. Any other caller is refused {@code
      * ROLE_INSUFFICIENT}: where the call names an object, with the calls open
-     * to the caller on it as {@code next}, none where the scope holds no such
-     * object; where it names none, the call alone.
+     * to the caller on it as {@code next} ({@link VerbSurface#openOn}); where
+     * it names none, the call alone. The object is read for {@code next} only
+     * for a caller holding {@code dispatch.instance.read} over the scope the
+     * address names, and its steps of the core are those whose permission the
+     * caller holds over that scope; for any other caller, and where the scope
+     * holds no such object, {@code next} is empty, so the refusal says no more
+     * of an object the caller may not read than of an absent one (C8.7).
      *
      * @param address the complete address the call names; absent for a call on a collection
      */

@@ -18,13 +18,17 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The routes of the REST surface: one per call, written by hand (C3.1).
+ * The routes of the REST surface: one per call of the core, written by hand
+ * (C3.1).
  *
- * <p>The calls are those of the declaration, under the same names without the
- * {@code dispatch_} prefix the assistant surface carries. The routes are not
- * generated from the declaration; {@code RestRouteFormTest} holds the two
- * together: every declared call has its route here, in the form its effect
- * class names. A route is keyed by the call's name rather than by the
+ * <p>The calls are the core's of the declaration, under the same names
+ * without the {@code dispatch_} prefix the assistant surface carries. The
+ * routes are not generated from the declaration; {@code RestRouteFormTest}
+ * holds the two together: every call of the core has its route here, in the
+ * form its effect class names. A call a replaceable part added has none here:
+ * the declaration carries it after the core's, and its route is the custom
+ * method on the address of an instance that {@code ProcessResource} answers
+ * for a name no route here holds. A route is keyed by the call's name rather than by the
  * declaration's constant, so that a route without a call is a name that
  * resolves to none, which the test sees.
  *

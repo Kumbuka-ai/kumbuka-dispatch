@@ -17,6 +17,7 @@ import ai.kumbuka.dispatch.domain.DefinitionService;
 import ai.kumbuka.dispatch.domain.DefinitionView;
 import ai.kumbuka.dispatch.domain.DeliveryCall;
 import ai.kumbuka.dispatch.domain.DeliveryService;
+import ai.kumbuka.dispatch.domain.DispatchPermission;
 import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.FreeFieldsView;
 import ai.kumbuka.dispatch.domain.HoldingService;
@@ -49,9 +50,11 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -504,7 +507,7 @@ public class VerbSurface {
      * permission checked by the adapter. Here, in one transaction: the scope
      * resolved for writing, the instance locked, the idempotency key held
      * against the call's name, the instance and the canonical text of its
-     * arguments, and only then the call handed to the part with the scope
+     * arguments, numbers compared exactly, and only then the call handed to the part with the scope
      * resolved, the instance and the arguments; then the key written, hung on
      * the act the call wrote. A repeat under a spent key with the same
      * arguments answers the instance and is not handed to the part. A refusal
@@ -520,8 +523,7 @@ public class VerbSurface {
     public InstanceView added(Actor actor, AddedCall call, InstanceAddress address,
                               Map<String, Object> arguments, IdempotencyKey key) {
         ScopeDirectory.ScopeAccess resolved = resolve(actor, address.scope(), Access.WRITE);
-        String digest = AddedCallService.digest(call.name(), address,
-            CanonicalJson.write(arguments));
+        String digest = AddedCallService.digest(call.name(), address, arguments);
         Optional<InstanceView> repeated = addedCalls.repeated(actor, address,
             resolved.scopeId(), key, digest);
         if (repeated.isPresent()) {
@@ -536,11 +538,19 @@ public class VerbSurface {
 
     /**
      * The calls open to the caller on the object a call names, for the {@code
-     * next} of a refusal of the call's permission (C8.7, REA-0010 D45): of a
-     * task as {@code read} would name them to the caller, of an instance
-     * likewise. None where the address names no object the scope holds, so
-     * the refusal says no more about an absent object than about one on which
-     * nothing is open to the caller. Writes nothing.
+     * next} of a refusal of the call's permission (C8.7, REA-0010 D45). The
+     * object is read only for a caller holding {@code dispatch.instance.read}
+     * over the scope the address names, by the same check as {@code read}
+     * makes; for any other caller this answers none, as where the scope holds
+     * no such object, so the refusal says no more about an object the caller
+     * may not read than about an absent one. For a caller holding it, the
+     * calls of the core named are those whose permission it holds over that
+     * scope, of a task and of an instance alike, and the calls a part added
+     * those open to it in the instance's state; none where the address names
+     * no object the scope holds. Writes nothing.
+     *
+     * <p>Only the refusal is narrowed so: the {@code next} of an answered
+     * call is chosen as before.
      *
      * @param address the complete address the call names, a task's or an instance's
      */
@@ -548,16 +558,41 @@ public class VerbSurface {
     public List<NextList.Step> openOn(Actor actor, String address, Surface surface) {
         Optional<TaskAddress> task = AddressParser.taskOf(address);
         if (task.isPresent()) {
-            UUID scopeId = readable(actor, task.get().instance().scope());
-            return holdings.standing(actor, task.get(), scopeId)
+            String scope = task.get().instance().scope();
+            UUID scopeId = readable(actor, scope);
+            return overScope(actor, scope)
+                .flatMap(reader -> holdings.standing(reader, task.get(), scopeId))
                 .map(view -> NextList.ofTask(view.open(), surface))
                 .orElse(List.of());
         }
         return AddressParser.instanceOf(address)
-            .flatMap(instance -> instances.standingOf(actor, instance,
-                readable(actor, instance.scope())))
+            .flatMap(instance -> {
+                UUID scopeId = readable(actor, instance.scope());
+                return overScope(actor, instance.scope())
+                    .flatMap(reader -> instances.standingOf(reader, instance, scopeId));
+            })
             .map(view -> NextList.of(view, surface))
             .orElse(List.of());
+    }
+
+    /**
+     * The caller narrowed to the permissions of the core it holds over the
+     * scope named, each asked as the check of a call asks it ({@code
+     * ScopePermission}); empty where it does not hold {@code
+     * dispatch.instance.read} over the scope. What it holds by name stays its
+     * own, as a call a part added asks it over the scope already.
+     */
+    private static Optional<Actor> overScope(Actor actor, String scope) {
+        if (!actor.holds(DispatchPermission.INSTANCE_READ.wireName(), scope)) {
+            return Optional.empty();
+        }
+        Set<DispatchPermission> held = EnumSet.noneOf(DispatchPermission.class);
+        for (DispatchPermission permission : DispatchPermission.values()) {
+            if (actor.holds(permission.wireName(), scope)) {
+                held.add(permission);
+            }
+        }
+        return Optional.of(new Actor(actor.subject(), held, actor.kind(), actor.named()));
     }
 
     /**
