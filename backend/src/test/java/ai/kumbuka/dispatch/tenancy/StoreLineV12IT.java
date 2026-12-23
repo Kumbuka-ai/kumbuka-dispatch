@@ -94,10 +94,7 @@ class StoreLineV12IT {
             }
             actsBefore = rows(c, ACTS);
         }
-        // Up to V12 and no further, as the state after V12 is what this class
-        // holds. What V13 changes is held by StoreLineV13IT.
-        harness.migrateLineTo(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, "12",
-            new TenantMigrationCallback());
+        harness.migrateLine(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, new TenantMigrationCallback());
     }
 
     @AfterAll
@@ -110,7 +107,7 @@ class StoreLineV12IT {
     @Test
     void v12_applies_to_an_empty_database() throws SQLException {
         String empty = harness.freshDatabase("store_line_v12_empty", MIGRATOR);
-        harness.migrateLineTo(empty, MIGRATOR, MIGRATOR_PASSWORD, LINE, "12",
+        harness.migrateLine(empty, MIGRATOR, MIGRATOR_PASSWORD, LINE,
             new TenantMigrationCallback());
         try (Connection c = harness.adminConnection(empty)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "
