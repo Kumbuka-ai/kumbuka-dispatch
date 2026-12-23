@@ -38,10 +38,14 @@ public record AddedInstanceCall(String name, String permission, Set<Instance.Sta
     /**
      * The calls of those given open to an actor on an instance: in a state
      * each names, for an actor holding its permission over the scope of the
-     * instance, in their order.
+     * instance, in their order. None on a closed instance, whatever a call
+     * names, as none of {@link InstanceCall} is.
      */
     static List<AddedInstanceCall> openTo(List<AddedInstanceCall> added, Actor actor,
                                           InstanceAddress address, Instance.State state) {
+        if (state == Instance.State.CLOSED) {
+            return List.of();
+        }
         return added.stream()
             .filter(call -> call.states.contains(state)
                 && actor.holds(call.permission, address.scope()))

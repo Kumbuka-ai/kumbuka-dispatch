@@ -20,8 +20,8 @@ import java.util.Map;
  *
  * <p>The head is what a listing would answer of it, its system fields; the
  * input text, the field values and the references are read by the calls that
- * read them, in later orders. A closed instance has no call open and is
- * finished, so it waits for nothing.
+ * read them, in later orders. A closed instance has no call open, of the
+ * core's or one a part added, and is finished, so it waits for nothing.
  *
  * @param id            the instance's surrogate, for the log line of a write
  *                      and never on the wire

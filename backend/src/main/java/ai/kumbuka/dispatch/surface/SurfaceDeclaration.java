@@ -8,6 +8,7 @@
 package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.DispatchPermission;
+import ai.kumbuka.dispatch.domain.Instance;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -330,7 +331,8 @@ public final class SurfaceDeclaration {
      * which the core's own source would grant; an effect class other than
      * {@link EffectClass#ITEM_TRANSITION}, the custom method on the address of
      * an instance that is the one route an added call takes; no state of an
-     * instance to offer it in; a description that is missing or over the
+     * instance to offer it in, or the closed state, on which no call is open;
+     * a description that is missing or over the
      * budget; and an argument the call declares outside {@code fields}, twice,
      * without a description, or of a form the core does not check: a text,
      * with or without a closed set of values, a flag, an object of the
@@ -364,6 +366,10 @@ public final class SurfaceDeclaration {
             if (call.states().isEmpty()) {
                 throw new IllegalStateException(call.call() + " names no state of an "
                     + "instance it is offered in.");
+            }
+            if (call.states().contains(Instance.State.CLOSED)) {
+                throw new IllegalStateException(call.call() + " is offered on a closed "
+                    + "instance, on which no call is open (REA-0029 D12 (3)).");
             }
             requireDescribed(call.call(), call.description());
             requireWithinBudget(call.call(), call.description());

@@ -46,7 +46,8 @@ import java.util.function.Supplier;
  * @param fields      the arguments the call takes under {@code fields}, in
  *                    the form every call declares its arguments
  * @param does        what the call does, as {@code next} names it
- * @param states      the states of an instance in which the call is offered
+ * @param states      the states of an instance in which the call is offered;
+ *                    the closed state is none, and naming it refuses the start
  * @param refusals    the reasons the part refuses the call for beyond those
  *                    every call on an instance shares
  */
