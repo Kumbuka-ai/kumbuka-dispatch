@@ -50,8 +50,8 @@ public class Act {
          * added to it, through the port {@link AddedCallValues} (REA-0029
          * D12 (3), D15): about the instance alone, with the declared name of
          * the call in its column and the name of the permission the part
-         * declared for it as its permission. The community build adds no call
-         * and never writes it.
+         * declared for it as its permission. The community build adds no call,
+         * and no class of it but the port names the port.
          */
         ADDED_CALL;
 

@@ -18,13 +18,14 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Nothing of the community build reaches the port through which a call a
+ * No class of the community build names the port through which a call a
  * part added writes values of an instance (REA-0029 D12 (3), D15 (5)): the
  * community build adds no call, and the call that will use the port, with
  * its route, its tool and its check of the permission, is not built yet. So
  * the port is named in the code of the main tree by its own class alone, and
  * the writing of the act {@code added_call} by the port and the writer of
- * acts alone; no route and no tool can reach either.
+ * acts alone. A use without the name, by reflection or a lookup by type, is
+ * not what this reads; the main tree makes none of either today.
  *
  * <p>Reads the code of the main tree, its comments removed, as the other
  * architecture guards do: a class named in a comment is a reference, not a

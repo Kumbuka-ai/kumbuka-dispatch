@@ -69,7 +69,7 @@ class AddedCallValuesIT {
             values(AMOUNT, 3)).address();
 
         AddedCallValues.Written written = AddedCallFixture.write(port, instance,
-            whole(AMOUNT, 7), whole(NOTE, "zz-a-note"));
+            whole(NOTE, "zz-a-note"), whole(AMOUNT, 7));
 
         assertThat(AddedCallFixture.inForce(reads, instance))
             .as("the value written replaces the start's, and a field without one takes it")
@@ -77,7 +77,8 @@ class AddedCallValuesIT {
         assertThat(written.act().kind()).isEqualTo("added_call");
         assertThat(written.act().taskId()).as("the act names no task").isEmpty();
         assertThat(written.values()).extracting(value -> value.field().name())
-            .as("the values in force of the fields written").containsExactly(AMOUNT, NOTE);
+            .as("the values in force of the fields written, in the order of the declaration, "
+                + "not of the entries").containsExactly(AMOUNT, NOTE);
 
         List<TraceEntryView> trace = reads.trace(COMMISSIONER, instance, InstanceWire.SCOPE,
             PageRequest.first()).objects();
@@ -118,6 +119,10 @@ class AddedCallValuesIT {
             .containsExactly("a", "b", "c");
         assertThat(AddedCallFixture.listUnder(written.act().id(), TAGS))
             .as("under the act stands the whole new list").containsExactly("a", "b", "c");
+        assertThat(written.values()).singleElement()
+            .extracting(value -> value.values().stream().map(TypedValue::textValue).toList())
+            .as("and the port answers the whole new list in force")
+            .isEqualTo(List.of("a", "b", "c"));
     }
 
     /** An append to a list field without a list in force takes the values given as its list. */

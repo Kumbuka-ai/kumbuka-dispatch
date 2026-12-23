@@ -46,7 +46,7 @@ import java.util.UUID;
  *
  * <p>Nothing here checks the caller's permission or the form of the call: the
  * call that uses the port does both before it. The community build adds no
- * call, so nothing in it calls the port. Refusals carry the codes of the
+ * call, and no class of it but this one names the port. Refusals carry the codes of the
  * start and name the path of a field, never a value (DEC-0056/C21). Logs
  * nothing (DEC-0051, C4).
  */

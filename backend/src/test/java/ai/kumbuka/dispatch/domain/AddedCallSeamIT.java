@@ -156,7 +156,7 @@ class AddedCallSeamIT {
         InstanceAddress instance = planted("added-stored");
         storage.reset();
 
-        AddedCallFixture.write(port, instance, whole(AMOUNT, 7), append(TAGS, List.of("c")));
+        AddedCallFixture.write(port, instance, append(TAGS, List.of("c")), whole(AMOUNT, 7));
 
         assertThat(storage.calls())
             .as("one call, the act added_call with the fields of its checked values in the "

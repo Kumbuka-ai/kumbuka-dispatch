@@ -25,7 +25,10 @@ GitHub release. Releases before 0.11.0 are described on the
   changes; every act the store holds satisfies the widened and the new checks
   with the column empty.
 - **Rollback.** The image before this release names neither the kind nor the
-  column and runs on V14. The community edition never writes the act.
+  column in a statement, so the acts it writes satisfy the checks of V14 as
+  they did those of V13; an insert in its form under the runtime role is held
+  by a test. The image itself was not started against V14. The community
+  edition never writes the act.
 - **Store line V13** drops the two partial unique indexes of V11 that hold a
   choice and a ref once under a parent element,
   `uq_field_list_element_choice_parent` and `uq_field_list_element_ref_parent`,
@@ -57,14 +60,12 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Callers
 
-- **`read_definition` names one more kind of act, and `read_trace` one more
-  member.** The system enumeration `act_kind` now ends on `added_call`; an
-  act of that kind stands in the trace with `call_name` and without `task`.
-  The community edition writes no such act.
-- **`read_definition` names one more kind of act.** The system enumeration
+- **`read_definition` names two more kinds of act.** The system enumeration
   `act_kind` answers the kinds the store admits, now ending on
-  `take_up_refused`. The community edition writes no act of that kind, so
-  `read_trace` answers none.
+  `take_up_refused` and `added_call`. The community edition writes no act of
+  either kind, so `read_trace` answers none.
+- **`read_trace` names the call of an act `added_call`.** Such an act stands
+  in the trace with the new member `call_name` and without `task`.
 - **One more message of the refusal catalogue.** `roleTakeUp` under
   `ROLE_INSUFFICIENT`, raised by `claim` where a build refuses the take-up to
   the caller; `data` names the call alone. The community edition never raises
@@ -165,7 +166,7 @@ GitHub release. Releases before 0.11.0 are described on the
   `ControlFieldAdditionalStorage`; one refused entry writes nothing. New
   kind `Act.Kind.ADDED_CALL`, `Act.callName()`, and
   `TraceEntryView.Control.callName()`, a new last component of the record.
-  Nothing in the community edition calls the port.
+  No class of the community edition but the port's own names it.
 
 ## 0.17.1
 

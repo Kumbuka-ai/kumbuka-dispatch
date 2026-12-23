@@ -200,7 +200,7 @@ start does and hands act and values to the additional store; one refused entry
 refuses the write before anything is written. An entry writes its field whole,
 or appends to the list in force of a field marked many, the whole new list
 under the act. The port checks neither the caller's permission nor the form
-of the call, and nothing in this repository calls it outside its tests
+of the call, and no class of the main tree names it but its own
 (`domain/AddedCallValuesIT.java`, `domain/AddedCallSeamIT.java`,
 `domain/AddedCallRecordIT.java`); `read_trace` shows the act with its
 `call_name` and no task.
