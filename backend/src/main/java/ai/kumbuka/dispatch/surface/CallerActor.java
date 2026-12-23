@@ -11,6 +11,7 @@ import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchException;
 import ai.kumbuka.dispatch.domain.DispatchPermission;
 import ai.kumbuka.dispatch.domain.IdentityKind;
+import ai.kumbuka.dispatch.domain.ScopePermission;
 import io.quarkus.security.StringPermission;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.RequestScoped;
@@ -30,6 +31,13 @@ import java.util.Set;
  * body: authorship is server-derived from the write channel, so a surface that
  * accepted an actor would let a caller sign somebody else's name to a
  * transition.
+ *
+ * <p>A permission a replaceable part declares for a call it added is a name,
+ * no member of this service's catalogue (REA-0029 D15 (2)): the actor answers
+ * it by putting the same {@link ScopePermission} to the identity, over the
+ * scope the call addresses, as the check of a core call's permission puts its
+ * own. A name in the token's scope claim is no such permission; only a source
+ * of the service's permissions grants one.
  *
  * <p>An identity holding no permission of this service gets no default.
  * Defaulting one would decide a permission by omission. A token that
@@ -70,7 +78,9 @@ public class CallerActor {
             throw new DispatchException(DispatchException.Reason.ACTOR_UNKNOWN);
         }
 
-        return new Actor(identity.getPrincipal().getName(), held, kindOf(identity));
+        return new Actor(identity.getPrincipal().getName(), held, kindOf(identity),
+            (permission, scope) -> identity.checkPermissionBlocking(
+                new ScopePermission(permission, scope)));
     }
 
     /**

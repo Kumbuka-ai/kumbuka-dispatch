@@ -31,14 +31,26 @@ import java.util.Map;
  * @param state         its state as the store names it
  * @param resolution    how it was closed; absent while it runs
  * @param conflictToken the time of its last act, rendered, opaque to a caller
- * @param open          the calls open to the caller
+ * @param open          the calls of the core open to the caller
+ * @param added         the calls a replaceable part added that are open to the
+ *                      caller, after those of the core (REA-0029 D12 (3)); none
+ *                      in the community build
  */
 public record InstanceView(long id, InstanceAddress address, int version,
                            @Nullable String title, String state, @Nullable String resolution,
-                           String conflictToken, List<InstanceCall> open) {
+                           String conflictToken, List<InstanceCall> open,
+                           List<AddedInstanceCall> added) {
 
     public InstanceView {
         open = List.copyOf(open);
+        added = List.copyOf(added);
+    }
+
+    /** An instance on which no call a part added is open to the caller. */
+    public InstanceView(long id, InstanceAddress address, int version, @Nullable String title,
+                        String state, @Nullable String resolution, String conflictToken,
+                        List<InstanceCall> open) {
+        this(id, address, version, title, state, resolution, conflictToken, open, List.of());
     }
 
     /** Whether the instance runs: it is unfinished then, and waits where no call is open. */

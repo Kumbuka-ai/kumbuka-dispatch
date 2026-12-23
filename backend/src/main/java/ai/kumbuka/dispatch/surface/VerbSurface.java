@@ -8,6 +8,8 @@
 package ai.kumbuka.dispatch.surface;
 
 import ai.kumbuka.dispatch.domain.Actor;
+import ai.kumbuka.dispatch.domain.AddedCallService;
+import ai.kumbuka.dispatch.domain.AddedCallValues;
 import ai.kumbuka.dispatch.domain.Appended;
 import ai.kumbuka.dispatch.domain.AppendixService;
 import ai.kumbuka.dispatch.domain.AppendixView;
@@ -18,6 +20,7 @@ import ai.kumbuka.dispatch.domain.DeliveryService;
 import ai.kumbuka.dispatch.domain.ExternalReference;
 import ai.kumbuka.dispatch.domain.FreeFieldsView;
 import ai.kumbuka.dispatch.domain.HoldingService;
+import ai.kumbuka.dispatch.domain.IdempotencyKey;
 import ai.kumbuka.dispatch.domain.Instance;
 import ai.kumbuka.dispatch.domain.InstanceAddress;
 import ai.kumbuka.dispatch.domain.InstanceHeadView;
@@ -47,6 +50,7 @@ import jakarta.transaction.Transactional;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -59,10 +63,15 @@ import java.util.UUID;
  * claim} alone makes its one call outside a transaction, since the kernel
  * records a refused take-up after the claim's own transaction has ended (see
  * there). Nothing here decides whether an act is permitted, and nothing here
- * composes two kernel calls into one act.
+ * composes two kernel calls into one act. A call a replaceable part added is
+ * the one that makes more than one, in one transaction: the kernel locks the
+ * instance and holds the key before the part writes its act and writes the
+ * key after it ({@link #added}), since the part stands between the two.
  *
  * <p>Each call enters this class in the same change that declares it in
- * {@link ProcessVerb}; a call is never offered before it is bound here.
+ * {@link ProcessVerb}; a call is never offered before it is bound here. A
+ * call a part declares in {@link AddedCalls} enters by {@link #added}, the
+ * one method every such call takes.
  * {@code read_definition}, the five reads of a task and an instance and
  * {@code query} write no act, resolve their scope for reading, and so write
  * no log line of a completed write; {@code read_definition} writes only the
@@ -104,6 +113,9 @@ public class VerbSurface {
     @Inject ReadService reads;
     @Inject QueryService queries;
     @Inject AppendixService appendices;
+    @Inject AddedCallService addedCalls;
+    @Inject AddedCallValues port;
+    @Inject AddedCallSet added;
     @Inject ScopeDirectory scopes;
 
     /**
@@ -487,6 +499,41 @@ public class VerbSurface {
     }
 
     /**
+     * A call a replaceable part added to an instance (REA-0029 D12 (3), D15
+     * (5)), its form checked, the scope it names resolved for reading and its
+     * permission checked by the adapter. Here, in one transaction: the scope
+     * resolved for writing, the instance locked, the idempotency key held
+     * against the call's name, the instance and the canonical text of its
+     * arguments, and only then the call handed to the part with the scope
+     * resolved, the instance and the arguments; then the key written, hung on
+     * the act the call wrote. A repeat under a spent key with the same
+     * arguments answers the instance and is not handed to the part. A refusal
+     * of the part or of the port writes nothing: no act, no value, no key.
+     * The line of the write names the call, the instance's technical address
+     * and the scope's id, and none of the arguments.
+     *
+     * @param arguments the arguments under {@code fields} that passed the form
+     *                  check, by their declared names
+     */
+    @Transactional
+    public InstanceView added(Actor actor, AddedCall call, InstanceAddress address,
+                              Map<String, Object> arguments, IdempotencyKey key) {
+        ScopeDirectory.ScopeAccess resolved = resolve(actor, address.scope(), Access.WRITE);
+        String digest = AddedCallService.digest(call.name(), address,
+            CanonicalJson.write(arguments));
+        Optional<InstanceView> repeated = addedCalls.repeated(actor, address,
+            resolved.scopeId(), key, digest);
+        if (repeated.isPresent()) {
+            return written(call, resolved, repeated.get());
+        }
+        AddedCalls.Made made = new AddedCalls.Made(call, actor, address, resolved.scopeId(),
+            arguments, port);
+        added.make(made);
+        return written(call, resolved, addedCalls.made(actor, address, resolved.scopeId(), key,
+            made.act().orElse(null), digest));
+    }
+
+    /**
      * The calls open to the caller on the object a call names, for the {@code
      * next} of a refusal of the call's permission (C8.7, REA-0010 D45): of a
      * task as {@code read} would name them to the caller, of an instance
@@ -508,7 +555,7 @@ public class VerbSurface {
         return AddressParser.instanceOf(address)
             .flatMap(instance -> instances.standingOf(actor, instance,
                 readable(actor, instance.scope())))
-            .map(view -> NextList.of(view.open(), surface))
+            .map(view -> NextList.of(view, surface))
             .orElse(List.of());
     }
 
@@ -548,6 +595,14 @@ public class VerbSurface {
     private static InstanceView written(ProcessVerb verb, ScopeDirectory.ScopeAccess scope,
                                         InstanceView instance) {
         PlatformLog.written(verb.verbName(Surface.MCP),
+            PlatformLog.TechnicalAddress.of(instance), PlatformLog.ScopeId.of(scope));
+        return instance;
+    }
+
+    /** The line of a completed write of a call a part added, and the instance it wrote. */
+    private static InstanceView written(AddedCall call, ScopeDirectory.ScopeAccess scope,
+                                        InstanceView instance) {
+        PlatformLog.written(call.verbName(Surface.MCP),
             PlatformLog.TechnicalAddress.of(instance), PlatformLog.ScopeId.of(scope));
         return instance;
     }

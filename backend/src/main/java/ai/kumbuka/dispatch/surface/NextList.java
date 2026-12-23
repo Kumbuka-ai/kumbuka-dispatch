@@ -7,12 +7,14 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.domain.AddedInstanceCall;
 import ai.kumbuka.dispatch.domain.InstanceCall;
 import ai.kumbuka.dispatch.domain.InstanceView;
 import ai.kumbuka.dispatch.domain.TaskCall;
 import ai.kumbuka.dispatch.domain.TaskView;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -28,7 +30,21 @@ public final class NextList {
     private NextList() {
     }
 
-    /** The calls the kernel names as open on an instance, as one surface names them. */
+    /**
+     * The calls the kernel names as open to the caller on an instance, as one
+     * surface names them: the core's, and after them those a replaceable part
+     * added, each by its declared name and with the sentence the part gave it
+     * (REA-0029 D12 (3)).
+     */
+    public static List<Step> of(InstanceView instance, Surface surface) {
+        List<Step> steps = new ArrayList<>(of(instance.open(), surface));
+        for (AddedInstanceCall added : instance.added()) {
+            steps.add(new Step(AddedCall.verbName(added.name(), surface), added.does().get()));
+        }
+        return List.copyOf(steps);
+    }
+
+    /** The calls of the core the kernel names as open on an instance, as one surface names them. */
     public static List<Step> of(List<InstanceCall> open, Surface surface) {
         NextStepTexts texts = Texts.next();
         return open.stream().map(call -> switch (call) {

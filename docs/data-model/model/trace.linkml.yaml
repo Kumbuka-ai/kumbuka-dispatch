@@ -226,7 +226,8 @@ classes:
   IdempotencyKey:
     is_a: TenantScoped
     description: 'The first answer to a caller''s idempotency key: the task a create made or the act a
-      call wrote. A repeated call with the same key answers the same object.'
+      call wrote; neither for a call a part added that wrote no act. A repeated call with the same key
+      answers the same object.'
     attributes:
       caller_subject:
         description: The identity that sent the key.

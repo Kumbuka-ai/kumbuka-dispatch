@@ -31,8 +31,10 @@ import java.util.Set;
  *
  * <p><strong>The document, not the records.</strong> The guard builds the
  * document {@code GET /api/declaration} serves, by the method that route
- * calls ({@link SurfaceDeclaration#asMap(DefinitionMembers)}), with the
- * members the build adds to {@code define}, and checks that document:
+ * calls ({@link SurfaceDeclaration#asMap(DefinitionMembers, List)}), with the
+ * members the build adds to {@code define} and the calls it adds to an
+ * instance ({@link AddedCallSet}, read here as the service starts), and
+ * checks that document:
  * distinct call names, a description for every call and every argument, the
  * description budget, and every refusal a call names declared under {@code
  * reasons}. The check over the verb records stands before it as a first
@@ -53,17 +55,20 @@ import java.util.Set;
 public class DeclarationGuard {
 
     private final DefinitionMembers added;
+    private final AddedCallSet calls;
 
     @Inject
-    DeclarationGuard(DefinitionMembers added) {
+    DeclarationGuard(DefinitionMembers added, AddedCallSet calls) {
         this.added = added;
+        this.calls = calls;
     }
 
     void onStart(@Observes StartupEvent event) {
-        SurfaceDeclaration.requireServable(added);
-        requireServable(SurfaceDeclaration.asMap(added));
-        PlatformLog.declarationServed(Count.of(SurfaceDeclaration.calls()),
-            Count.of(SurfaceDeclaration.reasons()));
+        SurfaceDeclaration.requireServable(added, calls.calls());
+        requireServable(SurfaceDeclaration.asMap(added, calls.calls()));
+        List<DeclaredCall> served = new ArrayList<>(SurfaceDeclaration.calls());
+        served.addAll(calls.calls());
+        PlatformLog.declarationServed(Count.of(served), Count.of(SurfaceDeclaration.reasons()));
     }
 
     /**

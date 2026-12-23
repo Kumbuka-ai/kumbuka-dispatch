@@ -9,13 +9,13 @@ package ai.kumbuka.dispatch.adapter.payload;
 
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchException;
-import ai.kumbuka.dispatch.domain.DispatchPermission;
 import ai.kumbuka.dispatch.domain.InstanceView;
 import ai.kumbuka.dispatch.domain.TaskView;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.EffectClass;
 import ai.kumbuka.dispatch.surface.ArgumentName;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
+import ai.kumbuka.dispatch.surface.DeclaredCall;
 import ai.kumbuka.dispatch.surface.Form;
 import ai.kumbuka.dispatch.surface.NextList;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
@@ -77,7 +77,8 @@ public final class CallRefusals {
 
     /**
      * The refusal of a call whose permission the caller does not hold (C8.7,
-     * REA-0010 D45). A caller whose permissions are read permissions only,
+     * REA-0010 D45), of the core's or of one a part added alike (REA-0029 D15
+     * (2)). A caller whose permissions are read permissions only,
      * refused a call that declares another, is refused {@code SCOPE_READ_ONLY}
      * with the call alone. Any other caller is refused {@code
      * ROLE_INSUFFICIENT}: where the call names an object, with the calls open
@@ -86,10 +87,10 @@ public final class CallRefusals {
      *
      * @param address the complete address the call names; absent for a call on a collection
      */
-    public static Refusal ofPermission(VerbSurface verbs, Actor actor, ProcessVerb verb,
+    public static Refusal ofPermission(VerbSurface verbs, Actor actor, DeclaredCall verb,
                                        Surface surface, @Nullable Object address) {
         VerbName call = verb.verbName(surface);
-        if (actor.readsOnly() && verb.permissions().stream().noneMatch(DispatchPermission::reads)) {
+        if (actor.readsOnly() && !verb.readPermission()) {
             return Refusal.scopeReadOnly(call);
         }
         if (!ON_AN_OBJECT.contains(verb.effectClass()) || address == null) {
@@ -339,6 +340,6 @@ public final class CallRefusals {
 
     /** Where the instance stands, for the caller: its state and the calls open to it. */
     private static Refusal.Situation situation(InstanceView at, Surface surface) {
-        return new Refusal.Situation(at.state(), NextList.of(at.open(), surface), null);
+        return new Refusal.Situation(at.state(), NextList.of(at, surface), null);
     }
 }

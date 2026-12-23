@@ -205,6 +205,9 @@ public interface ArgumentDescriptions {
     String appendixAttachIdempotencyKey();
 
     @Message
+    String addedCallIdempotencyKey();
+
+    @Message
     String appendixAttachTitle(Bound max);
 
     @Message

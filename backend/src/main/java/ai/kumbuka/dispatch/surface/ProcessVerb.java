@@ -61,12 +61,13 @@ import java.util.function.Supplier;
  * activate}, which puts a draft in force, both in colon notation on the
  * collection, as {@code start} is.
  *
- * <p><strong>This is the single source of the surface.</strong> The MCP tool
- * list, the input schemas, the closure of every call's arguments and the
- * declaration read from here; the REST routes are written by hand and {@code
- * RestRouteFormTest} holds them to this list. The shape is a plain value type
- * with no framework and no adapter import, because the router takes the same
- * declaration.
+ * <p><strong>This is the single source of the core's calls.</strong> The MCP
+ * tool list, the input schemas, the closure of every call's arguments and the
+ * declaration read them from here, and after them the calls a build adds to an
+ * instance, which {@link AddedCalls} declares ({@link AddedCallSet}); the REST
+ * routes of the core's calls are written by hand and {@code RestRouteFormTest}
+ * holds them to this list. The shape is a plain value type with no framework
+ * and no adapter import, because the router takes the same declaration.
  *
  * <h2>Permissions</h2>
  *
@@ -80,7 +81,7 @@ import java.util.function.Supplier;
  * {@code messages/tool.properties}, {@code argument.properties} and {@code
  * value.properties}; a call holds the references to them and no text.
  */
-public enum ProcessVerb {
+public enum ProcessVerb implements DeclaredCall {
 
     /**
      * Reads a version of a selector's definition, by its number or the one in
@@ -856,9 +857,10 @@ public enum ProcessVerb {
 
     /**
      * The call as {@code surface} names it, as a text addressed to a caller or
-     * a log line may carry it (C12.3, C13.2): the one way from a declared verb
-     * to a {@link VerbName}, so that a name no call declares has no way into a
-     * message, a refusal or a step of {@code next}.
+     * a log line may carry it (C12.3, C13.2): with {@link
+     * AddedCall#verbName(String, Surface)} for a call a part added, the way
+     * from a declared verb to a {@link VerbName}, so that a name no call
+     * declares has no way into a message, a refusal or a step of {@code next}.
      */
     public VerbName verbName(Surface surface) {
         return VerbName.of(on(surface));
@@ -1065,21 +1067,31 @@ public enum ProcessVerb {
      * a page size and a cursor it does not take.
      */
     public Set<RefusalCode> refusals() {
+        Set<RefusalCode> refusals = shared(effectClass);
+        refusals.addAll(own());
+        return Collections.unmodifiableSet(refusals);
+    }
+
+    /**
+     * The reasons every call of an effect class may be refused for, as
+     * {@link #refusals()} reads them off what the call is, for a call of the
+     * core and for one a part added alike.
+     */
+    static Set<RefusalCode> shared(EffectClass effectClass) {
         Set<RefusalCode> refusals = EnumSet.of(
             RefusalCode.ADDRESS_MALFORMED, RefusalCode.ARGUMENT_UNKNOWN,
             RefusalCode.ARGUMENT_MISSING, RefusalCode.ARGUMENT_INVALID,
             RefusalCode.HEADER_INVALID, RefusalCode.ROLE_INSUFFICIENT, RefusalCode.NOT_FOUND,
             RefusalCode.VERB_NOT_CARRIED, RefusalCode.SCOPE_KIND_UNSUPPORTED,
             RefusalCode.UNEXPECTED_FAILURE);
-        if (!reads()) {
+        if (!reads(effectClass)) {
             refusals.addAll(EnumSet.of(RefusalCode.PAYLOAD_MALFORMED, RefusalCode.SCOPE_LOCKED,
                 RefusalCode.SCOPE_READ_ONLY, RefusalCode.ADDRESS_TRUNCATED));
         }
         if (effectClass == EffectClass.ITEM_TRANSITION) {
             refusals.add(RefusalCode.TRANSITION_REFUSED);
         }
-        refusals.addAll(own());
-        return Collections.unmodifiableSet(refusals);
+        return refusals;
     }
 
     /** The reasons a refusal of this call may name beyond those every call of its kind shares. */
@@ -1122,9 +1134,19 @@ public enum ProcessVerb {
 
     /** Whether this call reads and writes nothing: a GET on the REST surface. */
     public boolean reads() {
+        return reads(effectClass);
+    }
+
+    /** Whether a call of this effect class reads and writes nothing: a GET on the REST surface. */
+    private static boolean reads(EffectClass effectClass) {
         return effectClass == EffectClass.ITEM_READ || effectClass == EffectClass.ITEM_READ_CALL
             || effectClass == EffectClass.COLLECTION_READ
             || effectClass == EffectClass.COLLECTION_READ_CALL;
+    }
+
+    @Override
+    public boolean readPermission() {
+        return permission.reads();
     }
 
     /** The call of this name on one surface; empty when no call goes by it. */

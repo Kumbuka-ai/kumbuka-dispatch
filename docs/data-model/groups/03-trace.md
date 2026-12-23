@@ -1,3 +1,11 @@
+<!--
+Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+SPDX-License-Identifier: AGPL-3.0-only
+This file is part of Kumbuka and is licensed under the GNU Affero
+General Public License v3.0 only. See the LICENSE file in the
+repository root for the full licence text.
+-->
+
 # Group 3: trace
 
 The acts on an instance and its tasks, and the idempotency keys. Model: `../model/trace.linkml.yaml`.
@@ -15,7 +23,7 @@ key lets a caller repeat a call after a lost answer and receive the same object 
 | Concept | Table | In one sentence |
 |---|---|---|
 | Act | `act` | One act of an identity on an instance or one of its tasks, at its place in the trace. |
-| Idempotency key | `idempotency_key` | The first answer to a caller's key: the task a create made or the act a call wrote. |
+| Idempotency key | `idempotency_key` | The first answer to a caller's key: the task a create made or the act a call wrote; neither for a call a part added that wrote no act. |
 
 ## Invariants and what keeps them
 

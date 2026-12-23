@@ -10,8 +10,10 @@ package ai.kumbuka.dispatch.adapter.rest;
 import ai.kumbuka.dispatch.adapter.payload.CallRefusals;
 import ai.kumbuka.dispatch.adapter.payload.Payloads;
 import ai.kumbuka.dispatch.domain.DispatchException;
+import ai.kumbuka.dispatch.surface.AddedCallSet;
 import ai.kumbuka.dispatch.surface.AddressParser;
 import ai.kumbuka.dispatch.surface.CallerActor;
+import ai.kumbuka.dispatch.surface.DeclaredCall;
 import ai.kumbuka.dispatch.surface.PlatformLog;
 import ai.kumbuka.dispatch.surface.Refusal;
 import ai.kumbuka.dispatch.surface.RefusalCode;
@@ -34,6 +36,7 @@ import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -49,7 +52,8 @@ import java.util.Optional;
  * (C8.3). The status of a refusal is its code's, from the catalogue.
  *
  * <p>The call a request became is read from the request itself: its method
- * and its path name the route ({@link CustomMethod#of}), and the {@code
+ * and its path name the route ({@link CustomMethod#of}) or a call a build
+ * adds to an instance ({@link AddedCallSet}), and the {@code
  * Kumbuka-Surface} header the vocabulary the call is named in (C14.4). A
  * request that names no route became no call, and its refusal says so.
  */
@@ -94,6 +98,7 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
         @Context @Nullable Request request;
         @Context @Nullable UriInfo uri;
         @Context @Nullable HttpHeaders http;
+        @Inject AddedCallSet addedCalls;
 
         /** The call the request became, as its surface names it; empty where it became none. */
         Optional<VerbName> call() {
@@ -101,16 +106,40 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
                 return Optional.empty();
             }
             Surface surface = surfaceOf(http);
-            return CustomMethod.of(request.getMethod(), uri.getPath())
-                .map(route -> route.verb().verbName(surface));
+            return declared().map(call -> call.verbName(surface));
         }
 
-        /** The route the request took; empty where it took none. */
-        Optional<CustomMethod> route() {
-            if (request == null || uri == null || http == null) {
+        /**
+         * The declared call the request became: the call of its route, or a
+         * call a build adds to an instance, which a POST in colon notation on
+         * the address of an instance names (REA-0029 D12 (3)); empty where it
+         * became none.
+         */
+        Optional<DeclaredCall> declared() {
+            if (request == null || uri == null) {
                 return Optional.empty();
             }
-            return CustomMethod.of(request.getMethod(), uri.getPath());
+            Optional<DeclaredCall> routed = CustomMethod.of(request.getMethod(), uri.getPath())
+                .map(CustomMethod::verb);
+            if (routed.isPresent() || !HttpMethod.POST.equals(request.getMethod())
+                    || depth().filter(CustomMethod.Depth.ITEM::equals).isEmpty()) {
+                return routed;
+            }
+            String path = uri.getPath();
+            int colon = path.lastIndexOf(CustomMethod.SEPARATOR);
+            return colon > path.lastIndexOf('/')
+                ? addedCalls.byName(Surface.REST, path.substring(colon + 1))
+                    .map(DeclaredCall.class::cast)
+                : Optional.empty();
+        }
+
+        /** The calls carried at a depth, as a refused verb lists them, those a build adds after. */
+        List<VerbName> accepts(CustomMethod.Depth depth, Surface surface) {
+            List<VerbName> accepts = new ArrayList<>(CustomMethod.accepts(depth, surface));
+            if (depth == CustomMethod.Depth.ITEM) {
+                accepts.addAll(addedCalls.names(surface));
+            }
+            return accepts;
         }
 
         /**
@@ -164,7 +193,8 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
 
     /**
      * A call the caller's permission does not reach, refused by the check at
-     * {@code DeclaredCalls} before the call was made: {@code
+     * {@code DeclaredCalls}, or at {@code AddedCallGate} for a call a build
+     * adds to an instance, before the call was made: {@code
      * ROLE_INSUFFICIENT}, or {@code SCOPE_READ_ONLY} for a caller whose
      * permissions are read permissions only, a refusal of the service in the
      * platform's table and not the security layer's bare 403. The scope the call names was resolved
@@ -181,12 +211,12 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
 
         @Override
         public Response toResponse(ForbiddenException e) {
-            Optional<CustomMethod> route = route();
-            if (route.isEmpty()) {
+            Optional<DeclaredCall> declared = declared();
+            if (declared.isEmpty()) {
                 return Response.status(Response.Status.FORBIDDEN).build();
             }
             Refusal refused = CallRefusals.ofPermission(verbs, caller.current(),
-                route.get().verb(), surface(), address().orElse(null));
+                declared.get(), surface(), address().orElse(null));
             PlatformLog.refused(PlatformLog.Reason.of(refused.code()));
             return answer(refused, null);
         }
@@ -234,7 +264,7 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
             if (allow == null) {
                 allow = depth.flatMap(CustomMethod::allow).orElse(null);
             }
-            List<VerbName> accepts = depth.map(at -> CustomMethod.accepts(at, surface))
+            List<VerbName> accepts = depth.map(at -> accepts(at, surface))
                 .orElse(List.of());
             return answer(truncated() ? Refusal.addressTruncated(accepts)
                 : Refusal.methodNotCarried(accepts), allow);

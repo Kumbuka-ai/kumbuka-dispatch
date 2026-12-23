@@ -34,15 +34,22 @@ import java.util.Set;
  * its token names it, decides one thing only: a call reserved for a person,
  * {@code activate}, admits a human identity alone (REA-0026 D7, D29).
  *
+ * <p>A call a replaceable part added checks a permission the part declares by
+ * its name, which no member of {@link DispatchPermission} names (REA-0029 D15
+ * (2)); whether the caller holds it over a scope is asked of {@code named}.
+ *
  * @param subject     the token's stable subject. Authorship is derived from it and
  *                    never accepted from a caller.
  * @param permissions the permissions of this service the caller holds; never empty
  * @param kind        the kind of the identity as the verified token names it;
  *                    absent where the token carries no claim {@code
  *                    identity_kind}, or one that names no kind
+ * @param named       whether the caller holds a permission given by its name over
+ *                    a scope; {@link NamedPermissions#NONE} where no identity
+ *                    answers it
  */
 public record Actor(String subject, Set<DispatchPermission> permissions,
-                    @Nullable IdentityKind kind) {
+                    @Nullable IdentityKind kind, NamedPermissions named) {
 
     public Actor {
         // Authorship is derived from the token and never accepted from a caller,
@@ -56,6 +63,16 @@ public record Actor(String subject, Set<DispatchPermission> permissions,
             throw new DispatchException(DispatchException.Reason.ACTOR_UNKNOWN);
         }
         permissions = Set.copyOf(EnumSet.copyOf(permissions));
+        Objects.requireNonNull(named, "named");
+    }
+
+    /**
+     * An actor holding the permissions given, whose token names the kind of
+     * identity given, and who holds no permission by its name alone.
+     */
+    public Actor(String subject, Set<DispatchPermission> permissions,
+                 @Nullable IdentityKind kind) {
+        this(subject, permissions, kind, NamedPermissions.NONE);
     }
 
     /** An actor holding the permissions given, whose token names no kind of identity. */
@@ -75,6 +92,15 @@ public record Actor(String subject, Set<DispatchPermission> permissions,
     /** Whether the caller holds {@code permission}. */
     public boolean holds(DispatchPermission permission) {
         return permissions.contains(permission);
+    }
+
+    /**
+     * Whether the caller holds the permission of this name over the scope
+     * named: the permission of a call a replaceable part added (REA-0029 D15
+     * (2)).
+     */
+    public boolean holds(String permission, String scope) {
+        return named.holds(permission, scope);
     }
 
     /** Whether every permission the caller holds is a read permission (C8.7). */

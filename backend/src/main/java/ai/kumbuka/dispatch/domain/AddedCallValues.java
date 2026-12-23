@@ -45,8 +45,11 @@ import java.util.UUID;
  * instance and checked as one list (D15 (4)).
  *
  * <p>Nothing here checks the caller's permission or the form of the call: the
- * call that uses the port does both before it. The community build adds no
- * call, and no class of it but this one names the port. Refusals carry the codes of the
+ * call that uses the port does both before it: the core, for every call a
+ * part adds, by the handover through which the part writes ({@code
+ * surface.AddedCalls.Made}); the community build adds none. Which files of the
+ * main tree name the port is held by {@code AddedCallPortReachTest}. Refusals
+ * carry the codes of the
  * start and name the path of a field, never a value (DEC-0056/C21). Logs
  * nothing (DEC-0051, C4).
  */
