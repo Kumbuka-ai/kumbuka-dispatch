@@ -248,9 +248,12 @@ could meet them (`V11__records_structure.sql`). `V12` adds the kind of act
 under their names with `member_field_id` in the key, an exception to the
 additive rule the operator admitted for this case, as the new index is wider
 than the one it replaces
-(`V13__member_keyed_parent_uniqueness.sql`). `V7`, `V9`, `V10`, `V11`, `V12`
-and `V13` are each run in a test of their own on a database migrated to the version before and
-filled with the rows the image before writes; `V8` is tested on the current
+(`V13__member_keyed_parent_uniqueness.sql`). `V7`, `V9`, `V10`, `V11` and
+`V12` are each run in a test of their own on a database migrated to the
+version before and filled with the rows the image before writes; `V13` on a
+database at `V12` filled with records whose elements have parents, which the
+community image does not write and a build that admits records does; `V8` is
+tested on the current
 schema with fresh rows only (see [Quality and tests](#quality-and-tests)).
 
 **Tenancy in the store.** Every table carries `tenant_id`; row-level security
@@ -341,12 +344,15 @@ What is proven against a real database, each observing its own red state:
   column against a written expectation (`boundary/ColumnPrivilegeIT.java`);
 - a refused grant is answered as a failure, never as an empty page
   (`MissingGrantProbe` of the kit);
-- each of the migrations `V7`, `V9`, `V10`, `V11`, `V12` and `V13` runs on a
+- each of the migrations `V7`, `V9`, `V10`, `V11` and `V12` runs on a
   database migrated to the version before it and filled with the rows the
   image before it writes, and its effect on them is held
   (`tenancy/StoreLineV7IT.java`, `StoreLineV9IT.java`, `StoreLineV10IT.java`,
-  `StoreLineV11IT.java`, `StoreLineV12IT.java`, `StoreLineV13IT.java`, each in
-  its `@BeforeAll` through `tenancy/MigrationHarness.java`);
+  `StoreLineV11IT.java`, `StoreLineV12IT.java`, each in its `@BeforeAll`
+  through `tenancy/MigrationHarness.java`); `V13` runs the same way on a
+  database at `V12` filled by hand with records whose elements have parents,
+  rows a build that admits records writes and the community image does not
+  (`tenancy/StoreLineV13IT.java`);
 - `V8` is held on the current schema: `tenancy/StoreLineV8IT.java` runs as a
   `@QuarkusTest` on the migrated store, plants fresh rows of a new tenant and
   checks the constraints and grants of `appendix` against them; no test
