@@ -225,8 +225,10 @@ classes:
       mutable: never (no UPDATE grant)
   IdempotencyKey:
     is_a: TenantScoped
-    description: 'The first answer to a caller''s idempotency key: the task a create made or the act a
-      call wrote. A repeated call with the same key answers the same object.'
+    description: 'A caller''s spent idempotency key: what the first call targeted, the task a create made
+      or the act a call wrote (neither for a call a part added that wrote no act), and the digest of its
+      arguments; no answer. A repeated call with the same key answers the object the first call created
+      or described, as it stands now, and makes no second act (C10.4).'
     attributes:
       caller_subject:
         description: The identity that sent the key.

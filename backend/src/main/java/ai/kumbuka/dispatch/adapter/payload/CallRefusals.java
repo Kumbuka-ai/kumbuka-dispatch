@@ -9,13 +9,13 @@ package ai.kumbuka.dispatch.adapter.payload;
 
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchException;
-import ai.kumbuka.dispatch.domain.DispatchPermission;
 import ai.kumbuka.dispatch.domain.InstanceView;
 import ai.kumbuka.dispatch.domain.TaskView;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.EffectClass;
 import ai.kumbuka.dispatch.surface.ArgumentName;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
+import ai.kumbuka.dispatch.surface.DeclaredCall;
 import ai.kumbuka.dispatch.surface.Form;
 import ai.kumbuka.dispatch.surface.NextList;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
@@ -77,19 +77,25 @@ public final class CallRefusals {
 
     /**
      * The refusal of a call whose permission the caller does not hold (C8.7,
-     * REA-0010 D45). A caller whose permissions are read permissions only,
+     * REA-0010 D45), of the core's or of one a part added alike (REA-0029 D15
+     * (2)). A caller whose permissions are read permissions only,
      * refused a call that declares another, is refused {@code SCOPE_READ_ONLY}
      * with the call alone. Any other caller is refused {@code
      * ROLE_INSUFFICIENT}: where the call names an object, with the calls open
-     * to the caller on it as {@code next}, none where the scope holds no such
-     * object; where it names none, the call alone.
+     * to the caller on it as {@code next} ({@link VerbSurface#openOn}); where
+     * it names none, the call alone. The object is read for {@code next} only
+     * for a caller holding {@code dispatch.instance.read} over the scope the
+     * address names, and its steps of the core are those whose permission the
+     * caller holds over that scope; for any other caller, and where the scope
+     * holds no such object, {@code next} is empty, so the refusal says no more
+     * of an object the caller may not read than of an absent one (C8.7).
      *
      * @param address the complete address the call names; absent for a call on a collection
      */
-    public static Refusal ofPermission(VerbSurface verbs, Actor actor, ProcessVerb verb,
+    public static Refusal ofPermission(VerbSurface verbs, Actor actor, DeclaredCall verb,
                                        Surface surface, @Nullable Object address) {
         VerbName call = verb.verbName(surface);
-        if (actor.readsOnly() && verb.permissions().stream().noneMatch(DispatchPermission::reads)) {
+        if (actor.readsOnly() && !verb.readPermission()) {
             return Refusal.scopeReadOnly(call);
         }
         if (!ON_AN_OBJECT.contains(verb.effectClass()) || address == null) {
@@ -339,6 +345,6 @@ public final class CallRefusals {
 
     /** Where the instance stands, for the caller: its state and the calls open to it. */
     private static Refusal.Situation situation(InstanceView at, Surface surface) {
-        return new Refusal.Situation(at.state(), NextList.of(at.open(), surface), null);
+        return new Refusal.Situation(at.state(), NextList.of(at, surface), null);
     }
 }

@@ -91,8 +91,8 @@ class AddedCallSeamIT {
 
     /**
      * R12: a call name of nothing but a space is a defect of the core code
-     * that calls the port, refused as a missing one is, by the name of the
-     * parameter and never its value, and nothing is written.
+     * that calls the port, refused with {@link IllegalArgumentException}
+     * naming the parameter and never its value, and nothing is written.
      */
     @Test
     void a_blank_call_name_writes_nothing() {
@@ -103,6 +103,24 @@ class AddedCallSeamIT {
                 InstanceWire.SCOPE, " ", List.of(whole(AMOUNT, 7)),
                 AddedCallFixture.provenance()))
             .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("callName");
+        assertNothingWritten(instance, before);
+    }
+
+    /**
+     * A missing call name is a defect of the core code that calls the port as
+     * well, refused with {@link NullPointerException} naming the parameter,
+     * and nothing is written.
+     */
+    @Test
+    void a_missing_call_name_writes_nothing() {
+        InstanceAddress instance = planted("added-missing-name");
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+
+        assertThatThrownBy(() -> port.write(HoldingFixture.COMMISSIONER, instance,
+                InstanceWire.SCOPE, null, List.of(whole(AMOUNT, 7)),
+                AddedCallFixture.provenance()))
+            .isInstanceOf(NullPointerException.class)
             .hasMessage("callName");
         assertNothingWritten(instance, before);
     }

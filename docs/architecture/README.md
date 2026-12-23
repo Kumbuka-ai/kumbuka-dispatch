@@ -29,7 +29,9 @@ What is built at this commit:
 
 - **39 calls**, each declared once with its name, permission, effect class and
   arguments (`surface/ProcessVerb.java`), served on REST and on MCP through
-  one entry (`surface/VerbSurface.java`).
+  one entry (`surface/VerbSurface.java`); a build that composes the service
+  may add calls to an instance, which the core carries as its own
+  (`surface/AddedCalls.java`; the community build adds none).
 - **Process definitions** in versions: `define` writes a draft version,
   `activate` puts it in force and takes the previous one out of force
   (`domain/DefinitionService.java`, `V10__lists_secret_ref_and_activation.sql`).
@@ -44,7 +46,7 @@ What is built at this commit:
   replaceable type check (`domain/CommunityControlFieldTypeCheck.java`); the
   store also holds the tree of a record (`V11__records_structure.sql`,
   `domain/FieldTree.java`), which the community type check refuses to define.
-- **Eight extension points**: interfaces with one default each, which a build
+- **Twelve extension points**: interfaces with one default each, which a build
   that composes this service may replace with a CDI alternative
   (see [Interfaces](#interfaces)).
 
@@ -137,6 +139,31 @@ machine-readable declaration at `GET /api/declaration`
 refusal, and this document does not copy it. A declaration that is incomplete
 refuses the start (`surface/DeclarationGuard.java`).
 
+**Calls a build adds to an instance.** A build may add calls to an instance
+through the extension point `surface/AddedCalls.java` (REA-0029 D12 (3)).
+The core reads them once as the service starts (`surface/AddedCallSet.java`)
+and carries each as one of its own: in the declaration after the 39 calls,
+with the address of the instance and an idempotency key before the part's
+own arguments under `fields` (`surface/AddedCall.java`,
+`surface/SurfaceDeclaration.java`); in the tool list; on REST as a custom
+method on the address of an instance, `POST /api/{scope}/{selector}/{id}:<name>`
+(`adapter/rest/ProcessResource.java`); and in `next` of an instance in the
+states the part names, for a caller holding its permission
+(`domain/AddedInstanceCall.java`, `surface/NextList.java`). The core checks
+the form against the declaration (`adapter/payload/AddedCallForm.java`), the
+scope, the permission the part declares as a name, over the scope, with the
+same `ScopePermission` as its own calls, programmatically
+(`adapter/payload/AddedCallGate.java`, `domain/Actor.java`), and the
+idempotency key (`domain/AddedCallService.java`); only then, in the
+transaction that writes the act and the key, does it hand the call to the
+part (`surface/VerbSurface.java`, `added`), which writes values of the
+instance through the port below and answers by returning or refuses with a
+code of the table. `domain/DispatchPermission.java` names no permission of an
+added call, and `surface/InterimRolePermissions.java` grants none to a role.
+A call whose name, permission, effect class, states, description or
+arguments the core cannot serve refuses the start
+(`SurfaceDeclaration.requireServableAdded`).
+
 **REST**, under `/api` (`adapter/rest/ProcessResource.java`): object paths
 `/api/{scope}/{selector}` and `/api/{scope}/{selector}/{id}`, a call that is
 not plain CRUD as a colon segment (`adapter/rest/CustomMethod.java`), the
@@ -148,8 +175,8 @@ Two literal paths besides: `GET /api/declaration` and `GET /api/whoami`
 
 **MCP**, `POST /mcp` (`adapter/mcp/McpAdapter.java`): JSON-RPC 2.0, protocol
 version `2025-06-18`, the methods `initialize`, `ping`, `tools/list` and
-`tools/call`, one tool `dispatch_<call>` per call, generated from the
-declaration. The endpoint exists unless the build sets
+`tools/call`, one tool `dispatch_<call>` per call, a call a build adds
+included, generated from the declaration. The endpoint exists unless the build sets
 `kumbuka.local-mcp.enabled=false` (`@IfBuildProperty` on `McpAdapter`).
 
 **Refusals.** One envelope `{reason, message, data}` on both surfaces, from
@@ -171,7 +198,9 @@ service with it; `domain/ReplacedTaskVisibility.java` and
 `domain/ListingVisibilitySeamIT.java` and `domain/TakeUpSeamIT.java`;
 `domain/ReplacedReadFilter.java` and `domain/ReplacedCallerFactsSource.java`
 are enabled by `domain/ReadFilterSeamProfile.java` for
-`domain/ReadFilterSeamIT.java`. Quarkus resolves the alternative when the application is
+`domain/ReadFilterSeamIT.java`; `surface/ReplacedAddedCalls.java`, which adds
+one call that writes one value, by the profile of `surface/AddedCallSurfaceIT.java`.
+Quarkus resolves the alternative when the application is
 built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 
 | Interface | What it decides | Default here |
@@ -186,6 +215,7 @@ built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 | `domain/AddedMembersReader.java` | what the read of a task or instance answers for added members | `domain/CommunityAddedMembersReader.java`: none |
 | `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
 | `domain/TaskVisibility.java` | whether a caller sees a task: asked before every other check of a call on a task, and once per block of rows by `query` and `read_trace`; a task it hides answers `NOT_FOUND` as an absent one | `domain/CommunityTaskVisibility.java`: every task |
+| `surface/AddedCalls.java` | the calls a build adds to an instance, each with its name, the name of its permission, its arguments, texts, effect class and the states it is offered in, and how such a call is made once the core checked it | `surface/CommunityAddedCalls.java`: none |
 | `domain/TakeUpAdmission.java` | whether a caller may take a task up: asked by `claim` after the checks of state and holder, before anything is written; a hidden or refused take-up is recorded by the act `take_up_refused` after the claim's transaction (`domain/TakeUpService.java`) | `domain/CommunityTakeUpAdmission.java`: every take-up |
 
 **The port for added calls.** `domain/AddedCallValues.java` is a bean of the
@@ -200,10 +230,15 @@ start does and hands act and values to the additional store; one refused entry
 refuses the write before anything is written. An entry writes its field whole,
 or appends to the list in force of a field marked many, the whole new list
 under the act. The port checks neither the caller's permission nor the form
-of the call, and no class of the main tree names it but its own
+of the call; the core checks both before it hands the call to the part
 (`domain/AddedCallValuesIT.java`, `domain/AddedCallSeamIT.java`,
-`domain/AddedCallRecordIT.java`); `read_trace` shows the act with its
-`call_name` and no task.
+`domain/AddedCallRecordIT.java`, `surface/AddedCallSurfaceIT.java`).
+In the main tree the port is named by its own class, by the handover through
+which a part writes, `surface/AddedCalls.java`, and by `surface/VerbSurface.java`,
+which hands the port to it, and by no other class; the writing of the act is
+named by the port, `domain/ActService.java` and `domain/InstanceValueRows.java`
+alone (`backend/src/test/java/ai/kumbuka/dispatch/architecture/AddedCallPortReachTest.java`).
+`read_trace` shows the act with its `call_name` and no task.
 
 The test `backend/src/test/java/ai/kumbuka/dispatch/architecture/EnterpriseCatalogueAbsenceTest.java`
 rejects a string literal of the main Java tree that names the type `record`
@@ -345,8 +380,8 @@ declaration to GitHub Packages, and a GitHub release
 
 | Level | What it proves | Where |
 |---|---|---|
-| Unit and module tests (Surefire, 74 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
-| Integration tests (Failsafe, 175 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
+| Unit and module tests (Surefire, 78 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
+| Integration tests (Failsafe, 177 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
 | Conformance kit | the static, declaration and black-box probes of `ai.kumbuka:kumbuka-guards-service` 0.1.7, with every departure declared and reasoned | `backend/pom.xml`, `backend/src/test/resources/kumbuka-guards.yaml`, `backend/src/test/resources/kumbuka-guards-probe.yaml` |
 | Compiler | NullAway as an error on every main source | `backend/pom.xml` (`maven-compiler-plugin`) |
 

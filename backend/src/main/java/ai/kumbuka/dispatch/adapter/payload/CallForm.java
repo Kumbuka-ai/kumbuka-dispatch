@@ -20,6 +20,7 @@ import ai.kumbuka.dispatch.domain.TransitionService;
 import ai.kumbuka.dispatch.surface.AddressParser;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
+import ai.kumbuka.dispatch.surface.DeclaredCall;
 import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.Form;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
@@ -667,7 +668,8 @@ public final class CallForm {
      * none of the names that arrived. {@code fields} is a name of every call
      * that writes.
      */
-    static Map<String, Object> closed(ProcessVerb verb, VerbName call, Map<String, Object> given) {
+    static Map<String, Object> closed(DeclaredCall verb, VerbName call,
+                                      Map<String, Object> given) {
         Map<String, Object> present = new LinkedHashMap<>();
         for (Map.Entry<String, Object> argument : given.entrySet()) {
             if (argument.getValue() == null) {
@@ -708,8 +710,8 @@ public final class CallForm {
     }
 
     /** The complete address of an instance, in the grammar of its address. */
-    private static InstanceAddress address(ProcessVerb verb, VerbName call,
-                                           Map<String, Object> present) {
+    static InstanceAddress address(DeclaredCall verb, VerbName call,
+                                   Map<String, Object> present) {
         Argument argument = verb.declared(ADDRESS);
         ArgumentPath path = ArgumentPath.of(argument);
         Object value = present.get(ADDRESS);
@@ -764,8 +766,8 @@ public final class CallForm {
      * printable ASCII characters, the space among them (C10.4). An empty key is
      * a key outside its form, never no key.
      */
-    static @Nullable String idempotencyKey(ProcessVerb verb, VerbName call,
-                                                   Map<String, Object> present) {
+    static @Nullable String idempotencyKey(DeclaredCall verb, VerbName call,
+                                           Map<String, Object> present) {
         String key = optionalTop(verb, call, present, IDEMPOTENCY_KEY);
         if (key != null && !KEY_FORM.matcher(key).matches()) {
             throw new SurfaceException(Refusal.argumentInvalid(call,
@@ -838,8 +840,8 @@ public final class CallForm {
     }
 
     /** An optional string at the top level; absent where none arrived. */
-    static @Nullable String optionalTop(ProcessVerb verb, VerbName call,
-                                                Map<String, Object> present, String name) {
+    static @Nullable String optionalTop(DeclaredCall verb, VerbName call,
+                                        Map<String, Object> present, String name) {
         Object value = present.get(name);
         if (value == null) {
             return null;

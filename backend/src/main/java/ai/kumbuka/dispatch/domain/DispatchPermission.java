@@ -8,8 +8,11 @@
 package ai.kumbuka.dispatch.domain;
 
 /**
- * The permissions of this service: what a call checks about its caller, and
- * the only thing it checks (DEC-0052).
+ * The permissions of this service's core: what a call of the core checks
+ * about its caller, and the only thing it checks (DEC-0052). A call a
+ * replaceable part added checks a permission whose name the part declares,
+ * which is no member here (REA-0029 D15 (2)); {@link ScopePermission} carries
+ * either over the scope a call addresses.
  *
  * <p>Each is named {@code dispatch.<object>.<act>} and says nothing of a role:
  * a role is the platform's way of granting a set of these, and which role

@@ -7,12 +7,19 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.domain.DispatchPermission;
+import ai.kumbuka.dispatch.domain.Instance;
+
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * The declaration of this service's assistant surface, in one machine-readable
@@ -29,10 +36,12 @@ import java.util.Objects;
  *
  * <p><strong>Where it lives.</strong> On the REST surface at {@code GET
  * /api/declaration} and nowhere else (C5.1), which the router reads to build
- * its surface (ADR-0039); it serves {@link #asMap(DefinitionMembers)},
+ * its surface (ADR-0039); it serves {@link #asMap(DefinitionMembers, List)},
  * built with the members the build adds to {@code define}, {@code create}
- * and {@code start} ({@link DefinitionMembers}). Per call it carries what
- * {@link ProcessVerb} declares of it: the identity {@code dispatch_<verb>},
+ * and {@code start} ({@link DefinitionMembers}) and with the calls it adds to
+ * an instance ({@link AddedCalls}), which follow the core's calls and are
+ * declared as they are (REA-0029 D12 (3)). Per call it carries what
+ * {@link ProcessVerb} or the part declares of it: the identity {@code dispatch_<verb>},
  * the name on REST, the effect class by the router's name, the description,
  * the arguments with their names, types, requiredness, defaults and closed
  * sets of values with a description each, the shape of the answer with its
@@ -98,14 +107,26 @@ public final class SurfaceDeclaration {
      * what it serves changed and record which version it served (ADR-0039).
      */
     public static Map<String, Object> asMap(DefinitionMembers added) {
-        Map<String, Object> content = content(added);
+        return asMap(added, List.of());
+    }
+
+    /**
+     * The whole declaration as {@link #asMap(DefinitionMembers)} builds it,
+     * with the calls a build adds to an instance after the core's, each
+     * declared as a core call is; with none it is that declaration, byte for
+     * byte, under the same version.
+     *
+     * @param calls the calls the build adds to an instance, in their order
+     */
+    public static Map<String, Object> asMap(DefinitionMembers added, List<AddedCall> calls) {
+        Map<String, Object> content = content(added, calls);
         Map<String, Object> declaration = new LinkedHashMap<>();
         declaration.put("version", CanonicalJson.version(content));
         declaration.putAll(content);
         return java.util.Collections.unmodifiableMap(declaration);
     }
 
-    private static Map<String, Object> content(DefinitionMembers added) {
+    private static Map<String, Object> content(DefinitionMembers added, List<AddedCall> calls) {
         Map<String, Object> declaration = new LinkedHashMap<>();
         declaration.put("shape_version", SHAPE_VERSION);
         declaration.put("service", "dispatch");
@@ -115,36 +136,45 @@ public final class SurfaceDeclaration {
         declaration.put("effect_classes", java.util.Arrays.stream(EffectClass.values())
             .map(Enum::name).toList());
         declaration.put("rule_carrying", RULE_CARRYING);
-        declaration.put("calls", callsAsMaps(added));
+        declaration.put("calls", callsAsMaps(added, calls));
         declaration.put("reasons", reasonsAsMaps());
         return declaration;
     }
 
-    private static List<Map<String, Object>> callsAsMaps(DefinitionMembers added) {
+    private static List<Map<String, Object>> callsAsMaps(DefinitionMembers added,
+                                                         List<AddedCall> addedCalls) {
         List<Map<String, Object>> calls = new ArrayList<>();
         for (ProcessVerb verb : ProcessVerb.values()) {
-            Map<String, Object> call = new LinkedHashMap<>();
-            call.put("identity", verb.call());
-            call.put("call", verb.call());
-            call.put("rest_name", verb.verb());
-            call.put("effect_class", verb.effectClass().name());
-            call.put(DESCRIPTION, verb.description());
-            call.put("arguments", argumentsAsMaps(verb, added));
-            Map<String, Object> answer = new LinkedHashMap<>();
-            answer.put("shape", verb.answerShape().name());
-            answer.put("members", verb.answerShape().members());
-            answer.put("fields", verb.answerFields(added));
-            call.put("answer", answer);
-            call.put("refusals", verb.refusals().stream().map(Enum::name).toList());
-            calls.add(call);
+            calls.add(callAsMap(verb, verb.arguments(added), verb.answerFields(added)));
+        }
+        for (AddedCall call : addedCalls) {
+            calls.add(callAsMap(call, call.arguments(), call.answerShape().fields()));
         }
         return List.copyOf(calls);
     }
 
-    private static List<Map<String, Object>> argumentsAsMaps(ProcessVerb verb,
-                                                             DefinitionMembers added) {
+    /** One call as the declaration carries it, the core's and an added one alike. */
+    private static Map<String, Object> callAsMap(DeclaredCall declared, List<Argument> arguments,
+                                                 List<String> answerFields) {
+        Map<String, Object> call = new LinkedHashMap<>();
+        call.put("identity", declared.call());
+        call.put("call", declared.call());
+        call.put("rest_name", declared.verb());
+        call.put("effect_class", declared.effectClass().name());
+        call.put(DESCRIPTION, declared.description());
+        call.put("arguments", argumentsAsMaps(arguments));
+        Map<String, Object> answer = new LinkedHashMap<>();
+        answer.put("shape", declared.answerShape().name());
+        answer.put("members", declared.answerShape().members());
+        answer.put("fields", answerFields);
+        call.put("answer", answer);
+        call.put("refusals", declared.refusals().stream().map(Enum::name).toList());
+        return call;
+    }
+
+    private static List<Map<String, Object>> argumentsAsMaps(List<Argument> declared) {
         List<Map<String, Object>> arguments = new ArrayList<>();
-        for (Argument argument : verb.arguments(added)) {
+        for (Argument argument : declared) {
             arguments.add(argumentAsMap(argument, true));
         }
         return List.copyOf(arguments);
@@ -257,13 +287,120 @@ public final class SurfaceDeclaration {
      * surface is built.
      */
     public static void requireServable(DefinitionMembers added) {
-        requireDistinctNames(Arrays.stream(ProcessVerb.values()).map(ProcessVerb::call).toList());
+        requireServable(added, List.of());
+    }
+
+    /**
+     * Refuses a declaration that cannot be served, at start-up, as {@link
+     * #requireServable(DefinitionMembers)} does, with the calls a build adds
+     * to an instance held to the same checks and to those of {@link
+     * #requireServableAdded}.
+     *
+     * @param calls the calls the build adds to an instance, in their order
+     */
+    public static void requireServable(DefinitionMembers added, List<AddedCall> calls) {
+        List<String> core = Arrays.stream(ProcessVerb.values()).map(ProcessVerb::call).toList();
+        requireDistinctNames(core);
         for (ProcessVerb verb : ProcessVerb.values()) {
             requireDescribed(verb.call(), verb.description());
             requireWithinBudget(verb.call(), verb.description());
             requireDescribedArguments(verb.call(), verb.arguments(added));
             // Built for its refusal of a name the answer carries already.
             verb.answerFields(added);
+        }
+        requireServableAdded(core, calls);
+        for (AddedCall call : calls) {
+            requireDescribedArguments(call.call(), call.arguments());
+        }
+    }
+
+    /**
+     * The names a call a build adds may take: lower-case letters, digits and
+     * the underscore, beginning with a letter; a name that also reads as a
+     * path or a second colon verb has no route.
+     */
+    private static final Pattern ADDED_NAME = Pattern.compile("[a-z][a-z0-9_]{0,62}");
+
+    /**
+     * Refuses a call a build adds to an instance that cannot be served as a
+     * core call is (REA-0029 D12 (3), D15 (2)), naming the call, at start-up:
+     * a name other than lower-case letters, digits and the underscore after a
+     * first letter, up to 63 characters; an identity that repeats a core
+     * call's or another added call's, so that a core call would be hidden; a
+     * permission that is blank or names a member of the core's catalogue,
+     * which the core's own source would grant; an effect class other than
+     * {@link EffectClass#ITEM_TRANSITION}, the custom method on the address of
+     * an instance that is the one route an added call takes; no state of an
+     * instance to offer it in, or the closed state, on which no call is open;
+     * a description that is missing or over the
+     * budget; and an argument the call declares outside {@code fields}, twice,
+     * without a description, or of a form the core does not check: a text,
+     * with or without a closed set of values, a flag, an object of the
+     * caller's own keys, or a list of texts.
+     *
+     * <p>Takes the core's identities and the added calls rather than the
+     * bean, so that each refusal can be observed against a call that breaks
+     * it; the arguments the core puts before the part's are not described
+     * here, but in {@link #requireServable(DefinitionMembers, List)}.
+     */
+    public static void requireServableAdded(List<String> core, List<AddedCall> calls) {
+        List<String> names = new ArrayList<>(core);
+        Set<String> permissions = Arrays.stream(DispatchPermission.values())
+            .map(DispatchPermission::wireName).collect(Collectors.toSet());
+        for (AddedCall call : calls) {
+            if (!ADDED_NAME.matcher(call.name()).matches()) {
+                throw new IllegalStateException("an added call is named '" + call.name()
+                    + "', outside " + ADDED_NAME.pattern() + ".");
+            }
+            names.add(call.call());
+            if (call.permission().isBlank() || permissions.contains(call.permission())) {
+                throw new IllegalStateException(call.call() + " checks the permission '"
+                    + call.permission() + "'. An added call checks a permission of its own, "
+                    + "never one of the core's catalogue (REA-0029 D15 (2)).");
+            }
+            if (call.effectClass() != EffectClass.ITEM_TRANSITION) {
+                throw new IllegalStateException(call.call() + " is declared "
+                    + call.effectClass() + ". An added call is a custom method on the "
+                    + "address of an instance, ITEM_TRANSITION.");
+            }
+            if (call.states().isEmpty()) {
+                throw new IllegalStateException(call.call() + " names no state of an "
+                    + "instance it is offered in.");
+            }
+            if (call.states().contains(Instance.State.CLOSED)) {
+                throw new IllegalStateException(call.call() + " is offered on a closed "
+                    + "instance, on which no call is open (REA-0029 D12 (3)).");
+            }
+            requireDescribed(call.call(), call.description());
+            requireWithinBudget(call.call(), call.description());
+            requireCheckedFields(call);
+        }
+        requireDistinctNames(names);
+    }
+
+    /** Refuses an argument of an added call outside {@code fields}, twice, undescribed or unchecked. */
+    private static void requireCheckedFields(AddedCall call) {
+        Set<String> seen = new HashSet<>();
+        for (Argument argument : call.fields()) {
+            if (!argument.isField() || !seen.add(argument.name())) {
+                throw new IllegalStateException(call.call() + " declares '" + argument.name()
+                    + "' outside fields or twice. An added call declares its own arguments "
+                    + "under fields, each once.");
+            }
+            boolean checked = switch (argument.type()) {
+                case Argument.STRING -> argument.itemPattern() == null;
+                case Argument.BOOLEAN, Argument.OBJECT -> argument.values().isEmpty();
+                case Argument.ARRAY -> argument.values().isEmpty();
+                default -> false;
+            };
+            if (!checked || argument.elements() != null) {
+                throw new IllegalStateException(call.call() + " declares '" + argument.name()
+                    + "' as " + argument.type() + " in a form the core does not check for an "
+                    + "added call.");
+            }
+        }
+        if (!call.fields().isEmpty()) {
+            requireDescribedArguments(call.call(), call.fields());
         }
     }
 

@@ -18,13 +18,16 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The first answer to a caller's idempotency key: a row of {@code
+ * A caller's spent idempotency key: a row of {@code
  * dispatch.idempotency_key} of the store line (C10.4, data model "Idempotency
- * keys", REA-0010 D30).
+ * keys", REA-0010 D30). It holds what the first call targeted and the digest
+ * of its arguments, and no answer: a repeat answers the object the first call
+ * created or described as it stands now, and writes no second act.
  *
- * <p>Mapped with what a {@code create}, a {@code claim}, an {@code annotate}
- * and an {@code appendix_attach} write: the caller, the key, the task a create
- * created or the act a claim, an addendum or an appendix wrote,
+ * <p>Mapped with what a {@code create}, a {@code claim}, an {@code annotate},
+ * an {@code appendix_attach} and a call a replaceable part added write: the
+ * caller, the key, the task a create created or the act a claim, an addendum,
+ * an appendix or an added call wrote,
  * the digest of the call's canonical arguments and the instant it was first
  * spent. A row is never changed. It hangs on the task and
  * not on its draft, so a repeat after the send still finds the task; the
@@ -48,7 +51,10 @@ public class IdempotencyRecord extends RuntimeRow {
     @Column(name = "task_id", updatable = false)
     private @Nullable Long taskId;
 
-    /** Absent but on the key of a claim: the act {@code claim} the first call wrote. */
+    /**
+     * Absent but on the key of a claim, an addendum, an appendix or an added
+     * call that wrote an act: the act the first call wrote.
+     */
     @Column(name = "act_id", updatable = false)
     private @Nullable Long actId;
 
@@ -111,14 +117,29 @@ public class IdempotencyRecord extends RuntimeRow {
         return ofClaim(scopeId, callerSubject, key, actId, argumentDigest, createdAt);
     }
 
+    /**
+     * The key of a call a replaceable part added to an instance, hung on the
+     * act {@code added_call} the first call wrote, with the digest of its
+     * arguments; on no act where the call wrote none (REA-0029 D15 (5)).
+     */
+    static IdempotencyRecord ofAddedCall(UUID scopeId, String callerSubject, String key,
+                                         @Nullable Long actId, String argumentDigest,
+                                         Instant createdAt) {
+        IdempotencyRecord addedKey = new IdempotencyRecord(scopeId, callerSubject, key,
+            argumentDigest, createdAt);
+        addedKey.actId = actId;
+        return addedKey;
+    }
+
     /** The task the first call created; empty once that draft was deleted, and for a claim. */
     public Optional<Long> taskId() {
         return Optional.ofNullable(taskId);
     }
 
     /**
-     * The act the first call wrote, a claim, an addendum or an appendix; empty
-     * on the key of a create.
+     * The act the first call wrote, a claim, an addendum, an appendix or an
+     * added call; empty on the key of a create, and of an added call that
+     * wrote no act.
      */
     public Optional<Long> actId() {
         return Optional.ofNullable(actId);

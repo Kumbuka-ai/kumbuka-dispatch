@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.adapter.rest;
 
+import ai.kumbuka.dispatch.surface.AddedCallSet;
 import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.SurfaceDeclaration;
 import io.quarkus.security.Authenticated;
@@ -26,7 +27,8 @@ import java.util.Map;
  * <p>The router builds its surface for this scheme from what it reads here:
  * the identity, effect class, arguments, answer shape, refusal reasons and
  * texts of every call, under a version, with the members the build adds to
- * {@code define}. It holds no copy of its own.
+ * {@code define} and the calls it adds to an instance after the core's. It
+ * holds no copy of its own.
  *
  * <p>Beside the calls rather than among them: {@code /api/declaration} is a
  * literal path, as {@code /api/whoami} is, and reads no scope. It is a
@@ -40,16 +42,18 @@ import java.util.Map;
 public class DeclarationResource {
 
     private final DefinitionMembers added;
+    private final AddedCallSet calls;
 
     @Inject
-    DeclarationResource(DefinitionMembers added) {
+    DeclarationResource(DefinitionMembers added, AddedCallSet calls) {
         this.added = added;
+        this.calls = calls;
     }
 
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     public Response declaration() {
-        Map<String, Object> declaration = SurfaceDeclaration.asMap(added);
+        Map<String, Object> declaration = SurfaceDeclaration.asMap(added, calls.calls());
         return Response.ok(declaration)
             .tag(new EntityTag(String.valueOf(declaration.get("version"))))
             .build();

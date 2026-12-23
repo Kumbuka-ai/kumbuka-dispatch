@@ -99,7 +99,7 @@ public final class Payloads {
      */
     public static InstancePayload instance(InstanceView view, Surface surface) {
         return new InstancePayload(view.address().complete(), view.fields(),
-            view.conflictToken(), next(NextList.of(view.open(), surface)));
+            view.conflictToken(), next(NextList.of(view, surface)));
     }
 
     /**
@@ -213,7 +213,7 @@ public final class Payloads {
      */
     private static HeadPayload instance(InstanceView view, Map<String, Object> fields,
                                         Surface surface) {
-        List<NextList.Step> next = NextList.of(view.open(), surface);
+        List<NextList.Step> next = NextList.of(view, surface);
         return new HeadPayload(view.address().complete(), fields, view.conflictToken(),
             next(next), NextList.waitingFor(view, next));
     }

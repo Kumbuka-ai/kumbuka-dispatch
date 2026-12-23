@@ -1,0 +1,196 @@
+/*
+ * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * This file is part of Kumbuka and is licensed under the GNU Affero
+ * General Public License v3.0 only. See the LICENSE file in the
+ * repository root for the full licence text.
+ */
+package ai.kumbuka.dispatch.surface;
+
+import ai.kumbuka.dispatch.platform.PlatformFixture;
+import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
+import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestIdentityAssociation;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The community build adds no call to an instance (REA-0029 D12 (3)): its
+ * declaration, its tool list, its routes and {@code next} are those of the
+ * core alone, as on main before the part existed (R1, R9).
+ *
+ * <p>The expectations are written here from the state before the part: the
+ * declaration is the one the release 0.19.0 published as its artefact {@code
+ * ai.kumbuka:kumbuka-dispatch:0.19.0:json:declaration}, kept unchanged as
+ * {@code added-calls/declaration-0.19.0.json} of the test resources, with its
+ * version; main served it unchanged up to this change, since no source of the
+ * declaration changed after that release, which the first test observes on the
+ * commit before the change. The tool list is held against that file, tool by
+ * tool; the routes are the catalogue's. The name of the double's call stands
+ * for any call a part could add.
+ */
+@QuarkusTest
+@QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
+class CommunityAddedCallsIT {
+
+    /** The version of the declaration main served before the part (release 0.19.0). */
+    static final String MAIN_DECLARATION_VERSION =
+        "sha256:446bf2388731b0defae2983a914f2597ba438b9cffd0c70dcb534d1d9f0c1a95";
+
+    /** The thirty-nine calls of the core, by their names on REST, in the declaration's order. */
+    private static final List<String> CORE_CALLS = List.of("read_definition", "start",
+        "conclude", "instance_withdraw", "reference_attach", "reference_detach", "create",
+        "update", "delete", "send", "claim", "renew", "release", "defer", "hold", "resume",
+        "fail", "reject", "withdraw", "ask", "answer", "deliver", "rework", "accept", "read",
+        "read_text", "read_own_text", "read_free_fields", "read_trace", "query", "annotate",
+        "relate", "unrelate", "tag_attach", "tag_detach", "appendix_attach", "read_appendices",
+        "define", "activate");
+
+    /** The calls carried at the address of a task or an instance, as a refused verb lists them. */
+    private static final List<String> ITEM_CALLS = List.of("conclude", "instance_withdraw",
+        "reference_attach", "reference_detach", "update", "delete", "send", "claim", "renew",
+        "release", "defer", "hold", "resume", "fail", "reject", "withdraw", "ask", "answer",
+        "deliver", "rework", "accept", "read", "read_text", "read_own_text",
+        "read_free_fields", "read_trace", "read_appendices", "annotate", "relate", "unrelate",
+        "tag_attach", "tag_detach", "appendix_attach");
+
+    private static final String CALL = ReplacedAddedCalls.CALL;
+    private static final String TOOL = "dispatch_" + CALL;
+
+    @Inject TestIdentityAssociation identity;
+
+    @BeforeEach
+    void stage() {
+        PlatformFixture.grantDirectoryAccess();
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+    }
+
+    /** R1, R9: the declaration is byte for byte the one main served: the same version. */
+    @Test
+    void the_declaration_is_the_one_main_served() {
+        Response declaration = given().get("/api/declaration");
+        assertThat(declaration.jsonPath().getString("version"))
+            .isEqualTo(MAIN_DECLARATION_VERSION);
+        assertThat(declaration.jsonPath().getList("calls.rest_name", String.class))
+            .isEqualTo(CORE_CALLS);
+    }
+
+    /**
+     * R9: every tool is the projection of its call in the declaration main
+     * served: its name, its description, and at both levels the names, types,
+     * descriptions and requiredness of its arguments.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void every_tool_projects_its_call_of_the_declaration_main_served() throws IOException {
+        Map<String, Object> released;
+        try (InputStream file = Thread.currentThread().getContextClassLoader()
+                .getResourceAsStream("added-calls/declaration-0.19.0.json")) {
+            released = new ObjectMapper().readValue(file, Map.class);
+        }
+        assertThat(released.get("version")).isEqualTo(MAIN_DECLARATION_VERSION);
+        List<Map<String, Object>> calls = (List<Map<String, Object>>) released.get("calls");
+        List<Map<String, Object>> tools = InstanceWire.rpc("tools/list", Map.of()).jsonPath()
+            .getList("result.tools");
+        assertThat(tools).hasSameSizeAs(calls);
+        for (int i = 0; i < calls.size(); i++) {
+            Map<String, Object> call = calls.get(i);
+            Map<String, Object> tool = tools.get(i);
+            String name = String.valueOf(call.get("identity"));
+            assertThat(List.of(tool.get("name"), tool.get("description"))).as(name)
+                .containsExactly(name, call.get("description"));
+            Map<String, Object> schema = (Map<String, Object>) tool.get("inputSchema");
+            List<Map<String, Object>> arguments = (List<Map<String, Object>>) call.get("arguments");
+            assertLevel(name, schema, arguments, "TOP");
+            if (arguments.stream().anyMatch(argument -> "FIELDS".equals(argument.get("placement")))) {
+                Map<String, Object> fields = (Map<String, Object>)
+                    ((Map<String, Object>) schema.get("properties")).get("fields");
+                assertLevel(name + " fields", fields, arguments, "FIELDS");
+            }
+        }
+    }
+
+    /** One level of a tool's schema against the arguments its call declares at that placement. */
+    @SuppressWarnings("unchecked")
+    private static void assertLevel(String name, Map<String, Object> schema,
+                                    List<Map<String, Object>> arguments, String placement) {
+        List<Map<String, Object>> declared = arguments.stream()
+            .filter(argument -> placement.equals(argument.get("placement"))).toList();
+        Map<String, Object> properties = (Map<String, Object>) schema.get("properties");
+        List<String> names = new ArrayList<>(declared.stream()
+            .map(argument -> String.valueOf(argument.get("name"))).toList());
+        List<String> required = new ArrayList<>(declared.stream()
+            .filter(argument -> Boolean.TRUE.equals(argument.get("required")))
+            .map(argument -> String.valueOf(argument.get("name"))).toList());
+        boolean nested = "TOP".equals(placement) && arguments.stream()
+            .anyMatch(argument -> "FIELDS".equals(argument.get("placement")));
+        if (nested) {
+            names.add("fields");
+            if (arguments.stream().anyMatch(argument -> "FIELDS".equals(argument.get("placement"))
+                    && Boolean.TRUE.equals(argument.get("required")))) {
+                required.add("fields");
+            }
+        }
+        assertThat(new ArrayList<>(properties.keySet())).as(name).isEqualTo(names);
+        assertThat(schema.get("required")).as(name + " required").isEqualTo(required);
+        assertThat(schema.get("additionalProperties")).as(name).isEqualTo(false);
+        for (Map<String, Object> argument : declared) {
+            Map<String, Object> property = (Map<String, Object>) properties.get(
+                String.valueOf(argument.get("name")));
+            assertThat(List.of(property.get("type"), property.get("description")))
+                .as(name + "." + argument.get("name"))
+                .containsExactly(argument.get("type"), argument.get("description"));
+        }
+    }
+
+    /** R9: the tool list carries the core's tools alone, and an added name is an unknown tool. */
+    @Test
+    void the_tool_list_carries_the_core_calls_alone() {
+        assertThat(InstanceWire.rpc("tools/list", Map.of()).jsonPath()
+                .getList("result.tools.name", String.class))
+            .isEqualTo(CORE_CALLS.stream().map(call -> "dispatch_" + call).toList());
+
+        Response unknown = InstanceWire.mcp(TOOL, Map.of("address", "dispatch://x/y/1"));
+        assertThat(unknown.jsonPath().getInt("error.code")).isEqualTo(-32602);
+        assertThat(unknown.jsonPath().getList("error.data.accepts", String.class))
+            .isEqualTo(CORE_CALLS.stream().map(call -> "dispatch_" + call).toList());
+    }
+
+    /**
+     * R9: no route takes the name of an added call: at the address of an
+     * instance it is a verb the address does not carry, answered with the
+     * calls it carries; and {@code next} of a running instance names the
+     * core's calls alone.
+     */
+    @Test
+    void the_routes_and_next_carry_the_core_calls_alone() {
+        String address = InstanceWire.started(InstanceWire.plant("community-added").selector());
+
+        Response refused = given().contentType(ContentType.JSON)
+            .body(Map.of("fields", Map.of(ReplacedAddedCalls.FIELD, "x")))
+            .post(InstanceWire.path(address) + ":" + CALL);
+        assertThat(refused.statusCode()).isEqualTo(405);
+        assertThat(refused.jsonPath().getString("reason")).isEqualTo("VERB_NOT_CARRIED");
+        assertThat(refused.jsonPath().getList("data.accepts", String.class))
+            .isEqualTo(ITEM_CALLS);
+
+        assertThat(given().get(InstanceWire.path(address)).jsonPath()
+                .getList("next.call", String.class))
+            .containsExactly("conclude", "instance_withdraw", "reference_attach",
+                "reference_detach");
+    }
+}

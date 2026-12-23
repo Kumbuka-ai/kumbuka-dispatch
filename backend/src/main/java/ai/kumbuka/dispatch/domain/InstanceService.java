@@ -75,6 +75,13 @@ public class InstanceService {
     /** The additional store of the added members, as {@link #addedCheck} is injected. */
     @Inject AddedMembersStorage addedStorage = new CommunityAddedMembersStorage();
 
+    /**
+     * The calls the build adds to an instance, for the calls open on it, as
+     * {@link #addedCheck} is injected; none where the service is built by hand
+     * (REA-0029 D12 (3)).
+     */
+    @Inject AddedInstanceCalls addedCalls = List::of;
+
     @Inject
     InstanceService(InstanceRepository instances, DefinitionRepository definitions,
                     ActRepository actRows, ActService acts, TransitionService transitions,
@@ -472,7 +479,9 @@ public class InstanceService {
             .orElse("");
         return new InstanceView(instance.id, address, version, instance.title().orElse(null),
             instance.state(), instance.resolution().orElse(null), token,
-            InstanceCall.openTo(actor, instance.running()));
+            InstanceCall.openTo(actor, instance.running()),
+            AddedInstanceCall.openTo(addedCalls.instanceCalls(), actor, address,
+                instance.running() ? Instance.State.RUNNING : Instance.State.CLOSED));
     }
 
     private static DispatchException absent() {

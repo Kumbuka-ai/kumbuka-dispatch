@@ -7,6 +7,8 @@
  */
 package ai.kumbuka.dispatch.adapter.rest;
 
+import ai.kumbuka.dispatch.adapter.payload.AddedCallForm;
+import ai.kumbuka.dispatch.adapter.payload.AddedCallGate;
 import ai.kumbuka.dispatch.adapter.payload.AddressPayload;
 import ai.kumbuka.dispatch.adapter.payload.AppendixCallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallForm;
@@ -21,10 +23,13 @@ import ai.kumbuka.dispatch.adapter.payload.ReadCallForm;
 import ai.kumbuka.dispatch.adapter.payload.TaskPayload;
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.TaskAddress;
+import ai.kumbuka.dispatch.surface.AddedCall;
+import ai.kumbuka.dispatch.surface.AddedCallSet;
 import ai.kumbuka.dispatch.surface.AddressParser;
 import ai.kumbuka.dispatch.surface.Argument;
 import ai.kumbuka.dispatch.surface.ArgumentPath;
 import ai.kumbuka.dispatch.surface.CallerActor;
+import ai.kumbuka.dispatch.surface.DeclaredCall;
 import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.Form;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
@@ -81,6 +86,11 @@ import java.util.regex.Pattern;
  * itself makes (C8.7). A caller without the permission learns nothing of the
  * lock. It catches nothing: a refusal travels to {@link RefusalMapper}, which
  * reads the call from the request (C8.2).
+ *
+ * <p>A call a build adds to an instance ({@link AddedCallSet}) is a custom
+ * method on the address of an instance, as the core's calls on an instance
+ * are, checked in the same order, its permission by {@link AddedCallGate}
+ * (REA-0029 D12 (3)).
  *
  * <p>A call names calls in the vocabulary of the surface its caller came
  * through: without the {@code Kumbuka-Surface} header that is this one; with
@@ -144,9 +154,11 @@ public class ProcessResource {
     };
 
     @Inject DeclaredCalls calls;
+    @Inject AddedCallGate addedGate;
     @Inject VerbSurface verbs;
     @Inject CallerActor caller;
     @Inject DefinitionMembers added;
+    @Inject AddedCallSet addedCalls;
     @Inject ObjectMapper json;
 
     /**
@@ -438,8 +450,8 @@ public class ProcessResource {
      * reference_detach}, and on a task {@code send}, {@code claim}, {@code
      * renew}, {@code release}, {@code defer}, {@code hold}, {@code resume},
      * {@code fail}, {@code reject}, {@code withdraw}, {@code ask}, {@code
-     * answer}, {@code deliver}, {@code rework} and {@code accept}. The object
-     * is the one
+     * answer}, {@code deliver}, {@code rework} and {@code accept}, and on an
+     * instance every call a build adds to it. The object is the one
      * the path names; every call that takes the conflict token takes it from
      * {@code If-Match} (C10.3). A call on a task at the address of an instance,
      * {@code withdraw} among them, is refused for its address, as every call
@@ -455,9 +467,17 @@ public class ProcessResource {
                              @Context UriInfo uri) {
         Surface surface = RefusalMapper.surfaceOf(http);
         String[] at = CustomMethod.split(segment);
-        CustomMethod route = CustomMethod.find(HttpMethod.POST, CustomMethod.Depth.ITEM, at[1])
-            .orElseThrow(() -> notHere(surface, CustomMethod.Depth.ITEM));
-        ProcessVerb verb = route.verb();
+        Optional<CustomMethod> found = CustomMethod.find(HttpMethod.POST,
+            CustomMethod.Depth.ITEM, at[1]);
+        if (found.isEmpty()) {
+            AddedCall partCall = Optional.ofNullable(at[1])
+                .flatMap(name -> addedCalls.byName(Surface.REST, name))
+                .orElseThrow(() -> notHere(surface, CustomMethod.Depth.ITEM));
+            InstancePayload answered = onAnInstance(partCall, surface,
+                address(scope, selector, at[0]), body, http, uri);
+            return Response.ok(answered).tag(answered.conflictToken()).build();
+        }
+        ProcessVerb verb = found.get().verb();
         if (verb == ProcessVerb.SEND) {
             Map<String, Object> arguments = onATask(verb, surface,
                 address(scope, selector, at[0]), body, http, uri);
@@ -501,6 +521,29 @@ public class ProcessResource {
             default -> throw notHere(surface, CustomMethod.Depth.ITEM);
         };
         return Response.ok(answered).tag(answered.conflictToken()).build();
+    }
+
+    /**
+     * A call a build adds to an instance, a custom method on the address of
+     * the instance as the core's are (REA-0029 D12 (3)): its arguments from
+     * the body, the address from the path, and its idempotency key from the
+     * header {@code Idempotency-Key} and nowhere else (C10.4); its form
+     * checked against its declaration, the scope resolved for reading, and
+     * the call made under the permission it declares.
+     */
+    private InstancePayload onAnInstance(AddedCall partCall, Surface surface, String address,
+                                         @Nullable String body, HttpHeaders http,
+                                         UriInfo uri) {
+        VerbName call = partCall.verbName(surface);
+        Map<String, Object> arguments = body(call, body);
+        closedOutsideTheBody(partCall, call, arguments, uri);
+        once(partCall, call, arguments, ADDRESS, address);
+        key(call, partCall, http.getRequestHeader(IDEMPOTENCY_KEY_HEADER))
+            .ifPresent(key -> arguments.put(IDEMPOTENCY_KEY, key));
+        AddedCallForm.Checked checked = AddedCallForm.check(partCall, surface, arguments);
+        Actor actor = caller.current();
+        verbs.resolveScope(actor, checked.scope());
+        return addedGate.make(actor, checked, surface);
     }
 
     /**
@@ -659,7 +702,7 @@ public class ProcessResource {
      * and nowhere else (C7.8, C10.4). The refusal lists what the body takes
      * and names nothing that arrived.
      */
-    private static void closedOutsideTheBody(ProcessVerb verb, VerbName call,
+    private static void closedOutsideTheBody(DeclaredCall verb, VerbName call,
                                              Map<String, Object> arguments, UriInfo uri) {
         if (!uri.getQueryParameters().isEmpty() || arguments.get(IDEMPOTENCY_KEY) != null) {
             List<ArgumentPath> accepts = new ArrayList<>();
@@ -680,7 +723,7 @@ public class ProcessResource {
      * twice. Empty where the request carries no such header, or the call takes
      * no key.
      */
-    static Optional<String> key(VerbName call, ProcessVerb verb, @Nullable List<String> sent) {
+    static Optional<String> key(VerbName call, DeclaredCall verb, @Nullable List<String> sent) {
         if (verb.argument(IDEMPOTENCY_KEY).isEmpty() || sent == null || sent.isEmpty()) {
             return Optional.empty();
         }
@@ -699,11 +742,15 @@ public class ProcessResource {
     /**
      * A colon verb at an address that carries none of that name: {@code
      * VERB_NOT_CARRIED} 405 with {@code Allow} and the calls this address
-     * carries under {@code data.accepts}, and nothing of the verb that arrived
-     * (C3.3, DEC-0043 R19).
+     * carries under {@code data.accepts}, those a build adds to an instance
+     * after the core's, and nothing of the verb that arrived (C3.3, DEC-0043
+     * R19).
      */
-    private static SurfaceException notHere(Surface surface, CustomMethod.Depth depth) {
-        List<VerbName> accepts = CustomMethod.accepts(depth, surface);
+    private SurfaceException notHere(Surface surface, CustomMethod.Depth depth) {
+        List<VerbName> accepts = new ArrayList<>(CustomMethod.accepts(depth, surface));
+        if (depth == CustomMethod.Depth.ITEM) {
+            accepts.addAll(addedCalls.names(surface));
+        }
         return new SurfaceException(Refusal.callUnknown(accepts),
             CustomMethod.allow(depth).orElse(null));
     }
@@ -736,7 +783,7 @@ public class ProcessResource {
      * same argument in the body as well is refused, since a call takes each
      * argument once.
      */
-    private static void once(ProcessVerb verb, VerbName call, Map<String, Object> arguments,
+    private static void once(DeclaredCall verb, VerbName call, Map<String, Object> arguments,
                              String name, String value) {
         if (arguments.get(name) != null) {
             throw new SurfaceException(Refusal.argumentInvalid(call,

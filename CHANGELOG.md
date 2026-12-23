@@ -89,6 +89,26 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Library consumers
 
+- **Calls a build adds to an instance.** The replaceable part `AddedCalls`
+  declares calls (`AddedCall`: name, permission as a name, effect class
+  `ITEM_TRANSITION`, arguments under `fields`, texts, the states of an
+  instance it is offered in, its own refusals) and makes them
+  (`AddedCalls.Made`, which writes through `AddedCallValues` once at most).
+  The core carries each as its own: in `GET /api/declaration` and the tool
+  list after the core's calls, as `POST /api/{scope}/{selector}/{id}:<name>`,
+  and in `next` of an instance; it checks the form, the scope, the permission
+  over the scope (the same `ScopePermission` as its own calls, never a scope
+  claim alone) and the idempotency key before it hands the call over, in the
+  transaction of the act. A call it cannot serve refuses the start. The
+  community default `CommunityAddedCalls` adds none: its declaration (same
+  version), tool list, routes and `next` are unchanged. `Actor` and
+  `InstanceView` each gain a component (`named`, `added`); their former
+  constructors stay. A refusal of a missing permission, of a core call or an
+  added one, reads the object for its `next` only for a caller holding
+  `dispatch.instance.read` over the scope and then names only the steps held
+  over it, and an added call is never offered on a closed instance: one that
+  names the state `CLOSED` refuses the start.
+
 - **Two replaceable parts at a task.** `TaskVisibility` decides whether a
   caller sees a task: every call that answers a task at its address or acts
   on it asks it before any other check, a call that names a second task (the

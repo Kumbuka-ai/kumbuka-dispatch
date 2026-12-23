@@ -7,6 +7,8 @@
  */
 package ai.kumbuka.dispatch.adapter.mcp;
 
+import ai.kumbuka.dispatch.adapter.payload.AddedCallForm;
+import ai.kumbuka.dispatch.adapter.payload.AddedCallGate;
 import ai.kumbuka.dispatch.adapter.payload.AppendixCallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallForm;
 import ai.kumbuka.dispatch.adapter.payload.CallRefusals;
@@ -29,7 +31,10 @@ import ai.kumbuka.dispatch.adapter.payload.ToolListPayload;
 import ai.kumbuka.dispatch.adapter.payload.ToolResultPayload;
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.DispatchException;
+import ai.kumbuka.dispatch.surface.AddedCall;
+import ai.kumbuka.dispatch.surface.AddedCallSet;
 import ai.kumbuka.dispatch.surface.CallerActor;
+import ai.kumbuka.dispatch.surface.DeclaredCall;
 import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.PlatformLog;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
@@ -73,7 +78,9 @@ import java.util.Optional;
  * CallForm}, resolves the scope the call names through {@link VerbSurface},
  * and makes the call through {@link DeclaredCalls}, which checks the one
  * permission the call names: one call of the verb surface, as the REST surface
- * makes it.
+ * makes it. A call a build adds to an instance is listed and made alike, its
+ * form checked by {@link AddedCallForm} and its permission by {@link
+ * AddedCallGate} (REA-0029 D12 (3)).
  *
  * <h2>Two kinds of error, kept apart</h2>
  *
@@ -119,9 +126,11 @@ public class McpAdapter {
     private static final int INVALID_PARAMS = -32602;
 
     @Inject DeclaredCalls calls;
+    @Inject AddedCallGate addedGate;
     @Inject VerbSurface verbs;
     @Inject CallerActor caller;
     @Inject DefinitionMembers added;
+    @Inject AddedCallSet addedCalls;
     @Inject ObjectMapper json;
 
     /** The service's version, from the build: the POM's version, never a literal (C4.5). */
@@ -160,7 +169,8 @@ public class McpAdapter {
                 new CapabilitiesPayload(new EmptyPayload()),
                 new ServerInfoPayload(SERVER_NAME, version)));
             case "ping" -> result(id, new EmptyPayload());
-            case "tools/list" -> result(id, new ToolListPayload(McpTools.declared(added)));
+            case "tools/list" -> result(id, new ToolListPayload(McpTools.declared(added,
+                addedCalls.calls())));
             case "tools/call" -> call(id, request.get(KEY_PARAMS));
             // The method that arrived is the caller's and stays with it (DEC-0043 R19).
             default -> error(id, METHOD_NOT_FOUND, Texts.protocol().methodUnknown(), null);
@@ -177,16 +187,19 @@ public class McpAdapter {
         Object name = params.get(KEY_NAME);
         Optional<ProcessVerb> named = name == null ? Optional.empty()
             : ProcessVerb.byName(Surface.MCP, name.toString());
-        if (named.isEmpty()) {
+        Optional<AddedCall> partCall = name == null || named.isPresent() ? Optional.empty()
+            : addedCalls.byName(Surface.MCP, name.toString());
+        if (named.isEmpty() && partCall.isEmpty()) {
             // The name that arrived is the caller's and stays with it (DEC-0043 R19).
             return error(id, INVALID_PARAMS, Texts.protocol().toolUnknown(),
-                new RpcErrorDataPayload(McpTools.names()));
+                new RpcErrorDataPayload(McpTools.names(addedCalls.calls())));
         }
-        ProcessVerb verb = named.get();
+        DeclaredCall verb = named.isPresent() ? named.get() : partCall.orElseThrow();
         VerbName call = verb.verbName(Surface.MCP);
         Map<String, Object> arguments = arguments(params.get(KEY_ARGUMENTS));
         try {
-            return result(id, content(make(verb, arguments), false));
+            return result(id, content(named.isPresent() ? make(named.get(), arguments)
+                : makeAdded(partCall.orElseThrow(), arguments), false));
         } catch (ForbiddenException notPermitted) {
             // The scope was resolved before the call was made under its
             // permission, so the caller sees it (C1.3); the form was checked,
@@ -289,6 +302,17 @@ public class McpAdapter {
             case ANNOTATE, RELATE, UNRELATE, TAG_ATTACH, TAG_DETACH, APPENDIX_ATTACH ->
                 besideTheWork(verb, arguments);
         };
+    }
+
+    /**
+     * Makes a call a part added to an instance, as {@link #make} makes every
+     * call: its form checked against its declaration, the scope it names
+     * resolved, and the call made under the permission it declares (REA-0029
+     * D12 (3)).
+     */
+    private Object makeAdded(AddedCall call, Map<String, Object> arguments) {
+        AddedCallForm.Checked checked = AddedCallForm.check(call, Surface.MCP, arguments);
+        return addedGate.make(seeing(checked.scope()), checked, Surface.MCP);
     }
 
     /**

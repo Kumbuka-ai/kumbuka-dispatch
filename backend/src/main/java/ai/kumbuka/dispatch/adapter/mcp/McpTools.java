@@ -9,7 +9,9 @@ package ai.kumbuka.dispatch.adapter.mcp;
 
 import ai.kumbuka.dispatch.adapter.payload.SchemaPayload;
 import ai.kumbuka.dispatch.adapter.payload.ToolPayload;
+import ai.kumbuka.dispatch.surface.AddedCall;
 import ai.kumbuka.dispatch.surface.Argument;
+import ai.kumbuka.dispatch.surface.DeclaredCall;
 import ai.kumbuka.dispatch.surface.DefinitionMembers;
 import ai.kumbuka.dispatch.surface.ProcessVerb;
 import ai.kumbuka.dispatch.surface.Texts;
@@ -23,11 +25,13 @@ import java.util.Map;
 
 /**
  * The tools of the assistant surface, generated from the declaration (C4.2,
- * ADR-0039): one per declared call, and none while no call is bound.
+ * ADR-0039): one per declared call, the calls a build adds to an instance
+ * after the core's, and none while no call is bound.
  *
  * <p><strong>Generated, not written.</strong> Names, descriptions and schemas
- * are a projection of {@link ProcessVerb} into the shape {@code tools/list}
- * asks for: a tool is named by its call's identity, {@code dispatch_<verb>}.
+ * are a projection of {@link ProcessVerb} and of the calls a build adds
+ * ({@link AddedCall}) into the shape {@code tools/list} asks for: a tool is
+ * named by its call's identity, {@code dispatch_<verb>}.
  * The tests that hold this list take their expected values from the target
  * and the concept document, written into the tests by hand, so generating here
  * removes a copy without making those tests circular.
@@ -55,29 +59,60 @@ public final class McpTools {
      * start} ({@link DefinitionMembers}).
      */
     public static List<ToolPayload> declared(DefinitionMembers added) {
-        return Arrays.stream(ProcessVerb.values())
-            .map(verb -> new ToolPayload(verb.call(), verb.description(), schemaOf(verb, added)))
-            .toList();
+        return declared(added, List.of());
+    }
+
+    /**
+     * The declared calls as tools, as {@link #declared(DefinitionMembers)}
+     * lists them, and after them the calls the build adds to an instance,
+     * each as a core call is (REA-0029 D12 (3)).
+     *
+     * @param calls the calls the build adds to an instance, in their order
+     */
+    public static List<ToolPayload> declared(DefinitionMembers added, List<AddedCall> calls) {
+        List<ToolPayload> tools = new ArrayList<>(Arrays.stream(ProcessVerb.values())
+            .map(verb -> new ToolPayload(verb.call(), verb.description(),
+                schemaOf(verb, verb.arguments(added))))
+            .toList());
+        for (AddedCall call : calls) {
+            tools.add(new ToolPayload(call.call(), call.description(),
+                schemaOf(call, call.arguments())));
+        }
+        return List.copyOf(tools);
     }
 
     /** The tool names, in the order of the declaration: each the identity of its call. */
     public static List<String> names() {
-        return Arrays.stream(ProcessVerb.values()).map(ProcessVerb::call).toList();
+        return names(List.of());
     }
 
-    /** The input schema of one call: top-level arguments, plus {@code fields} where it writes. */
-    private static SchemaPayload schemaOf(ProcessVerb verb, DefinitionMembers added) {
+    /**
+     * The tool names, in the order of the declaration, with the calls the
+     * build adds to an instance after the core's.
+     */
+    public static List<String> names(List<AddedCall> calls) {
+        List<String> names = new ArrayList<>(Arrays.stream(ProcessVerb.values())
+            .map(ProcessVerb::call).toList());
+        calls.forEach(call -> names.add(call.call()));
+        return List.copyOf(names);
+    }
+
+    /**
+     * The input schema of one call: top-level arguments, plus {@code fields}
+     * where it writes, with the arguments it takes in the build.
+     */
+    private static SchemaPayload schemaOf(DeclaredCall call, List<Argument> arguments) {
         Map<String, SchemaPayload> properties = new LinkedHashMap<>();
         List<String> required = new ArrayList<>();
-        for (Argument argument : verb.topArguments()) {
+        for (Argument argument : call.topArguments()) {
             properties.put(argument.name(), property(argument));
             if (argument.required()) {
                 required.add(argument.name());
             }
         }
-        if (verb.hasFields()) {
-            properties.put(Argument.FIELDS, fieldsSchema(verb, added));
-            if (verb.fieldArguments().stream().anyMatch(Argument::required)) {
+        if (call.hasFields()) {
+            properties.put(Argument.FIELDS, fieldsSchema(arguments));
+            if (call.fieldArguments().stream().anyMatch(Argument::required)) {
                 required.add(Argument.FIELDS);
             }
         }
@@ -85,11 +120,10 @@ public final class McpTools {
     }
 
     /** The inner object: everything the call writes into the task, closed in its own right. */
-    private static SchemaPayload fieldsSchema(ProcessVerb verb, DefinitionMembers added) {
+    private static SchemaPayload fieldsSchema(List<Argument> arguments) {
         Map<String, SchemaPayload> properties = new LinkedHashMap<>();
         List<String> required = new ArrayList<>();
-        for (Argument argument : verb.arguments(added).stream().filter(Argument::isField)
-                .toList()) {
+        for (Argument argument : arguments.stream().filter(Argument::isField).toList()) {
             properties.put(argument.name(), property(argument));
             if (argument.required()) {
                 required.add(argument.name());
