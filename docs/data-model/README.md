@@ -91,5 +91,5 @@ migrated through V4: `reconcile.py` reports no difference between model and stor
 it reports 17, each a change V4 makes), and the catalogue checks return no row. The target model of
 the next wave and the trace matrix from clause to concept are still to be written.
 
-The store line has since grown to V11; the model and the diagrams still carry V4, and the chapters
-name what came later where they close, as `groups/08-control-fields.md` does for V10 and V11.
+The store line has since grown to V13; the model and the diagrams still carry V4, and the chapters
+name what came later where they close, as `groups/08-control-fields.md` does for V10, V11 and V13.

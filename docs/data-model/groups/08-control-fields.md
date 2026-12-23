@@ -9,8 +9,8 @@ repository root for the full licence text.
 
 The fields a definition declares, the contracts that name them, and the values acts write for them.
 Model: `../model/control.linkml.yaml`. Physical level: store line V3 (`enumeration`,
-`enumeration_value`, `control_field`, `contract_field`, `field_value`), changed by V4, V10 and V11 as
-the closing sections say. Diagram: `../diagrams/08-control-fields.puml`.
+`enumeration_value`, `control_field`, `contract_field`, `field_value`), changed by V4, V10, V11 and
+V13 as the closing sections say. Diagram: `../diagrams/08-control-fields.puml`.
 
 ## Purpose
 
@@ -211,15 +211,36 @@ this chapter above do not show it yet.
   `enumeration_id`), both into `control_field`, in place of `fk_field_list_element_control_field_type`
   and `fk_field_list_element_control_field_enumeration` on `control_field_id`. Every element is of the
   type of its declaration, whatever its kind.
-- **A choice and a ref once under a parent.** The partial unique indexes
+- **A choice and a ref once under a parent, per member.** The partial unique indexes
   `uq_field_list_element_choice_parent` (on `choice_value_id`, where `value_type = 'choice'`) and
   `uq_field_list_element_ref_parent` (on the SHA-256 digest of `text_value` that V10 uses, where
-  `value_type = 'ref'`) stand on tenant, scope, `field_list_id` and `parent_element_id`, where
-  `parent_element_id IS NOT NULL`, beside the indexes of V10 that hold a choice and a ref once among
-  the elements without a parent.
+  `value_type = 'ref'`) stand on tenant, scope, `field_list_id`, `parent_element_id` and, since V13,
+  `member_field_id`, where `parent_element_id IS NOT NULL`, beside the indexes of V10 that hold a
+  choice and a ref once among the elements without a parent. V11 keyed them on the parent alone;
+  see below for what V13 changes.
 - **Kept by the enterprise check, not by the store** (REA-0027 D6): no check, key or index names
   `record` or `versioned_ref` beyond the type checks, the typed value checks and the kind of an
   element. That a member belongs
   to the record of its parent element, that the kind of an element fits its declaration, that a
   member is declared under the field of its record, that a `versioned_ref` is held once, and the
   bounds of depth and size are left to the enterprise check before the write.
+
+## What V13 changes
+
+V13 (`V13__member_keyed_parent_uniqueness.sql`, REA-0027 D4 as corrected) drops
+`uq_field_list_element_choice_parent` and `uq_field_list_element_ref_parent` and creates them again
+under their names, each with `member_field_id` right after `parent_element_id` in the key; the
+predicates and the digest of a ref are unchanged. Nothing else changes: no column, check, table,
+grant or trigger.
+
+- **Under a list** whose children carry the member of the list, as the service writes them, the rule
+  is the one of V11: the same choice or the same ref twice in one list is refused. That a child fits
+  its parent is kept before the write, not by the store (REA-0027 D6).
+- **Under a record** the children are different members. Two members of type `ref` with the same
+  address (a `reporter` and an `owner`), or two members of type `choice` of one enumeration with the
+  same value, are taken; under V11 they violated the index. The same member twice with the same
+  value under one record element is still refused.
+- **Existing rows.** The new key is the old key with one column more and the predicate is the old
+  one, so every row that satisfied the old index satisfies the new one. It is the exception to the
+  additive rule the operator admitted for exactly this case; the image before V13 names neither
+  index. `StoreLineV13IT` runs V13 over rows written at V12, among them elements under a parent.

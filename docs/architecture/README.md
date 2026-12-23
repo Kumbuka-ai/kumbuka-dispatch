@@ -215,9 +215,9 @@ messaging extension, and no main source or the POM names a queue or a broker
 ## Data model
 
 The store is the schema `dispatch`, written by the migration line `V1` to
-`V12` in `backend/src/main/resources/db/store/` and by nothing else:
+`V13` in `backend/src/main/resources/db/store/` and by nothing else:
 Hibernate only validates the mapping (`application.properties`,
-`quarkus.hibernate-orm.database.generation=validate`). After `V12` it holds 40
+`quarkus.hibernate-orm.database.generation=validate`). After `V13` it holds 40
 tables in groups:
 
 | Group | Tables | Created in |
@@ -243,9 +243,17 @@ three narrowed predicates and the precondition that stops it before any row
 could meet them (`V11__records_structure.sql`). `V12` adds the kind of act
 `take_up_refused` to `ck_act_kind` and the nullable column
 `act.refusal_reason` of 1 to 500 characters, carried by that kind alone
-(`V12__take_up_refused.sql`). `V7`, `V9`, `V10`, `V11` and `V12` are each run
-in a test of their own on a database migrated to the version before and
-filled with the rows the image before writes; `V8` is tested on the current
+(`V12__take_up_refused.sql`). `V13` drops the two partial unique indexes of
+`V11` that hold a choice and a ref once under a parent and creates them again
+under their names with `member_field_id` in the key, an exception to the
+additive rule the operator admitted for this case, as the new index is wider
+than the one it replaces
+(`V13__member_keyed_parent_uniqueness.sql`). `V7`, `V9`, `V10`, `V11` and
+`V12` are each run in a test of their own on a database migrated to the
+version before and filled with the rows the image before writes; `V13` on a
+database at `V12` filled with records whose elements have parents, which the
+community image does not write and a build that admits records does; `V8` is
+tested on the current
 schema with fresh rows only (see [Quality and tests](#quality-and-tests)).
 
 **Tenancy in the store.** Every table carries `tenant_id`; row-level security
@@ -317,7 +325,7 @@ declaration to GitHub Packages, and a GitHub release
 | Level | What it proves | Where |
 |---|---|---|
 | Unit and module tests (Surefire, 72 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
-| Integration tests (Failsafe, 169 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
+| Integration tests (Failsafe, 170 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
 | Conformance kit | the static, declaration and black-box probes of `ai.kumbuka:kumbuka-guards-service` 0.1.7, with every departure declared and reasoned | `backend/pom.xml`, `backend/src/test/resources/kumbuka-guards.yaml`, `backend/src/test/resources/kumbuka-guards-probe.yaml` |
 | Compiler | NullAway as an error on every main source | `backend/pom.xml` (`maven-compiler-plugin`) |
 
@@ -341,7 +349,10 @@ What is proven against a real database, each observing its own red state:
   image before it writes, and its effect on them is held
   (`tenancy/StoreLineV7IT.java`, `StoreLineV9IT.java`, `StoreLineV10IT.java`,
   `StoreLineV11IT.java`, `StoreLineV12IT.java`, each in its `@BeforeAll`
-  through `tenancy/MigrationHarness.java`);
+  through `tenancy/MigrationHarness.java`); `V13` runs the same way on a
+  database at `V12` filled by hand with records whose elements have parents,
+  rows a build that admits records writes and the community image does not
+  (`tenancy/StoreLineV13IT.java`);
 - `V8` is held on the current schema: `tenancy/StoreLineV8IT.java` runs as a
   `@QuarkusTest` on the migrated store, plants fresh rows of a new tenant and
   checks the constraints and grants of `appendix` against them; no test
@@ -373,9 +384,9 @@ gates of the organisation (`.github/workflows/security.yml`).
   kit counts as a departure (`backend/src/test/resources/kumbuka-guards.yaml`,
   `ClockUsageProbe`). Is the default dropped, and in which migration?
 - **The data model documentation lags the store.** Its model and diagrams
-  carry `V4`; the store line is at `V12`
+  carry `V4`; the store line is at `V13`
   ([docs/data-model/README.md](../data-model/README.md), section State).
-- **No old-data test of `V8`.** `V8` is the one migration from `V7` to `V12`
+- **No old-data test of `V8`.** `V8` is the one migration from `V7` to `V13`
   that no test runs over the rows of the image before it
   (`backend/src/test/java/ai/kumbuka/dispatch/tenancy/StoreLineV8IT.java`).
   That it leaves the rows of `V7` as they were is therefore not observed.
