@@ -72,6 +72,22 @@ class AddedCallDeclarationTest {
             () -> "set it", Set.of(), Set.of())), "no state");
     }
 
+    /**
+     * On a closed instance no call is open (REA-0029 D12 (3)), so a call
+     * that names the closed state among the states it is offered in, or
+     * alone, refuses the start, naming the call.
+     */
+    @Test
+    void a_call_offered_on_a_closed_instance_refuses_the_start() {
+        assertRefused(List.of(inStates(Set.of(Instance.State.RUNNING, Instance.State.CLOSED))),
+            "dispatch_probe_set");
+        assertRefused(List.of(inStates(Set.of(Instance.State.CLOSED))), "dispatch_probe_set");
+        assertThatNoException().as("RED STATE, observed: the same call offered on a running "
+                + "instance alone starts, so the refusals above are the closed state's")
+            .isThrownBy(() -> SurfaceDeclaration.requireServableAdded(CORE,
+                List.of(inStates(Set.of(Instance.State.RUNNING)))));
+    }
+
     @Test
     void a_missing_description_or_one_over_the_budget_refuses_the_start() {
         assertRefused(List.of(withText(" ")), "without a description");
@@ -163,6 +179,11 @@ class AddedCallDeclarationTest {
         return new AddedCall("probe_set", "example.probe.set", EffectClass.ITEM_TRANSITION,
             () -> text, List.of(field()), () -> "set it", Set.of(Instance.State.RUNNING),
             Set.of());
+    }
+
+    private static AddedCall inStates(Set<Instance.State> states) {
+        return new AddedCall("probe_set", "example.probe.set", EffectClass.ITEM_TRANSITION,
+            () -> "Sets a value.", List.of(field()), () -> "set it", states, Set.of());
     }
 
     private static AddedCall withFields(Argument... fields) {

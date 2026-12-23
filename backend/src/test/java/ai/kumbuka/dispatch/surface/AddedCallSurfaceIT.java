@@ -10,6 +10,7 @@ package ai.kumbuka.dispatch.surface;
 import ai.kumbuka.dispatch.fixture.LogLines;
 import ai.kumbuka.dispatch.platform.PlatformFixture;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
+import io.quarkus.security.StringPermission;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.security.runtime.QuarkusPrincipal;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
@@ -82,6 +83,13 @@ class AddedCallSurfaceIT {
     private static final String NOT_FOUND = "NOT_FOUND";
     private static final String ROLE_INSUFFICIENT = "ROLE_INSUFFICIENT";
     private static final String ADDED_CALL = "added_call";
+    private static final String READ = "dispatch.instance.read";
+    private static final String REFER = "dispatch.instance.refer";
+    private static final String CONCLUDE = "dispatch.instance.conclude";
+
+    /** The reference {@code reference_attach} sets. */
+    private static final Map<String, Object> ATTACHED = Map.of("kind", "reference",
+        "value", "doc-1");
 
     /** A name no declaration holds; a refusal names what is accepted, never this. */
     private static final String UNDECLARED = "zz_undeclared_4410";
@@ -508,7 +516,202 @@ class AddedCallSurfaceIT {
         assertThat(ProbeStore.fingerprint()).isEqualTo(closed);
     }
 
+    // =======================================================================
+    // R10, R11: a refusal of the permission and what it names
+    // =======================================================================
+
+    /**
+     * R10: a caller that sees the scope and holds a core step of a running
+     * instance without a scope, but neither {@code dispatch.instance.read}
+     * nor that step over the scope, is refused an added call and a core call
+     * on the instance as on an address where the scope holds no instance:
+     * the same code, no {@code next}, the same body but for the address, on
+     * both surfaces (C8.7: a refusal says no more of an object the caller may
+     * not read than of an absent one). Nothing is written.
+     */
+    @Test
+    void a_refusal_without_the_read_over_the_scope_says_nothing_of_the_instance() {
+        String address = started("added-unread");
+        String absent = address.substring(0, address.lastIndexOf('/') + 1) + "999999";
+        holdingOnly(Set.of(REFER), Set.of());
+        Map<String, String> before = ProbeStore.fingerprint();
+
+        for (boolean overRest : List.of(false, true)) {
+            for (boolean added : List.of(true, false)) {
+                String which = (overRest ? "REST " : "MCP ") + (added ? "added" : "core");
+                Response running = refusedCall(address, overRest, added);
+                Response none = refusedCall(absent, overRest, added);
+                Map<String, Object> refusal = envelope(running, overRest);
+                assertThat(refusal.get(REASON)).as(which).isEqualTo(ROLE_INSUFFICIENT);
+                assertThat(envelope(none, overRest).get(REASON)).as(which)
+                    .isEqualTo(ROLE_INSUFFICIENT);
+                assertThat(steps(data(refusal))).as(which + ": no step of the instance")
+                    .isEmpty();
+                assertThat(running.statusCode()).as(which).isEqualTo(none.statusCode());
+                assertThat(withoutAddress(running.asString(), address)).as(which
+                        + ": the body says nothing an absent instance would not")
+                    .isEqualTo(withoutAddress(none.asString(), absent));
+            }
+        }
+
+        assertThat(ProbeStore.fingerprint()).as("no refused call wrote anything")
+            .isEqualTo(before);
+        assertThat(part.made()).isEmpty();
+    }
+
+    /**
+     * R11: a caller holding {@code dispatch.instance.read} and {@code
+     * dispatch.instance.refer} over the scope, and {@code
+     * dispatch.instance.conclude} only without a scope, refused an added call
+     * or {@code conclude}, is named in {@code next} the steps whose permission
+     * it holds over the scope, and not {@code conclude}, on both surfaces. A
+     * read is not a refusal and answers its {@code next} as before.
+     */
+    @Test
+    void a_refusal_names_only_the_steps_held_over_the_scope() {
+        String address = started("added-read");
+        String token = InstanceWire.token(readOverMcp(address));
+        holdingOnly(Set.of(READ, REFER, CONCLUDE), Set.of(READ, REFER));
+        List<String> held = List.of("dispatch_reference_attach", "dispatch_reference_detach");
+
+        for (boolean overRest : List.of(false, true)) {
+            Map<String, Object> added = envelope(refusedCall(address, overRest, true), overRest);
+            assertThat(added.get(REASON)).isEqualTo(ROLE_INSUFFICIENT);
+            assertThat(steps(data(added))).as("the steps held over the scope")
+                .isEqualTo(overRest ? restNames(held) : held);
+
+            Response concluding = overRest
+                ? InstanceWire.rest(address, "conclude", Map.of(FIELDS, Map.of("text", "t")),
+                    token)
+                : InstanceWire.mcp("dispatch_conclude", Map.of(ADDRESS, address,
+                    "conflict_token", token, FIELDS, Map.of("text", "t")));
+            Map<String, Object> core = envelope(concluding, overRest);
+            assertThat(core.get(REASON)).isEqualTo(ROLE_INSUFFICIENT);
+            assertThat(steps(data(core))).as("and alike for a core call")
+                .isEqualTo(overRest ? restNames(held) : held);
+        }
+
+        assertThat(Mcp.nextCalls(readOverMcp(address)))
+            .as("the read keeps its next: only the refusal is narrowed to the scope")
+            .isEqualTo(List.of("dispatch_conclude", "dispatch_reference_attach",
+                "dispatch_reference_detach"));
+        assertThat(part.made()).isEmpty();
+    }
+
+    // =======================================================================
+    // R13, R14: the idempotency key
+    // =======================================================================
+
+    /**
+     * R13: the same key with numbers that differ only past the precision of a
+     * double, {@code 9007199254740993} and {@code 9007199254740992}, is no
+     * repeat: the second call is refused {@code IDEMPOTENCY_KEY_REUSED},
+     * writes nothing and is not handed to the part, on both surfaces. {@code
+     * 1.0} and {@code 1} are one number, and their calls a repeat.
+     */
+    @Test
+    void numbers_that_differ_exactly_are_no_repeat() {
+        String address = started("added-numbers");
+
+        for (boolean overRest : List.of(false, true)) {
+            String key = "zz-key-exact-" + InstanceWire.suffix();
+            Response first = withExtra(address, key, 9007199254740993L, overRest);
+            assertThat(envelope(first, overRest)).as("the first call is answered")
+                .doesNotContainKey(REASON);
+            Map<String, String> before = ProbeStore.fingerprint();
+            assertThat(envelope(withExtra(address, key, 9007199254740992L, overRest), overRest)
+                .get(REASON)).as(overRest ? "REST" : "MCP").isEqualTo("IDEMPOTENCY_KEY_REUSED");
+            assertThat(ProbeStore.fingerprint()).isEqualTo(before);
+        }
+        assertThat(part.made()).as("each first call once, neither second call").hasSize(2);
+
+        String key = "zz-key-one-" + InstanceWire.suffix();
+        Map<String, Object> decimal = InstanceWire.answer(withExtra(address, key, 1.0, false));
+        Map<String, Object> integer = InstanceWire.answer(withExtra(address, key, 1, false));
+        assertThat(integer).as("1.0 and 1 are a repeat").isEqualTo(decimal);
+        assertThat(part.made()).as("the repeat is not handed to the part").hasSize(3);
+    }
+
+    /**
+     * R14: a repeat after another act on the instance writes no second act and
+     * is not handed to the part again; it answers the instance as it stands
+     * now, after the other act (C10.4). This held before; the probe shows it.
+     */
+    @Test
+    void a_repeat_after_another_act_answers_the_instance_as_it_stands_now() {
+        String address = started("added-after");
+        String key = "zz-key-after-" + InstanceWire.suffix();
+
+        Map<String, Object> first = InstanceWire.answer(mcp(address, "zz-after", key));
+        Map<String, Object> attached = InstanceWire.answer(InstanceWire.mcp(
+            "dispatch_reference_attach", Map.of(ADDRESS, address, FIELDS, ATTACHED)));
+        Map<String, String> before = ProbeStore.fingerprint();
+        Map<String, Object> repeat = InstanceWire.answer(mcp(address, "zz-after", key));
+
+        assertThat(ProbeStore.fingerprint()).as("the repeat writes nothing").isEqualTo(before);
+        assertThat(part.made()).as("and is not handed to the part again").hasSize(1);
+        assertThat(acts(address)).containsExactly("start", "added_call " + CALL + " "
+            + PERMISSION, "refer");
+        assertThat(InstanceWire.token(attached)).as("the other act moved the token on")
+            .isNotEqualTo(InstanceWire.token(first));
+        assertThat(repeat).as("the instance as it stands after the other act")
+            .isEqualTo(attached);
+    }
+
     // -----------------------------------------------------------------------
+
+    /**
+     * Calls as the probing member holding the permissions named in {@code
+     * plain} without a scope, as the actor reads them, and those named in
+     * {@code overTheScope} over the probing scope, as a call checks them; no
+     * realm role.
+     */
+    private void holdingOnly(Set<String> plain, Set<String> overTheScope) {
+        identity.setTestIdentity(QuarkusSecurityIdentity.builder()
+            .setPrincipal(new QuarkusPrincipal(InstanceWire.SUBJECT))
+            .addPermissionChecker(required -> Uni.createFrom().item(
+                required instanceof ai.kumbuka.dispatch.domain.ScopePermission scoped
+                    ? InstanceWire.SLUG.equals(scoped.scope())
+                        && overTheScope.contains(scoped.getName())
+                    : required instanceof StringPermission named
+                        && plain.contains(named.getName())))
+            .build());
+    }
+
+    /** The added call or {@code reference_attach} on the address, over either surface. */
+    private static Response refusedCall(String address, boolean overRest, boolean added) {
+        if (added) {
+            return overRest ? rest(address, Map.of(FIELDS, Map.of(FIELD, "x")), null)
+                : mcp(address, "x", null);
+        }
+        return overRest ? InstanceWire.rest(address, "reference_attach",
+                Map.of(FIELDS, ATTACHED), null)
+            : InstanceWire.mcp("dispatch_reference_attach", Map.of(ADDRESS, address,
+                FIELDS, ATTACHED));
+    }
+
+    /** The refusal's envelope, or the answer, of a call over either surface. */
+    private static Map<String, Object> envelope(Response response, boolean overRest) {
+        return overRest ? InstanceWire.object(response, "$")
+            : InstanceWire.object(response, "result.structuredContent");
+    }
+
+    /** A body with the address it names, and its path form, written as one placeholder. */
+    private static String withoutAddress(String body, String address) {
+        return body.replace(address, "<address>")
+            .replace(InstanceWire.path(address), "<address>");
+    }
+
+    /** The added call with a number under its object argument, with the key given. */
+    private static Response withExtra(String address, String key, Number number,
+                                      boolean overRest) {
+        Map<String, Object> fields = Map.of(FIELD, "zz-number",
+            ReplacedAddedCalls.MAP, Map.of("n", number));
+        if (overRest) {
+            return rest(address, Map.of(FIELDS, fields), key);
+        }
+        return InstanceWire.mcp(TOOL, Map.of(ADDRESS, address, KEY, key, FIELDS, fields));
+    }
 
     /** Calls as the probing member holding the console role and the permission of the call. */
     private void holding() {
