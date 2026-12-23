@@ -185,7 +185,7 @@ classes:
         range: boolean
       call_name:
         description: The declared name of the call a part added; set exactly on an added_call, and there
-          never empty and never of whitespace alone (V14).
+          with a character outside the class [:space:] of the database (V14).
         in_subset:
         - system
     unique_keys:
@@ -206,10 +206,10 @@ classes:
     - description: 'The object follows the kind: start, conclude, refer, unrefer, import and, from
         V14, added_call act on the instance alone; withdraw, tag and untag on either; every other kind
         on a task (ck_act_object).'
-    - description: 'call_name exactly on an added_call, and there with a character other than whitespace
+    - description: 'call_name exactly on an added_call, and there with a character outside [:space:]
         (ck_act_call_name_kind, V14).'
     - description: 'An added_call is an entry of the audit: its permission is present and has a character
-        other than whitespace, and its path is present (ck_act_added_call_audit, V14). The permission and
+        outside [:space:], and its path is present (ck_act_added_call_audit, V14). The permission and
         the path of every other kind stay optional.'
     - description: authentication_level only on the console path (ck_act_authentication_level).
     - description: 'hold_reason exactly on a hold, not_before only on a defer, free_text_admitted exactly

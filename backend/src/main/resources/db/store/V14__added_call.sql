@@ -44,14 +44,14 @@
 --
 -- 3. act.call_name, a nullable text, the declared name of the call, carried
 --    by an act added_call and by no act of another kind, and on that act
---    never empty and never of whitespace alone. The runtime role inserts it
---    with the act, under the INSERT it holds on the table, and never changes
---    it: it holds no UPDATE on act.
+--    holding at least one character outside the class [:space:] of the
+--    database. The runtime role inserts it with the act, under the INSERT it
+--    holds on the table, and never changes it: it holds no UPDATE on act.
 --
 -- 4. ck_act_added_call_audit makes an act added_call an entry of the audit
---    (D15 (1)): its permission is present and neither empty nor of
---    whitespace alone, and its path is present, which ck_act_path of V1
---    holds to interface or console. The permission and the path of every
+--    (D15 (1)): its permission is present and holds at least one character
+--    outside the class [:space:], and its path is present, which ck_act_path
+--    of V1 holds to interface or console. The permission and the path of every
 --    other kind stay as V1 left them, empty where an imported act carries
 --    none.
 -- ===========================================================================

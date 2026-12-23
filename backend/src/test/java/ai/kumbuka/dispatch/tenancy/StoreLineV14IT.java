@@ -33,9 +33,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * it is about the instance alone and carries the declared name of its call in
  * the new, nullable column {@code call_name}, which no act of another kind
  * carries. An act {@code added_call} is an entry of the audit: the store
- * refuses one whose call name or permission is empty or holds nothing but
- * whitespace, or that names no path (D15 (1)); the acts of every other kind keep
- * their rules.
+ * refuses one whose call name or permission is empty or holds no character
+ * outside the class {@code [:space:]}, or that names no path (D15 (1)); the
+ * acts of every other kind keep their rules.
  *
  * <p>Every expectation is written here, never read from the migration: the
  * acts of V13 stand as they were and satisfy the widened checks and the new
@@ -204,15 +204,19 @@ class StoreLineV14IT {
 
     /**
      * R10: an act {@code added_call} without a permission, with an empty
-     * permission, or without a path is refused by the store under the runtime
-     * role, and no row of it stays: the act is an entry of the audit.
+     * permission or one of spaces alone, without a path, or with an empty
+     * path is refused by the store under the runtime role, and no row of it
+     * stays: the act is an entry of the audit. The empty path is refused by
+     * the check of the paths V1 laid down.
      */
     @Test
     void the_runtime_role_cannot_write_an_added_call_without_permission_or_path()
             throws SQLException {
         assertAuditRefused(CALL_NAME, null, "interface", "ck_act_added_call_audit");
         assertAuditRefused(CALL_NAME, "", "interface", "ck_act_added_call_audit");
+        assertAuditRefused(CALL_NAME, "   ", "interface", "ck_act_added_call_audit");
         assertAuditRefused(CALL_NAME, PERMISSION, null, "ck_act_added_call_audit");
+        assertAuditRefused(CALL_NAME, PERMISSION, "", "ck_act_path");
     }
 
     /**

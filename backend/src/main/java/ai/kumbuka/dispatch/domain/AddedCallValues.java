@@ -124,8 +124,9 @@ public class AddedCallValues {
      * @param actor      the caller, for the instance a refusal names
      * @param address    the instance, by its selector and number
      * @param scopeId    the scope as the directory resolved it
-     * @param callName   the declared name of the call, neither empty nor of
-     *                   whitespace alone
+     * @param callName   the declared name of the call, not {@linkplain
+     *                   String#isBlank() blank}; the store demands of it a
+     *                   character outside its class {@code [:space:]} as well
      * @param entries    the fields the call writes, each named by one entry at most
      * @param provenance who made the call, how, and the name of the permission the
      *                   part declared for it
@@ -138,9 +139,10 @@ public class AddedCallValues {
      *         the type check, at the path of its field
      * @throws NullPointerException where the call name is missing, a defect of the
      *         call that uses the port, naming the parameter and never a value
-     * @throws IllegalArgumentException where the call name is empty or of whitespace
-     *         alone, refused before the instance is locked, or where two entries name
-     *         one field; each a defect of the call that uses the port, naming no value
+     * @throws IllegalArgumentException where the call name is {@linkplain
+     *         String#isBlank() blank}, refused before the instance is locked, or where
+     *         two entries name one field; each a defect of the call that uses the
+     *         port, naming no value
      */
     @Transactional
     public Written write(Actor actor, InstanceAddress address, UUID scopeId, String callName,
