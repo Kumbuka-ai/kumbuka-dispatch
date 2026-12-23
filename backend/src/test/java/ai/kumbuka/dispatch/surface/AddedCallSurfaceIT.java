@@ -567,8 +567,9 @@ class AddedCallSurfaceIT {
      * or {@code conclude}, is named in {@code next} the steps whose permission
      * it holds over the scope, and not {@code conclude}, on both surfaces. A
      * read is not a refusal and answers its {@code next} as before. A caller
-     * holding the read and the added call's permission over the scope, refused
-     * {@code conclude}, is named the added call.
+     * holding the read and the added call's permission over the scope, and
+     * {@code dispatch.instance.refer} only without a scope, refused {@code
+     * conclude}, is named the added call alone.
      */
     @Test
     void a_refusal_names_only_the_steps_held_over_the_scope() {
@@ -599,7 +600,7 @@ class AddedCallSurfaceIT {
             .isEqualTo(List.of("dispatch_conclude", "dispatch_reference_attach",
                 "dispatch_reference_detach"));
 
-        holdingOnly(Set.of(READ), Set.of(READ, PERMISSION));
+        holdingOnly(Set.of(READ, REFER), Set.of(READ, PERMISSION));
         for (boolean overRest : List.of(false, true)) {
             Response concluding = overRest
                 ? InstanceWire.rest(address, "conclude", Map.of(FIELDS, Map.of("text", "t")),
