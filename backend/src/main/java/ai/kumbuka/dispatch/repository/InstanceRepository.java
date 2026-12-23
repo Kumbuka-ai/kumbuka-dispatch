@@ -782,7 +782,12 @@ public class InstanceRepository {
      * date; in this form each type walks its index of V7 without a sort. The
      * persistence layer has no form of its own for {@code IS TRUE} over a
      * comparison, so it is a native fragment, with one placeholder per
-     * declaration in the list.
+     * declaration in the list. The second part of a sort and a filter by a
+     * value or by a member keep the bare comparison: each names the instance
+     * of the row, and the plans of the second part and of a filter by a
+     * member, which {@code TaskListingPlanIT} and {@code MemberListingPlanIT}
+     * hold, walk their indexes with it. No plan probe holds a filter by a
+     * value.
      */
     static final String DECLARED_IN = "(? IN (%s)) IS TRUE";
 

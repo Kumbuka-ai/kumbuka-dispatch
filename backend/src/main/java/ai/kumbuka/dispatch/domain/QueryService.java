@@ -533,8 +533,8 @@ public class QueryService {
      * The declarations asked about are the ones the listing then binds its
      * filter and its sort to ({@link InstanceRepository.FieldMatch}, {@link
      * InstanceRepository.SortedBy}): a declaration of the name put in force
-     * after the question is not asked about and decides nothing of the
-     * answer.
+     * after the question is not asked about and decides neither which
+     * instances the listing answers, nor their order, nor its cursor.
      *
      * @throws DispatchException {@code LISTING_REFUSED} naming the field by
      *         its path, beside {@code sort} where only the sort named it, and
