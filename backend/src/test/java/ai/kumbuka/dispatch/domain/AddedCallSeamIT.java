@@ -7,6 +7,7 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.surface.InstanceWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -71,19 +72,38 @@ class AddedCallSeamIT {
     // =======================================================================
 
     /**
-     * An entry for a field the version does not declare refuses the write as
-     * the start refuses one, naming the fields it declares; the valid entry
-     * beside it is not written either.
+     * R13: an entry for a field the version does not declare refuses the
+     * write with the code the start refuses one with, but at the path of that
+     * entry, not naming the fields the version declares (D15 (3)); the valid
+     * entry beside it is not written either.
      */
     @Test
-    void an_undeclared_field_refuses_the_whole_write() {
+    void an_undeclared_field_refuses_the_whole_write_at_its_path() {
         InstanceAddress instance = planted("added-undeclared");
         Map<String, Long> before = DefinitionFixture.rowCounts();
 
         assertRefused(() -> AddedCallFixture.write(port, instance, whole(AMOUNT, 7),
                 whole("zz_undeclared", 1)),
             DispatchException.Reason.CONTRACT_FIELD_UNDECLARED,
-            List.of(VALUES + AMOUNT, VALUES + NOTE, VALUES + TAGS));
+            List.of(VALUES + "zz_undeclared"));
+        assertNothingWritten(instance, before);
+    }
+
+    /**
+     * R12: a call name of nothing but a space is a defect of the core code
+     * that calls the port, refused as a missing one is, by the name of the
+     * parameter and never its value, and nothing is written.
+     */
+    @Test
+    void a_blank_call_name_writes_nothing() {
+        InstanceAddress instance = planted("added-blank-name");
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+
+        assertThatThrownBy(() -> port.write(HoldingFixture.COMMISSIONER, instance,
+                InstanceWire.SCOPE, " ", List.of(whole(AMOUNT, 7)),
+                AddedCallFixture.provenance()))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("callName");
         assertNothingWritten(instance, before);
     }
 

@@ -32,7 +32,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the kinds of an act, last, after every kind of V13 in its order; an act of
  * it is about the instance alone and carries the declared name of its call in
  * the new, nullable column {@code call_name}, which no act of another kind
- * carries.
+ * carries. An act {@code added_call} is an entry of the audit: the store
+ * refuses one whose call name or permission is empty or holds nothing but
+ * spaces, or that names no path (D15 (1)); the acts of every other kind keep
+ * their rules.
  *
  * <p>Every expectation is written here, never read from the migration: the
  * acts of V13 stand as they were and satisfy the widened checks and the new
@@ -53,6 +56,7 @@ class StoreLineV14IT {
     private static final UUID TENANT = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     private static final String CALL_NAME = "record_figures";
+    private static final String PERMISSION = "example.figures.record";
 
     /** The kinds of an act V13 admits, in the order of its check. */
     private static final List<String> KINDS_OF_V13 = List.of("start", "send", "recall", "claim",
@@ -187,6 +191,49 @@ class StoreLineV14IT {
         assertTaken("tag", task, null);
     }
 
+    /**
+     * R9: an act {@code added_call} whose call name is empty, or holds
+     * nothing but spaces, is refused by the store under the runtime role, and
+     * no row of it stays.
+     */
+    @Test
+    void the_runtime_role_cannot_write_an_added_call_with_an_empty_name() throws SQLException {
+        assertAuditRefused("", PERMISSION, "interface", "ck_act_call_name_kind");
+        assertAuditRefused("   ", PERMISSION, "interface", "ck_act_call_name_kind");
+    }
+
+    /**
+     * R10: an act {@code added_call} without a permission, with an empty
+     * permission, or without a path is refused by the store under the runtime
+     * role, and no row of it stays: the act is an entry of the audit.
+     */
+    @Test
+    void the_runtime_role_cannot_write_an_added_call_without_permission_or_path()
+            throws SQLException {
+        assertAuditRefused(CALL_NAME, null, "interface", "ck_act_added_call_audit");
+        assertAuditRefused(CALL_NAME, "", "interface", "ck_act_added_call_audit");
+        assertAuditRefused(CALL_NAME, PERMISSION, null, "ck_act_added_call_audit");
+    }
+
+    /**
+     * R11, the counter probe: an act of a kind of V13, in the form of V13,
+     * without a permission and without a path, as an imported act stands, is
+     * still taken; the rule of the audit binds added_call alone.
+     */
+    @Test
+    void an_act_of_another_kind_still_needs_no_permission_and_no_path() throws SQLException {
+        try (Connection c = service()) {
+            bind(c);
+            int sequence = nextSequence(c);
+            insertBare(c, sequence, "claim", task, null, null, null, false);
+            assertThat(scalar(c, "SELECT kind || ' ' || coalesce(permission, '-') || ' ' "
+                    + "|| coalesce(path, '-') FROM dispatch.act WHERE instance_id = "
+                    + instance + " AND sequence = " + sequence))
+                .as("a claim without permission and path is taken").isEqualTo("claim - -");
+            c.rollback();
+        }
+    }
+
     @Test
     void the_image_before_v14_still_writes_its_acts() throws SQLException {
         try (Connection c = service()) {
@@ -229,6 +276,67 @@ class StoreLineV14IT {
             } finally {
                 c.rollback();
             }
+        }
+    }
+
+    /**
+     * Refuses an act {@code added_call} on the instance alone with the call
+     * name, the permission and the path given, naming the check, and holds
+     * that no act of the kind stays on the instance.
+     */
+    private static void assertAuditRefused(String callName, String permission, String path,
+                                           String constraint) throws SQLException {
+        try (Connection c = service()) {
+            bind(c);
+            try {
+                insertBare(c, nextSequence(c), "added_call", null, callName, permission, path,
+                    true);
+                throw new AssertionError("the store took an act " + constraint + " refuses");
+            } catch (SQLException expected) {
+                assertThat(expected.getMessage()).as(constraint).contains(constraint);
+            } finally {
+                c.rollback();
+            }
+        }
+        try (Connection c = service()) {
+            bind(c);
+            assertThat(scalar(c, "SELECT count(*) FROM dispatch.act WHERE instance_id = "
+                    + instance + " AND kind = 'added_call'"))
+                .as("no act added_call stays").isEqualTo("0");
+            c.rollback();
+        }
+    }
+
+    /**
+     * One act of a kind without a payload column on the planted instance,
+     * with the permission and the path given; with the call name given where
+     * {@code withName}, and in the form of V13 otherwise.
+     */
+    private static void insertBare(Connection c, int sequence, String kind, Long taskId,
+                                   String callName, String permission, String path,
+                                   boolean withName) throws SQLException {
+        String columns = "tenant_id, scope_id, instance_id, sequence, task_id, kind, "
+            + "actor_subject, permission, path, at, to_state" + (withName ? ", call_name" : "");
+        String values = "?, ?, ?, ?, ?, ?, 'probe', ?, ?, now(), 'running'"
+            + (withName ? ", ?" : "");
+        try (PreparedStatement st = c.prepareStatement("INSERT INTO dispatch.act (" + columns
+                + ") VALUES (" + values + ")")) {
+            st.setObject(1, TENANT);
+            st.setObject(2, scope);
+            st.setLong(3, instance);
+            st.setInt(4, sequence);
+            if (taskId == null) {
+                st.setNull(5, java.sql.Types.BIGINT);
+            } else {
+                st.setLong(5, taskId);
+            }
+            st.setString(6, kind);
+            st.setString(7, permission);
+            st.setString(8, path);
+            if (withName) {
+                st.setString(9, callName);
+            }
+            st.executeUpdate();
         }
     }
 
