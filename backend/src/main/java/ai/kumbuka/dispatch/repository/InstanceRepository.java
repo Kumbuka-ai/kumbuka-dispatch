@@ -696,11 +696,8 @@ public class InstanceRepository {
      * after the position given. Walks the index of the field's type, which
      * begins with the tenant, the scope, the selector and the field's name and
      * ends on the number (V7); the condition on the name stays beside the one
-     * on the declarations for that index. The declarations are compared as
-     * the expression {@code controlFieldId + 0}, which no index over the
-     * column answers, so the indexes of V4 that begin with
-     * {@code control_field_id} and end on the surrogate of the instance offer
-     * the planner no way in that would leave the order to a sort.
+     * on the declarations for that index. The declarations are compared by
+     * {@link #DECLARED_IN}, see there.
      *
      * @param rows  how many rows to read at most
      * @param after the position the rows continue after; absent for the first rows
@@ -709,16 +706,18 @@ public class InstanceRepository {
     public List<Valued> valued(UUID scopeId, Narrowing narrowing, PageRequest page,
                                SortedBy sorted, int rows, @Nullable ValuedAfter after) {
         KeysetClause keyset = KeysetClause.ofValued(page, sorted.column());
+        Map<String, Object> declared = new LinkedHashMap<>();
+        String bound = declaredIn("v", sorted.declarations(), declared);
         Statement statement = new Statement("SELECT i, v." + sorted.column()
             + " FROM InstanceFieldValue v, Instance i\n"
             + "WHERE v.scopeId = :scope AND v.selectorId = :selector AND v.fieldName = :sorted\n"
-            + "  AND v.controlFieldId + 0 IN :" + P_SORTED_DECLARATIONS + "\n"
+            + "  AND " + bound + "\n"
             + "  AND i.scopeId = :scope AND i.id = v.instanceId\n"
             + "  AND v." + sorted.column() + " IS NOT NULL\n");
         statement.put(P_SCOPE, scopeId);
         statement.put(P_SELECTOR, narrowing.selectorId());
         statement.put(P_SORTED, sorted.field());
-        statement.put(P_SORTED_DECLARATIONS, sorted.declarations());
+        declared.forEach(statement::put);
         narrowInstances(statement, narrowing);
         if (after != null) {
             statement.line(keyset.after());
@@ -768,6 +767,43 @@ public class InstanceRepository {
             keyset.bind(query, after, null);
         }
         return query.getResultList();
+    }
+
+    /**
+     * The form in which the first part of a sort compares the declaration of
+     * a value in force with those of the sort: the comparison of the column
+     * with a list, taken as a truth value. PostgreSQL takes no condition in
+     * this form as a condition of an index over {@code control_field_id}, so
+     * the indexes of V4, which begin with that column and end on the
+     * surrogate of the instance, are no way in to the first part. Measured on
+     * {@code TaskListingPlanIT}: the bare comparison of the column let the
+     * planner read a number through the index of V4 and sort the page; the
+     * comparison of {@code controlFieldId + 0} made it sort the page of a
+     * date; in this form each type walks its index of V7 without a sort. The
+     * persistence layer has no form of its own for {@code IS TRUE} over a
+     * comparison, so it is a native fragment, with one placeholder per
+     * declaration in the list.
+     */
+    static final String DECLARED_IN = "(? IN (%s)) IS TRUE";
+
+    /**
+     * The condition that the row of the alias given stands under one of the
+     * declarations given, in the form of {@link #DECLARED_IN}, with one
+     * parameter per declaration put into the map given.
+     */
+    private static String declaredIn(String alias, Set<Long> declarations,
+                                     Map<String, Object> parameters) {
+        List<String> placeholders = new ArrayList<>();
+        List<String> arguments = new ArrayList<>();
+        int d = 0;
+        for (Long declaration : declarations) {
+            String parameter = alias + "Declared" + d++;
+            parameters.put(parameter, declaration);
+            placeholders.add("?");
+            arguments.add(":" + parameter);
+        }
+        return "cast(sql('" + DECLARED_IN.formatted(String.join(", ", placeholders)) + "', "
+            + alias + ".controlFieldId, " + String.join(", ", arguments) + ") AS Boolean)";
     }
 
     /** The head of a statement on the instances of a selector, narrowed. */
