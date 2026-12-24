@@ -8,7 +8,16 @@
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
+import org.eclipse.microprofile.config.ConfigProvider;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +48,24 @@ final class AddedCallFixture {
     /** A text marked many. */
     static final String TAGS = "tags";
 
+    /** A single datetime. */
+    static final String ONE_DATETIME = "one_datetime";
+
+    /** A single time. */
+    static final String ONE_TIME = "one_time";
+
+    /** A single duration. */
+    static final String ONE_DURATION = "one_duration";
+
+    /** A datetime marked many. */
+    static final String MANY_DATETIME = "many_datetime";
+
+    /** A time marked many. */
+    static final String MANY_TIME = "many_time";
+
+    /** A duration marked many. */
+    static final String MANY_DURATION = "many_duration";
+
     /** The path a refusal names for a field. */
     static final String VALUES = "fields.values.";
 
@@ -57,6 +84,28 @@ final class AddedCallFixture {
         plant.startField(version, plant.field(version, AMOUNT, "number", null), false);
         plant.startField(version, plant.field(version, NOTE, "text", null), false);
         plant.startField(version, plant.field(version, TAGS, "text", null, true), false);
+        return name;
+    }
+
+    /**
+     * A selector with an active version that declares the time types
+     * (REA-0026 S8): {@link #ONE_DATETIME}, {@link #ONE_TIME}, {@link
+     * #ONE_DURATION}, {@link #MANY_DATETIME}, {@link #MANY_TIME} and {@link
+     * #MANY_DURATION}, in this order, each in the start contract and none
+     * required.
+     */
+    static String plantTimeTypes(String prefix) {
+        DefinitionFixture plant = new DefinitionFixture(InstanceWire.TENANT, InstanceWire.SCOPE);
+        String name = prefix + "-" + InstanceWire.suffix();
+        long version = plant.version(plant.selector(name), 1, "active", true, false, false);
+        plant.startField(version, plant.field(version, ONE_DATETIME, "datetime", null), false);
+        plant.startField(version, plant.field(version, ONE_TIME, "time", null), false);
+        plant.startField(version, plant.field(version, ONE_DURATION, "duration", null), false);
+        plant.startField(version, plant.field(version, MANY_DATETIME, "datetime", null, true),
+            false);
+        plant.startField(version, plant.field(version, MANY_TIME, "time", null, true), false);
+        plant.startField(version, plant.field(version, MANY_DURATION, "duration", null, true),
+            false);
         return name;
     }
 
@@ -129,5 +178,37 @@ final class AddedCallFixture {
                 InstanceWire.instanceId(instance.selector(), instance.number())).stream()
             .map(row -> row.get("kind") + " " + row.get("task_id") + " " + row.get("call_name"))
             .toList();
+    }
+
+    /**
+     * The first column of every row a statement answers, as text, read as
+     * the service's runtime role under the tenant of the probes, its row
+     * level security in force.
+     */
+    static List<String> runtimeRows(String sql, Object... values) {
+        var config = ConfigProvider.getConfig();
+        try (Connection c = DriverManager.getConnection(
+                config.getValue("test.db.url", String.class),
+                SubstrateDatabaseResource.SERVICE_ROLE,
+                SubstrateDatabaseResource.SERVICE_PASSWORD)) {
+            try (Statement st = c.createStatement()) {
+                st.execute("SELECT set_config('app.tenant_id', '" + InstanceWire.TENANT
+                    + "', false)");
+            }
+            List<String> rows = new ArrayList<>();
+            try (PreparedStatement st = c.prepareStatement(sql)) {
+                for (int i = 0; i < values.length; i++) {
+                    st.setObject(i + 1, values[i]);
+                }
+                try (ResultSet rs = st.executeQuery()) {
+                    while (rs.next()) {
+                        rows.add(rs.getString(1));
+                    }
+                }
+            }
+            return rows;
+        } catch (SQLException e) {
+            throw new IllegalStateException("the rows could not be read", e);
+        }
     }
 }

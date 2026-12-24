@@ -40,6 +40,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,15 +83,21 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Every refusal case of DEC-0060/C5 the community part can meet is made
  * here, on both surfaces, and recorded red on every build: the refusal is
  * expected by its code, its rule and the path of its field, and neither the
- * answer nor a captured log line carries the value sent. The four codes are
+ * answer nor a captured log line carries the value sent, in the forms {@link
+ * #assertRefused}, {@link #assertUnlogged} and {@link
+ * #assertUnloggedInEitherForm} look for. The four codes are
  * those of REA-0026 D21: a value not of its field's type is {@code
  * ARGUMENT_INVALID} by the rule of the mistyped field, a choice outside its
  * enumeration {@code ARGUMENT_INVALID} by the rule of the enumeration, a
  * required field that is absent or an empty required list {@code
- * ARGUMENT_MISSING}, and an undeclared field {@code ARGUMENT_UNKNOWN}. A
- * refusal names the call it refused, under {@code data.attempted}, and the
- * call names the selector or the instance by its address, as every refusal of
- * the service does; it never names a value.
+ * ARGUMENT_MISSING}, and an undeclared field {@code ARGUMENT_UNKNOWN}. Every
+ * refusal is checked to name, under {@code data.attempted}, exactly the call
+ * that was refused, as its surface names it: {@code start} or {@code deliver}
+ * over REST, {@code dispatch_start} or {@code dispatch_deliver} over MCP. A
+ * value of a time type refused is looked for in every captured log line in
+ * both forms, as the JSON string it was sent in and bare, with no letter and
+ * no digit touching it ({@link LoggedValues}); the other values sent, each a
+ * marker of this class or a literal of its case, as they stand.
  */
 @QuarkusTest
 @TestProfile(NonUtcZoneProfile.class)
@@ -146,6 +153,23 @@ class ControlFieldConformanceIT {
     /** The two surfaces a call is made on. */
     private enum Way { REST, MCP }
 
+    /**
+     * A call by the name each surface gives it under {@code data.attempted}
+     * of a refusal: REST by its verb, MCP by its tool.
+     */
+    private record Call(String rest, String mcp) {
+
+        String on(Way way) {
+            return way == Way.REST ? rest : mcp;
+        }
+    }
+
+    /** A start of an instance, as REST and MCP name it. */
+    private static final Call AT_START = new Call("start", "dispatch_start");
+
+    /** A delivery of a task, as REST and MCP name it. */
+    private static final Call AT_DELIVERY = new Call("deliver", "dispatch_deliver");
+
     @Inject TestIdentityAssociation identity;
 
     /** The pool of the service, whose sessions run in the zone of the profile. */
@@ -181,7 +205,7 @@ class ControlFieldConformanceIT {
         String undeclared = "zzmark_" + InstanceWire.suffix();
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "an undeclared field", start(way, selector,
+                assertRefused(way, AT_START, "an undeclared field", start(way, selector,
                         "{\"" + undeclared + "\":\"" + marker + "\"}"),
                     UNKNOWN, UNDECLARED, ACCEPTS, startContract(), marker, undeclared);
             }
@@ -203,7 +227,7 @@ class ControlFieldConformanceIT {
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
                 for (Map.Entry<String, String> value : wrong.entrySet()) {
-                    assertRefused(way, value.getKey() + " = " + value.getValue(),
+                    assertRefused(way, AT_START, value.getKey() + " = " + value.getValue(),
                         start(way, selector, "{\"" + value.getKey() + "\":" + value.getValue()
                             + "}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path(value.getKey())), marker,
@@ -212,8 +236,8 @@ class ControlFieldConformanceIT {
                 for (String example : List.of("{\"one_boolean\":\"true\"}",
                         "{\"one_number\":\"0.1\"}", "{\"one_date\":\"2026-13-01\"}",
                         "{\"one_text\":7}")) {
-                    assertRefused(way, example, start(way, selector, example), INVALID, MISTYPED,
-                        OFFENDERS, List.of(path(example.substring(2, example.indexOf("\":")))));
+                    assertRefused(way, AT_START, example, start(way, selector, example),
+                        INVALID, MISTYPED, OFFENDERS, List.of(path(example.substring(2, example.indexOf("\":")))));
                 }
             }
             taken(Way.REST, start(Way.REST, selector, "{\"one_boolean\":true,\"one_number\":0.1,"
@@ -227,13 +251,13 @@ class ControlFieldConformanceIT {
         String required = plantRequired();
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "the required single field absent", start(way, required,
-                        "{\"need_many\":[\"" + marker + "\"]}"),
+                assertRefused(way, AT_START, "the required single field absent",
+                    start(way, required, "{\"need_many\":[\"" + marker + "\"]}"),
                     MISSING, REQUIRED, OFFENDERS, List.of(path("need_one")), marker);
-                assertRefused(way, "the required list as []", start(way, required,
+                assertRefused(way, AT_START, "the required list as []", start(way, required,
                         "{\"need_one\":\"" + marker + "\",\"need_many\":[]}"),
                     MISSING, REQUIRED, OFFENDERS, List.of(path("need_many")), marker);
-                assertRefused(way, "the required list absent", start(way, required,
+                assertRefused(way, AT_START, "the required list absent", start(way, required,
                         "{\"need_one\":\"" + marker + "\"}"),
                     MISSING, REQUIRED, OFFENDERS, List.of(path("need_many")), marker);
             }
@@ -247,10 +271,10 @@ class ControlFieldConformanceIT {
     void case_04_a_choice_outside_its_enumeration_is_refused_single_and_in_a_list() {
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "a single choice", start(way, selector,
+                assertRefused(way, AT_START, "a single choice", start(way, selector,
                         "{\"one_choice\":\"" + marker + "\"}"),
                     INVALID, UNENUMERATED, OFFENDERS, List.of(path("one_choice")), marker);
-                assertRefused(way, "an element of a list", start(way, selector,
+                assertRefused(way, AT_START, "an element of a list", start(way, selector,
                         "{\"many_choice\":[\"low\",\"" + marker + "\"]}"),
                     INVALID, UNENUMERATED, OFFENDERS, List.of(path("many_choice")), marker);
             }
@@ -266,12 +290,12 @@ class ControlFieldConformanceIT {
             for (Way way : Way.values()) {
                 for (String ref : List.of("https://example.org/x", "document://",
                         "document://a b", "https://example.org/" + marker)) {
-                    assertRefused(way, ref, start(way, selector,
+                    assertRefused(way, AT_START, ref, start(way, selector,
                             "{\"one_ref\":\"" + ref + "\"}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("one_ref")), marker,
                         "example.org", "document://a b");
                 }
-                assertRefused(way, "an element of a list", start(way, selector,
+                assertRefused(way, AT_START, "an element of a list", start(way, selector,
                         "{\"many_ref\":[\"document://acme/1\",\"https://example.org/" + marker
                             + "\"]}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_ref")), marker);
@@ -292,7 +316,7 @@ class ControlFieldConformanceIT {
             for (Way way : Way.values()) {
                 for (String name : List.of("", tooLong, marker + " x", marker + "@x",
                         marker + "\u00e4")) {
-                    assertRefused(way, "[" + name + "]", start(way, selector,
+                    assertRefused(way, AT_START, "[" + name + "]", start(way, selector,
                             "{\"one_secret_ref\":\"" + name + "\"}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("one_secret_ref")), marker);
                 }
@@ -312,11 +336,11 @@ class ControlFieldConformanceIT {
     void case_07_a_repeated_choice_or_ref_is_refused_and_a_repeated_text_is_kept_in_order() {
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "a choice twice", start(way, selector,
+                assertRefused(way, AT_START, "a choice twice", start(way, selector,
                         "{\"many_choice\":[\"high\",\"low\",\"high\"],\"one_text\":\"" + marker
                             + "\"}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_choice")), marker);
-                assertRefused(way, "a ref twice", start(way, selector,
+                assertRefused(way, AT_START, "a ref twice", start(way, selector,
                         "{\"many_ref\":[\"document://" + marker + "/1\",\"document://" + marker
                             + "/1\"]}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_ref")), marker);
@@ -337,10 +361,10 @@ class ControlFieldConformanceIT {
         assertThat(outside.length()).as("8192 UTF-16 units").isEqualTo(8192);
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "4097 characters", start(way, selector,
+                assertRefused(way, AT_START, "4097 characters", start(way, selector,
                         "{\"one_text\":\"" + above + "\"}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("one_text")), marker);
-                assertRefused(way, "4097 characters in a list", start(way, selector,
+                assertRefused(way, AT_START, "4097 characters in a list", start(way, selector,
                         "{\"many_text\":[\"" + above + "\"]}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_text")), marker);
                 String instance = address(taken(way, start(way, selector,
@@ -360,11 +384,11 @@ class ControlFieldConformanceIT {
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
                 for (String type : TYPES) {
-                    assertRefused(way, "a list for one_" + type, start(way, selector,
+                    assertRefused(way, AT_START, "a list for one_" + type, start(way, selector,
                             "{\"one_" + type + "\":[\"" + marker + "\"]}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("one_" + type)), marker);
-                    assertRefused(way, "a single value for many_" + type, start(way, selector,
-                            "{\"many_" + type + "\":\"" + marker + "\"}"),
+                    assertRefused(way, AT_START, "a single value for many_" + type,
+                        start(way, selector, "{\"many_" + type + "\":\"" + marker + "\"}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("many_" + type)), marker);
                 }
             }
@@ -380,10 +404,10 @@ class ControlFieldConformanceIT {
         try {
             List<String> lines = logged(() -> {
                 for (Way way : Way.values()) {
-                    assertRefused(way, "a record", start(way, uncarried,
+                    assertRefused(way, AT_START, "a record", start(way, uncarried,
                             "{\"nested\":{\"inner\":\"" + marker + "\"}}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("nested")), marker);
-                    assertRefused(way, "a text for a record", start(way, uncarried,
+                    assertRefused(way, AT_START, "a text for a record", start(way, uncarried,
                             "{\"nested\":\"" + marker + "\"}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("nested")), marker);
                 }
@@ -403,10 +427,10 @@ class ControlFieldConformanceIT {
                     Response refused = start(way, selector, "{\"one_number\":" + number + "}");
                     assertThat(text(refused)).as("no failure: %s", number)
                         .doesNotContain("UNEXPECTED_FAILURE");
-                    assertRefused(way, number, refused, INVALID, MISTYPED, OFFENDERS,
+                    assertRefused(way, AT_START, number, refused, INVALID, MISTYPED, OFFENDERS,
                         List.of(path("one_number")), number);
                 }
-                assertRefused(way, "in a list", start(way, selector,
+                assertRefused(way, AT_START, "in a list", start(way, selector,
                         "{\"many_number\":[1,1e200000]}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_number")), "1e200000");
             }
@@ -437,7 +461,7 @@ class ControlFieldConformanceIT {
             for (Way way : Way.values()) {
                 for (String field : List.of("many_text", "many_number")) {
                     Map<String, Long> before = DefinitionFixture.rowCounts();
-                    assertRefused(way, "1,001 elements of " + field + " at a start",
+                    assertRefused(way, AT_START, "1,001 elements of " + field + " at a start",
                         start(way, selector, "{\"" + field + "\":" + elements(field, 1_001) + "}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path(field)), marker,
                         MARKER_NUMBER);
@@ -454,7 +478,8 @@ class ControlFieldConformanceIT {
 
                     Map<String, Object> claimed = claimed(instance);
                     before = DefinitionFixture.rowCounts();
-                    assertRefused(way, "1,001 elements of " + field + " at a delivery",
+                    assertRefused(way, AT_DELIVERY,
+                        "1,001 elements of " + field + " at a delivery",
                         deliver(way, claimed, "{\"" + field + "\":" + elements(field, 1_001)
                             + "}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path(field)), marker,
@@ -651,8 +676,8 @@ class ControlFieldConformanceIT {
             Response refused = InstanceWire.mcp(PREFIX + DELIVER, TaskWire.on(claimed, Map.of(
                 "receipt", claimed.get("receipt"), InstanceWire.FIELDS,
                 Map.of("text", "a return", VALUES, Map.of("one_text", List.of(marker))))));
-            assertRefused(Way.MCP, "a list for a single field on a delivery", refused, INVALID,
-                MISTYPED, OFFENDERS, List.of(path("one_text")), marker);
+            assertRefused(Way.MCP, AT_DELIVERY, "a list for a single field on a delivery", refused,
+                INVALID, MISTYPED, OFFENDERS, List.of(path("one_text")), marker);
             assertThat(InstanceWire.data(InstanceWire.refusal(refused)).get("attempted"))
                 .isEqualTo(PREFIX + DELIVER);
             InstanceWire.answer(InstanceWire.mcp(PREFIX + DELIVER, TaskWire.on(claimed, Map.of(
@@ -771,9 +796,10 @@ class ControlFieldConformanceIT {
     /**
      * Every refusal case of DEC-0060/C13 and every bound of DEC-0060/C7 the
      * order names, at a start on both surfaces: refused as a value not of its
-     * field's type, naming the field and the call and no value, in the answer
-     * and in every captured log line; a list with one such element refuses
-     * the whole act and writes no row.
+     * field's type, naming the field and the start as the call it refused,
+     * with no value in the answer (as {@link #trace} holds it) and none in a
+     * captured log line, as a JSON string or bare; a list with one such
+     * element refuses the whole act and writes no row.
      *
      * <p>RED STATE, on the base of this change: {@code define} refused the
      * version, so no field of a time type could be written at all.
@@ -803,21 +829,18 @@ class ControlFieldConformanceIT {
         refused.put("pt1s", "one_duration");
         refused.put("PT9223372036854775.808S", "one_duration");
         refused.put("P106751991167301D", "one_duration");
-        List<String> traces = new ArrayList<>();
-        refused.keySet().forEach(value -> traces.add(trace(value)));
-        traces.add("5400000");
 
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
                 refused.forEach((value, field) -> {
                     Map<String, Long> before = DefinitionFixture.rowCounts();
-                    assertRefused(way, field + " = " + value, start(way, time,
+                    assertRefused(way, AT_START, field + " = " + value, start(way, time,
                             "{\"" + field + "\":\"" + value + "\"}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path(field)), trace(value));
                     assertThat(DefinitionFixture.rowCounts()).as("%s wrote no row", value)
                         .isEqualTo(before);
                 });
-                assertRefused(way, "a number for a duration", start(way, time,
+                assertRefused(way, AT_START, "a number for a duration", start(way, time,
                         "{\"one_duration\":5400000}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("one_duration")), "5400000");
 
@@ -827,7 +850,7 @@ class ControlFieldConformanceIT {
                 lists.put("many_duration", "[\"PT1S\",\"-PT1S\"]");
                 lists.forEach((field, list) -> {
                     Map<String, Long> before = DefinitionFixture.rowCounts();
-                    assertRefused(way, "an element of " + field, start(way, time,
+                    assertRefused(way, AT_START, "an element of " + field, start(way, time,
                             "{\"one_duration\":\"PT1S\",\"" + field + "\":" + list + "}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path(field)),
                         "2026-12-20T10:18:60Z", trace("24:00:00"), trace("-PT1S"));
@@ -839,14 +862,17 @@ class ControlFieldConformanceIT {
             taken(Way.REST, start(Way.REST, time, "{\"one_datetime\":\"2026-12-20T10:18:59Z\","
                 + "\"one_time\":\"23:59:59\",\"one_duration\":\"PT1S\"}"));
         });
-        assertUnlogged(lines, traces.toArray(String[]::new));
+        assertUnloggedInEitherForm(lines, refused.keySet());
+        assertUnlogged(lines, "5400000");
     }
 
     /**
      * A delivery is checked as a start is: a list of durations with a week in
-     * it is refused by its path on both surfaces, a delivery of durations
-     * without one and of a datetime, a time and a duration is taken, and once
-     * accepted the instance reads them in their normal form on both surfaces.
+     * it is refused by its path on both surfaces, naming the delivery as the
+     * call it refused, and no captured log line carries the week, as a JSON
+     * string or bare; a delivery of durations without one and of a datetime,
+     * a time and a duration is taken, and once accepted the instance reads
+     * them in their normal form on both surfaces.
      * The start wrote a value of each single field before, so the acceptance
      * carries the projection of each forward: the runtime role updates the
      * three columns of V15 in place, and reads the new values there.
@@ -863,15 +889,15 @@ class ControlFieldConformanceIT {
         Map<String, Object> claimed = claimed(time, instance);
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "a week in a list at a delivery", deliver(way, claimed,
-                        "{\"many_duration\":[\"PT1S\",\"P1W\"]}"),
+                assertRefused(way, AT_DELIVERY, "a week in a list at a delivery",
+                    deliver(way, claimed, "{\"many_duration\":[\"PT1S\",\"P1W\"]}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_duration")), trace("P1W"));
             }
             taken(Way.REST, deliver(Way.REST, claimed, "{\"many_duration\":[\"PT1S\",\"PT90M\"],"
                 + "\"one_datetime\":\"2026-12-20T10:18:00+01:00\",\"one_time\":\"12:00:00\","
                 + "\"one_duration\":\"PT2M\"}"));
         });
-        assertUnlogged(lines, trace("P1W"));
+        assertUnloggedInEitherForm(lines, List.of("P1W"));
         InstanceWire.as(identity, InstanceWire.CONSOLE);
         ReadWire.on(PREFIX + "accept",
             ReadWire.head(String.valueOf(claimed.get(InstanceWire.ADDRESS))), Map.of());
@@ -1063,9 +1089,10 @@ class ControlFieldConformanceIT {
     }
 
     /**
-     * How a value sent may not show in an answer or a line: a value of 12
-     * characters or more as it stands, a shorter one as the JSON string it was
-     * sent in, since its bare characters stand in any answer.
+     * How a value sent may not show in an answer: a value of 12 characters or
+     * more as it stands, a shorter one as the JSON string it was sent in,
+     * since its bare characters stand in any answer. A log line is held to
+     * more, by {@link #assertUnloggedInEitherForm}.
      */
     private static String trace(String value) {
         return value.length() >= 12 ? value : "\"" + value + "\"";
@@ -1191,12 +1218,13 @@ class ControlFieldConformanceIT {
 
     /**
      * A refusal by its code, the rule its message words, the member that
-     * names the field and the paths it names; the call it refused under {@code
-     * data.attempted}; and none of the values given anywhere in the answer.
+     * names the field and the paths it names; under {@code data.attempted}
+     * exactly the name the surface gives the call that was refused, which the
+     * caller says; and none of the values given anywhere in the answer.
      */
-    private static void assertRefused(Way way, String what, Response response, String code,
-                                      String rule, String member, List<String> paths,
-                                      String... values) {
+    private static void assertRefused(Way way, Call call, String what, Response response,
+                                      String code, String rule, String member,
+                                      List<String> paths, String... values) {
         String body = text(response);
         JsonNode refusal;
         if (way == Way.REST) {
@@ -1220,8 +1248,8 @@ class ControlFieldConformanceIT {
             assertThat(named).as("naming the field by its path").containsExactlyElementsOf(paths);
         }
         assertThat(refusal.path("data").path("attempted").asText())
-            .as("naming the call it refused")
-            .isIn(PREFIX + START, START, PREFIX + DELIVER, DELIVER);
+            .as("%s over %s names the call it refused: %s", what, way, body)
+            .isEqualTo(call.on(way));
         for (String value : values) {
             assertThat(body).as("%s over %s carries no value sent", what, way)
                 .doesNotContain(value);
@@ -1502,6 +1530,22 @@ class ControlFieldConformanceIT {
         for (String value : values) {
             assertThat(lines).as("no log line carries a value sent")
                 .noneMatch(line -> line.contains(value));
+        }
+    }
+
+    /**
+     * No captured line carries a value refused, in either form: as the JSON
+     * string it was sent in or bare, no letter and no digit touching it
+     * ({@link LoggedValues#carries}), nor in the form {@link #trace} holds an
+     * answer to; and the capture saw the lines of the writes.
+     */
+    private static void assertUnloggedInEitherForm(List<String> lines,
+                                                   Collection<String> values) {
+        assertUnlogged(lines);
+        for (String value : values) {
+            assertThat(lines).as("no log line carries %s, bare or as a JSON string", value)
+                .noneMatch(line -> line.contains(trace(value))
+                    || LoggedValues.carries(line, value));
         }
     }
 
