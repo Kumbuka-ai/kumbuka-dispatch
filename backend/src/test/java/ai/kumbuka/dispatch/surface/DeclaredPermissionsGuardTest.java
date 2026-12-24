@@ -21,8 +21,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * member of the core's catalogue, which the core's own source would grant.
  *
  * <p>The check takes the names, as {@code requireServable} hands them over
- * from the bean of D23 before its other checks, which the last test observes
- * through {@code requireServable} itself; the names are this test's own, and the colliding one is written out as the wire name of a member of
+ * from the bean of D23 before its other checks, which the second test
+ * observes through {@code requireServable} itself; the names are this test's
+ * own, and the colliding one is written out as the wire name of a member of
  * the core's catalogue. That the declaration carries such a permission is
  * {@code CoreStepSeamIT}'s.
  */

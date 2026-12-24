@@ -38,7 +38,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The build test of the core step of REA-0027 D28 and D29 (2): the seams a
  * build replaces, each replaced by a test double, and what the core makes of
- * them on both surfaces.
+ * them on each surface that serves it: R1 and R2 on REST and on MCP, R4 on
+ * REST alone.
  *
  * <ul>
  *   <li><b>R1, the read of added members.</b> With the additional store
@@ -56,8 +57,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       first has written, so they see different predecessors.</li>
  *   <li><b>R4, permissions and forms.</b> With the bean of D23 naming the
  *       permission {@code example.field.read} and one form, both stand in the
- *       declaration {@code GET /api/declaration} serves. The start-up check
- *       of such a permission is {@code SurfaceDeclarationGuardTest}'s.</li>
+ *       declaration {@code GET /api/declaration} serves. R4 reads that route
+ *       alone, because the MCP surface serves no declaration (C5.1) and its
+ *       {@code tools/list} projects the calls only. The start-up check of
+ *       such a permission is {@code DeclaredPermissionsGuardTest}'s.</li>
  * </ul>
  *
  * <p>The doubles are alternatives without a priority, enabled by the profile
