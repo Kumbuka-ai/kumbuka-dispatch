@@ -17,6 +17,36 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Upgrade and rollback
 
+- **Store line V15** lets the store hold the time types `datetime`, `time`
+  and `duration`. It adds the nullable columns `datetime_value`
+  (`TIMESTAMPTZ`), `time_value` (`TIME(3)`) and `duration_value` (`BIGINT`,
+  whole milliseconds) to `field_value`, `field_list_element`,
+  `instance_field_value` and `instance_field_member`; drops and adds again,
+  under their names, the type checks `ck_control_field_type`,
+  `ck_field_value_value_type`, `ck_field_list_value_type`,
+  `ck_field_list_element_value_type` and `ck_instance_field_member_value_type`
+  with the three types after the ones they took, and the checks
+  `ck_<table>_typed_value` and `ck_<table>_one_value` of `field_value`,
+  `field_list_element` and `instance_field_member` with the three columns;
+  adds on each of the four tables the bounds
+  `ck_<table>_datetime_value_precision` (a whole millisecond),
+  `ck_<table>_datetime_value_range` (from 0001-01-01T00:00:00Z and before
+  10000-01-01T00:00:00Z), `ck_<table>_time_value_range` (from 00:00:00 to
+  23:59:59.999) and `ck_<table>_duration_value_range` (not negative); grants
+  the runtime role `UPDATE` of the three columns of `instance_field_value`;
+  and adds the indexes `idx_instance_field_value_listing_datetime`, `_time`
+  and `_duration` and `idx_instance_field_member_datetime`, `_time` and
+  `_duration`, the latter partial on their type. No table, policy or trigger
+  and no existing row changes; every row the store holds leaves the new
+  columns empty and satisfies the widened and the new checks. **The service
+  does not take the three types yet**: it writes and reads none of the new
+  columns, and `define` still refuses a field of these types as
+  `CONTRACT_FIELD_MISTYPED`.
+- **Rollback.** The image before this release names none of the new columns
+  in a statement, so the rows it inserts and updates satisfy the checks of
+  V15 as they did those of V14; an insert and an update in its form under the
+  runtime role are held by a test. The image itself was not started against
+  V15. The migration stays.
 - **Store line V14** adds the kind of act `added_call` to the check
   `ck_act_kind`, last, takes it into `ck_act_object` among the kinds that act
   on the instance alone, and adds the nullable column `act.call_name`, which

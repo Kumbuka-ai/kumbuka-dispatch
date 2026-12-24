@@ -9,8 +9,8 @@ repository root for the full licence text.
 
 The fields a definition declares, the contracts that name them, and the values acts write for them.
 Model: `../model/control.linkml.yaml`. Physical level: store line V3 (`enumeration`,
-`enumeration_value`, `control_field`, `contract_field`, `field_value`), changed by V4, V10, V11 and
-V13 as the closing sections say. Diagram: `../diagrams/08-control-fields.puml`.
+`enumeration_value`, `control_field`, `contract_field`, `field_value`), changed by V4, V10, V11,
+V13 and V15 as the closing sections say. Diagram: `../diagrams/08-control-fields.puml`.
 
 ## Purpose
 
@@ -57,7 +57,8 @@ that was not accepted never steers (DEC-0056/C9, C10).
 ## Why it is cut this way
 
 - **Typed columns, not one text column.** A rule compares a number as a number and a date as a date;
-  with one text column every comparison would parse. The cost is five nullable columns and two checks.
+  with one text column every comparison would parse. The cost is five nullable columns and two checks
+  (eight columns since V15, which adds the three of the time types).
 - **Type and enumeration carried into the value's keys.** This lets the store, not only the service,
   refuse a value of the wrong type or a choice outside its enumeration, without triggers.
 - **Fields per version, not per scope.** A field is part of the declaration (group 1) and changes with
@@ -103,7 +104,7 @@ The tables above describe V1 to V3; the model and the diagram carry V4.
 
 ## Columns the text above does not name
 
-`field_value.boolean_value`, `number_value`, `date_value` and `text_value`, beside `choice_value_id`: the typed columns, of which exactly the one `value_type` names is set. `contract_field.required`: whether the contract requires the field.
+`field_value.boolean_value`, `number_value`, `date_value` and `text_value`, beside `choice_value_id`: the typed columns, of which exactly the one `value_type` names is set; V15 adds `datetime_value`, `time_value` and `duration_value` among them. `contract_field.required`: whether the contract requires the field.
 
 ## What V10 adds
 
@@ -244,3 +245,49 @@ grant or trigger.
   one, so every row that satisfied the old index satisfies the new one. It is the exception to the
   additive rule the operator admitted for exactly this case; the image before V13 names neither
   index. `StoreLineV13IT` runs V13 over rows written at V12, among them elements under a parent.
+
+## What V15 adds
+
+V15 (`V15__time_types.sql`, REA-0026 S7, D27, D31, annex A6; DEC-0060/C1, C7) lets the store hold the
+three time types of the community catalogue, `datetime`, `time` and `duration`. **The service does not
+take them yet**: no statement of the service names the new columns, the community type check still
+refuses a field of these types at `define` as `CONTRACT_FIELD_MISTYPED`, and checking, wire form,
+canonical form and listing follow as steps of their own. It is additive: twelve nullable columns,
+eleven checks widened by dropping and adding them under their names, sixteen new checks, one column
+grant and six indexes; no table, policy or trigger.
+
+- **The columns**, nullable and without a default, on `field_value`, `field_list_element`,
+  `instance_field_value` and `instance_field_member`: `datetime_value TIMESTAMPTZ`, an instant;
+  `time_value TIME(3) WITHOUT TIME ZONE`, a time of day; `duration_value BIGINT`, a length in whole
+  milliseconds. A duration is never an `INTERVAL`, under which two equal lengths could be stored
+  unequally; a datetime is never a timestamp without a zone, a number or a text (D27).
+- **The types.** `ck_control_field_type`, `ck_field_value_value_type`, `ck_field_list_value_type`,
+  `ck_field_list_element_value_type` and `ck_instance_field_member_value_type` take `datetime`, `time`
+  and `duration` after the types they took, in their order; `instance_field_member` still takes no
+  `versioned_ref`. `ck_<table>_typed_value` of `field_value`, `field_list_element` and
+  `instance_field_member` holds each of the three in its column, and `ck_<table>_one_value` counts the
+  three columns, on `field_list_element` in the form of V11: an element of kind `record` or `list`
+  holds no value.
+- **The bounds** (DEC-0060/C7), on each of the four tables: `ck_<table>_datetime_value_precision`
+  (a whole millisecond), `ck_<table>_datetime_value_range` (from 0001-01-01T00:00:00Z and before
+  10000-01-01T00:00:00Z, which refuses `infinity` and `-infinity` too), `ck_<table>_time_value_range`
+  (from 00:00:00 to 23:59:59.999, which refuses 24:00:00) and `ck_<table>_duration_value_range` (not
+  negative). The instants are written with their offset, so their value does not depend on the time
+  zone of a session. `instance_field_value` gets the bounds and no check of a type or of one value,
+  as it has none for any type (D27).
+- **A finer fraction**, handed to the store directly, as `StoreLineV15IT` observes it on PostgreSQL 16:
+  a datetime with a fraction below a millisecond is refused by its precision check; a time is rounded
+  to the millisecond by `TIME(3)`, so that 23:59:59.9996 becomes 24:00:00 and is refused by its range
+  check; a duration given as a decimal number is rounded to a whole number by the assignment to
+  `BIGINT`, and given as a text with a fraction is refused by the input of `BIGINT`.
+- **The projection.** `kumbuka_dispatch` holds `UPDATE` of the three columns of `instance_field_value`
+  beside the typed columns of V4, and three listing indexes in the form of V7 stand on it:
+  `idx_instance_field_value_listing_datetime`, `_time` and `_duration`, on tenant, scope, selector,
+  field name, the value and the instance number.
+- **The members** (D31): `idx_instance_field_member_datetime`, `_time` and `_duration` on tenant, scope,
+  selector, field name, the value and the instance number, each partial on its `value_type`, on the
+  value itself and not on a digest.
+- **Existing rows.** Every row the store holds leaves the three columns empty, so it satisfies the
+  widened checks and the bounds; the image before V15 names none of the new columns and writes and
+  updates its rows as before. `StoreLineV15IT` runs V15 over rows of every type of V14 in the six
+  tables and on an empty database.

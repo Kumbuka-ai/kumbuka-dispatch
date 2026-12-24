@@ -1,6 +1,13 @@
 @startuml store-overview
+' Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+' SPDX-License-Identifier: AGPL-3.0-only
+' This file is part of Kumbuka and is licensed under the GNU Affero
+' General Public License v3.0 only. See the LICENSE file in the
+' repository root for the full licence text.
+'
 ' Store of dispatch wave 2 (REA-0010 S3 and S4): store line V1 to V3 on wave-2 at be20877,
-' plus the V4 of step 4 (seed mark, external reference kind item).
+' plus the V4 of step 4 (seed mark, external reference kind item) and the time columns of V15 on
+' field_value.
 ' Every table carries tenant_id and scope_id, a unique key (tenant_id, scope_id, id) and foreign keys
 ' over tenant, scope and id (ADR-0042); the primary key is id alone. Tenant and scope are left out below.
 ' Status: overview drawn for a review; it leaves out ids, unique constraints and some
@@ -151,6 +158,7 @@ package "Values" {
     value_type
     boolean_value | number_value | date_value
     | text_value | choice_value_id
+    | datetime_value | time_value | duration_value [V15]
   }
   class free_fields <<free>> {
     document : jsonb

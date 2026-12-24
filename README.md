@@ -645,7 +645,7 @@ backend/
     tenancy/      tenant binding, start-up guards, the migration callback
     platform/     the scope directory
   src/main/resources/
-    db/store/     the Flyway migrations V1 to V14
+    db/store/     the Flyway migrations V1 to V15
     messages/     the English texts of tools, arguments and refusals
   Dockerfile
 docs/

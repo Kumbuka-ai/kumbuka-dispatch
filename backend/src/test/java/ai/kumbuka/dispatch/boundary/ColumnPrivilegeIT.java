@@ -59,7 +59,9 @@ class ColumnPrivilegeIT {
      * place of a choice in force in its enumeration, carried forward with the
      * value; its time of creation and its copies take none. V9 adds the due
      * date of a task, which an update of its draft changes. V10 adds the two
-     * marks of activation of a version (REA-0026 D17).
+     * marks of activation of a version (REA-0026 D17). V15 adds the three
+     * columns of the time types of the projection of values in force
+     * (REA-0026 D27).
      */
     private static final Map<String, Set<String>> UPDATE_COLUMNS = Map.ofEntries(
         Map.entry("selector", Set.of("next_number")),
@@ -76,10 +78,11 @@ class ColumnPrivilegeIT {
         Map.entry("draft_criterion", Set.of("identifier", "ordinal")),
         Map.entry("draft_free_fields", Set.of("document")),
         Map.entry("draft_text", Set.of("media_type", "body")),
-        // V7 adds choice_ordinal, the place of the choice in force in its enumeration.
+        // V7 adds choice_ordinal, the place of the choice in force in its enumeration;
+        // V15 the three columns of the time types (REA-0026 D27).
         Map.entry("instance_field_value", Set.of("field_value_id", "accepted_by_act_id",
             "boolean_value", "number_value", "date_value", "text_value", "choice_value_id",
-            "choice_ordinal")));
+            "choice_ordinal", "datetime_value", "time_value", "duration_value")));
 
     private static String schema() {
         return ConfigProvider.getConfig().getValue("quarkus.flyway.default-schema", String.class);
@@ -95,7 +98,8 @@ class ColumnPrivilegeIT {
             assertThat(updateColumnDefects(c))
                 .as("UPDATE on exactly the columns V1 to V7 name: a projection, a counter, "
                     + "the draft workspace, since V6 the token of a draft, and since V7 the "
-                    + "place of a choice in force")
+                    + "place of a choice in force, since V15 the time columns of the "
+                    + "projection")
                 .isEmpty();
         }
     }

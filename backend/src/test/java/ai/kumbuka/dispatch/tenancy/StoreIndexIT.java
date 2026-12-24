@@ -23,7 +23,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The indexes of the store line, V1 to V7, as the catalogue of the running
+ * The indexes of the store line, V1 to V15, as the catalogue of the running
  * database holds them (REA-0010 step 5).
  *
  * <p>Two statements. First, the non-unique indexes of the schema {@code
@@ -48,7 +48,7 @@ class StoreIndexIT {
     record Index(String name, String table, String columns) {
     }
 
-    /** The non-unique indexes of the store line after V11, written from its migrations. */
+    /** The non-unique indexes of the store line after V15, written from its migrations. */
     static final List<Index> NON_UNIQUE = List.of(
         new Index("idx_act_task_sequence", "act", "tenant_id,scope_id,task_id,sequence"),
         new Index("idx_content_act", "content", "tenant_id,scope_id,act_id"),
@@ -77,6 +77,13 @@ class StoreIndexIT {
             "tenant_id,scope_id,selector_id,field_name,date_value,instance_number"),
         new Index("idx_instance_field_value_listing_number", "instance_field_value",
             "tenant_id,scope_id,selector_id,field_name,number_value,instance_number"),
+        // V15: one listing index per time type, in the form of V7 (REA-0026 D31).
+        new Index("idx_instance_field_value_listing_datetime", "instance_field_value",
+            "tenant_id,scope_id,selector_id,field_name,datetime_value,instance_number"),
+        new Index("idx_instance_field_value_listing_time", "instance_field_value",
+            "tenant_id,scope_id,selector_id,field_name,time_value,instance_number"),
+        new Index("idx_instance_field_value_listing_duration", "instance_field_value",
+            "tenant_id,scope_id,selector_id,field_name,duration_value,instance_number"),
         new Index("idx_instance_field_value_number", "instance_field_value",
             "tenant_id,scope_id,control_field_id,number_value,instance_id"),
         // V10: one per type a membership can ask for, each partial on its type;
@@ -95,6 +102,13 @@ class StoreIndexIT {
             "tenant_id,scope_id,selector_id,field_name,<expression>,instance_number"),
         new Index("idx_instance_field_member_text", "instance_field_member",
             "tenant_id,scope_id,selector_id,field_name,<expression>,instance_number"),
+        // V15: one per time type, partial on its type, on the value itself (REA-0026 D31).
+        new Index("idx_instance_field_member_datetime", "instance_field_member",
+            "tenant_id,scope_id,selector_id,field_name,datetime_value,instance_number"),
+        new Index("idx_instance_field_member_time", "instance_field_member",
+            "tenant_id,scope_id,selector_id,field_name,time_value,instance_number"),
+        new Index("idx_instance_field_member_duration", "instance_field_member",
+            "tenant_id,scope_id,selector_id,field_name,duration_value,instance_number"),
         new Index("idx_lease_holding", "lease", "tenant_id,scope_id,holding_id"),
         new Index("idx_receipt_holding", "receipt", "tenant_id,scope_id,holding_id"),
         new Index("idx_task_listing_address", "task",
@@ -137,7 +151,7 @@ class StoreIndexIT {
     void the_non_unique_indexes_are_exactly_the_written_list() throws SQLException {
         try (Connection c = admin()) {
             assertThat(differences(nonUnique(held(c))))
-                .as("the non-unique indexes of the store line, V1 to V7, are those the list "
+                .as("the non-unique indexes of the store line, V1 to V15, are those the list "
                     + "names, with their tables and columns in order, nothing more and nothing "
                     + "less; write an index a migration adds or drops into the list deliberately")
                 .isEmpty();
