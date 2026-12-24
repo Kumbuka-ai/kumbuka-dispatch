@@ -37,7 +37,8 @@ import java.util.UUID;
  *
  * <p>The instance and the field stay; the update names the changed columns of
  * the projection alone, the ones on which the runtime role holds {@code UPDATE}
- * (V4, and the place of a choice of V7), and no row is ever deleted.
+ * (V4, the place of a choice of V7, and the three columns of the time types
+ * of V15), and no row is ever deleted.
  */
 @Entity
 @DynamicUpdate
@@ -63,7 +64,10 @@ public class InstanceFieldValue extends RuntimeRow {
         @AttributeOverride(name = "numberValue", column = @Column(name = "number_value")),
         @AttributeOverride(name = "dateValue", column = @Column(name = "date_value")),
         @AttributeOverride(name = "textValue", column = @Column(name = "text_value")),
-        @AttributeOverride(name = "choiceId", column = @Column(name = "choice_value_id"))
+        @AttributeOverride(name = "choiceId", column = @Column(name = "choice_value_id")),
+        @AttributeOverride(name = "datetimeValue", column = @Column(name = "datetime_value")),
+        @AttributeOverride(name = "timeValue", column = @Column(name = "time_value")),
+        @AttributeOverride(name = "durationValue", column = @Column(name = "duration_value"))
     })
     private TypedValue value;
 

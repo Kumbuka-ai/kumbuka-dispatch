@@ -84,11 +84,12 @@ class ControlFieldCatalogueModuleTest {
         assertThat(longest).hasSize(255);
         assertThat(values(Map.of(TAGS, List.of(HIGH), SECRET, longest)))
             .as("RED STATE, observed: 255 characters of the allowed set are taken as given")
-            .containsEntry(SECRET, List.of(new TypedValue(null, null, null, longest, null)));
+            .containsEntry(SECRET, List.of(new TypedValue(null, null, null, longest, null, null,
+                null, null)));
         assertThat(values(Map.of(TAGS, List.of(HIGH), SECRET, "vault:prod/db.password")))
             .as("and a name with a prefix, which the service does not evaluate")
             .containsEntry(SECRET, List.of(new TypedValue(null, null, null,
-                "vault:prod/db.password", null)));
+                "vault:prod/db.password", null, null, null, null)));
     }
 
     // -----------------------------------------------------------------------
@@ -101,8 +102,8 @@ class ControlFieldCatalogueModuleTest {
             LINKS, List.of(A_DOCUMENT, "document://acme/item/1", "document://acme/review/2.1"),
             WORDS, List.of("b", "a", "b")));
         assertThat(taken.get(TAGS)).as("the choices in the order given")
-            .containsExactly(new TypedValue(null, null, null, null, 31L),
-                new TypedValue(null, null, null, null, 32L));
+            .containsExactly(new TypedValue(null, null, null, null, 31L, null, null, null),
+                new TypedValue(null, null, null, null, 32L, null, null, null));
         assertThat(taken.get(LINKS)).extracting(TypedValue::textValue)
             .containsExactly(A_DOCUMENT, "document://acme/item/1", "document://acme/review/2.1");
         assertThat(taken.get(WORDS)).as("a text list takes a value twice, in its order")
@@ -179,7 +180,8 @@ class ControlFieldCatalogueModuleTest {
         assertThat(values(Map.of(TAGS, List.of(HIGH), NOTE, outside)))
             .as("RED STATE, observed: 4096 characters outside the basic plane are taken as "
                 + "sent, which a count of UTF-16 units would refuse")
-            .containsEntry(NOTE, List.of(new TypedValue(null, null, null, outside, null)));
+            .containsEntry(NOTE, List.of(new TypedValue(null, null, null, outside, null, null,
+                null, null)));
     }
 
     @Test
