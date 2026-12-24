@@ -61,13 +61,22 @@ class RecordListingIT {
     private static final String SORT_UNDECLARED = "SORT_UNDECLARED";
     private static final String VALUE = "zzvalue4417";
 
-    /** What the message of a filter under an unprojected field says, with the compared types. */
+    /**
+     * What the message of a filter under an unprojected field says, with the
+     * compared types, the time types among them since their listing
+     * (REA-0026 S9).
+     */
     private static final String COMPARED = "a listing compares the values of control fields of "
-        + "the types boolean, number, date, text, choice, ref and secret_ref";
+        + "the types boolean, number, date, text, choice, ref, secret_ref, datetime, time and "
+        + "duration";
 
-    /** What the message of a sort by no field of one sortable type says. */
+    /**
+     * What the message of a sort by no field of one sortable type says, the
+     * time types among them since their listing (REA-0026 S9).
+     */
     private static final String ONE_SORTABLE_TYPE = "of a control field the versions of the "
-        + "selector declare with one type of number, date, choice or boolean";
+        + "selector declare with one type of number, date, choice, boolean, datetime, time or "
+        + "duration";
 
     /** What the message of a sort by a field a version marks many says. */
     private static final String NO_VALUE_OF_A_LIST = "a list has no value to sort by";

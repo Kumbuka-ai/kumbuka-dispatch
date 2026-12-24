@@ -8,14 +8,17 @@
 package ai.kumbuka.dispatch.domain;
 
 import ai.kumbuka.dispatch.surface.InstanceWire;
+import ai.kumbuka.dispatch.surface.ReadWire;
 import ai.kumbuka.dispatch.tenancy.SubstrateDatabaseResource;
 import ai.kumbuka.dispatch.tenancy.TenantContext;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestIdentityAssociation;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -44,7 +47,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * time} and {@code duration} (REA-0026 S8, D29), single and marked many:
  * written whole and appended to, read in force in their normal form, the
  * elements and the projection {@code dispatch.instance_field_value} as the
- * runtime role reads them, and a value outside the form refused by the path
+ * runtime role reads them, a filter by membership following the list in
+ * force (REA-0026 S9, D31), and a value outside the form refused by the path
  * of its field with no row written.
  *
  * <p>The port is injected and called directly, as the call that uses it will
@@ -62,6 +66,7 @@ class AddedCallValuesIT {
     @Inject ReadService reads;
     @Inject TenantContext tenantContext;
     @Inject EntityManager em;
+    @Inject TestIdentityAssociation identity;
 
     // =======================================================================
     // R2: a single value written whole
@@ -396,5 +401,69 @@ class AddedCallValuesIT {
         assertThat(AddedCallFixture.inForce(reads, instance))
             .containsOnly(Map.entry(ONE_TIME, "08:00:00.000"),
                 Map.entry(MANY_TIME, "[08:00:00.000]"));
+    }
+
+    /**
+     * A filter by membership of each time type follows the list an {@code
+     * added_call} puts in force (REA-0026 D4, D31): after a list written
+     * whole without the value, its instance is no longer found by it; after
+     * an append of the value, in another admitted form, the other instance
+     * is; and the value the whole list brings finds the instance it was
+     * written to. The listing is asked over the assistant surface.
+     *
+     * <p>RED STATE, on the base of this change: every filter was refused as
+     * by a field of a type the listing does not compare, and no list of a
+     * time type left a member.
+     */
+    @Test
+    void a_filter_by_membership_of_a_time_type_follows_the_list_an_added_call_puts_in_force() {
+        ReadWire.stage();
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        String selector = AddedCallFixture.plantTimeTypes("added-time-member");
+        InstanceAddress replaced = AddedCallFixture.started(instances, selector,
+            values(MANY_DATETIME, List.of("2026-12-20T09:18:00Z"), MANY_TIME, List.of("12:00:00"),
+                MANY_DURATION, List.of("PT90M"))).address();
+        InstanceAddress appended = AddedCallFixture.started(instances, selector,
+            values(MANY_DATETIME, List.of("2026-01-01T00:00:00Z"), MANY_TIME, List.of("08:00:00"),
+                MANY_DURATION, List.of("PT1S"))).address();
+        assertThat(List.of(replaced.number(), appended.number())).containsExactly(1L, 2L);
+        Map<String, String> sought = Map.of(MANY_DATETIME, "2026-12-20T10:18:00+01:00",
+            MANY_TIME, "12:00:00.000", MANY_DURATION, "PT5400S");
+        Map<String, String> brought = Map.of(MANY_DATETIME, "2026-01-01T00:00:00.000Z",
+            MANY_TIME, "08:00:00", MANY_DURATION, "PT1S");
+        sought.forEach((field, value) -> assertThat(listed(selector, field, value))
+            .as("RED STATE: after the starts, fields.%s = %s", field, value)
+            .containsExactly(1L));
+
+        AddedCallFixture.write(port, replaced,
+            whole(MANY_DATETIME, List.of("2026-01-01T00:00:00Z")),
+            whole(MANY_TIME, List.of("08:00:00")),
+            whole(MANY_DURATION, List.of("PT1S")));
+        AddedCallFixture.write(port, appended,
+            append(MANY_DATETIME, List.of("2026-12-20T09:18:00.000Z")),
+            append(MANY_TIME, List.of("12:00:00")),
+            append(MANY_DURATION, List.of("PT1H30M")));
+
+        sought.forEach((field, value) -> assertThat(listed(selector, field, value))
+            .as("after the whole list and the append, fields.%s = %s", field, value)
+            .containsExactly(2L));
+        brought.forEach((field, value) -> assertThat(listed(selector, field, value))
+            .as("the value the whole list brought and the append kept, fields.%s = %s", field,
+                value)
+            .containsExactly(1L, 2L));
+    }
+
+    /** The numbers of the instances of the selector whose list of the field holds the value. */
+    @SuppressWarnings("unchecked")
+    private static List<Long> listed(String selector, String field, String value) {
+        Map<String, Object> query = new LinkedHashMap<>();
+        query.put("scope", InstanceWire.SLUG);
+        query.put("selector", selector);
+        query.put("object", "instance");
+        query.put(InstanceWire.FIELDS, Map.of(field, value));
+        Map<String, Object> page = InstanceWire.answer(InstanceWire.mcp("dispatch_query", query));
+        return ((List<Map<String, Object>>) page.get("objects")).stream()
+            .map(object -> ((Number) ReadWire.fields(object).get("number")).longValue())
+            .toList();
     }
 }

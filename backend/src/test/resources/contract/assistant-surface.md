@@ -2,7 +2,7 @@
 type: contract-copy
 title: "The dispatch service's verb surface: thirty-nine calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-12-22
+amended: 2026-12-24
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -28,6 +28,7 @@ sources:
   - "code-conventions/service-contract.md C8.7 (platform-specs), the row of a write to an address without identifier, as the shared code table of the conformance kit kumbuka-guards 0.1.5 binds it for every service: ADDRESS_TRUNCATED 405 with accepts; the message addressTruncated and its remedy are the service's proposal"
   - "REA-0029 D12 (2) (platform-specs, accepted), the take-up a build refuses: claim is refused ROLE_INSUFFICIENT with a message of the service that names no rule; the message roleTakeUp is the service's proposal"
   - "REA-0027 D26 (platform-specs, accepted), step S4, a listing by a field the read filter does not admit: query is refused ROLE_INSUFFICIENT naming the field by its path and no value; the message roleListing is the service's proposal"
+  - "REA-0026 step S9 with D31 and DEC-0060/C9, C13 as the order of 2026-12-24 carries them: query compares and sorts by the time types datetime, time and duration; the descriptions of fields and sort of query and the messages filterFieldUnprojected, sortUndeclaredOfAListing and sortUndeclaredOfAList name them, and their wording is the service's proposal"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -427,12 +428,15 @@ value is `true`, the tasks not closed whose due date lies before the current day
 service's clock (D47). A value of a control field of the type `ref` is the complete address of a
 delivery, an item or a document (`dispatch://`, `worklist://`, `document://`), checked for its form
 and never resolved; `fields` of a listing of instances compares it for equality, and no sort takes it.
+A value of a control field of the type `datetime`, `time` or `duration` under `fields` is a string in
+a form a start takes; `fields` compares the value it names, so two forms of one value find the same
+instances, and a string in no such form is refused as `ARGUMENT_INVALID` naming the field.
 `dispatch_query` answers `{ "objects": [...], "next_cursor": "..." }`, one page; `next_cursor` is
 absent on the last page. It takes `page_size` (50 if omitted, a whole number from 1 to 200; any
 other value is refused as `PAGE_SIZE_REJECTED`), `after` (the
 `next_cursor` of the previous page), `sort` (`id` or `created_at`, `id` if omitted, and for
 instances `fields.<name>` of a control field the versions of the selector declare with one type of
-number, date, choice or boolean) and `direction` (`asc` or `desc`, `asc` if omitted); each value is
+number, date, choice, boolean, datetime, time or duration) and `direction` (`asc` or `desc`, `asc` if omitted); each value is
 described in the declaration, and `fields.<name>` travels as a pattern. `id` sorts by the address,
 number and sub numerically; `created_at` and `fields.<name>` take the address as their second key,
 a choice sorts by the order its enumeration declares, and the instances without a value for the
@@ -677,13 +681,13 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `invalidObjectFilter` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it narrows the other object; object names the one the call lists, and the description of each filter names its object.` |
 | `invalidReferencePair` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: reference and reference_kind are given together.` |
 | `invalidFieldValue` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: it is a value of the type a version of the selector declares for the field, and of a choice a value of its enumeration; the read of the definition lists them.` |
-| `filterFieldUnprojected` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a listing compares the values of control fields of the types boolean, number, date, text, choice, ref and secret_ref, and every version of the selector declares this field with another type, so no value narrows by it.` |
+| `filterFieldUnprojected` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a listing compares the values of control fields of the types boolean, number, date, text, choice, ref, secret_ref, datetime, time and duration, and every version of the selector declares this field with another type, so no value narrows by it.` |
 | `invalidPartMember` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: criterion goes with the part dispatch, and question with the part answer.` |
 | `invalidTitle` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a title has 1 to {max} characters.` |
 | `invalidDate` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: a date is a calendar day written YYYY-MM-DD, from 0001-01-01 to 9999-12-31.` |
 | `filterFieldUndeclared` | `ARGUMENT_UNKNOWN` | `{call} carries under fields a name no version of the selector declares as a control field; data.accepts lists the fields its versions declare.` |
-| `sortUndeclaredOfAListing` | `SORT_UNDECLARED` | `sort is not valid for {call}: it takes id, created_at, or of instances fields.<name> of a control field the versions of the selector declare with one type of number, date, choice or boolean.` |
-| `sortUndeclaredOfAList` | `SORT_UNDECLARED` | `sort is not valid for {call}: a version of the selector marks the control field data.offenders names many, and a list has no value to sort by; sort by id, created_at, or a field of one value of the type number, date, choice or boolean.` |
+| `sortUndeclaredOfAListing` | `SORT_UNDECLARED` | `sort is not valid for {call}: it takes id, created_at, or of instances fields.<name> of a control field the versions of the selector declare with one type of number, date, choice, boolean, datetime, time or duration.` |
+| `sortUndeclaredOfAList` | `SORT_UNDECLARED` | `sort is not valid for {call}: a version of the selector marks the control field data.offenders names many, and a list has no value to sort by; sort by id, created_at, or a field of one value of the type number, date, choice, boolean, datetime, time or duration.` |
 | `invalidParentPosition` | `ARGUMENT_INVALID` | `{path} is not valid for {call}: the parent of a field is the position of another field of the schema, a whole number from 0 lower than the position of the field it stands at.` |
 | `definitionEntryMissing` | `ARGUMENT_MISSING` | `{call} declares an entry, named by its position in data.offenders, that lacks what the type check of this build requires of it.` |
 | `definitionEntryUndeclared` | `ARGUMENT_UNKNOWN` | `{call} declares an entry, named by its position in data.offenders, that carries a member the type check of this build does not take.` |

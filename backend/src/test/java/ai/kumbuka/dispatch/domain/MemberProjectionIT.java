@@ -43,11 +43,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>The scenario: an instance whose start writes lists, and whose deliveries
  * are accepted, delivered and left unjudged, and accepted with an empty list;
- * one whose start writes lists alone; and one that never had a list.
+ * one whose start writes lists alone; and one that never had a list. The same
+ * for lists of the time types datetime, time and duration on a selector of
+ * their own (REA-0026 S9, D31).
  *
  * <p>RED STATE, planted on every build: a member changed in the store, as the
- * container's superuser, makes the rebuild differ from the projection; it is
- * put back afterwards.
+ * container's superuser, makes the rebuild differ from the projection, a
+ * text and a time alike; it is put back afterwards.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -57,6 +59,9 @@ class MemberProjectionIT {
     private static final String NUMBERS = "many_number";
     private static final String CHOICES = "many_choice";
     private static final String REFS = "many_ref";
+    private static final String MANY_DATETIME = "many_datetime";
+    private static final String MANY_TIME = "many_time";
+    private static final String MANY_DURATION = "many_duration";
 
     @Inject TestIdentityAssociation identity;
 
@@ -113,6 +118,71 @@ class MemberProjectionIT {
                 .isNotEqualTo(projected(id));
         } finally {
             PlatformFixture.run(change.formatted("b"));
+        }
+        assertThat(rebuilt(id)).as("and put back, none").isEqualTo(projected(id));
+    }
+
+    /**
+     * The rebuild holds for the lists of the time types as well (REA-0026
+     * S9, D31): the members of a list of datetimes, of times and of
+     * durations, put in force by a start and replaced by acceptances, a
+     * delivery left unjudged and an empty list among them, equal the trace
+     * folded, each value in the column of its type.
+     *
+     * <p>RED STATE, on the base of this change: a list of a time type left no
+     * member, so the projection was empty where the rebuild was not.
+     */
+    @Test
+    void the_projection_of_the_lists_of_the_time_types_equals_the_trace_folded() {
+        String selector = withTimeTypes(ListWire.plant("member-rebuild-time"));
+        String worked = ListWire.started(selector, Map.of(
+            MANY_DATETIME, List.of("2026-12-20T10:18:00+01:00", "0001-01-01T00:00:00Z"),
+            MANY_TIME, List.of("12:00:00", "23:59:59.999"),
+            MANY_DURATION, List.of("PT90M")));
+        ListWire.accepted(identity, selector, worked, Map.of(MANY_TIME, List.of("08:00:00")));
+        ListWire.delivered(identity, selector, worked, Map.of(MANY_DURATION, List.of("PT1S")));
+        ListWire.accepted(identity, selector, worked, Map.of(MANY_DATETIME, List.of(),
+            MANY_DURATION, List.of("P106751991167DT7H12M55.807S", "PT0S")));
+        String started = ListWire.started(selector, Map.of(
+            MANY_DATETIME, List.of("9999-12-31T23:59:59.999Z", "2026-12-20t09:18:00.5z")));
+
+        for (String instance : List.of(worked, started)) {
+            long id = InstanceWire.instanceId(instance);
+            assertThat(rebuilt(id)).as("RED STATE: the trace of %s folded finds no difference",
+                instance).isEqualTo(projected(id));
+        }
+        assertThat(projected(InstanceWire.instanceId(worked))).as("the lists in force of the "
+                + "worked instance: the times of the first acceptance, the durations of the "
+                + "second, no datetime after the empty list")
+            .extracting(row -> row.split(" / ")[0])
+            .containsExactly("many_time 0 time 08:00:00.000",
+                "many_duration 0 duration 9223372036854775807", "many_duration 1 duration 0");
+        assertThat(projected(InstanceWire.instanceId(started)))
+            .extracting(row -> row.split(" / ")[0])
+            .containsExactly("many_datetime 0 datetime 9999-12-31T23:59:59.999Z",
+                "many_datetime 1 datetime 2026-12-20T09:18:00.500Z");
+    }
+
+    /**
+     * The red probe of the rebuild, for a time type: a time of a member
+     * changed in the store by a millisecond is a difference.
+     */
+    @Test
+    void a_member_of_a_time_type_changed_in_the_store_makes_the_rebuild_differ() {
+        String selector = withTimeTypes(ListWire.plant("member-rebuild-time-red"));
+        String instance = ListWire.started(selector, Map.of(MANY_TIME,
+            List.of("12:00:00", "13:00:00")));
+        long id = InstanceWire.instanceId(instance);
+        assertThat(rebuilt(id)).isEqualTo(projected(id));
+        String change = "UPDATE dispatch.instance_field_member SET time_value = TIME '%s' "
+            + "WHERE instance_id = " + id + " AND ordinal = 1";
+        PlatformFixture.run(change.formatted("13:00:00.001"));
+        try {
+            assertThat(rebuilt(id))
+                .as("RED STATE, planted: a time the trace does not hold is a difference")
+                .isNotEqualTo(projected(id));
+        } finally {
+            PlatformFixture.run(change.formatted("13:00:00"));
         }
         assertThat(rebuilt(id)).as("and put back, none").isEqualTo(projected(id));
     }
@@ -174,10 +244,16 @@ class MemberProjectionIT {
         return rows;
     }
 
-    /** The one value column of a member or an element, as text, a number without trailing zeros. */
+    /**
+     * The one value column of a member or an element, as text: a number
+     * without trailing zeros, a datetime in UTC and a time with three digits
+     * of the fraction, a duration as its whole milliseconds.
+     */
     private static final String VALUE = "coalesce(m.boolean_value::text, "
         + "trim_scale(m.number_value)::text, m.date_value::text, m.text_value, "
-        + "m.choice_value_id::text)";
+        + "m.choice_value_id::text, to_char(m.datetime_value AT TIME ZONE 'UTC', "
+        + "'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'), to_char(m.time_value, 'HH24:MI:SS.MS'), "
+        + "m.duration_value::text)";
 
     /**
      * A member as {@code name ordinal type value / list selector number
@@ -189,6 +265,24 @@ class MemberProjectionIT {
             + " " + row.get("value") + " / " + row.get("field_list_id") + " "
             + row.get("selector_id") + " " + row.get("instance_number") + " "
             + row.get("control_field_id");
+    }
+
+    /**
+     * Declares in the planted version a field marked many of each time type,
+     * {@code many_datetime}, {@code many_time} and {@code many_duration}, in
+     * this order, each optional in its start contract and in the result
+     * contract of its activity {@code review}; answers the selector.
+     */
+    private static String withTimeTypes(ListWire.Planted planted) {
+        DefinitionFixture plant = new DefinitionFixture(InstanceWire.TENANT, InstanceWire.SCOPE);
+        long review = InstanceWire.single("SELECT id FROM dispatch.activity "
+            + "WHERE definition_version_id = ? AND name = 'review'", planted.version());
+        for (String type : List.of("datetime", "time", "duration")) {
+            long field = plant.field(planted.version(), "many_" + type, type, null, true);
+            plant.startField(planted.version(), field, false);
+            plant.resultField(planted.version(), review, field, false);
+        }
+        return planted.selector();
     }
 
     private static long choice(ListWire.Planted planted, String value) {

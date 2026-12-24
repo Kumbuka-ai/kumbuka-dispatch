@@ -656,6 +656,17 @@ its path as the other refusals of `query` at the same place do (`fields.<name>`,
 every call's does, so no declaration changes. The message is the service's proposal. No call, no
 argument and no permission changes.
 
+## The amendment of 2026-12-24: the listing of the time types (REA-0026 S9)
+
+From REA-0026 step S9 with D31 and DEC-0060/C9, C13, as the order of 2026-12-24 carries them:
+`dispatch_query` of instances compares a value of the types `datetime`, `time` and `duration`
+under `fields`, by the value a string in a form of a start names, and sorts by a single field of
+these types. Section 3 names the three types among the types `sort` takes and says how `fields`
+reads a value of them; section 5 names them in the three messages that list the types a listing
+compares or sorts by, `filterFieldUnprojected`, `sortUndeclaredOfAListing` and
+`sortUndeclaredOfAList`. No code, no call, no argument and no permission changes; the wording is
+the service's proposal.
+
 # Where `canonical-forms.md` came from
 
 `canonical-forms.md` is the shared table of canonical forms of REA-0026 D23
