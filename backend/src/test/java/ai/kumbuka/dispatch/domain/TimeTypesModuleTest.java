@@ -170,6 +170,35 @@ class TimeTypesModuleTest {
             .containsExactly("PT1S", "PT2S");
     }
 
+    @Test
+    void the_values_of_a_call_a_part_added_are_checked_and_answered_as_those_of_a_start() {
+        DefinitionRepository.Declared declared = version();
+        Map<String, Object> given = new LinkedHashMap<>();
+        given.put(AT, "2026-12-20T10:18:00+01:00");
+        given.put(EFFORTS, List.of("PT90M", "PT0.500S"));
+        Map<String, List<Object>> answered = new LinkedHashMap<>();
+        for (CheckedField checked : ContractCheck.instanceValues(TYPE_CHECK, java.util.UUID
+                .fromString("00000000-0000-0000-0000-000000000010"), declared, given)) {
+            List<Object> values = new ArrayList<>();
+            checked.values().forEach(value -> values.add(ReadService.rendered(value, declared)));
+            answered.put(checked.field().name(), values);
+        }
+        assertThat(answered)
+            .as("RED STATE, observed: the values an added_call writes are typed and answered "
+                + "as those of a start")
+            .containsEntry(AT, List.of("2026-12-20T09:18:00.000Z"))
+            .containsEntry(EFFORTS, List.of("PT1H30M", "PT0.5S"));
+        assertThatThrownBy(() -> ContractCheck.instanceValues(TYPE_CHECK, java.util.UUID
+                .fromString("00000000-0000-0000-0000-000000000010"), declared,
+                Map.of(OPENS, "24:00:00")))
+            .as("and refused by the path of the field as those of a start are")
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason())
+                    .isEqualTo(DispatchException.Reason.CONTRACT_FIELD_MISTYPED);
+                assertThat(refused.offenders()).containsExactly("fields.values." + OPENS);
+            });
+    }
+
     // -----------------------------------------------------------------------
 
     /** The one value of a single field taken by a start, as the read answers it. */
