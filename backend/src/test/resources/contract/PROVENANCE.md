@@ -664,3 +664,13 @@ the table that comes with it. It is the expectation of
 `CanonicalFormTest` and of `CanonicalFormLibraryTest`, which read it row by row
 through `CanonicalFormTable`; the conformance probe of each
 service carries its own copy (REA-0026 D8), and none of them shares code.
+
+Rows 27 to 37, the time types `datetime`, `time` and `duration`, were appended
+as test data on 2026-12-24 from
+
+    Kumbuka-ai/platform-specs @ 9333eceeb1c3b7c6cd8b306c3bd2865753bdb8c8
+
+REA-0026 annex A5, rows 27 to 37, when the service began to take the three
+types (REA-0026 S8, D30; DEC-0060/C6, C13). Every cell is copied as the annex
+writes it, but the column many, which the annex writes `no` and `yes` and this
+copy `nein` and `ja`, as its rows 1 to 26 do. Nothing else of the table changed.

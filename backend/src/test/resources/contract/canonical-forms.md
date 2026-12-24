@@ -37,5 +37,16 @@ Copied verbatim as test data; its origin is named in `PROVENANCE.md`.
 | 24 | text | ja | `["b","a"]` | `["b","a"]` |
 | 25 | number | ja | `[1.0, 0.10, -0]` | `["1","0.1","0"]` |
 | 26 | choice | ja | `[]` | `[]` |
+| 27 | datetime | nein | `"2026-12-20T10:18:00+01:00"` | `"2026-12-20T09:18:00.000Z"` |
+| 28 | datetime | nein | `"2026-12-20T09:18:00Z"` | `"2026-12-20T09:18:00.000Z"` |
+| 29 | datetime | nein | `"2026-12-20t09:18:00.5z"` | `"2026-12-20T09:18:00.500Z"` |
+| 30 | time | nein | `"12:00:00"` | `"12:00:00.000"` |
+| 31 | time | nein | `"12:00:00.5"` | `"12:00:00.500"` |
+| 32 | duration | nein | `"PT90M"` | `"5400000"` |
+| 33 | duration | nein | `"PT1H30M"` | `"5400000"` |
+| 34 | duration | nein | `"P1DT0.5S"` | `"86400500"` |
+| 35 | duration | nein | `"PT0S"` | `"0"` |
+| 36 | datetime | ja | `["2026-01-01T00:00:00Z","2025-12-31T23:59:59.999-01:00"]` | `["2026-01-01T00:00:00.000Z","2026-01-01T00:59:59.999Z"]` |
+| 37 | duration | ja | `["PT1S","PT0.001S"]` | `["1000","1"]` |
 
 Lesart der Tabelle: Escapes in Zeichenketten folgen RFC 8785 (wie ECMAScript `JSON.stringify`): `"` und `\` mit Backslash, die Steuerzeichen U+0008, U+0009, U+000A, U+000C, U+000D als `\b \t \n \f \r`, die uebrigen unter U+0020 als `\u00xx` mit kleinen Hexziffern; alles andere, auch `/` und Zeichen ausserhalb von ASCII, steht als UTF-8 unverschluesselt. Ein Array hat keine Leerzeichen. Die NFC-Normalisierung gilt nur der kanonischen Form; gespeichert wird der Text wie gesendet (Zeile 16 speichert und liest `e` gefolgt von U+0301).

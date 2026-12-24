@@ -28,7 +28,7 @@ class CanonicalFormTest {
     @Test
     void every_row_of_the_shared_table_comes_out_byte_for_byte() {
         List<CanonicalFormTable.Row> rows = CanonicalFormTable.rows();
-        assertThat(rows).as("the table holds its 26 rows").hasSize(26);
+        assertThat(rows).as("the table holds its 37 rows").hasSize(37);
 
         List<String> differing = new ArrayList<>();
         for (CanonicalFormTable.Row row : rows) {

@@ -48,8 +48,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@code instance_field_value} and {@code instance_field_member}, bounds them
  * to the millisecond, the years 1 to 9999 in UTC, a time of day up to
  * 23:59:59.999 and a length that is not negative, and finds them by six
- * indexes of their own. The service writes none of them yet, and the
- * community type check still refuses them at {@code define}.
+ * indexes of their own. Since step S8 the community type check admits them
+ * at {@code define} (R8).
  *
  * <p>Every expectation is written here, from the order and REA-0026, never
  * read from the migration: the types of each check as the literal lists of
@@ -856,38 +856,43 @@ class StoreLineV15IT {
     }
 
     // -----------------------------------------------------------------------
-    // R8: define still refuses the time types
+    // R8: define admits the time types (step S8)
     // -----------------------------------------------------------------------
 
     /**
      * R8: the type check of the community build, which {@code define} asks
-     * before it writes anything, still refuses a field of each time type as
-     * {@code CONTRACT_FIELD_MISTYPED}, by the position of its entry; the
-     * store taking them changes nothing of the service. That a type outside
-     * the catalogue reaches the wire as {@code ARGUMENT_INVALID} is held by
-     * {@code SchemaVersionIT}.
+     * before it writes anything, admits a field of each time type, single and
+     * marked many, since step S8 of REA-0026 (DEC-0060/C1), and still refuses
+     * a type outside the catalogue as {@code CONTRACT_FIELD_MISTYPED}, by the
+     * position of its entry. Until S8 this probe held the refusal of the
+     * three types; it was rewritten to their admission with the step. That a
+     * type outside the catalogue reaches the wire as {@code ARGUMENT_INVALID}
+     * is held by {@code SchemaVersionIT}.
      */
     @Test
-    void the_community_check_at_define_still_refuses_each_time_type() {
+    void the_community_check_at_define_admits_each_time_type() {
         CommunityControlFieldTypeCheck check = new CommunityControlFieldTypeCheck();
         List<DefinitionView.SchemaField> schema = List.of(
             new DefinitionView.SchemaField("due_at", "datetime", null, false, null),
             new DefinitionView.SchemaField("opens", "time", null, false, null),
-            new DefinitionView.SchemaField("effort", "duration", null, true, null));
-        FieldRefusal.Code mistyped = FieldRefusal.Code.CONTRACT_FIELD_MISTYPED;
+            new DefinitionView.SchemaField("effort", "duration", null, true, null),
+            new DefinitionView.SchemaField("dues", "datetime", null, true, null),
+            new DefinitionView.SchemaField("openings", "time", null, true, null));
         assertThat(check.definitionRefusals(new DefinitionService.Define(false, false, List.of(),
                 schema, List.of(), List.of(), List.of())))
-            .as("each time type refused as mistyped, by its position")
-            .containsExactly(new DefinitionRefusal(mistyped, DefinitionRefusal.Part.SCHEMA, 0),
-                new DefinitionRefusal(mistyped, DefinitionRefusal.Part.SCHEMA, 1),
-                new DefinitionRefusal(mistyped, DefinitionRefusal.Part.SCHEMA, 2));
-        assertThat(check.definitionRefusals(new DefinitionService.Define(false, false, List.of(),
-                List.of(new DefinitionView.SchemaField("due_at", "date", null, false, null),
-                    new DefinitionView.SchemaField("opens", "text", null, false, null),
-                    new DefinitionView.SchemaField("effort", "number", null, true, null)),
-                List.of(), List.of(), List.of())))
-            .as("RED STATE, observed: the same entries of community types are admitted")
+            .as("RED STATE, observed until S8: each time type refused as mistyped; since S8 "
+                + "each is admitted, single and marked many")
             .isEmpty();
+        assertThat(check.definitionRefusals(new DefinitionService.Define(false, false, List.of(),
+                List.of(new DefinitionView.SchemaField("due_at", "datetime", null, false, null),
+                    new DefinitionView.SchemaField("when", "timestamp", null, false, null),
+                    new DefinitionView.SchemaField("span", "interval", null, true, null)),
+                List.of(), List.of(), List.of())))
+            .as("a type outside the catalogue is still refused as mistyped, by its position")
+            .containsExactly(new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED,
+                    DefinitionRefusal.Part.SCHEMA, 1),
+                new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED,
+                    DefinitionRefusal.Part.SCHEMA, 2));
     }
 
     // -----------------------------------------------------------------------
