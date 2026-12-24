@@ -38,11 +38,12 @@ public class ControlField extends DefinitionRow {
 
     /**
      * The types of the community part of the catalogue, the ones this build
-     * carries (DEC-0060/C1, C11): a control field of any other type is no
-     * field this build writes, and {@code define} refuses it.
+     * carries (DEC-0060/C1, C11), the time types datetime, time and duration
+     * among them (REA-0026 S8): a control field of any other type is no field
+     * this build writes, and {@code define} refuses it.
      */
     public static final Set<String> COMMUNITY_TYPES = Set.of("boolean", "number", "date",
-        "text", CHOICE, "ref", "secret_ref");
+        "text", CHOICE, "ref", "secret_ref", "datetime", "time", "duration");
 
     /**
      * The types whose values the core projects for a listing to compare
@@ -50,8 +51,15 @@ public class ControlField extends DefinitionRow {
      * it has no parent and its declaration is of one of these, and a listing
      * filters and sorts by a field only where a declaration of it is. The
      * core decides by this set and by no list of the types it leaves out.
+     *
+     * <p>A set of its own, not the community catalogue: the time types
+     * datetime, time and duration are carried but not projected, so a field
+     * of one of them keeps no member and a listing refuses to filter or sort
+     * by it. They join this set with the step that builds their listing
+     * (REA-0026 S9).
      */
-    public static final Set<String> PROJECTED_TYPES = COMMUNITY_TYPES;
+    public static final Set<String> PROJECTED_TYPES = Set.of("boolean", "number", "date",
+        "text", CHOICE, "ref", "secret_ref");
 
     /**
      * The grammar of the name of a control field and of an enumeration, as

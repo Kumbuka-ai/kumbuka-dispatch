@@ -158,7 +158,7 @@ class AddedCallSurfaceIT {
             .doesNotContain(PERMISSION);
         assertThat(declaration.jsonPath().getString("version"))
             .as("the version follows from the content, which carries the added call")
-            .isNotEqualTo(CommunityAddedCallsIT.MAIN_DECLARATION_VERSION);
+            .isNotEqualTo(CommunityAddedCallsIT.DECLARATION_VERSION);
     }
 
     // =======================================================================

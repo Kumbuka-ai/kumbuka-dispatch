@@ -281,7 +281,9 @@ are checked alike against the type `dispatch_read_definition` gives each field:
 - `secret_ref`: the name of a secret, 1 to 255 ASCII letters, digits, dots, underscores, slashes,
   colons and hyphens. It carries the name of a secret and never the secret itself; the service
   checks the form of the name alone, cannot tell a secret written in those characters from a name,
-  and resolves no name.
+  and resolves no name;
+- `datetime`, `time` and `duration`: a string in the forms of DEC-0060/C13 within the bounds of
+  DEC-0060/C7, answered in its normal form, a `datetime` in UTC. A listing does not compare them yet.
 
 A field the definition marks `many` takes a JSON array of such values, written whole, in its order:
 a single value there, an array for a field not marked `many`, a null element, and a `choice` or a

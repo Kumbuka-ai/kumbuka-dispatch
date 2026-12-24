@@ -38,10 +38,9 @@ GitHub release. Releases before 0.11.0 are described on the
   and `_duration` and `idx_instance_field_member_datetime`, `_time` and
   `_duration`, the latter partial on their type. No table, policy or trigger
   and no existing row changes; every row the store holds leaves the new
-  columns empty and satisfies the widened and the new checks. **The service
-  does not take the three types yet**: it writes and reads none of the new
-  columns, and `define` still refuses a field of these types as
-  `CONTRACT_FIELD_MISTYPED`.
+  columns empty and satisfies the widened and the new checks. The service
+  takes the three types with this release (see Callers); it lists none of
+  them yet.
 - **Rollback.** The image before this release names none of the new columns
   in a statement, so the rows it inserts and updates satisfy the checks of
   V15 as they did those of V14; an insert and an update in its form under the
@@ -93,6 +92,25 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Callers
 
+- **The time types `datetime`, `time` and `duration`.** `define` admits a
+  field of each, single or marked `many`, and a type outside the catalogue is
+  refused as before. A start, a delivery and every other act that writes field
+  values checks a value of these types against the forms of DEC-0060/C13 and
+  the bounds of DEC-0060/C7: a `datetime` as an RFC 3339 date and time with an
+  offset, `T` and `Z` in either case, at most three digits of a fraction, from
+  0001-01-01T00:00:00Z to 9999-12-31T23:59:59.999Z once in UTC; a `time` as
+  `HH:MM:SS` with at most three digits of a fraction and no offset; a
+  `duration` as `P[nD][T[nH][nM][n[.f]S]]` in upper case, a fraction on the
+  seconds alone, no sign, up to 9223372036854775807 milliseconds. A value
+  outside them, and one that is no string, is refused as `ARGUMENT_INVALID`
+  naming the field and no value; no new code. `read` and every other answer
+  give a `datetime` as `YYYY-MM-DDTHH:MM:SS.sssZ` in UTC, a `time` as
+  `HH:MM:SS.sss` and a `duration` in its normal form (`PT1H30M` for `PT90M`,
+  `PT0S` for zero); the form sent is not kept. A listing does not compare them
+  yet: a filter or a sort by such a field is refused as by a field of a type
+  the listing does not compare. The descriptions of the values of `start` and
+  `deliver` and of the type of a field of `define` name the three types, and
+  the version of the declaration changes with them.
 - **`read_definition` names two more kinds of act.** The system enumeration
   `act_kind` answers the kinds the store admits, now ending on
   `take_up_refused` and `added_call`. The community edition writes no act of
@@ -124,6 +142,12 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Library consumers
 
+- **The canonical form of the time types.** `CanonicalForm.of` takes
+  `datetime`, `time` and `duration` in the forms of DEC-0060/C13 and gives the
+  forms of DEC-0060/C6: `YYYY-MM-DDTHH:MM:SS.sssZ` in UTC, `HH:MM:SS.sss`, and
+  the whole milliseconds of a duration as a string. A value outside those
+  forms is refused like a value of another type. Rows 27 to 37 of the shared
+  table hold it.
 - **The canonical form of the community types is public.** `CanonicalForm.of(type,
   many, value)` is a public function of the library, computing the canonical
   form of DEC-0060/C6 for the types of the community catalogue as before; it
@@ -141,7 +165,7 @@ GitHub release. Releases before 0.11.0 are described on the
   `DefinitionMembers.types()`, default none: the description of the type of an
   entry of `fields.schema`, in `GET /api/declaration` and the tool list, names
   the community catalogue and then these types. The community text is
-  unchanged.
+  unchanged by it.
 - **The check of a definition runs under the lock of the selector.**
   `ControlFieldTypeCheck.definitionRefusals(DefinedSelector, Define)` tells the
   check the scope (id and name) and the selector beside the version; `define`

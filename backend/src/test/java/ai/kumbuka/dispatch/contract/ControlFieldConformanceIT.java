@@ -98,7 +98,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @CounterProbe
 class ControlFieldConformanceIT {
 
-    /** The seven types of the community part of the catalogue, in the order of DEC-0060/C1. */
+    /**
+     * The seven types of the community part of the catalogue that a listing
+     * compares, in the order of DEC-0060/C1; the time types are probed on a
+     * selector of their own, below.
+     */
     private static final List<String> TYPES = List.of("boolean", "number", "date", "text",
         "choice", "ref", "secret_ref");
 
@@ -729,19 +733,21 @@ class ControlFieldConformanceIT {
                 assertThat(valueOf(head, "one_duration").asText()).as(at).isEqualTo("PT0S");
             }
 
-            assertThat(runtimeRows("SELECT v.datetime_value = "
-                    + "'2026-12-20T09:18:00Z'::timestamptz AS same FROM dispatch.field_value v "
+            assertThat(runtimeRows("SELECT CASE WHEN v.datetime_value = "
+                    + "'2026-12-20T09:18:00Z'::timestamptz THEN 'same' ELSE 'other' END "
+                    + "FROM dispatch.field_value v "
                     + "JOIN dispatch.act a ON a.id = v.act_id "
                     + "JOIN dispatch.control_field f ON f.id = v.control_field_id "
                     + "WHERE a.instance_id = ? AND f.name = 'one_datetime'",
                     InstanceWire.instanceId(first)))
                 .as("over %s the runtime role reads the stored instant as the one sent", written)
-                .containsExactly("t");
-            assertThat(runtimeRows("SELECT datetime_value = '0001-01-01T00:00:00Z'::timestamptz "
-                    + "AS same FROM dispatch.instance_field_value WHERE instance_id = ? "
+                .containsExactly("same");
+            assertThat(runtimeRows("SELECT CASE WHEN datetime_value = "
+                    + "'0001-01-01T00:00:00Z'::timestamptz THEN 'same' ELSE 'other' END "
+                    + "FROM dispatch.instance_field_value WHERE instance_id = ? "
                     + "AND field_name = 'one_datetime'", InstanceWire.instanceId(second)))
                 .as("and the projection holds 0001-01-01T00:00:00Z, not two days off")
-                .containsExactly("t");
+                .containsExactly("same");
             assertThat(runtimeRows("SELECT to_char(e.datetime_value AT TIME ZONE 'UTC', "
                     + "'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') FROM dispatch.field_list_element e "
                     + "JOIN dispatch.field_list l ON l.id = e.field_list_id "
