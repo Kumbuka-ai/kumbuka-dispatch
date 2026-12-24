@@ -491,20 +491,31 @@ final class ContractCheck {
         String[] components = {form.group(1), form.group(3), form.group(4), form.group(5)};
         long[] units = {86_400_000L, 3_600_000L, 60_000L, 1_000L};
         for (int component = 0; component < components.length; component++) {
-            String digits = components[component];
-            if (digits != null) {
-                String significant = digits.replaceFirst("^0+", "");
-                if (significant.length() > COMPONENT_DIGITS) {
-                    return Optional.empty();
-                }
-                if (!significant.isEmpty()) {
-                    total = total.add(new BigInteger(significant)
-                        .multiply(BigInteger.valueOf(units[component])));
-                }
+            Optional<BigInteger> part = milliseconds(components[component], units[component]);
+            if (part.isEmpty()) {
+                return Optional.empty();
             }
+            total = total.add(part.get());
         }
         return total.compareTo(LONGEST) > 0 ? Optional.empty()
             : Optional.of(total.longValueExact());
+    }
+
+    /**
+     * The milliseconds of one component of a duration, its whole number
+     * times its unit: zero where the component is absent, empty where it has
+     * more than {@link #COMPONENT_DIGITS} digits beside its leading zeros.
+     */
+    private static Optional<BigInteger> milliseconds(@Nullable String digits, long unit) {
+        if (digits == null) {
+            return Optional.of(BigInteger.ZERO);
+        }
+        String significant = digits.replaceFirst("^0+", "");
+        if (significant.length() > COMPONENT_DIGITS) {
+            return Optional.empty();
+        }
+        return Optional.of(significant.isEmpty() ? BigInteger.ZERO
+            : new BigInteger(significant).multiply(BigInteger.valueOf(unit)));
     }
 
     /** The milliseconds a fraction of a second of one to three digits names; 0 where absent. */
