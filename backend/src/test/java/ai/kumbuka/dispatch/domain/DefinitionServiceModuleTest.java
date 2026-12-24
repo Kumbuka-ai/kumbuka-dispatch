@@ -261,6 +261,8 @@ class DefinitionServiceModuleTest {
                     .isEqualTo(DispatchException.Reason.CONTRACT_FIELD_UNDECLARED);
                 assertThat(refused.offenders()).containsExactly("fields.activities[0]");
             });
+        verify(instances, times(2)).lockSelector(SCOPE, SELECTOR);
+        verifyNoMoreInteractions(instances);
         verifyNoInteractions(repository, storage);
 
         when(typeCheck.definitionRefusals(AT, content)).thenReturn(List.of());
@@ -283,6 +285,8 @@ class DefinitionServiceModuleTest {
         assertThatThrownBy(() -> reader.define(SCOPE, SCOPE_NAME, SELECTOR, content, PROVENANCE))
             .as("a position past the schema is no answer to the caller")
             .isInstanceOf(IllegalStateException.class);
+        verify(instances).lockSelector(SCOPE, SELECTOR);
+        verifyNoMoreInteractions(instances);
         verifyNoInteractions(repository, storage);
     }
 
@@ -365,6 +369,20 @@ class DefinitionServiceModuleTest {
 
         assertThat(view.added()).as("no map at all").isEmpty();
         assertThat(view.addedAt(0)).isEmpty();
+    }
+
+    @Test
+    void a_store_that_answers_maps_not_one_per_entry_fails_the_read() {
+        DefinitionVersion version = version();
+        ControlField note = field(41L, "note", "text", null);
+        DefinitionRepository.Declared declared = new DefinitionRepository.Declared(version,
+            List.of(), List.of(), List.of(), List.of(), List.of(note), List.of());
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
+        when(storage.definitionMembers(declared)).thenReturn(List.of(Map.of(), Map.of()));
+
+        assertThatThrownBy(() -> reader.read(SCOPE, SELECTOR, 2))
+            .as("two maps for a schema of one entry: a defect of the part, no answer")
+            .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

@@ -29,8 +29,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The community build after the core step of REA-0027 D28 and D29 (2): the
- * new seams answer their community defaults, and every answer they reach is
- * the one the core gave before them.
+ * new seams answer their community defaults, and the answers below are the
+ * ones the core gave before them.
  *
  * <ul>
  *   <li><b>The read of a definition</b> answers, on REST and on MCP, the bytes
@@ -48,8 +48,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * </ul>
  *
  * <p>Every expectation is a literal written here from the answer of the core
- * at f045a0c; nothing is read off the code under test. Runs against a real
- * PostgreSQL under the runtime role.
+ * at f045a0c; nothing is read off the code under test. The read is compared
+ * byte for byte; of the declaration and the tool list the description of the
+ * type and the absence of the two members, of {@code define} the code and the
+ * offender of each refusal. Runs against a real PostgreSQL under the runtime
+ * role.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)

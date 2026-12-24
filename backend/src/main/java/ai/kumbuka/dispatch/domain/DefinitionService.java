@@ -161,7 +161,9 @@ public class DefinitionService {
      * bound tenant (D17, D27, D35). The read by number decides nothing about the
      * version in force and runs no fill. Each entry of its schema carries the
      * members the additional store answers a build added to it, as the store
-     * answers them, unread (REA-0027 D28 (2)); the community store answers none.
+     * answers them, no member read (REA-0027 D28 (2)); the community store
+     * answers none. An answer that is neither empty nor one map per entry of
+     * the schema fails the read ({@link DefinitionView}).
      *
      * @param scopeId  the scope the selector belongs to, as the directory resolved it
      * @param selector the selector, by its name

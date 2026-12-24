@@ -103,9 +103,10 @@ GitHub release. Releases before 0.11.0 are described on the
   `ControlFieldAdditionalStorage.definitionMembers(version)` answers, per entry
   of `fields.schema`, the members a build added to it, as it stored them; the
   community default answers none. `read_definition` (REST and MCP) writes them
-  on their entries after the members of the core, unread;
-  `DefinitionView.added()` carries them. Without a build the answer is byte
-  for byte as before.
+  on their entries after the members of the core, no member read;
+  `DefinitionView.added()` carries them. An answer that is neither empty nor
+  one map per entry fails the read as an unexpected failure. Without a build
+  the answer is byte for byte as before.
 - **The types a build's check carries are declared.**
   `DefinitionMembers.types()`, default none: the description of the type of an
   entry of `fields.schema`, in `GET /api/declaration` and the tool list, names

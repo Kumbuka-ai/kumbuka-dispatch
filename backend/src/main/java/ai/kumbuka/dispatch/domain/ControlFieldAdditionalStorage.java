@@ -33,7 +33,9 @@ import java.util.Map;
  * <p>It calls it once for every read of a definition, in the transaction of the
  * read, for the members a build added to the entries of the version read
  * ({@link #definitionMembers}), and places what it answers on those entries
- * without reading it (REA-0027 D28 (2)).
+ * without reading a member (REA-0027 D28 (2)). An answer that is neither
+ * empty nor one map per entry is a defect of this part and fails the read as
+ * an unexpected failure.
  */
 public interface ControlFieldAdditionalStorage {
 

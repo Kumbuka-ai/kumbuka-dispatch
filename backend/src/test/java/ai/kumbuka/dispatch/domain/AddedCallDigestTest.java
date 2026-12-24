@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * texts that differ only in an unpaired surrogate.
  *
  * <p>The decoders of both surfaces read a body with the mapper the service
- * injects: REST as a tree it converts into a map ({@code
+ * injects, as read in their code at the base of this change: REST as a tree it converts into a map ({@code
  * ProcessResource.body}, {@code json.readTree} and {@code convertValue}), MCP
  * as a map directly ({@code McpAdapter}, {@code json.readValue(body,
  * Object.class)}). The first test makes the same two reads with a mapper set
@@ -38,7 +38,7 @@ class AddedCallDigestTest {
     private static final InstanceAddress ADDRESS = new InstanceAddress("probe", "sprint", 7);
 
     @Test
-    void the_mapper_of_both_decoders_takes_the_escape_of_an_unpaired_surrogate() throws Exception {
+    void a_mapper_set_up_as_the_service_s_takes_the_escape_of_an_unpaired_surrogate() throws Exception {
         ObjectMapper wire = new ObjectMapper();
         new SerialisationCustomizer().customize(wire);
         String body = "{\"t\":\"\\ud800\"}";
