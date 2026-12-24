@@ -375,10 +375,11 @@ public record Argument(String name, String type, boolean required, Placement pla
         }
         Argument described = elements.member(member);
         List<Argument> members = elements.members().stream()
-            .map(declared -> declared != described ? declared
-                : new Argument(declared.name(), declared.type(), declared.required(),
+            .map(declared -> declared == described
+                ? new Argument(declared.name(), declared.type(), declared.required(),
                     declared.placement(), description, declared.itemPattern(),
-                    declared.values(), declared.fallback(), declared.elements()))
+                    declared.values(), declared.fallback(), declared.elements())
+                : declared)
             .toList();
         return new Argument(name, type, required, placement, text, itemPattern, values,
             fallback, new Elements(members, elements.minItems()));

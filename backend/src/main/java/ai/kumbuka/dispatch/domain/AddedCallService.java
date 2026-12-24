@@ -137,26 +137,16 @@ public class AddedCallService {
      * text as two, so the escape is told apart from a text that spells it.
      */
     static String escapedSurrogates(String canonical) {
-        StringBuilder out = null;
-        for (int i = 0; i < canonical.length(); i++) {
-            char c = canonical.charAt(i);
-            boolean paired = Character.isHighSurrogate(c) && i + 1 < canonical.length()
-                && Character.isLowSurrogate(canonical.charAt(i + 1));
-            if (paired) {
-                if (out != null) {
-                    out.append(c).append(canonical.charAt(i + 1));
-                }
-                i++;
-            } else if (Character.isSurrogate(c)) {
-                if (out == null) {
-                    out = new StringBuilder(canonical.length() + 8).append(canonical, 0, i);
-                }
-                out.append(String.format("\\u%04x", (int) c));
-            } else if (out != null) {
-                out.append(c);
+        StringBuilder out = new StringBuilder(canonical.length());
+        // A pair is one code point here, an unpaired surrogate one of its own.
+        canonical.codePoints().forEach(point -> {
+            if (point >= Character.MIN_SURROGATE && point <= Character.MAX_SURROGATE) {
+                out.append(String.format("\\u%04x", point));
+            } else {
+                out.appendCodePoint(point);
             }
-        }
-        return out == null ? canonical : out.toString();
+        });
+        return out.toString();
     }
 
     private static DispatchException reused() {
