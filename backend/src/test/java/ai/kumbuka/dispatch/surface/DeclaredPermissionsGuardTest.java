@@ -21,8 +21,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * member of the core's catalogue, which the core's own source would grant.
  *
  * <p>The check takes the names, as {@code requireServable} hands them over
- * from the bean of D23 before its other checks; the names are this test's
- * own, and the colliding one is written out as the wire name of a member of
+ * from the bean of D23 before its other checks, which the last test observes
+ * through {@code requireServable} itself; the names are this test's own, and the colliding one is written out as the wire name of a member of
  * the core's catalogue. That the declaration carries such a permission is
  * {@code CoreStepSeamIT}'s.
  */
@@ -36,6 +36,25 @@ class DeclaredPermissionsGuardTest {
                 + "the start, and is named")
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("'dispatch.instance.read'");
+    }
+
+    /**
+     * The start-up check of the declaration hands the permissions of the bean
+     * to this check before any other, so the refusal comes before a text of
+     * the declaration is read, and so without the service.
+     */
+    @Test
+    void the_start_up_check_of_the_declaration_refuses_such_a_permission_of_the_bean() {
+        assertThatThrownBy(() -> SurfaceDeclaration.requireServable(
+                permitting("dispatch.instance.read"), List.of()))
+            .as("RED STATE, observed: the bean of a build that checks a permission of the "
+                + "core's catalogue refuses the start, naming it")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("'dispatch.instance.read'");
+        assertThatThrownBy(() -> SurfaceDeclaration.requireServable(permitting(" ")))
+            .as("and one that checks a blank permission, by the check of the bean alone")
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("A permission a build checks without a call of its own");
     }
 
     @Test
@@ -57,5 +76,25 @@ class DeclaredPermissionsGuardTest {
         assertThatCode(() -> SurfaceDeclaration.requireOwnPermissions(List.of()))
             .as("and the community build names none")
             .doesNotThrowAnyException();
+    }
+
+    /** The bean of a build that adds no member and checks the permissions named. */
+    private static DefinitionMembers permitting(String... permissions) {
+        return new DefinitionMembers() {
+            @Override
+            public List<Argument> field() {
+                return List.of();
+            }
+
+            @Override
+            public List<Argument> activity() {
+                return List.of();
+            }
+
+            @Override
+            public List<String> permissions() {
+                return List.of(permissions);
+            }
+        };
     }
 }

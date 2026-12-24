@@ -24,7 +24,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * calls it: every row of the copy of the shared table in the test tree comes
  * out byte for byte, rows 1 to 26 of annex A5 of REA-0026, the expectations
  * the literals of that table ({@link CanonicalFormTable}); and a type outside
- * the community catalogue is refused, since the function names none.
+ * the community catalogue is refused, since the function names none. Rows 27
+ * to 37 of the annex are the time types {@code datetime}, {@code time} and
+ * {@code duration}, which the community catalogue of the core does not carry
+ * yet; they are not in the copy.
  */
 class CanonicalFormLibraryTest {
 

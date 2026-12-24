@@ -326,6 +326,7 @@ public final class SurfaceDeclaration {
      * @param calls the calls the build adds to an instance, in their order
      */
     public static void requireServable(DefinitionMembers added, List<AddedCall> calls) {
+        // First, before any text of the declaration is read.
         requireOwnPermissions(added.permissions());
         List<String> core = Arrays.stream(ProcessVerb.values()).map(ProcessVerb::call).toList();
         requireDistinctNames(core);

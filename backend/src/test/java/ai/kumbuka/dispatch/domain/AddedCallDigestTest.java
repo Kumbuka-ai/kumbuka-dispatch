@@ -20,20 +20,25 @@ import static org.assertj.core.api.Assertions.assertThat;
  * texts that differ only in an unpaired surrogate.
  *
  * <p>The decoders of both surfaces read a body with the mapper the service
- * sets up: REST as a tree it converts into a map ({@code
- * ProcessResource.body}), MCP as a map directly ({@code McpAdapter}). Both
- * take the JSON escape of a lone surrogate, so two such texts reach the
- * digest as two strings. That they then are two digests is held here, and
- * against a text that holds the replacement character a lossy encoding would
- * put in their place; that a repeat under one key is refused on both surfaces
- * is {@code AddedCallSurfaceIT}'s.
+ * injects: REST as a tree it converts into a map ({@code
+ * ProcessResource.body}, {@code json.readTree} and {@code convertValue}), MCP
+ * as a map directly ({@code McpAdapter}, {@code json.readValue(body,
+ * Object.class)}). The first test makes the same two reads with a mapper set
+ * up by the service's customizer, outside the service: a mapper so set up
+ * takes the JSON escape of a lone surrogate as the code unit it names. That
+ * the two decoders take it, end to end, is {@code AddedCallSurfaceIT}'s,
+ * whose first call carries such an escape and is answered. That two such
+ * texts are two digests is held here, also against a text that holds the
+ * replacement character a lossy encoding would put in their place; that a
+ * repeat under one key is refused on both surfaces is {@code
+ * AddedCallSurfaceIT}'s.
  */
 class AddedCallDigestTest {
 
     private static final InstanceAddress ADDRESS = new InstanceAddress("probe", "sprint", 7);
 
     @Test
-    void the_decoders_of_both_surfaces_take_the_escape_of_an_unpaired_surrogate() throws Exception {
+    void the_mapper_of_both_decoders_takes_the_escape_of_an_unpaired_surrogate() throws Exception {
         ObjectMapper wire = new ObjectMapper();
         new SerialisationCustomizer().customize(wire);
         String body = "{\"t\":\"\\ud800\"}";
