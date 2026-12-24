@@ -76,4 +76,30 @@ public interface DefinitionMembers {
     default List<Argument> instance() {
         return List.of();
     }
+
+    /**
+     * The types the type check of the build carries beyond the community
+     * catalogue, by their names, in their order; none where the build adds
+     * none (REA-0027 D28 (3)).
+     */
+    default List<String> types() {
+        return List.of();
+    }
+
+    /**
+     * The permissions the build checks without a call of its own, by their
+     * wire names, in their order; none where the build checks none (REA-0027
+     * D29 (2)).
+     */
+    default List<String> permissions() {
+        return List.of();
+    }
+
+    /**
+     * The forms the build may answer in place of a value, in their order;
+     * none where the build answers every value as it is (REA-0027 D29 (2)).
+     */
+    default List<ValueForm> forms() {
+        return List.of();
+    }
 }

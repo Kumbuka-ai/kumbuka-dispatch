@@ -651,6 +651,34 @@ class AddedCallSurfaceIT {
     }
 
     /**
+     * Two texts that differ only in an unpaired surrogate, each sent as the
+     * JSON escape of the code unit U+D800 or U+D801, which the decoder of
+     * either surface takes as the one code unit it names: the first call is
+     * answered, and the second under the same key is no repeat but refused
+     * {@code IDEMPOTENCY_KEY_REUSED}, writes nothing and is not handed to the
+     * part, on both surfaces. Written into UTF-8 as they stand, both texts
+     * would become the same replacement byte and their digests one.
+     */
+    @Test
+    void texts_that_differ_in_an_unpaired_surrogate_are_no_repeat() {
+        String address = started("added-surrogate");
+
+        for (boolean overRest : List.of(false, true)) {
+            String key = "zz-key-surrogate-" + InstanceWire.suffix();
+            Response first = escaped(address, key, "\\ud800", overRest);
+            assertThat(envelope(first, overRest))
+                .as("the decoder takes the escape of an unpaired surrogate: answered, %s",
+                    first.asString())
+                .doesNotContainKey(REASON);
+            Map<String, String> before = ProbeStore.fingerprint();
+            assertThat(envelope(escaped(address, key, "\\ud801", overRest), overRest)
+                .get(REASON)).as(overRest ? "REST" : "MCP").isEqualTo("IDEMPOTENCY_KEY_REUSED");
+            assertThat(ProbeStore.fingerprint()).isEqualTo(before);
+        }
+        assertThat(part.made()).as("each first call once, neither second call").hasSize(2);
+    }
+
+    /**
      * R14: a repeat after another act on the instance writes no second act and
      * is not handed to the part again; it answers the instance as it stands
      * now, after the other act (C10.4). This held before; the probe shows it.
@@ -729,6 +757,27 @@ class AddedCallSurfaceIT {
             return rest(address, Map.of(FIELDS, fields), key);
         }
         return InstanceWire.mcp(TOOL, Map.of(ADDRESS, address, KEY, key, FIELDS, fields));
+    }
+
+    /**
+     * The call with a text under a key of {@code extras} written into the
+     * body as the JSON text given, unread by the client, so that an escape
+     * travels as an escape.
+     */
+    private static Response escaped(String address, String key, String json,
+                                    boolean overRest) {
+        String fields = "{\"" + FIELD + "\":\"zz-escaped\",\"" + ReplacedAddedCalls.MAP
+            + "\":{\"t\":\"" + json + "\"}}";
+        if (overRest) {
+            return given().contentType(ContentType.JSON).header("Idempotency-Key", key)
+                .body("{\"" + FIELDS + "\":" + fields + "}")
+                .post(InstanceWire.path(address) + ":" + CALL);
+        }
+        return given().contentType(ContentType.JSON)
+            .body("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":"
+                + "{\"name\":\"" + TOOL + "\",\"arguments\":{\"" + ADDRESS + "\":\"" + address
+                + "\",\"" + KEY + "\":\"" + key + "\",\"" + FIELDS + "\":" + fields + "}}}")
+            .post("/mcp");
     }
 
     /** Calls as the probing member holding the console role and the permission of the call. */

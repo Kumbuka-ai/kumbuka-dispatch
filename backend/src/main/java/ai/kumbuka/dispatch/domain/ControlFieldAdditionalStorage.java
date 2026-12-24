@@ -10,6 +10,7 @@ package ai.kumbuka.dispatch.domain;
 import ai.kumbuka.dispatch.repository.DefinitionRepository;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * The additional store of control field values and of what a version keeps
@@ -48,4 +49,19 @@ public interface ControlFieldAdditionalStorage {
      *                build adds to its entries, by entry
      */
     void storeDefinition(DefinitionRepository.Declared version, DefinitionService.Define sent);
+
+    /**
+     * The members this part added to the entries of {@code fields.schema} of
+     * a stored version, as it stored them (REA-0027 D28 (2)): one map per
+     * entry, in the order of the schema, of the members by their declared
+     * names, empty for an entry that carries none; or no map at all where no
+     * entry carries one.
+     *
+     * <p>By default none, as the community build stores none.
+     *
+     * @param version the version, stored, with everything the service declares of it
+     */
+    default List<Map<String, Object>> definitionMembers(DefinitionRepository.Declared version) {
+        return List.of();
+    }
 }

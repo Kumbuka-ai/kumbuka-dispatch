@@ -88,4 +88,22 @@ public interface ControlFieldTypeCheck {
      *                arrived, unread, by their declared names
      */
     List<DefinitionRefusal> definitionRefusals(DefinitionService.Define version);
+
+    /**
+     * The refusals of a version {@code define} would write, as {@link
+     * #definitionRefusals(DefinitionService.Define)} answers them, told the
+     * selector and its scope beside the version (REA-0027 D29 (2)).
+     *
+     * <p>By default the answer of {@link
+     * #definitionRefusals(DefinitionService.Define)}, so that a check that
+     * overrides only that form keeps its answer.
+     *
+     * @param selector the selector the version is for, with its scope
+     * @param version  the version, as {@link #definitionRefusals(DefinitionService.Define)}
+     *                 receives it
+     */
+    default List<DefinitionRefusal> definitionRefusals(DefinedSelector selector,
+                                                       DefinitionService.Define version) {
+        return definitionRefusals(version);
+    }
 }
