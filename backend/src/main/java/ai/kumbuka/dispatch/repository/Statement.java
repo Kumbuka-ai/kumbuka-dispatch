@@ -28,11 +28,13 @@ import java.util.Map;
 final class Statement {
 
     /**
-     * The type a value of a datetime field is bound as: an instant handed to
-     * the driver as an offset date and time in UTC, as the column maps it
-     * ({@code TypedValue}), never through {@code java.sql.Timestamp} (REA-0026
-     * D29). An instant bound without it takes the provider's default for an
-     * instant where it is not told the column's type: observed on the
+     * The type a value of a datetime field is bound as where a listing
+     * compares it, by {@link #putValue} and in the keyset of a sort: an
+     * instant handed to the driver as an offset date and time in UTC, as the
+     * column maps it ({@code TypedValue}), not through {@code
+     * java.sql.Timestamp} (REA-0026 D29). An instant bound without it takes
+     * the provider's default for an instant where it is not told the column's
+     * type: observed on the
      * row-value comparison of a continued page sorted by a datetime, where the
      * page after a cursor at 0001-01-01T00:00:00.000Z, descending, listed the
      * instance the cursor named once more ({@code ControlFieldConformanceIT}).

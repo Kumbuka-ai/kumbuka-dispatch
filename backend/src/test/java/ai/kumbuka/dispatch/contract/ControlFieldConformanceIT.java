@@ -1140,7 +1140,8 @@ class ControlFieldConformanceIT {
      * cross a page, and a cursor carries the year 1, the year 9999, a
      * millisecond and the longest duration and continues right after the
      * last instance of its page. A cursor whose value is no value of the type
-     * is {@code CURSOR_MALFORMED}, and a sort by a field of a time type marked
+     * is {@code CURSOR_MALFORMED}, while the same cursor rewritten with the
+     * value it carries in another admitted form continues as before, and a sort by a field of a time type marked
      * many is {@code SORT_UNDECLARED} naming {@code sort} and the field. A
      * filter by a value at a bound of its type finds the instance holding it.
      *
@@ -1188,6 +1189,8 @@ class ControlFieldConformanceIT {
                 .containsExactly(value.startsWith("0001") || "PT0S".equals(value) ? 2L : 4L));
         }
 
+        Map<String, String> readable = Map.of("one_datetime", "2026-12-20T10:18:00+01:00",
+            "one_time", "12:00:00", "one_duration", "PT90M");
         Map<String, String> unreadable = Map.of("one_datetime", "2026-12-20T09:18:60.000Z",
             "one_time", "24:00:00.000", "one_duration", "-PT1S");
         for (String field : List.of("one_datetime", "one_time", "one_duration")) {
@@ -1202,6 +1205,11 @@ class ControlFieldConformanceIT {
                 String cursor = page(way, time, Map.of(OBJECT, INSTANCE, SORT,
                     FIELDS_PREFIX + field, PAGE_SIZE, 2)).next();
                 assertThat(cursor).as("a first page of two hands out a cursor").isNotNull();
+                assertThat(page(way, time, Map.of(OBJECT, INSTANCE, SORT, FIELDS_PREFIX + field,
+                        PAGE_SIZE, 2, AFTER, withValue(cursor, readable.get(field)))).numbers())
+                    .as("the cursor rewritten with the value of instance 1 in another admitted "
+                        + "form, fields.%s over %s, continues after instance 1", field, way)
+                    .containsExactly(3L, 7L);
                 for (String value : List.of(unreadable.get(field), "zz")) {
                     Response malformed = listed(way, time, Map.of(OBJECT, INSTANCE, SORT,
                         FIELDS_PREFIX + field, PAGE_SIZE, 2, AFTER, withValue(cursor, value)));
