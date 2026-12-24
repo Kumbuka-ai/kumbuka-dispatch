@@ -1141,11 +1141,16 @@ class ControlFieldConformanceIT {
      * millisecond and the longest duration and continues right after the
      * last instance of its page. A cursor whose value is no value of the type
      * is {@code CURSOR_MALFORMED}, and a sort by a field of a time type marked
-     * many is {@code SORT_UNDECLARED} naming {@code sort} and the field.
+     * many is {@code SORT_UNDECLARED} naming {@code sort} and the field. A
+     * filter by a value at a bound of its type finds the instance holding it.
      *
-     * <p>RED STATE, on the base of this change: every sort by a single field
-     * was refused {@code SORT_UNDECLARED} as by a field of a type the listing
-     * does not compare.
+     * <p>RED STATE, observed 2026-12-24 in the checks of the commit that added
+     * this probe ahead of the change: every sort by a single field was refused
+     * {@code SORT_UNDECLARED} as by a field of a type the listing does not
+     * compare. Observed again in the checks of the change before the datetime
+     * of a keyset was bound as the column maps it: descending by {@code
+     * one_datetime} over REST, the page after the cursor at the year 1 listed
+     * instance 2 once more, {@code [4, 5, 7, 3, 1, 2, 2, 6]}.
      */
     @Test
     void a_sort_by_a_single_time_field_orders_by_the_value_and_then_the_number() {
@@ -1170,6 +1175,18 @@ class ControlFieldConformanceIT {
         }
         assertThat(numbers).as("the instances of the fresh selector")
             .containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+        Map<String, String> bounds = new LinkedHashMap<>();
+        bounds.put("0001-01-01T00:00:00Z", "one_datetime");
+        bounds.put("9999-12-31T23:59:59.999Z", "one_datetime");
+        bounds.put("P106751991167DT7H12M55.807S", "one_duration");
+        bounds.put("PT0S", "one_duration");
+        bounds.put("23:59:59.999", "one_time");
+        for (Way way : Way.values()) {
+            bounds.forEach((value, field) -> assertThat(page(way, time, Map.of(OBJECT, INSTANCE,
+                    InstanceWire.FIELDS, Map.of(field, value))).numbers())
+                .as("fields.%s = %s over %s finds the instance at the bound", field, value, way)
+                .containsExactly(value.startsWith("0001") || "PT0S".equals(value) ? 2L : 4L));
+        }
 
         Map<String, String> unreadable = Map.of("one_datetime", "2026-12-20T09:18:60.000Z",
             "one_time", "24:00:00.000", "one_duration", "-PT1S");

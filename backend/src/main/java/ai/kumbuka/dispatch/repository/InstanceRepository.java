@@ -870,7 +870,7 @@ public class InstanceRepository {
                 Typed typed = match.alternatives().get(a);
                 String parameter = alias + "v" + a;
                 alternatives.add(alias + "." + typed.column() + " = :" + parameter);
-                statement.put(parameter, typed.value());
+                statement.putValue(parameter, typed.value());
             }
             conditions.add("EXISTS (SELECT " + alias + " FROM InstanceFieldValue " + alias
                 + " WHERE " + alias + ".scopeId = :scope AND " + alias + ".instanceId = i.id AND "
@@ -905,7 +905,7 @@ public class InstanceRepository {
                                  String name, String declarations) {
         String column = alias + "." + MEMBER_COLUMNS.get(member.type());
         String parameter = alias + "v";
-        statement.put(parameter, member.value());
+        statement.putValue(parameter, member.value());
         String compared = column + " = :" + parameter;
         if (TEXT_COLUMN.equals(MEMBER_COLUMNS.get(member.type()))) {
             compared = DIGEST_OF + column + ") = " + DIGEST_OF + ":" + parameter + ")" + AND
