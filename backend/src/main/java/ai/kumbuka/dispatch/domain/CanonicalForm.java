@@ -19,8 +19,13 @@ import java.util.stream.Collectors;
  * boolean; a number a JSON string that holds the value exactly, without
  * trailing zeros and with 0 for a negative zero; a date the string
  * YYYY-MM-DD; a text the string of the stored text in Unicode NFC; a choice
- * the name of its value; a ref and a secret_ref their string; and a field
- * marked many a JSON array in the order of its list, without spaces.
+ * the name of its value; a ref and a secret_ref their string; a datetime the
+ * string YYYY-MM-DDTHH:MM:SS.sssZ in UTC with exactly three digits of the
+ * fraction; a time the string HH:MM:SS.sss; a duration the string of its
+ * whole milliseconds, {@code 0} or digits without a leading zero; and a field
+ * marked many a JSON array in the order of its list, without spaces. A value
+ * of a time type is read from its wire form by the grammar the check of a
+ * start reads it by (DEC-0060/C13; REA-0026 D28, D30).
  *
  * <p>A string is escaped as RFC 8785 escapes it: the quotation mark and the
  * backslash with a backslash, U+0008, U+0009, U+000A, U+000C and U+000D as
@@ -49,8 +54,8 @@ public final class CanonicalForm {
      * @param type  the type of its field, as the store names it
      * @param many  whether the field is marked many, and the value a list
      * @param value a boolean, a number as an exact decimal or an integer, a
-     *              string for every other type; a list of them for a field
-     *              marked many
+     *              string for every other type, of a time type in the form of
+     *              DEC-0060/C13; a list of them for a field marked many
      * @throws IllegalArgumentException for a value not of the form its type
      *         and mark name, and for a type outside the community catalogue
      */
@@ -76,6 +81,12 @@ public final class CanonicalForm {
             case "number" -> quoted(number(value));
             case "text" -> quoted(Normalizer.normalize(text(value), Normalizer.Form.NFC));
             case "date", "choice", "ref", "secret_ref" -> quoted(text(value));
+            case "datetime" -> quoted(ReadService.datetimeForm(ContractCheck.datetime(value)
+                .orElseThrow(() -> new IllegalArgumentException("a datetime of DEC-0060/C13"))));
+            case "time" -> quoted(ReadService.timeForm(ContractCheck.time(value)
+                .orElseThrow(() -> new IllegalArgumentException("a time of DEC-0060/C13"))));
+            case "duration" -> quoted(Long.toString(ContractCheck.duration(value)
+                .orElseThrow(() -> new IllegalArgumentException("a duration of DEC-0060/C13"))));
             default -> throw new IllegalArgumentException("a type of the community catalogue");
         };
     }

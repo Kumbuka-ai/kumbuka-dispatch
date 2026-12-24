@@ -37,10 +37,17 @@ import static org.assertj.core.api.Assertions.assertThat;
  * declaration is the one the release 0.19.0 published as its artefact {@code
  * ai.kumbuka:kumbuka-dispatch:0.19.0:json:declaration}, kept unchanged as
  * {@code added-calls/declaration-0.19.0.json} of the test resources, with its
- * version; main served it unchanged up to this change, since no source of the
- * declaration changed after that release, which the first test observes on the
- * commit before the change. The tool list is held against that file, tool by
- * tool; the routes are the catalogue's. The name of the double's call stands
+ * version; main served it unchanged up to the time types, since no source of
+ * the declaration changed after that release, which the first test observed on
+ * the commit before the part. The time types (REA-0026 S8) changed three
+ * descriptions of it and nothing else: the values of {@code start} and of
+ * {@code deliver} and the type of an entry of the schema of {@code define}
+ * name the three types. The tool list is held against that file, tool by
+ * tool, with the descriptions of the two values as written below; the third,
+ * of the type of an entry of the schema of {@code define}, stands below the
+ * level a tool is compared at, and {@code CommunitySeamsUnchangedIT} holds it.
+ * The version is held against {@link #DECLARATION_VERSION}, which covers all
+ * three; the routes are the catalogue's. The name of the double's call stands
  * for any call a part could add.
  */
 @QuarkusTest
@@ -50,6 +57,50 @@ class CommunityAddedCallsIT {
     /** The version of the declaration main served before the part (release 0.19.0). */
     static final String MAIN_DECLARATION_VERSION =
         "sha256:446bf2388731b0defae2983a914f2597ba438b9cffd0c70dcb534d1d9f0c1a95";
+
+    /**
+     * The version of the declaration of the core since the time types: the
+     * SHA-256 of the RFC 8785 form of the declaration of 0.19.0 without its
+     * version, with the three descriptions below in place of its own, computed
+     * from the file outside the service.
+     */
+    static final String DECLARATION_VERSION =
+        "sha256:33905ca7616dfcc72592d041df9019b7c71b6a869657c5fc708ac2068ecf5b06";
+
+    /**
+     * The part the values of a start and of a delivery share from secret_ref
+     * on, since the time types (REA-0026 S8; DEC-0060/C7, C13).
+     */
+    private static final String TIME_TYPES_VALUES = "of a secret_ref the name of a secret of 1 "
+        + "to 255 ASCII letters, digits, dots, underscores, slashes, colons and hyphens, of a "
+        + "datetime YYYY-MM-DDTHH:MM:SS with at most three digits of a fraction and the offset "
+        + "Z, +hh:mm or -hh:mm, T and Z in either case, from 0001-01-01T00:00:00Z to "
+        + "9999-12-31T23:59:59.999Z once in UTC, of a time HH:MM:SS with at most three digits "
+        + "of a fraction, a time of day alone, or of a duration P[nD][T[nH][nM][n[.f]S]] with "
+        + "upper-case letters, at least one part, a fraction of at most three digits on the "
+        + "seconds alone, unsigned, up to 9223372036854775807 milliseconds";
+
+    /** The values of a start, since the time types (REA-0026 S8). */
+    private static final String START_VALUES = "the field values of the start contract of the "
+        + "version, by field name, each in its field's type: true or false, a number as a JSON "
+        + "number, taken exactly as its digits are written, a date as YYYY-MM-DD, a text of up to "
+        + "4096 characters, a value of the field's enumeration as the read of the definition "
+        + "lists them, of a ref a complete address dispatch://, worklist:// or document://, "
+        + "checked for its form alone, " + TIME_TYPES_VALUES + "; a field marked many takes a "
+        + "JSON array of such values in its order, each choice and each ref once; a field the "
+        + "contract requires is needed here, as a list with at least one element; left out or "
+        + "null, the start carries an empty set";
+
+    /** The values of a delivery, since the time types (REA-0026 S8). */
+    private static final String DELIVER_VALUES = "the values of the control fields the result "
+        + "contract of the activity of the task names, by field name, each in its field's type: "
+        + "true or false, a number as a JSON number, taken exactly as its digits are written, a "
+        + "date as YYYY-MM-DD, a text of up to 4096 characters, a value of the field's "
+        + "enumeration as the read of the definition lists them, of a ref a complete address "
+        + "dispatch://, worklist:// or document://, checked for its form alone, "
+        + TIME_TYPES_VALUES + "; a field marked many takes a JSON array of such values in its "
+        + "order, each choice and each ref once; a field the contract requires is needed here, "
+        + "as a list with at least one element; left out or null, the answer carries an empty set";
 
     /** The thirty-nine calls of the core, by their names on REST, in the declaration's order. */
     private static final List<String> CORE_CALLS = List.of("read_definition", "start",
@@ -79,12 +130,16 @@ class CommunityAddedCallsIT {
         InstanceWire.as(identity, InstanceWire.CONSOLE);
     }
 
-    /** R1, R9: the declaration is byte for byte the one main served: the same version. */
+    /**
+     * R1, R9: the declaration is byte for byte the one of the core alone: the
+     * one main served before the time types with their three descriptions in
+     * place, under {@link #DECLARATION_VERSION}, and the calls of the core.
+     */
     @Test
-    void the_declaration_is_the_one_main_served() {
+    void the_declaration_is_the_one_of_the_core_alone() {
         Response declaration = given().get("/api/declaration");
         assertThat(declaration.jsonPath().getString("version"))
-            .isEqualTo(MAIN_DECLARATION_VERSION);
+            .isEqualTo(DECLARATION_VERSION);
         assertThat(declaration.jsonPath().getList("calls.rest_name", String.class))
             .isEqualTo(CORE_CALLS);
     }
@@ -104,6 +159,8 @@ class CommunityAddedCallsIT {
         }
         assertThat(released.get("version")).isEqualTo(MAIN_DECLARATION_VERSION);
         List<Map<String, Object>> calls = (List<Map<String, Object>>) released.get("calls");
+        described(calls, "dispatch_start", "values", START_VALUES);
+        described(calls, "dispatch_deliver", "values", DELIVER_VALUES);
         List<Map<String, Object>> tools = InstanceWire.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools");
         assertThat(tools).hasSameSizeAs(calls);
@@ -122,6 +179,22 @@ class CommunityAddedCallsIT {
                 assertLevel(name + " fields", fields, arguments, "FIELDS");
             }
         }
+    }
+
+    /**
+     * Puts the description given in place of the one the released declaration
+     * gives the argument of the call named, which must stand there once.
+     */
+    @SuppressWarnings("unchecked")
+    private static void described(List<Map<String, Object>> calls, String call, String argument,
+                                  String description) {
+        List<Map<String, Object>> named = calls.stream()
+            .filter(one -> call.equals(one.get("identity")))
+            .flatMap(one -> ((List<Map<String, Object>>) one.get("arguments")).stream())
+            .filter(one -> argument.equals(one.get("name")))
+            .toList();
+        assertThat(named).as("%s declares %s once", call, argument).hasSize(1);
+        named.get(0).put("description", description);
     }
 
     /** One level of a tool's schema against the arguments its call declares at that placement. */

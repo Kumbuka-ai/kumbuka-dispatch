@@ -24,6 +24,9 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -1148,11 +1151,21 @@ public class ReadService {
             .orElseThrow(() -> new IllegalStateException("a value belongs to a field of its version"));
     }
 
+    /** A datetime as the wire answers it: in UTC, four digits of the year, three of the fraction. */
+    private static final DateTimeFormatter DATETIME_FORM =
+        DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC);
+
+    /** A time as the wire answers it: three digits of the fraction. */
+    private static final DateTimeFormatter TIME_FORM = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
+
     /**
      * A value in its field's type, as the wire carries it: true or false, a
      * number as the decimal the store holds, a date as YYYY-MM-DD, a text, a
-     * ref or a secret_ref as it was given, or the value of the enumeration a
-     * choice names.
+     * ref or a secret_ref as it was given, the value of the enumeration a
+     * choice names, a datetime, a time or a duration in the form of
+     * DEC-0060/C13 ({@link #datetimeForm}, {@link #timeForm}, {@link
+     * #durationForm}). The one writer of every value the service answers,
+     * through REST and MCP, single or in a list, and of {@code added_call}.
      */
     static Object rendered(TypedValue value, DefinitionRepository.Declared declared) {
         if (value.booleanValue() != null) {
@@ -1167,10 +1180,84 @@ public class ReadService {
         if (value.textValue() != null) {
             return value.textValue();
         }
+        if (value.datetimeValue() != null) {
+            return datetimeForm(value.datetimeValue());
+        }
+        if (value.timeValue() != null) {
+            return timeForm(value.timeValue());
+        }
+        if (value.durationValue() != null) {
+            return durationForm(value.durationValue());
+        }
         Long choice = Objects.requireNonNull(value.choiceId(), "a value has one typed column");
         return declared.values().stream().filter(entry -> entry.id().equals(choice))
             .map(EnumerationValue::value).findFirst()
             .orElseThrow(() -> new IllegalStateException("a choice names a value of its field"));
+    }
+
+    /**
+     * A datetime as the wire answers it, {@code YYYY-MM-DDTHH:MM:SS.sssZ}: the
+     * instant in UTC, with exactly three digits of the fraction, zeros
+     * included (DEC-0060/C6, C13; REA-0026 D29). Whatever offset it was sent
+     * with is not kept.
+     */
+    static String datetimeForm(Instant instant) {
+        return DATETIME_FORM.format(instant);
+    }
+
+    /** A time as the wire answers it, {@code HH:MM:SS.sss} (DEC-0060/C6, C13; REA-0026 D29). */
+    static String timeForm(LocalTime time) {
+        return TIME_FORM.format(time);
+    }
+
+    /**
+     * A duration as the wire answers it, in the normal form of DEC-0060/C13,
+     * from its whole milliseconds: the days, then hours below 24, minutes
+     * below 60 and seconds below 60, each component that is zero left out, a
+     * fraction of the second only where it is not zero and without trailing
+     * zeros; {@code PT0S} for zero (REA-0026 D29).
+     */
+    static String durationForm(long milliseconds) {
+        if (milliseconds == 0) {
+            return "PT0S";
+        }
+        long days = milliseconds / 86_400_000L;
+        long rest = milliseconds % 86_400_000L;
+        long hours = rest / 3_600_000L;
+        long minutes = rest % 3_600_000L / 60_000L;
+        long seconds = rest % 60_000L / 1_000L;
+        long fraction = rest % 1_000L;
+        StringBuilder form = new StringBuilder("P");
+        if (days > 0) {
+            form.append(days).append('D');
+        }
+        if (rest > 0) {
+            form.append('T');
+            if (hours > 0) {
+                form.append(hours).append('H');
+            }
+            if (minutes > 0) {
+                form.append(minutes).append('M');
+            }
+            if (seconds > 0 || fraction > 0) {
+                form.append(seconds);
+                if (fraction > 0) {
+                    form.append('.').append(fractionDigits(fraction));
+                }
+                form.append('S');
+            }
+        }
+        return form.toString();
+    }
+
+    /** The digits of a fraction of a second of 1 to 999 milliseconds, without trailing zeros. */
+    private static String fractionDigits(long milliseconds) {
+        String digits = Long.toString(milliseconds + 1_000L).substring(1);
+        int end = digits.length();
+        while (digits.charAt(end - 1) == '0') {
+            end--;
+        }
+        return digits.substring(0, end);
     }
 
     private static DispatchException absent() {

@@ -10,6 +10,7 @@ package ai.kumbuka.dispatch.contract;
 import ai.kumbuka.dispatch.CounterProbe;
 import ai.kumbuka.dispatch.domain.DefinitionFixture;
 import ai.kumbuka.dispatch.domain.InstanceFixture;
+import ai.kumbuka.dispatch.platform.PlatformFixture;
 import ai.kumbuka.dispatch.surface.InstanceWire;
 import ai.kumbuka.dispatch.surface.ReadWire;
 import ai.kumbuka.dispatch.surface.TaskWire;
@@ -19,11 +20,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.security.TestIdentityAssociation;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.jboss.logmanager.ExtLogRecord;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -37,13 +40,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+
+import javax.sql.DataSource;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,7 +63,15 @@ import static org.assertj.core.api.Assertions.assertThat;
  * version of its instance (C5, DEC-0056/C8), with every number read exactly
  * (C7, C12) and every text stored as it was sent (C7); and the members of a
  * list in force replaced as a set by the act that puts it in force
- * (REA-0026 D4, D22; DEC-0056/C10).
+ * (REA-0026 D4, D22; DEC-0056/C10). The time types {@code datetime}, {@code
+ * time} and {@code duration} (REA-0026 S8, D28, D29) are declared with {@code
+ * define} on a selector of their own, each single and marked many, written and
+ * read through both surfaces and refused outside the form of DEC-0060/C13 and
+ * the bounds of C7; the listing of them, step S9, is held refused.
+ *
+ * <p>The whole probe runs with the JVM and every session of the database in a
+ * zone other than UTC ({@link NonUtcZoneProfile}), so that no value depends on
+ * the zone it is written or read in (REA-0026 section 5, D29).
  *
  * <p>Runs against a real PostgreSQL, the service under its runtime role
  * {@code kumbuka_dispatch} with forced row-level security, through REST and
@@ -68,24 +83,42 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Every refusal case of DEC-0060/C5 the community part can meet is made
  * here, on both surfaces, and recorded red on every build: the refusal is
  * expected by its code, its rule and the path of its field, and neither the
- * answer nor a captured log line carries the value sent. The four codes are
+ * answer nor a captured log line carries the value sent, in the forms {@link
+ * #assertRefused}, {@link #assertUnlogged} and {@link
+ * #assertUnloggedInEitherForm} look for. The four codes are
  * those of REA-0026 D21: a value not of its field's type is {@code
  * ARGUMENT_INVALID} by the rule of the mistyped field, a choice outside its
  * enumeration {@code ARGUMENT_INVALID} by the rule of the enumeration, a
  * required field that is absent or an empty required list {@code
- * ARGUMENT_MISSING}, and an undeclared field {@code ARGUMENT_UNKNOWN}. A
- * refusal names the call it refused, under {@code data.attempted}, and the
- * call names the selector or the instance by its address, as every refusal of
- * the service does; it never names a value.
+ * ARGUMENT_MISSING}, and an undeclared field {@code ARGUMENT_UNKNOWN}. Every
+ * refusal is checked to name, under {@code data.attempted}, exactly the call
+ * that was refused, as its surface names it: {@code start} or {@code deliver}
+ * over REST, {@code dispatch_start} or {@code dispatch_deliver} over MCP. A
+ * value of a time type refused is looked for in every captured log line in
+ * both forms, as the JSON string it was sent in and bare, with no letter and
+ * no digit touching it ({@link LoggedValues}); the other values sent, each a
+ * marker of this class or a literal of its case, as they stand.
  */
 @QuarkusTest
+@TestProfile(NonUtcZoneProfile.class)
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 @CounterProbe
 class ControlFieldConformanceIT {
 
-    /** The seven types of the community part of the catalogue, in the order of DEC-0060/C1. */
+    /**
+     * The seven types of the community part of the catalogue that a listing
+     * compares, in the order of DEC-0060/C1; the time types are probed on a
+     * selector of their own, below.
+     */
     private static final List<String> TYPES = List.of("boolean", "number", "date", "text",
         "choice", "ref", "secret_ref");
+
+    /** The three time types of the community part, in the order of DEC-0060/C1. */
+    private static final List<String> TIME_TYPES = List.of("datetime", "time", "duration");
+
+    /** What the message of a filter by a field of a type a listing does not compare says. */
+    private static final String COMPARED = "a listing compares the values of control fields of "
+        + "the types boolean, number, date, text, choice, ref and secret_ref";
 
     private static final String START = "start";
     private static final String DELIVER = "deliver";
@@ -120,7 +153,27 @@ class ControlFieldConformanceIT {
     /** The two surfaces a call is made on. */
     private enum Way { REST, MCP }
 
+    /**
+     * A call by the name each surface gives it under {@code data.attempted}
+     * of a refusal: REST by its verb, MCP by its tool.
+     */
+    private record Call(String rest, String mcp) {
+
+        String on(Way way) {
+            return way == Way.REST ? rest : mcp;
+        }
+    }
+
+    /** A start of an instance, as REST and MCP name it. */
+    private static final Call AT_START = new Call("start", "dispatch_start");
+
+    /** A delivery of a task, as REST and MCP name it. */
+    private static final Call AT_DELIVERY = new Call("deliver", "dispatch_deliver");
+
     @Inject TestIdentityAssociation identity;
+
+    /** The pool of the service, whose sessions run in the zone of the profile. */
+    @Inject DataSource dataSource;
 
     /** The text no answer and no line may carry, fresh per test. */
     private String marker;
@@ -129,6 +182,11 @@ class ControlFieldConformanceIT {
     private String selector;
     private long selectorId;
     private final Map<String, Long> fieldIds = new LinkedHashMap<>();
+
+    @AfterAll
+    static void restoreZone() {
+        TimeZone.setDefault(NonUtcZoneProfile.ORIGINAL);
+    }
 
     @BeforeEach
     void stage() {
@@ -147,7 +205,7 @@ class ControlFieldConformanceIT {
         String undeclared = "zzmark_" + InstanceWire.suffix();
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "an undeclared field", start(way, selector,
+                assertRefused(way, AT_START, "an undeclared field", start(way, selector,
                         "{\"" + undeclared + "\":\"" + marker + "\"}"),
                     UNKNOWN, UNDECLARED, ACCEPTS, startContract(), marker, undeclared);
             }
@@ -169,7 +227,7 @@ class ControlFieldConformanceIT {
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
                 for (Map.Entry<String, String> value : wrong.entrySet()) {
-                    assertRefused(way, value.getKey() + " = " + value.getValue(),
+                    assertRefused(way, AT_START, value.getKey() + " = " + value.getValue(),
                         start(way, selector, "{\"" + value.getKey() + "\":" + value.getValue()
                             + "}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path(value.getKey())), marker,
@@ -178,8 +236,8 @@ class ControlFieldConformanceIT {
                 for (String example : List.of("{\"one_boolean\":\"true\"}",
                         "{\"one_number\":\"0.1\"}", "{\"one_date\":\"2026-13-01\"}",
                         "{\"one_text\":7}")) {
-                    assertRefused(way, example, start(way, selector, example), INVALID, MISTYPED,
-                        OFFENDERS, List.of(path(example.substring(2, example.indexOf("\":")))));
+                    assertRefused(way, AT_START, example, start(way, selector, example),
+                        INVALID, MISTYPED, OFFENDERS, List.of(path(example.substring(2, example.indexOf("\":")))));
                 }
             }
             taken(Way.REST, start(Way.REST, selector, "{\"one_boolean\":true,\"one_number\":0.1,"
@@ -193,13 +251,13 @@ class ControlFieldConformanceIT {
         String required = plantRequired();
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "the required single field absent", start(way, required,
-                        "{\"need_many\":[\"" + marker + "\"]}"),
+                assertRefused(way, AT_START, "the required single field absent",
+                    start(way, required, "{\"need_many\":[\"" + marker + "\"]}"),
                     MISSING, REQUIRED, OFFENDERS, List.of(path("need_one")), marker);
-                assertRefused(way, "the required list as []", start(way, required,
+                assertRefused(way, AT_START, "the required list as []", start(way, required,
                         "{\"need_one\":\"" + marker + "\",\"need_many\":[]}"),
                     MISSING, REQUIRED, OFFENDERS, List.of(path("need_many")), marker);
-                assertRefused(way, "the required list absent", start(way, required,
+                assertRefused(way, AT_START, "the required list absent", start(way, required,
                         "{\"need_one\":\"" + marker + "\"}"),
                     MISSING, REQUIRED, OFFENDERS, List.of(path("need_many")), marker);
             }
@@ -213,10 +271,10 @@ class ControlFieldConformanceIT {
     void case_04_a_choice_outside_its_enumeration_is_refused_single_and_in_a_list() {
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "a single choice", start(way, selector,
+                assertRefused(way, AT_START, "a single choice", start(way, selector,
                         "{\"one_choice\":\"" + marker + "\"}"),
                     INVALID, UNENUMERATED, OFFENDERS, List.of(path("one_choice")), marker);
-                assertRefused(way, "an element of a list", start(way, selector,
+                assertRefused(way, AT_START, "an element of a list", start(way, selector,
                         "{\"many_choice\":[\"low\",\"" + marker + "\"]}"),
                     INVALID, UNENUMERATED, OFFENDERS, List.of(path("many_choice")), marker);
             }
@@ -232,12 +290,12 @@ class ControlFieldConformanceIT {
             for (Way way : Way.values()) {
                 for (String ref : List.of("https://example.org/x", "document://",
                         "document://a b", "https://example.org/" + marker)) {
-                    assertRefused(way, ref, start(way, selector,
+                    assertRefused(way, AT_START, ref, start(way, selector,
                             "{\"one_ref\":\"" + ref + "\"}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("one_ref")), marker,
                         "example.org", "document://a b");
                 }
-                assertRefused(way, "an element of a list", start(way, selector,
+                assertRefused(way, AT_START, "an element of a list", start(way, selector,
                         "{\"many_ref\":[\"document://acme/1\",\"https://example.org/" + marker
                             + "\"]}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_ref")), marker);
@@ -258,7 +316,7 @@ class ControlFieldConformanceIT {
             for (Way way : Way.values()) {
                 for (String name : List.of("", tooLong, marker + " x", marker + "@x",
                         marker + "\u00e4")) {
-                    assertRefused(way, "[" + name + "]", start(way, selector,
+                    assertRefused(way, AT_START, "[" + name + "]", start(way, selector,
                             "{\"one_secret_ref\":\"" + name + "\"}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("one_secret_ref")), marker);
                 }
@@ -278,11 +336,11 @@ class ControlFieldConformanceIT {
     void case_07_a_repeated_choice_or_ref_is_refused_and_a_repeated_text_is_kept_in_order() {
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "a choice twice", start(way, selector,
+                assertRefused(way, AT_START, "a choice twice", start(way, selector,
                         "{\"many_choice\":[\"high\",\"low\",\"high\"],\"one_text\":\"" + marker
                             + "\"}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_choice")), marker);
-                assertRefused(way, "a ref twice", start(way, selector,
+                assertRefused(way, AT_START, "a ref twice", start(way, selector,
                         "{\"many_ref\":[\"document://" + marker + "/1\",\"document://" + marker
                             + "/1\"]}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_ref")), marker);
@@ -303,10 +361,10 @@ class ControlFieldConformanceIT {
         assertThat(outside.length()).as("8192 UTF-16 units").isEqualTo(8192);
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
-                assertRefused(way, "4097 characters", start(way, selector,
+                assertRefused(way, AT_START, "4097 characters", start(way, selector,
                         "{\"one_text\":\"" + above + "\"}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("one_text")), marker);
-                assertRefused(way, "4097 characters in a list", start(way, selector,
+                assertRefused(way, AT_START, "4097 characters in a list", start(way, selector,
                         "{\"many_text\":[\"" + above + "\"]}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_text")), marker);
                 String instance = address(taken(way, start(way, selector,
@@ -326,11 +384,11 @@ class ControlFieldConformanceIT {
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
                 for (String type : TYPES) {
-                    assertRefused(way, "a list for one_" + type, start(way, selector,
+                    assertRefused(way, AT_START, "a list for one_" + type, start(way, selector,
                             "{\"one_" + type + "\":[\"" + marker + "\"]}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("one_" + type)), marker);
-                    assertRefused(way, "a single value for many_" + type, start(way, selector,
-                            "{\"many_" + type + "\":\"" + marker + "\"}"),
+                    assertRefused(way, AT_START, "a single value for many_" + type,
+                        start(way, selector, "{\"many_" + type + "\":\"" + marker + "\"}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("many_" + type)), marker);
                 }
             }
@@ -346,10 +404,10 @@ class ControlFieldConformanceIT {
         try {
             List<String> lines = logged(() -> {
                 for (Way way : Way.values()) {
-                    assertRefused(way, "a record", start(way, uncarried,
+                    assertRefused(way, AT_START, "a record", start(way, uncarried,
                             "{\"nested\":{\"inner\":\"" + marker + "\"}}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("nested")), marker);
-                    assertRefused(way, "a text for a record", start(way, uncarried,
+                    assertRefused(way, AT_START, "a text for a record", start(way, uncarried,
                             "{\"nested\":\"" + marker + "\"}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path("nested")), marker);
                 }
@@ -369,10 +427,10 @@ class ControlFieldConformanceIT {
                     Response refused = start(way, selector, "{\"one_number\":" + number + "}");
                     assertThat(text(refused)).as("no failure: %s", number)
                         .doesNotContain("UNEXPECTED_FAILURE");
-                    assertRefused(way, number, refused, INVALID, MISTYPED, OFFENDERS,
+                    assertRefused(way, AT_START, number, refused, INVALID, MISTYPED, OFFENDERS,
                         List.of(path("one_number")), number);
                 }
-                assertRefused(way, "in a list", start(way, selector,
+                assertRefused(way, AT_START, "in a list", start(way, selector,
                         "{\"many_number\":[1,1e200000]}"),
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_number")), "1e200000");
             }
@@ -403,7 +461,7 @@ class ControlFieldConformanceIT {
             for (Way way : Way.values()) {
                 for (String field : List.of("many_text", "many_number")) {
                     Map<String, Long> before = DefinitionFixture.rowCounts();
-                    assertRefused(way, "1,001 elements of " + field + " at a start",
+                    assertRefused(way, AT_START, "1,001 elements of " + field + " at a start",
                         start(way, selector, "{\"" + field + "\":" + elements(field, 1_001) + "}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path(field)), marker,
                         MARKER_NUMBER);
@@ -420,7 +478,8 @@ class ControlFieldConformanceIT {
 
                     Map<String, Object> claimed = claimed(instance);
                     before = DefinitionFixture.rowCounts();
-                    assertRefused(way, "1,001 elements of " + field + " at a delivery",
+                    assertRefused(way, AT_DELIVERY,
+                        "1,001 elements of " + field + " at a delivery",
                         deliver(way, claimed, "{\"" + field + "\":" + elements(field, 1_001)
                             + "}"),
                         INVALID, MISTYPED, OFFENDERS, List.of(path(field)), marker,
@@ -617,8 +676,8 @@ class ControlFieldConformanceIT {
             Response refused = InstanceWire.mcp(PREFIX + DELIVER, TaskWire.on(claimed, Map.of(
                 "receipt", claimed.get("receipt"), InstanceWire.FIELDS,
                 Map.of("text", "a return", VALUES, Map.of("one_text", List.of(marker))))));
-            assertRefused(Way.MCP, "a list for a single field on a delivery", refused, INVALID,
-                MISTYPED, OFFENDERS, List.of(path("one_text")), marker);
+            assertRefused(Way.MCP, AT_DELIVERY, "a list for a single field on a delivery", refused,
+                INVALID, MISTYPED, OFFENDERS, List.of(path("one_text")), marker);
             assertThat(InstanceWire.data(InstanceWire.refusal(refused)).get("attempted"))
                 .isEqualTo(PREFIX + DELIVER);
             InstanceWire.answer(InstanceWire.mcp(PREFIX + DELIVER, TaskWire.on(claimed, Map.of(
@@ -626,6 +685,467 @@ class ControlFieldConformanceIT {
                 Map.of("text", "a return", VALUES, Map.of("many_text", List.of("a text")))))));
         });
         assertUnlogged(lines, marker);
+    }
+
+    // =======================================================================
+    // The time types (DEC-0060/C1, C5, C6, C7, C13; REA-0026 S8, D28, D29)
+    // =======================================================================
+
+    /**
+     * A version of the three time types, each single and marked many, is
+     * written with {@code define} over REST and put in force; written over
+     * REST and over MCP and read over both, each value comes back in the form
+     * of DEC-0060/C13, a datetime in UTC with three digits of the fraction, a
+     * time with three digits, a duration in its normal form, the bounds of
+     * DEC-0060/C7 unchanged -- although the JVM and every session of the
+     * database run in {@link NonUtcZoneProfile#ZONE}. The runtime role reads
+     * the stored instants as the instants sent, 0001-01-01T00:00:00Z without
+     * a shift of the calendar.
+     *
+     * <p>RED STATE, on the base of this change: {@code define} refused the
+     * version, each time type as a type this build does not carry.
+     */
+    @Test
+    void time_types_written_through_rest_and_mcp_read_back_in_their_normal_form_in_utc() {
+        assertThat(TimeZone.getDefault().getID()).as("the JVM runs in the zone of the profile")
+            .isEqualTo(NonUtcZoneProfile.ZONE);
+        assertThat(sessionZone()).as("the sessions of the service run in it as well")
+            .isEqualTo(NonUtcZoneProfile.ZONE);
+        String time = declaredTimeTypes(Way.REST);
+        for (Way written : Way.values()) {
+            String first = address(taken(written, start(written, time,
+                "{\"one_datetime\":\"2026-12-20T10:18:00+01:00\",\"one_time\":\"12:00:00\","
+                    + "\"one_duration\":\"PT90M\","
+                    + "\"many_datetime\":[\"2026-12-20t10:18:00z\",\"0001-01-01T00:00:00Z\","
+                    + "\"9999-12-31T23:59:59.999Z\",\"2026-12-20t10:18:00z\"],"
+                    + "\"many_time\":[\"00:00:00\",\"23:59:59.999\",\"12:00:00.5\",\"00:00:00\"],"
+                    + "\"many_duration\":[\"PT0.500S\",\"PT0S\",\"P1DT0.5S\",\"PT86400S\","
+                    + "\"PT9223372036854775.807S\",\"PT0S\"]}")));
+            String second = address(taken(written, start(written, time,
+                "{\"one_datetime\":\"0001-01-01T00:00:00Z\",\"one_time\":\"23:59:59.999\","
+                    + "\"one_duration\":\"PT9223372036854775.807S\"}")));
+            String third = address(taken(written, start(written, time,
+                "{\"one_datetime\":\"9999-12-31T23:59:59.999Z\",\"one_time\":\"00:00:00\","
+                    + "\"one_duration\":\"PT0S\"}")));
+            for (Way read : Way.values()) {
+                String at = "written over " + written + ", read over " + read;
+                JsonNode head = read(read, first);
+                assertThat(valueOf(head, "one_datetime").asText()).as(at)
+                    .isEqualTo("2026-12-20T09:18:00.000Z");
+                assertThat(valueOf(head, "one_time").asText()).as(at).isEqualTo("12:00:00.000");
+                assertThat(valueOf(head, "one_duration").asText()).as(at).isEqualTo("PT1H30M");
+                assertThat(texts(valueOf(head, "many_datetime"))).as(at)
+                    .containsExactly("2026-12-20T10:18:00.000Z", "0001-01-01T00:00:00.000Z",
+                        "9999-12-31T23:59:59.999Z", "2026-12-20T10:18:00.000Z");
+                assertThat(texts(valueOf(head, "many_time"))).as(at)
+                    .containsExactly("00:00:00.000", "23:59:59.999", "12:00:00.500",
+                        "00:00:00.000");
+                assertThat(texts(valueOf(head, "many_duration"))).as(at)
+                    .containsExactly("PT0.5S", "PT0S", "P1DT0.5S", "P1D",
+                        "P106751991167DT7H12M55.807S", "PT0S");
+
+                head = read(read, second);
+                assertThat(valueOf(head, "one_datetime").asText()).as(at)
+                    .isEqualTo("0001-01-01T00:00:00.000Z");
+                assertThat(valueOf(head, "one_time").asText()).as(at).isEqualTo("23:59:59.999");
+                assertThat(valueOf(head, "one_duration").asText()).as(at)
+                    .isEqualTo("P106751991167DT7H12M55.807S");
+
+                head = read(read, third);
+                assertThat(valueOf(head, "one_datetime").asText()).as(at)
+                    .isEqualTo("9999-12-31T23:59:59.999Z");
+                assertThat(valueOf(head, "one_time").asText()).as(at).isEqualTo("00:00:00.000");
+                assertThat(valueOf(head, "one_duration").asText()).as(at).isEqualTo("PT0S");
+            }
+
+            assertThat(runtimeRows("SELECT CASE WHEN v.datetime_value = "
+                    + "'2026-12-20T09:18:00Z'::timestamptz THEN 'same' ELSE 'other' END "
+                    + "FROM dispatch.field_value v "
+                    + "JOIN dispatch.act a ON a.id = v.act_id "
+                    + "JOIN dispatch.control_field f ON f.id = v.control_field_id "
+                    + "WHERE a.instance_id = ? AND f.name = 'one_datetime'",
+                    InstanceWire.instanceId(first)))
+                .as("over %s the runtime role reads the stored instant as the one sent", written)
+                .containsExactly("same");
+            assertThat(runtimeRows("SELECT CASE WHEN datetime_value = "
+                    + "'0001-01-01T00:00:00Z'::timestamptz THEN 'same' ELSE 'other' END "
+                    + "FROM dispatch.instance_field_value WHERE instance_id = ? "
+                    + "AND field_name = 'one_datetime'", InstanceWire.instanceId(second)))
+                .as("and the projection holds 0001-01-01T00:00:00Z, not two days off")
+                .containsExactly("same");
+            assertThat(runtimeRows("SELECT to_char(e.datetime_value AT TIME ZONE 'UTC', "
+                    + "'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') FROM dispatch.field_list_element e "
+                    + "JOIN dispatch.field_list l ON l.id = e.field_list_id "
+                    + "JOIN dispatch.act a ON a.id = l.act_id "
+                    + "JOIN dispatch.control_field f ON f.id = l.control_field_id "
+                    + "WHERE a.instance_id = ? AND f.name = 'many_datetime' ORDER BY e.ordinal",
+                    InstanceWire.instanceId(first)))
+                .as("and the elements of the list in UTC")
+                .containsExactly("2026-12-20T10:18:00.000Z", "0001-01-01T00:00:00.000Z",
+                    "9999-12-31T23:59:59.999Z", "2026-12-20T10:18:00.000Z");
+            assertThat(runtimeRows("SELECT duration_value::text FROM dispatch.field_value v "
+                    + "JOIN dispatch.act a ON a.id = v.act_id "
+                    + "JOIN dispatch.control_field f ON f.id = v.control_field_id "
+                    + "WHERE a.instance_id = ? AND f.name = 'one_duration'",
+                    InstanceWire.instanceId(second)))
+                .as("a duration is stored as its whole milliseconds")
+                .containsExactly("9223372036854775807");
+        }
+    }
+
+    /**
+     * Every refusal case of DEC-0060/C13 and every bound of DEC-0060/C7 the
+     * order names, at a start on both surfaces: refused as a value not of its
+     * field's type, naming the field and the start as the call it refused,
+     * with no value in the answer (as {@link #trace} holds it) and none in a
+     * captured log line, as a JSON string or bare; a list with one such
+     * element refuses the whole act and writes no row.
+     *
+     * <p>RED STATE, on the base of this change: {@code define} refused the
+     * version, so no field of a time type could be written at all.
+     */
+    @Test
+    void every_value_outside_the_form_or_the_bounds_of_a_time_type_is_refused_by_its_path() {
+        String time = declaredTimeTypes(Way.REST);
+        Map<String, String> refused = new LinkedHashMap<>();
+        refused.put("2026-12-20T10:18:60Z", "one_datetime");
+        refused.put("2026-12-20T10:18:00.1234Z", "one_datetime");
+        refused.put("9999-12-31T23:30:00-01:00", "one_datetime");
+        refused.put("0001-01-01T00:30:00+01:00", "one_datetime");
+        refused.put("2026-12-20T10:18:00", "one_datetime");
+        refused.put("2026-02-30T00:00:00Z", "one_datetime");
+        refused.put("12:00:00.1234", "one_time");
+        refused.put("12:00:00+01:00", "one_time");
+        refused.put("12:00:00Z", "one_time");
+        refused.put("24:00:00", "one_time");
+        refused.put("PT0.1234S", "one_duration");
+        refused.put("-PT1S", "one_duration");
+        refused.put("+PT1S", "one_duration");
+        refused.put("PT1.5M", "one_duration");
+        refused.put("P1W", "one_duration");
+        refused.put("P1M", "one_duration");
+        refused.put("P", "one_duration");
+        refused.put("PT", "one_duration");
+        refused.put("pt1s", "one_duration");
+        refused.put("PT9223372036854775.808S", "one_duration");
+        refused.put("P106751991167301D", "one_duration");
+
+        List<String> lines = logged(() -> {
+            for (Way way : Way.values()) {
+                refused.forEach((value, field) -> {
+                    Map<String, Long> before = DefinitionFixture.rowCounts();
+                    assertRefused(way, AT_START, field + " = " + value, start(way, time,
+                            "{\"" + field + "\":\"" + value + "\"}"),
+                        INVALID, MISTYPED, OFFENDERS, List.of(path(field)), trace(value));
+                    assertThat(DefinitionFixture.rowCounts()).as("%s wrote no row", value)
+                        .isEqualTo(before);
+                });
+                assertRefused(way, AT_START, "a number for a duration", start(way, time,
+                        "{\"one_duration\":5400000}"),
+                    INVALID, MISTYPED, OFFENDERS, List.of(path("one_duration")), "5400000");
+
+                Map<String, String> lists = new LinkedHashMap<>();
+                lists.put("many_datetime", "[\"2026-12-20T09:18:00Z\",\"2026-12-20T10:18:60Z\"]");
+                lists.put("many_time", "[\"12:00:00\",\"24:00:00\"]");
+                lists.put("many_duration", "[\"PT1S\",\"-PT1S\"]");
+                lists.forEach((field, list) -> {
+                    Map<String, Long> before = DefinitionFixture.rowCounts();
+                    assertRefused(way, AT_START, "an element of " + field, start(way, time,
+                            "{\"one_duration\":\"PT1S\",\"" + field + "\":" + list + "}"),
+                        INVALID, MISTYPED, OFFENDERS, List.of(path(field)),
+                        "2026-12-20T10:18:60Z", trace("24:00:00"), trace("-PT1S"));
+                    assertThat(DefinitionFixture.rowCounts())
+                        .as("the start with a refused element of %s wrote no row", field)
+                        .isEqualTo(before);
+                });
+            }
+            taken(Way.REST, start(Way.REST, time, "{\"one_datetime\":\"2026-12-20T10:18:59Z\","
+                + "\"one_time\":\"23:59:59\",\"one_duration\":\"PT1S\"}"));
+        });
+        assertUnloggedInEitherForm(lines, refused.keySet());
+        assertUnlogged(lines, "5400000");
+    }
+
+    /**
+     * A delivery is checked as a start is: a list of durations with a week in
+     * it is refused by its path on both surfaces, naming the delivery as the
+     * call it refused, and no captured log line carries the week, as a JSON
+     * string or bare; a delivery of durations without one and of a datetime,
+     * a time and a duration is taken, and once accepted the instance reads
+     * them in their normal form on both surfaces.
+     * The start wrote a value of each single field before, so the acceptance
+     * carries the projection of each forward: the runtime role updates the
+     * three columns of V15 in place, and reads the new values there.
+     *
+     * <p>RED STATE, on the base of this change: {@code define} refused the
+     * version.
+     */
+    @Test
+    void a_delivery_of_time_values_is_checked_and_once_accepted_read_in_normal_form() {
+        String time = declaredTimeTypes(Way.MCP);
+        String instance = address(taken(Way.MCP, start(Way.MCP, time,
+            "{\"one_datetime\":\"2026-01-01T00:00:00Z\",\"one_time\":\"08:00:00\","
+                + "\"one_duration\":\"PT1S\"}")));
+        Map<String, Object> claimed = claimed(time, instance);
+        List<String> lines = logged(() -> {
+            for (Way way : Way.values()) {
+                assertRefused(way, AT_DELIVERY, "a week in a list at a delivery",
+                    deliver(way, claimed, "{\"many_duration\":[\"PT1S\",\"P1W\"]}"),
+                    INVALID, MISTYPED, OFFENDERS, List.of(path("many_duration")), trace("P1W"));
+            }
+            taken(Way.REST, deliver(Way.REST, claimed, "{\"many_duration\":[\"PT1S\",\"PT90M\"],"
+                + "\"one_datetime\":\"2026-12-20T10:18:00+01:00\",\"one_time\":\"12:00:00\","
+                + "\"one_duration\":\"PT2M\"}"));
+        });
+        assertUnloggedInEitherForm(lines, List.of("P1W"));
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        ReadWire.on(PREFIX + "accept",
+            ReadWire.head(String.valueOf(claimed.get(InstanceWire.ADDRESS))), Map.of());
+        for (Way way : Way.values()) {
+            JsonNode head = read(way, instance);
+            assertThat(texts(valueOf(head, "many_duration"))).as("over %s", way)
+                .containsExactly("PT1S", "PT1H30M");
+            assertThat(valueOf(head, "one_datetime").asText()).isEqualTo("2026-12-20T09:18:00.000Z");
+            assertThat(valueOf(head, "one_time").asText()).isEqualTo("12:00:00.000");
+            assertThat(valueOf(head, "one_duration").asText()).isEqualTo("PT2M");
+        }
+        assertThat(runtimeRows("SELECT field_name || ' ' || coalesce(to_char(datetime_value "
+                + "AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'), "
+                + "to_char(time_value, 'HH24:MI:SS.MS'), duration_value::text) "
+                + "FROM dispatch.instance_field_value WHERE instance_id = ? "
+                + "AND field_name IN ('one_datetime', 'one_time', 'one_duration') "
+                + "ORDER BY field_name", InstanceWire.instanceId(instance)))
+            .as("the projection of each single field carried forward to the accepted value, "
+                + "one row each")
+            .containsExactly("one_datetime 2026-12-20T09:18:00.000Z", "one_duration 120000",
+                "one_time 12:00:00.000");
+    }
+
+    /**
+     * Counter-probe of the listing, which step S9 builds: a filter and a sort
+     * by a field of a time type are refused as by a field of a type the
+     * listing does not compare, on both surfaces, and a field of a time type
+     * marked many leaves no member.
+     *
+     * <p>On the base of this change the probe did not reach the listing:
+     * {@code define} refused the version.
+     */
+    @Test
+    void a_listing_by_a_time_type_is_refused_as_unprojected_and_a_list_leaves_no_member() {
+        String time = declaredTimeTypes(Way.MCP);
+        String instance = address(taken(Way.MCP, start(Way.MCP, time,
+            "{\"one_datetime\":\"2026-12-20T09:18:00Z\",\"one_time\":\"12:00:00\","
+                + "\"one_duration\":\"PT1S\",\"many_datetime\":[\"2026-12-20T09:18:00Z\"],"
+                + "\"many_time\":[\"12:00:00\"],\"many_duration\":[\"PT1S\",\"PT2S\"]}")));
+        assertThat(runtimeRows("SELECT count(*)::text FROM dispatch.instance_field_member "
+                + "WHERE instance_id = ?", InstanceWire.instanceId(instance)))
+            .as("no member of a list of a time type").containsExactly("0");
+
+        Map<String, String> filters = Map.of("one_datetime", "2026-12-20T09:18:00.000Z",
+            "one_time", "12:00:00.000", "one_duration", "PT1S");
+        filters.forEach((field, value) -> {
+            for (Way way : Way.values()) {
+                Response refused = listed(way, time, Map.of("object", "instance",
+                    InstanceWire.FIELDS, Map.of(field, value)));
+                assertListingRefused(way, "a filter by " + field, refused, INVALID,
+                    List.of(InstanceWire.FIELDS + "." + field));
+                assertThat(listingEnvelope(way, refused).path("message").asText())
+                    .as("as a filter by a field of a type the listing does not compare")
+                    .contains(COMPARED);
+                Response sorted = listed(way, time, Map.of("object", "instance",
+                    "sort", "fields." + field));
+                assertListingRefused(way, "a sort by " + field, sorted, "SORT_UNDECLARED",
+                    List.of("sort", "fields." + field));
+            }
+        });
+    }
+
+    /**
+     * Declares, with {@code define} on the surface given and as a person, a
+     * version 2 of a fresh selector: the six fields {@code one_<type>} and
+     * {@code many_<type>} of the three time types, all optional in its start
+     * contract and in the result contract of its activity {@code review},
+     * and puts it in force. Version 1, planted, declares a text alone.
+     */
+    private String declaredTimeTypes(Way way) {
+        PlatformFixture.grantDirectoryAccess();
+        DefinitionFixture plant = new DefinitionFixture(InstanceWire.TENANT, InstanceWire.SCOPE);
+        String name = "time-types-" + InstanceWire.suffix();
+        long version = plant.version(plant.selector(name), 1, "active", true, false, false);
+        plant.startField(version, plant.field(version, "plain", "text", null, false), false);
+
+        List<Map<String, Object>> schema = new ArrayList<>();
+        List<Map<String, Object>> contract = new ArrayList<>();
+        List<String> types = new ArrayList<>();
+        for (String prefix : List.of("one_", "many_")) {
+            for (String type : TIME_TYPES) {
+                Map<String, Object> field = new LinkedHashMap<>();
+                field.put("name", prefix + type);
+                field.put("type", type);
+                field.put("many", "many_".equals(prefix));
+                schema.add(field);
+                contract.add(Map.of("field", prefix + type, "required", false));
+                types.add(type);
+            }
+        }
+        Map<String, Object> activity = new LinkedHashMap<>();
+        activity.put("name", "review");
+        activity.put("verdict_required", false);
+        activity.put("outcome_required", false);
+        activity.put("criteria_required", false);
+        activity.put("outcome_labels", List.of("done"));
+        activity.put("result_contract", contract);
+        activity.put("input_kind", "text");
+        activity.put("may_ask", true);
+        Map<String, Object> defined = new LinkedHashMap<>();
+        defined.put("verdict_required", false);
+        defined.put("outcome_required", false);
+        defined.put("outcome_labels", List.of("approved"));
+        defined.put("schema", schema);
+        defined.put("activities", List.of(activity));
+        defined.put("start_contract", contract);
+
+        InstanceWire.asOfKind(identity, "human", InstanceWire.CONSOLE);
+        JsonNode answer = taken(way, onCollection(way, name, "define",
+            Map.of(InstanceWire.FIELDS, defined)));
+        List<String> answered = new ArrayList<>();
+        answer.path(InstanceWire.FIELDS).path("schema")
+            .forEach(field -> answered.add(field.path("type").asText()));
+        assertThat(answered).as("RED STATE: define over %s takes the three time types", way)
+            .isEqualTo(types);
+        taken(way, onCollection(way, name, "activate", Map.of("version", 2)));
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        return name;
+    }
+
+    /** One call on the collection of a selector, on the surface given. */
+    private static Response onCollection(Way way, String selector, String verb,
+                                         Map<String, Object> arguments) {
+        if (way == Way.REST) {
+            return given().contentType(JSON_UTF8).body(json(arguments))
+                .post("/api/" + InstanceWire.SLUG + "/" + selector + ":" + verb);
+        }
+        Map<String, Object> named = new LinkedHashMap<>(arguments);
+        named.put("scope", InstanceWire.SLUG);
+        named.put("selector", selector);
+        return InstanceWire.mcp(PREFIX + verb, named);
+    }
+
+    /** {@code query} of a selector on the surface given: REST as the plain GET on the collection. */
+    @SuppressWarnings("unchecked")
+    private static Response listed(Way way, String selector, Map<String, Object> narrowed) {
+        if (way == Way.MCP) {
+            Map<String, Object> arguments = new LinkedHashMap<>();
+            arguments.put("scope", InstanceWire.SLUG);
+            arguments.put("selector", selector);
+            arguments.putAll(narrowed);
+            return InstanceWire.mcp(PREFIX + "query", arguments);
+        }
+        var request = given();
+        for (Map.Entry<String, Object> argument : narrowed.entrySet()) {
+            if (InstanceWire.FIELDS.equals(argument.getKey())) {
+                for (Map.Entry<String, Object> field
+                        : ((Map<String, Object>) argument.getValue()).entrySet()) {
+                    request = request.queryParam(InstanceWire.FIELDS + "." + field.getKey(),
+                        field.getValue());
+                }
+            } else {
+                request = request.queryParam(argument.getKey(), argument.getValue());
+            }
+        }
+        return request.get("/api/" + InstanceWire.SLUG + "/" + selector);
+    }
+
+    /** The envelope of a refused listing on the surface given. */
+    private static JsonNode listingEnvelope(Way way, Response refused) {
+        JsonNode body = tree(text(refused));
+        return way == Way.REST ? body : body.path("result").path("structuredContent");
+    }
+
+    /** A listing refused by its code and the paths it names, with no value given back. */
+    private static void assertListingRefused(Way way, String what, Response refused, String code,
+                                             List<String> offenders) {
+        String body = text(refused);
+        if (way == Way.REST) {
+            assertThat(refused.statusCode()).as("%s over REST: %s", what, body).isEqualTo(400);
+        } else {
+            assertThat(tree(body).path("result").path("isError").asBoolean())
+                .as("%s over MCP: %s", what, body).isTrue();
+        }
+        JsonNode envelope = listingEnvelope(way, refused);
+        assertThat(envelope.path("reason").asText()).as("%s over %s: %s", what, way, body)
+            .isEqualTo(code);
+        List<String> named = new ArrayList<>();
+        envelope.path("data").path(OFFENDERS).forEach(path -> named.add(path.asText()));
+        assertThat(named).as("%s over %s names", what, way).containsExactlyElementsOf(offenders);
+    }
+
+    /** The texts of a JSON array, in its order. */
+    private static List<String> texts(JsonNode array) {
+        assertThat(array.isArray()).as("a list: %s", array).isTrue();
+        List<String> texts = new ArrayList<>();
+        array.forEach(element -> texts.add(element.asText()));
+        return texts;
+    }
+
+    /**
+     * How a value sent may not show in an answer: a value of 12 characters or
+     * more as it stands, a shorter one as the JSON string it was sent in,
+     * since its bare characters stand in any answer. A log line is held to
+     * more, by {@link #assertUnloggedInEitherForm}.
+     */
+    private static String trace(String value) {
+        return value.length() >= 12 ? value : "\"" + value + "\"";
+    }
+
+    /** The time zone of a session of the service's own pool. */
+    private String sessionZone() {
+        try (Connection c = dataSource.getConnection(); Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SHOW TimeZone")) {
+            rs.next();
+            return rs.getString(1);
+        } catch (SQLException e) {
+            throw new IllegalStateException("the zone of a session could not be read", e);
+        }
+    }
+
+    /**
+     * The first column of every row a statement answers, as text, read as
+     * the runtime role under the bound tenant.
+     */
+    private static List<String> runtimeRows(String sql, Object... values) {
+        var config = ConfigProvider.getConfig();
+        try (Connection c = DriverManager.getConnection(
+                config.getValue("test.db.url", String.class),
+                SubstrateDatabaseResource.SERVICE_ROLE,
+                SubstrateDatabaseResource.SERVICE_PASSWORD)) {
+            try (Statement st = c.createStatement()) {
+                st.execute("SELECT set_config('app.tenant_id', '" + InstanceWire.TENANT
+                    + "', false)");
+            }
+            List<String> rows = new ArrayList<>();
+            try (PreparedStatement st = c.prepareStatement(sql)) {
+                for (int i = 0; i < values.length; i++) {
+                    st.setObject(i + 1, values[i]);
+                }
+                try (ResultSet rs = st.executeQuery()) {
+                    while (rs.next()) {
+                        rows.add(rs.getString(1));
+                    }
+                }
+            }
+            return rows;
+        } catch (SQLException e) {
+            throw new IllegalStateException("the rows could not be read", e);
+        }
+    }
+
+    private static String json(Object value) {
+        try {
+            return ANSWERS.writeValueAsString(value);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     // =======================================================================
@@ -698,12 +1218,13 @@ class ControlFieldConformanceIT {
 
     /**
      * A refusal by its code, the rule its message words, the member that
-     * names the field and the paths it names; the call it refused under {@code
-     * data.attempted}; and none of the values given anywhere in the answer.
+     * names the field and the paths it names; under {@code data.attempted}
+     * exactly the name the surface gives the call that was refused, which the
+     * caller says; and none of the values given anywhere in the answer.
      */
-    private static void assertRefused(Way way, String what, Response response, String code,
-                                      String rule, String member, List<String> paths,
-                                      String... values) {
+    private static void assertRefused(Way way, Call call, String what, Response response,
+                                      String code, String rule, String member,
+                                      List<String> paths, String... values) {
         String body = text(response);
         JsonNode refusal;
         if (way == Way.REST) {
@@ -727,8 +1248,8 @@ class ControlFieldConformanceIT {
             assertThat(named).as("naming the field by its path").containsExactlyElementsOf(paths);
         }
         assertThat(refusal.path("data").path("attempted").asText())
-            .as("naming the call it refused")
-            .isIn(PREFIX + START, START, PREFIX + DELIVER, DELIVER);
+            .as("%s over %s names the call it refused: %s", what, way, body)
+            .isEqualTo(call.on(way));
         for (String value : values) {
             assertThat(body).as("%s over %s carries no value sent", what, way)
                 .doesNotContain(value);
@@ -737,6 +1258,11 @@ class ControlFieldConformanceIT {
 
     /** A task of the activity review in the instance, sent by the console and claimed. */
     private Map<String, Object> claimed(String instance) {
+        return claimed(selector, instance);
+    }
+
+    /** A task of the activity review in an instance of the selector given, claimed. */
+    private Map<String, Object> claimed(String selector, String instance) {
         InstanceWire.as(identity, InstanceWire.CONSOLE);
         String task = String.valueOf(ReadWire.sent(selector, instance,
             Map.of("title", "a review", "activity", "review")).get(InstanceWire.ADDRESS));
@@ -1004,6 +1530,22 @@ class ControlFieldConformanceIT {
         for (String value : values) {
             assertThat(lines).as("no log line carries a value sent")
                 .noneMatch(line -> line.contains(value));
+        }
+    }
+
+    /**
+     * No captured line carries a value refused, in either form: as the JSON
+     * string it was sent in or bare, no letter and no digit touching it, and
+     * a value of 12 characters or more anywhere ({@link LoggedValues#carries},
+     * held by {@code LoggedValuesTest}); and the capture saw the lines of the
+     * writes.
+     */
+    private static void assertUnloggedInEitherForm(List<String> lines,
+                                                   Collection<String> values) {
+        assertUnlogged(lines);
+        for (String value : values) {
+            assertThat(lines).as("no log line carries %s, bare or as a JSON string", value)
+                .noneMatch(line -> LoggedValues.carries(line, value));
         }
     }
 

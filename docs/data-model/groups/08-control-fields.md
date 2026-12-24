@@ -249,12 +249,14 @@ grant or trigger.
 ## What V15 adds
 
 V15 (`V15__time_types.sql`, REA-0026 S7, D27, D31, annex A6; DEC-0060/C1, C7) lets the store hold the
-three time types of the community catalogue, `datetime`, `time` and `duration`. **The service does not
-take them yet**: no statement of the service names the new columns, the community type check still
-refuses a field of these types at `define` as `CONTRACT_FIELD_MISTYPED`, and checking, wire form,
-canonical form and listing follow as steps of their own. It is additive: twelve nullable columns,
-eleven checks widened by dropping and adding them under their names, sixteen new checks, one column
-grant and six indexes; no table, policy or trigger.
+three time types of the community catalogue, `datetime`, `time` and `duration`. When V15 was
+written the service did not take them yet. Since step S8 of REA-0026 it does: `define` admits a field
+of each, every act that writes field values checks them, and the service writes the three columns of
+`field_value`, `field_list_element` and `instance_field_value` and answers the values. It does not
+list them yet: a field of a time type writes no row of `instance_field_member`, and a listing refuses
+to filter or sort by it until step S9. V15 is additive: twelve nullable columns, eleven checks widened
+by dropping and adding them under their names, sixteen new checks, one column grant and six indexes;
+no table, policy or trigger.
 
 - **The columns**, nullable and without a default, on `field_value`, `field_list_element`,
   `instance_field_value` and `instance_field_member`: `datetime_value TIMESTAMPTZ`, an instant;

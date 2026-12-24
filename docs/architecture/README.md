@@ -42,7 +42,7 @@ What is built at this commit:
   checked against the result contract of the activity
   (`domain/DeliveryService.java`, `domain/ContractCheck.java`), appendices
   (`domain/AppendixService.java`, `V8__appendix.sql`).
-- **Control fields** of seven types, single or as a list, checked by a
+- **Control fields** of ten types, single or as a list, checked by a
   replaceable type check (`domain/CommunityControlFieldTypeCheck.java`); the
   store also holds the tree of a record (`V11__records_structure.sql`,
   `domain/FieldTree.java`), which the community type check refuses to define.
@@ -205,7 +205,7 @@ built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 
 | Interface | What it decides | Default here |
 |---|---|---|
-| `domain/ControlFieldTypeCheck.java` | whether a definition (asked under the lock of its selector, told the scope and the selector), a start, a delivery or the values a call a part added writes through `domain/AddedCallValues.java` are admissible for their control field types | `domain/CommunityControlFieldTypeCheck.java`: the seven types, lists of at most 1,000 elements, no field with a parent |
+| `domain/ControlFieldTypeCheck.java` | whether a definition (asked under the lock of its selector, told the scope and the selector), a start, a delivery or the values a call a part added writes through `domain/AddedCallValues.java` are admissible for their control field types | `domain/CommunityControlFieldTypeCheck.java`: the ten types, lists of at most 1,000 elements, no field with a parent |
 | `domain/ControlFieldReadFilter.java` | what a reader is answered for a control field value, and whether a caller may list by a control field: asked by `query` of instances once per field it names, before the value, the cursor or a row is read; a field refused answers `ROLE_INSUFFICIENT`. Both questions are told the facts of the call (`domain/CallerFacts.java`) | `domain/CommunityControlFieldReadFilter.java`: every value unchanged, every listing admitted |
 | `domain/CallerFactsSource.java` | the facts of a call the read filter is told: the subject and the names of the rights in the scope addressed, asked at most once per call and only where the call asks the filter (`domain/CallerFactsOnce.java`) | `domain/CommunityCallerFactsSource.java`: the subject and the names of the caller's permissions |
 | `domain/ControlFieldAdditionalStorage.java` | what is stored beside the rows of a `define`, start, delivery or `added_call`, in its transaction, and the members a build added to the entries of a stored version, which `read_definition` answers on them | `domain/CommunityControlFieldAdditionalStorage.java`: nothing, no member |
@@ -311,8 +311,8 @@ time types `datetime`, `time` and `duration`: the nullable columns
 type checks widened by the three types, bounds to the millisecond, the years 1
 to 9999 UTC, a time of day up to 23:59:59.999 and a duration that is not
 negative, the column grant of the projection and six indexes
-(`V15__time_types.sql`); the service does not take the three types yet, and
-`define` still refuses them. `V7`, `V9`, `V10`, `V11`,
+(`V15__time_types.sql`); since step S8 of REA-0026 the service takes the three
+types, checks them and answers them, and does not list them yet. `V7`, `V9`, `V10`, `V11`,
 `V12`, `V14` and `V15` are each run in a test of their own on a database migrated to
 the version before and filled with the rows the image before writes; `V13` on a
 database at `V12` filled with records whose elements have parents, which the

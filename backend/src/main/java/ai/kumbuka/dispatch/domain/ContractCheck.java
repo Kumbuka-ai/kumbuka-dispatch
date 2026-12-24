@@ -12,7 +12,12 @@ import org.jspecify.annotations.Nullable;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -24,6 +29,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -88,6 +94,54 @@ final class ContractCheck {
      * nothing to the service.
      */
     private static final Pattern SECRET_REF = Pattern.compile("[A-Za-z0-9._/:-]{1,255}");
+
+    /**
+     * A value of the type datetime as DEC-0060/C13 writes it, an RFC 3339
+     * date-time: four digits of the year, two of month, day, hour, minute and
+     * second, the separator {@code T} in either case, at most three digits of
+     * a fraction of the second, and the offset {@code Z} in either case or a
+     * sign with two digits of hours and two of minutes. Checked before any
+     * conversion; the ranges of its fields, then the bounds of DEC-0060/C7 on
+     * the instant in UTC, are checked after it (REA-0026 D28).
+     */
+    private static final Pattern DATETIME = Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})[Tt]"
+        + "(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?(?:[Zz]|([+-])(\\d{2}):(\\d{2}))");
+
+    /**
+     * A value of the type time as DEC-0060/C13 writes it: two digits of hour,
+     * minute and second and at most three digits of a fraction, without a
+     * date and without an offset (REA-0026 D28).
+     */
+    private static final Pattern TIME = Pattern.compile(
+        "(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?");
+
+    /**
+     * A value of the type duration as DEC-0060/C13 writes it, {@code
+     * P[nD][T[nH][nM][n[.f]S]]}: the designators in upper case and in this
+     * order, whole numbers of days, hours and minutes, at most three digits of
+     * a fraction on the seconds alone, leading zeros admitted, no sign, no
+     * year, no month and no week. Written flat, with the {@code T} as a group
+     * of its own, so that the pattern stays simple: a duration without a
+     * component, a {@code T} without a component after it and an hour, a
+     * minute or a second without a {@code T} before it match the pattern and
+     * are refused beside it (REA-0026 D28).
+     */
+    private static final Pattern DURATION = Pattern.compile(
+        "P(?:(\\d+)D)?(T)?(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)(?:\\.(\\d{1,3}))?S)?");
+
+    /** The first and the last instant a datetime takes, in UTC (DEC-0060/C7). */
+    private static final Instant FIRST_INSTANT = Instant.parse("0001-01-01T00:00:00Z");
+    private static final Instant LAST_INSTANT = Instant.parse("9999-12-31T23:59:59.999Z");
+
+    /** The longest duration, in milliseconds (DEC-0060/C7). */
+    private static final BigInteger LONGEST = BigInteger.valueOf(Long.MAX_VALUE);
+
+    /**
+     * The most digits a component of a duration is summed with, leading
+     * zeros aside: a whole number of twenty digits is beyond {@link #LONGEST}
+     * whatever its unit, so a longer component is refused before it is read.
+     */
+    private static final int COMPONENT_DIGITS = 19;
 
     /**
      * The most digits before the decimal point and after it that the store's
@@ -293,6 +347,9 @@ final class ContractCheck {
                 ? Optional.of(TypedValue.ofText(ref)) : Optional.empty();
             case "secret_ref" -> value instanceof String name && SECRET_REF.matcher(name).matches()
                 ? Optional.of(TypedValue.ofText(name)) : Optional.empty();
+            case "datetime" -> datetime(value).map(TypedValue::ofDatetime);
+            case "time" -> time(value).map(TypedValue::ofTime);
+            case "duration" -> duration(value).map(TypedValue::ofDuration);
             default -> Optional.empty();
         };
     }
@@ -341,6 +398,132 @@ final class ContractCheck {
         } catch (DateTimeParseException notADay) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * A datetime as the instant it names: a string of the form of {@link
+     * #DATETIME}, then a month of the year, a day of the month, an hour up to
+     * 23, a minute and a second up to 59 and an offset of up to 23 hours and
+     * 59 minutes, then converted to UTC and only then held to the years 1 to
+     * 9999 (DEC-0060/C7, C13; REA-0026 D28). Empty for anything else, a JSON
+     * value that is no string among it; the offset is not kept.
+     */
+    static Optional<Instant> datetime(Object value) {
+        if (!(value instanceof String text)) {
+            return Optional.empty();
+        }
+        Matcher form = DATETIME.matcher(text);
+        if (!form.matches()) {
+            return Optional.empty();
+        }
+        int year = Integer.parseInt(form.group(1));
+        int month = Integer.parseInt(form.group(2));
+        int day = Integer.parseInt(form.group(3));
+        int hour = Integer.parseInt(form.group(4));
+        int minute = Integer.parseInt(form.group(5));
+        int second = Integer.parseInt(form.group(6));
+        if (month < 1 || month > 12 || day < 1 || day > YearMonth.of(year, month).lengthOfMonth()
+                || hour > 23 || minute > 59 || second > 59) {
+            return Optional.empty();
+        }
+        long offset = 0;
+        if (form.group(8) != null) {
+            int offsetHours = Integer.parseInt(form.group(9));
+            int offsetMinutes = Integer.parseInt(form.group(10));
+            if (offsetHours > 23 || offsetMinutes > 59) {
+                return Optional.empty();
+            }
+            offset = (offsetHours * 3_600L + offsetMinutes * 60L)
+                * ("-".equals(form.group(8)) ? -1 : 1);
+        }
+        long local = LocalDateTime.of(year, month, day, hour, minute, second)
+            .toEpochSecond(ZoneOffset.UTC);
+        Instant instant = Instant.ofEpochSecond(local - offset,
+            millisecondsOf(form.group(7)) * 1_000_000L);
+        return instant.isBefore(FIRST_INSTANT) || instant.isAfter(LAST_INSTANT)
+            ? Optional.empty() : Optional.of(instant);
+    }
+
+    /**
+     * A time of day: a string of the form of {@link #TIME} with an hour up to
+     * 23 and a minute and a second up to 59 (DEC-0060/C7, C13; REA-0026 D28).
+     * Empty for anything else, a JSON value that is no string among it.
+     */
+    static Optional<LocalTime> time(Object value) {
+        if (!(value instanceof String text)) {
+            return Optional.empty();
+        }
+        Matcher form = TIME.matcher(text);
+        if (!form.matches()) {
+            return Optional.empty();
+        }
+        int hour = Integer.parseInt(form.group(1));
+        int minute = Integer.parseInt(form.group(2));
+        int second = Integer.parseInt(form.group(3));
+        if (hour > 23 || minute > 59 || second > 59) {
+            return Optional.empty();
+        }
+        return Optional.of(LocalTime.of(hour, minute, second,
+            millisecondsOf(form.group(4)) * 1_000_000));
+    }
+
+    /**
+     * A duration as its whole milliseconds: a string of the form of {@link
+     * #DURATION} with at least one component and at least one after a {@code
+     * T}, a day of 24 hours, summed exactly and held to at most {@link
+     * #LONGEST} (DEC-0060/C7, C13; REA-0026 D28). Empty for anything else, a
+     * JSON value that is no string among it.
+     */
+    static Optional<Long> duration(Object value) {
+        if (!(value instanceof String text)) {
+            return Optional.empty();
+        }
+        Matcher form = DURATION.matcher(text);
+        if (!form.matches()) {
+            return Optional.empty();
+        }
+        boolean timed = form.group(3) != null || form.group(4) != null || form.group(5) != null;
+        boolean marked = form.group(2) != null;
+        if (timed != marked || (!timed && form.group(1) == null)) {
+            return Optional.empty();
+        }
+        BigInteger total = BigInteger.valueOf(millisecondsOf(form.group(6)));
+        String[] components = {form.group(1), form.group(3), form.group(4), form.group(5)};
+        long[] units = {86_400_000L, 3_600_000L, 60_000L, 1_000L};
+        for (int component = 0; component < components.length; component++) {
+            Optional<BigInteger> part = milliseconds(components[component], units[component]);
+            if (part.isEmpty()) {
+                return Optional.empty();
+            }
+            total = total.add(part.get());
+        }
+        return total.compareTo(LONGEST) > 0 ? Optional.empty()
+            : Optional.of(total.longValueExact());
+    }
+
+    /**
+     * The milliseconds of one component of a duration, its whole number
+     * times its unit: zero where the component is absent, empty where it has
+     * more than {@link #COMPONENT_DIGITS} digits beside its leading zeros.
+     */
+    private static Optional<BigInteger> milliseconds(@Nullable String digits, long unit) {
+        if (digits == null) {
+            return Optional.of(BigInteger.ZERO);
+        }
+        String significant = digits.replaceFirst("^0+", "");
+        if (significant.length() > COMPONENT_DIGITS) {
+            return Optional.empty();
+        }
+        return Optional.of(significant.isEmpty() ? BigInteger.ZERO
+            : new BigInteger(significant).multiply(BigInteger.valueOf(unit)));
+    }
+
+    /** The milliseconds a fraction of a second of one to three digits names; 0 where absent. */
+    private static int millisecondsOf(@Nullable String fraction) {
+        if (fraction == null) {
+            return 0;
+        }
+        return Integer.parseInt((fraction + "00").substring(0, 3));
     }
 
     /** The value of its field's enumeration a choice names; empty where it names none. */

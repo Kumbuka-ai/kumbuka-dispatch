@@ -391,8 +391,11 @@ call to an unknown tool. The endpoint is present unless the build sets
 ### Control fields
 
 A version declares its control fields, each with a name, a type and the mark
-`many`. The type check in this repository carries seven types; a value of each
-is checked against its type when a start or a delivery writes it.
+`many`. The type check in this repository carries ten types: the seven below
+and the time types `datetime`, `time` and `duration`. A value of each is checked
+against its type when a start or a delivery writes it. A value of a time type is
+taken in the forms of DEC-0060/C13 and answered in its normal form, a `datetime`
+in UTC; a listing does not compare the time types yet.
 
 | Type | Value |
 |---|---|
@@ -446,7 +449,7 @@ alternative with a priority.
 
 | Interface | When the service calls it | Default here |
 |---|---|---|
-| `ControlFieldTypeCheck` | once per `define`, under the lock of the selector and before anything is written, told the scope and the selector, and once per start, delivery and write through the port for added calls, before anything is written; it answers an ordered list of refusals, and the service raises the first | the seven types above, lists of at most 1,000 elements, no field with a parent |
+| `ControlFieldTypeCheck` | once per `define`, under the lock of the selector and before anything is written, told the scope and the selector, and once per start, delivery and write through the port for added calls, before anything is written; it answers an ordered list of refusals, and the service raises the first | the ten types above, lists of at most 1,000 elements, no field with a parent |
 | `ControlFieldReadFilter` | for every control field value the service answers: once per single value, once per whole list; and in `query` of instances once per field named under `fields` or in `sort`, before the value, the cursor or a row is read: whether the caller may list by it, a field refused answering `ROLE_INSUFFICIENT`. Both questions are told the facts of the call (`CallerFacts`), not the caller | answers every value unchanged and admits every listing |
 | `CallerFactsSource` | at most once per call, and only where the call asks the read filter: the subject and the names of the rights the caller holds in the scope addressed. An answer that is absent or names another subject fails the call as an unexpected failure | the subject and the names of the caller's permissions, alike in every scope |
 | `ControlFieldAdditionalStorage` | once per `define`, start, delivery and `added_call`, inside its transaction, after the service wrote its rows; a failure rolls the act back. Once per `read_definition`: the members a build added to the entries of the schema, which the read answers on them | writes nothing, answers no member |

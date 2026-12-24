@@ -92,11 +92,11 @@ class ContractCheckModuleTest {
             .as("in the order of the start contract")
             .containsExactly(AMOUNT, PRIORITY, URGENT, "due", SUMMARY);
         assertThat(checked).extracting(CheckedField::value).containsExactly(
-            new TypedValue(null, BigDecimal.valueOf(12), null, null, null),
-            new TypedValue(null, null, null, null, 32L),
-            new TypedValue(true, null, null, null, null),
-            new TypedValue(null, null, LocalDate.of(2026, 12, 1), null, null),
-            new TypedValue(null, null, null, "a text", null));
+            new TypedValue(null, BigDecimal.valueOf(12), null, null, null, null, null, null),
+            new TypedValue(null, null, null, null, 32L, null, null, null),
+            new TypedValue(true, null, null, null, null, null, null, null),
+            new TypedValue(null, null, LocalDate.of(2026, 12, 1), null, null, null, null, null),
+            new TypedValue(null, null, null, "a text", null, null, null, null));
     }
 
     @Test
@@ -106,7 +106,7 @@ class ContractCheckModuleTest {
             assertThat(ContractCheck.startValues(TYPE_CHECK, withRef(), Map.of(SOURCE, address)))
                 .extracting(CheckedField::value)
                 .as("the address as given, in text_value (V9)")
-                .containsExactly(new TypedValue(null, null, null, address, null));
+                .containsExactly(new TypedValue(null, null, null, address, null, null, null, null));
         }
     }
 
@@ -192,7 +192,7 @@ class ContractCheckModuleTest {
                 Map.of(AMOUNT, 1, PRIORITY, "low")))
             .as("RED STATE, observed: the same start with a value of the enumeration is taken")
             .extracting(CheckedField::value)
-            .contains(new TypedValue(null, null, null, null, 31L));
+            .contains(new TypedValue(null, null, null, null, 31L, null, null, null));
     }
 
     // -----------------------------------------------------------------------
@@ -322,8 +322,9 @@ class ContractCheckModuleTest {
             .as("RED STATE, observed: the values of the contract in their types are taken, in "
                 + "the order of the contract")
             .extracting(CheckedField::value)
-            .containsExactly(new TypedValue(null, BigDecimal.valueOf(3), null, null, null),
-                new TypedValue(null, null, null, null, 32L));
+            .containsExactly(new TypedValue(null, BigDecimal.valueOf(3), null, null, null, null,
+                    null, null),
+                new TypedValue(null, null, null, null, 32L, null, null, null));
     }
 
     // -----------------------------------------------------------------------

@@ -20,7 +20,13 @@ import java.util.List;
 import java.util.Map;
 
 import static ai.kumbuka.dispatch.domain.AddedCallFixture.AMOUNT;
+import static ai.kumbuka.dispatch.domain.AddedCallFixture.MANY_DATETIME;
+import static ai.kumbuka.dispatch.domain.AddedCallFixture.MANY_DURATION;
+import static ai.kumbuka.dispatch.domain.AddedCallFixture.MANY_TIME;
 import static ai.kumbuka.dispatch.domain.AddedCallFixture.NOTE;
+import static ai.kumbuka.dispatch.domain.AddedCallFixture.ONE_DATETIME;
+import static ai.kumbuka.dispatch.domain.AddedCallFixture.ONE_DURATION;
+import static ai.kumbuka.dispatch.domain.AddedCallFixture.ONE_TIME;
 import static ai.kumbuka.dispatch.domain.AddedCallFixture.TAGS;
 import static ai.kumbuka.dispatch.domain.AddedCallFixture.append;
 import static ai.kumbuka.dispatch.domain.AddedCallFixture.whole;
@@ -34,7 +40,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * (REA-0029 D12 (3), D15), with the community defaults of every replaceable
  * part: the act {@code added_call} on the instance alone, the values in force
  * after it, a list appended to under the lock of the instance, and a closed
- * instance refused.
+ * instance refused; and the same for the time types {@code datetime}, {@code
+ * time} and {@code duration} (REA-0026 S8, D29), single and marked many:
+ * written whole and appended to, read in force in their normal form, the
+ * elements and the projection {@code dispatch.instance_field_value} as the
+ * runtime role reads them, and a value outside the form refused by the path
+ * of its field with no row written.
  *
  * <p>The port is injected and called directly, as the call that uses it will
  * call it; no call of the community build reaches it. Runs against a real
@@ -225,5 +236,165 @@ class AddedCallValuesIT {
         assertThat(DefinitionFixture.rowCounts()).as("nothing written").isEqualTo(before);
         assertThat(AddedCallFixture.inForce(reads, instance)).containsExactly(
             Map.entry(AMOUNT, "3"));
+    }
+
+    // =======================================================================
+    // The time types (REA-0026 S8, D28, D29)
+    // =======================================================================
+
+    /** The projection of the single time fields of an instance, as the runtime role reads it. */
+    private static final String PROJECTION = "SELECT field_name || ' ' || coalesce("
+        + "to_char(datetime_value AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'), "
+        + "to_char(time_value, 'HH24:MI:SS.MS'), duration_value::text) "
+        + "FROM dispatch.instance_field_value WHERE instance_id = ? "
+        + "AND field_name IN ('one_datetime', 'one_time', 'one_duration') ORDER BY field_name";
+
+    /**
+     * The elements without a parent of the list of a field an act wrote, in
+     * the order of their places, as the runtime role reads them: a datetime in
+     * UTC, a time with three digits, a duration as its whole milliseconds.
+     */
+    private static final String ELEMENTS = "SELECT coalesce("
+        + "to_char(e.datetime_value AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'), "
+        + "to_char(e.time_value, 'HH24:MI:SS.MS'), e.duration_value::text) "
+        + "FROM dispatch.field_list_element e "
+        + "JOIN dispatch.field_list l ON l.id = e.field_list_id "
+        + "JOIN dispatch.control_field f ON f.id = l.control_field_id "
+        + "WHERE l.act_id = ? AND f.name = ? AND e.parent_element_id IS NULL "
+        + "ORDER BY e.ordinal";
+
+    /**
+     * A single value of each time type written whole stands in force in its
+     * normal form, over the one the start wrote and where none stood; the
+     * projection of each single field, read under the runtime role, carries
+     * the start's values before the write and the new ones after it, one row
+     * each.
+     */
+    @Test
+    void a_time_value_written_whole_is_in_force_in_normal_form_and_in_the_projection() {
+        String selector = AddedCallFixture.plantTimeTypes("added-time-single");
+        InstanceAddress instance = AddedCallFixture.started(instances, selector,
+            values(ONE_DATETIME, "2026-01-01T00:00:00Z", ONE_DURATION, "PT1S")).address();
+        long instanceId = InstanceWire.instanceId(instance.selector(), instance.number());
+        assertThat(AddedCallFixture.runtimeRows(PROJECTION, instanceId))
+            .as("before the write, the projection carries the values of the start")
+            .containsExactly("one_datetime 2026-01-01T00:00:00.000Z", "one_duration 1000");
+
+        AddedCallValues.Written written = AddedCallFixture.write(port, instance,
+            whole(ONE_DATETIME, "2026-12-20T10:18:00+01:00"), whole(ONE_TIME, "12:00:00"),
+            whole(ONE_DURATION, "PT90M"));
+
+        assertThat(written.act().kind()).isEqualTo("added_call");
+        assertThat(AddedCallFixture.inForce(reads, instance))
+            .as("each value written in force, in its normal form")
+            .containsOnly(Map.entry(ONE_DATETIME, "2026-12-20T09:18:00.000Z"),
+                Map.entry(ONE_TIME, "12:00:00.000"), Map.entry(ONE_DURATION, "PT1H30M"));
+        assertThat(AddedCallFixture.runtimeRows(PROJECTION, instanceId))
+            .as("the projection carries the new values, the start's replaced, one row each")
+            .containsExactly("one_datetime 2026-12-20T09:18:00.000Z", "one_duration 5400000",
+                "one_time 12:00:00.000");
+    }
+
+    /**
+     * A list of each time type written whole replaces the list in force, read
+     * in its normal form, and under the act stand its elements alone.
+     */
+    @Test
+    void a_list_of_each_time_type_written_whole_replaces_the_list_in_force() {
+        String selector = AddedCallFixture.plantTimeTypes("added-time-list");
+        InstanceAddress instance = AddedCallFixture.started(instances, selector,
+            values(MANY_DATETIME, List.of("2026-01-01T00:00:00Z"),
+                MANY_TIME, List.of("08:00:00"),
+                MANY_DURATION, List.of("PT1S", "PT2S"))).address();
+
+        AddedCallValues.Written written = AddedCallFixture.write(port, instance,
+            whole(MANY_DATETIME, List.of("2026-12-20T10:18:00+01:00", "9999-12-31T23:59:59.999Z")),
+            whole(MANY_TIME, List.of("12:00:00.5", "00:00:00")),
+            whole(MANY_DURATION, List.of("PT90M", "P1DT0.5S")));
+
+        assertThat(AddedCallFixture.inForce(reads, instance))
+            .as("each list written in force, in its normal form, the start's gone")
+            .containsOnly(
+                Map.entry(MANY_DATETIME, "[2026-12-20T09:18:00.000Z, 9999-12-31T23:59:59.999Z]"),
+                Map.entry(MANY_TIME, "[12:00:00.500, 00:00:00.000]"),
+                Map.entry(MANY_DURATION, "[PT1H30M, P1DT0.5S]"));
+        long act = written.act().id();
+        assertThat(AddedCallFixture.runtimeRows(ELEMENTS, act, MANY_DATETIME))
+            .containsExactly("2026-12-20T09:18:00.000Z", "9999-12-31T23:59:59.999Z");
+        assertThat(AddedCallFixture.runtimeRows(ELEMENTS, act, MANY_TIME))
+            .containsExactly("12:00:00.500", "00:00:00.000");
+        assertThat(AddedCallFixture.runtimeRows(ELEMENTS, act, MANY_DURATION))
+            .as("a duration as its whole milliseconds")
+            .containsExactly("5400000", "86400500");
+    }
+
+    /**
+     * An append to a list of each time type puts in force the list before it
+     * followed by the value given, all in the normal form, and under the act
+     * stands the whole new list.
+     */
+    @Test
+    void an_append_to_a_list_of_each_time_type_puts_the_list_followed_by_the_value_in_force() {
+        String selector = AddedCallFixture.plantTimeTypes("added-time-append");
+        InstanceAddress instance = AddedCallFixture.started(instances, selector,
+            values(MANY_DATETIME, List.of("2026-12-20T10:18:00+01:00"),
+                MANY_TIME, List.of("12:00:00"),
+                MANY_DURATION, List.of("PT90M"))).address();
+
+        AddedCallValues.Written written = AddedCallFixture.write(port, instance,
+            append(MANY_DATETIME, List.of("0001-01-01T00:00:00Z")),
+            append(MANY_TIME, List.of("23:59:59.999")),
+            append(MANY_DURATION, List.of("PT0.500S")));
+
+        assertThat(AddedCallFixture.inForce(reads, instance))
+            .as("the list in force, its elements first and the one given after them")
+            .containsOnly(
+                Map.entry(MANY_DATETIME, "[2026-12-20T09:18:00.000Z, 0001-01-01T00:00:00.000Z]"),
+                Map.entry(MANY_TIME, "[12:00:00.000, 23:59:59.999]"),
+                Map.entry(MANY_DURATION, "[PT1H30M, PT0.5S]"));
+        long act = written.act().id();
+        assertThat(AddedCallFixture.runtimeRows(ELEMENTS, act, MANY_DATETIME))
+            .as("under the act stands the whole new list")
+            .containsExactly("2026-12-20T09:18:00.000Z", "0001-01-01T00:00:00.000Z");
+        assertThat(AddedCallFixture.runtimeRows(ELEMENTS, act, MANY_TIME))
+            .containsExactly("12:00:00.000", "23:59:59.999");
+        assertThat(AddedCallFixture.runtimeRows(ELEMENTS, act, MANY_DURATION))
+            .containsExactly("5400000", "500");
+    }
+
+    /**
+     * A time outside the form, {@code 24:00:00}, written whole or appended,
+     * is refused as a value not of its field's type at the path of its field,
+     * naming no value, and writes no row; the values in force stand as the
+     * start wrote them.
+     */
+    @Test
+    void a_time_outside_the_form_is_refused_by_the_path_of_its_field_and_writes_nothing() {
+        String selector = AddedCallFixture.plantTimeTypes("added-time-refused");
+        InstanceAddress instance = AddedCallFixture.started(instances, selector,
+            values(ONE_TIME, "08:00:00", MANY_TIME, List.of("08:00:00"))).address();
+        Map<String, Long> before = DefinitionFixture.rowCounts();
+
+        assertThatThrownBy(() -> AddedCallFixture.write(port, instance,
+                whole(ONE_TIME, "24:00:00")))
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason())
+                    .isEqualTo(DispatchException.Reason.CONTRACT_FIELD_MISTYPED);
+                assertThat(refused.offenders()).containsExactly("fields.values.one_time");
+                assertThat(String.valueOf(refused.getMessage())).doesNotContain("24:00:00");
+            });
+        assertThatThrownBy(() -> AddedCallFixture.write(port, instance,
+                append(MANY_TIME, List.of("24:00:00"))))
+            .isInstanceOfSatisfying(DispatchException.class, refused -> {
+                assertThat(refused.reason())
+                    .isEqualTo(DispatchException.Reason.CONTRACT_FIELD_MISTYPED);
+                assertThat(refused.offenders()).containsExactly("fields.values.many_time");
+                assertThat(String.valueOf(refused.getMessage())).doesNotContain("24:00:00");
+            });
+
+        assertThat(DefinitionFixture.rowCounts()).as("no row written").isEqualTo(before);
+        assertThat(AddedCallFixture.inForce(reads, instance))
+            .containsOnly(Map.entry(ONE_TIME, "08:00:00.000"),
+                Map.entry(MANY_TIME, "[08:00:00.000]"));
     }
 }

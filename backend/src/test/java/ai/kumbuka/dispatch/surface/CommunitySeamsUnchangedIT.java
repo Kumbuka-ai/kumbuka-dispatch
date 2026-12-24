@@ -58,9 +58,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
 class CommunitySeamsUnchangedIT {
 
-    /** The description of the type of a field, as the core declared it at f045a0c. */
+    /**
+     * The description of the type of a field, as the core declared it at
+     * f045a0c with the time types the community catalogue carries since
+     * REA-0026 S8.
+     */
     static final String COMMUNITY_TYPE_TEXT = "the type of the field, one of the catalogue this "
-        + "build carries: boolean, number, date, text, choice, ref or secret_ref";
+        + "build carries: boolean, number, date, text, choice, ref, secret_ref, datetime, time or "
+        + "duration";
 
     /**
      * The read of the version planted by {@link #planted}, byte for byte as
