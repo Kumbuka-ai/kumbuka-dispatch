@@ -17,6 +17,7 @@ import jakarta.transaction.TransactionSynchronizationRegistry;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -25,10 +26,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * for, with the transaction it is called in and the rows the core has
  * written under that act by then, as that transaction sees them, and every
  * version {@code define} calls it for, with the transaction and the rows of
- * the version it was handed; armed, it fails with {@link #FAILURE}.
+ * the version it was handed; armed, it fails with {@link #FAILURE}. Asked
+ * for the added members of a stored version, it answers those a test hands
+ * it, as stored, and none where no test hands any (REA-0027 D28 (2)).
  *
  * <p>An alternative without a priority, enabled only by the profiles of
- * {@link ReplaceablePartsIT}, {@link DefinitionSeamIT} and {@link AddedCallSeamIT}
+ * {@link ReplaceablePartsIT}, {@link DefinitionSeamIT}, {@link CoreStepSeamIT} and
+ * {@link AddedCallSeamIT}
  * (REA-0026 D26).
  */
 @Alternative
@@ -72,6 +76,7 @@ public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage 
     private final List<DefinitionCall> definitionCalls = new CopyOnWriteArrayList<>();
     private volatile boolean armed;
     private volatile @Nullable UUID watchedScope;
+    private volatile List<Map<String, Object>> stored = List.of();
 
     @Override
     public void store(Act act, List<CheckedField> values) {
@@ -100,6 +105,16 @@ public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage 
         }
     }
 
+    @Override
+    public List<Map<String, Object>> definitionMembers(DefinitionRepository.Declared version) {
+        return stored;
+    }
+
+    /** Answers these added members, one map per entry of the schema, for every later read. */
+    void answerMembers(List<Map<String, Object>> members) {
+        stored = List.copyOf(members);
+    }
+
     /** Counts the acts of every later version called for in this scope. */
     void watch(UUID scope) {
         watchedScope = scope;
@@ -125,5 +140,6 @@ public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage 
         definitionCalls.clear();
         watchedScope = null;
         armed = false;
+        stored = List.of();
     }
 }

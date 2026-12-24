@@ -20,15 +20,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *
  * <p>A start-up check is a statement about a mechanism, and a mechanism nobody
  * has watched fail is a description of one. So each check {@code
- * requireServable} makes is run against a declaration that breaks it, and the
- * refusal is read. The checks take names and texts handed in, so this runs
- * without the service; that the real declaration passes them is observed in
- * {@code DeclarationConformanceIT}, and that every refusal code can be worded
- * in {@code RefusalCatalogueGuardTest}.
+ * requireServable} makes on the names, descriptions and arguments of a call
+ * is run against a declaration that breaks it, and the refusal is read. The
+ * checks take names and texts handed in, so this runs without the service;
+ * that the real declaration passes them is observed in {@code
+ * DeclarationConformanceIT}, and that every refusal code can be worded in
+ * {@code RefusalCatalogueGuardTest}.
  *
- * <p>Of the five checks, the one on a call with no arguments is here because
- * it was NOT here. The javadoc of {@code
- * requireServable} said three checks ran and two did: "a call with no
+ * <p>Of the seven checks its javadoc names, five are run here; a member a
+ * build adds outside {@code fields} or under a declared name is refused in
+ * {@code AddedMembersDeclarationTest}, and a permission a build checks
+ * without a call of its own in {@code DeclaredPermissionsGuardTest}. The one
+ * on a call with no arguments is here because it was NOT here. The javadoc of
+ * {@code requireServable} said three checks ran and two did: "a call with no
  * arguments cannot be schema'd" was named and never implemented, which is a
  * comment asserting a guarantee no mechanism enforced. It is implemented now,
  * and this file is what makes that sentence checkable rather than hopeful.

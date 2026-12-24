@@ -17,7 +17,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * A test double of the type check: it records the values of every act it is
@@ -28,16 +32,24 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * the same way, with the number of versions the watched selector had in the
  * transaction of the call, and answers the refusal of a definition a test arms
  * it with, none where a test admits every version, or the community default's
- * answer (REA-0027 D7, D22).
+ * answer (REA-0027 D7, D22), and the selector and scope it was told where
+ * {@code define} asks it in the form that tells them (REA-0027 D29 (2)).
+ * Paired, a definition it is asked about first waits for a second one to be
+ * asked as well, at most {@link #PAIR_WAIT_SECONDS} seconds, before it counts
+ * the versions, so that two calls whose checks can run at once both count
+ * before either writes.
  *
  * <p>An alternative without a priority, enabled only by the profiles of
- * {@link ReplaceablePartsIT}, {@link DefinitionSeamIT} and {@code
- * DefinitionCheckRefusalsIT}, so every other test of the suite meets the
+ * {@link ReplaceablePartsIT}, {@link DefinitionSeamIT}, {@link CoreStepSeamIT}
+ * and {@code DefinitionCheckRefusalsIT}, so every other test of the suite meets the
  * community default (REA-0026 D26).
  */
 @Alternative
 @ApplicationScoped
 public class ReplacedTypeCheck implements ControlFieldTypeCheck {
+
+    /** The longest a paired definition waits for the second one, in seconds. */
+    static final int PAIR_WAIT_SECONDS = 5;
 
     /**
      * One version {@code define} asked about.
@@ -45,8 +57,11 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
      * @param version  the version as the service handed it in
      * @param versions the versions the watched selector had in the transaction
      *                 of the call; -1 where none is watched
+     * @param selector the selector and scope the check was told; absent where
+     *                 it was asked without them
      */
-    record DefinitionCall(DefinitionService.Define version, int versions) {
+    record DefinitionCall(DefinitionService.Define version, int versions,
+                          @Nullable DefinedSelector selector) {
     }
 
     @Inject DefinitionRepository definitions;
@@ -60,6 +75,7 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
     private volatile boolean admittingDefinitions;
     private volatile @Nullable UUID watchedScope;
     private volatile long watchedSelector;
+    private volatile @Nullable CyclicBarrier pair;
 
     @Override
     public List<FieldRefusal> refusals(DefinitionRepository.Declared version,
@@ -80,9 +96,21 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
 
     @Override
     public List<DefinitionRefusal> definitionRefusals(DefinitionService.Define version) {
+        return definition(null, version);
+    }
+
+    @Override
+    public List<DefinitionRefusal> definitionRefusals(DefinedSelector selector,
+                                                      DefinitionService.Define version) {
+        return definition(selector, version);
+    }
+
+    private List<DefinitionRefusal> definition(@Nullable DefinedSelector selector,
+                                               DefinitionService.Define version) {
+        awaitPair();
         UUID scope = watchedScope;
         definitionCalls.add(new DefinitionCall(version, scope == null ? -1
-            : definitions.versionsOf(scope, watchedSelector).size()));
+            : definitions.versionsOf(scope, watchedSelector).size(), selector));
         DefinitionRefusal refusal = armedDefinition;
         if (refusal != null) {
             return List.of(refusal);
@@ -103,6 +131,30 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
     /** Answers no refusal to every later definition not armed with one, or the default's again. */
     void admitDefinitions(boolean all) {
         admittingDefinitions = all;
+    }
+
+    /**
+     * Waits for the partner of a paired definition, at most {@link
+     * #PAIR_WAIT_SECONDS} seconds; one that does not come, or came and
+     * went, ends the wait.
+     */
+    private void awaitPair() {
+        CyclicBarrier barrier = pair;
+        if (barrier == null) {
+            return;
+        }
+        try {
+            barrier.await(PAIR_WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (TimeoutException | BrokenBarrierException alone) {
+            // The partner was not asked in time: this definition goes on alone.
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Pairs the next two definitions asked about, or none. */
+    void pair(boolean paired) {
+        pair = paired ? new CyclicBarrier(2) : null;
     }
 
     /** Counts the versions of this selector at every later definition asked about. */
@@ -134,5 +186,6 @@ public class ReplacedTypeCheck implements ControlFieldTypeCheck {
         armedDefinition = null;
         admittingDefinitions = false;
         watchedScope = null;
+        pair = null;
     }
 }

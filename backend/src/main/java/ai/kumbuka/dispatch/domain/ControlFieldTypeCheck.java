@@ -31,10 +31,15 @@ import java.util.Map;
  * the act where it does not fit (REA-0027 D7, D24).
  *
  * <p>It asks the check once for every {@code define}, with the version as the
- * caller sent it and the form check read it, before anything is written; it
- * raises the first refusal answered as the refusal of {@code define} and
- * writes the version when the list is empty. Writing the version stays with
- * the service.
+ * caller sent it and the form check read it and the selector with its scope
+ * ({@link #definitionRefusals(DefinedSelector, DefinitionService.Define)}),
+ * under the lock of the selector and before anything is written, so that the
+ * check sees every version written before and two {@code define} of one
+ * selector cannot pass each other (REA-0027 D29 (2)); it raises the first
+ * refusal answered as the refusal of {@code define} and writes the version
+ * when the list is empty. Writing the version stays with the service. A check
+ * that overrides only {@link #definitionRefusals(DefinitionService.Define)}
+ * is asked that form, through the default of the other.
  */
 public interface ControlFieldTypeCheck {
 
@@ -88,4 +93,22 @@ public interface ControlFieldTypeCheck {
      *                arrived, unread, by their declared names
      */
     List<DefinitionRefusal> definitionRefusals(DefinitionService.Define version);
+
+    /**
+     * The refusals of a version {@code define} would write, as {@link
+     * #definitionRefusals(DefinitionService.Define)} answers them, told the
+     * selector and its scope beside the version (REA-0027 D29 (2)).
+     *
+     * <p>By default the answer of {@link
+     * #definitionRefusals(DefinitionService.Define)}, so that a check that
+     * overrides only that form keeps its answer.
+     *
+     * @param selector the selector the version is for, with its scope
+     * @param version  the version, as {@link #definitionRefusals(DefinitionService.Define)}
+     *                 receives it
+     */
+    default List<DefinitionRefusal> definitionRefusals(DefinedSelector selector,
+                                                       DefinitionService.Define version) {
+        return definitionRefusals(version);
+    }
 }

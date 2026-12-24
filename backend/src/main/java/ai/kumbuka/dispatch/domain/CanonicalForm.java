@@ -28,11 +28,17 @@ import java.util.stream.Collectors;
  * backslash, the letter u and four small hex digits, and every other
  * character as it stands.
  *
+ * <p>A public function of the library for the types of the community
+ * catalogue (REA-0027 D28 (1)), so that a build computes the canonical form of
+ * a type it adds from the forms of the community types without a copy of
+ * this code; it names no other type and refuses a value of one. It is no part
+ * a build replaces (REA-0026 D23).
+ *
  * <p>Only the form of a commitment (DEC-0060/C12): no path of the service
  * calls it before the audit hooks, and nothing stores, salts or commits it
  * (REA-0026 D23). The text it normalises is stored as it was sent.
  */
-final class CanonicalForm {
+public final class CanonicalForm {
 
     private CanonicalForm() {
     }
@@ -46,9 +52,9 @@ final class CanonicalForm {
      *              string for every other type; a list of them for a field
      *              marked many
      * @throws IllegalArgumentException for a value not of the form its type
-     *         and mark name
+     *         and mark name, and for a type outside the community catalogue
      */
-    static String of(String type, boolean many, Object value) {
+    public static String of(String type, boolean many, Object value) {
         if (many) {
             if (!(value instanceof List<?> list)) {
                 throw new IllegalArgumentException("a field marked many holds a list");

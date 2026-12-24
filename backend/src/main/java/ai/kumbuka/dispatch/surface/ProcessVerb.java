@@ -902,7 +902,9 @@ public enum ProcessVerb implements DeclaredCall {
      * The arguments the call takes in a build, in their declared order: those
      * of {@link #arguments()}, and for {@code define} the entries of {@code
      * schema} and {@code activities} with the members the build adds after
-     * the ones declared here (REA-0027 D22); for {@code create} the members
+     * the ones declared here (REA-0027 D22), the type of an entry of {@code
+     * schema} described with the types the build carries beyond the community
+     * catalogue (D28 (3)); for {@code create} the members
      * the build adds to the creation of a task and then those it adds to the
      * start of an instance, and for {@code start} the latter, each under
      * {@code fields} after the arguments declared here (REA-0029 D10).
@@ -913,7 +915,7 @@ public enum ProcessVerb implements DeclaredCall {
         return switch (this) {
             case DEFINE -> arguments.stream()
                 .map(argument -> switch (argument.name()) {
-                    case Name.SCHEMA -> argument.adding(added.field());
+                    case Name.SCHEMA -> typed(argument.adding(added.field()), added.types());
                     case Name.ACTIVITIES -> argument.adding(added.activity());
                     default -> argument;
                 })
@@ -922,6 +924,21 @@ public enum ProcessVerb implements DeclaredCall {
             case START -> adding(arguments, added.instance());
             default -> arguments;
         };
+    }
+
+    /**
+     * The entries of {@code fields.schema} with the description of their type
+     * naming the community catalogue and then the types the build's type
+     * check carries beyond it (REA-0027 D28 (3)); as declared where the build
+     * names none.
+     */
+    private static Argument typed(Argument schema, List<String> types) {
+        if (types.isEmpty()) {
+            return schema;
+        }
+        String beyond = String.join(", ", types);
+        return schema.describingMember("type", () -> Texts.arguments().defineFieldType() + ", "
+            + Texts.arguments().defineFieldTypesBeyond() + " " + beyond);
     }
 
     /**

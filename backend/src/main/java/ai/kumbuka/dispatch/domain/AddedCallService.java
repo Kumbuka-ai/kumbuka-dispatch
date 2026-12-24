@@ -116,14 +116,37 @@ public class AddedCallService {
      * arguments, the one the core's own calls are compared by ({@code
      * TaskService.canonical}): keys in order, numbers as exact decimals, so
      * that {@code 1.0} and {@code 1} are one argument and two numbers a
-     * double cannot tell apart are two.
+     * double cannot tell apart are two. An unpaired surrogate in a text, which
+     * the decoders of both surfaces take from its JSON escape, is written as
+     * that escape, so that the digest of its UTF-8 bytes keeps two such texts
+     * apart instead of writing both as one replacement byte; a text without
+     * one keeps the digest it had.
      *
      * @param arguments the arguments under {@code fields}, by their declared names
      */
     public static String digest(String call, InstanceAddress address,
                                 Map<String, Object> arguments) {
         return IdempotencyService.digestOf(List.of("added_call", call, address.complete(),
-            TaskService.canonical(arguments)));
+            escapedSurrogates(TaskService.canonical(arguments))));
+    }
+
+    /**
+     * The canonical text with every unpaired surrogate written as its JSON
+     * escape, a backslash, the letter u and the four small hex digits of its
+     * code unit, and everything else as it stands. The canonical text writes a backslash of a
+     * text as two, so the escape is told apart from a text that spells it.
+     */
+    static String escapedSurrogates(String canonical) {
+        StringBuilder out = new StringBuilder(canonical.length());
+        // A pair is one code point here, an unpaired surrogate one of its own.
+        canonical.codePoints().forEach(point -> {
+            if (point >= Character.MIN_SURROGATE && point <= Character.MAX_SURROGATE) {
+                out.append(String.format("\\u%04x", point));
+            } else {
+                out.appendCodePoint(point);
+            }
+        });
+        return out.toString();
     }
 
     private static DispatchException reused() {

@@ -19,6 +19,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,8 +28,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -51,6 +54,8 @@ class DefinitionServiceModuleTest {
 
     private static final UUID SCOPE = UUID.fromString("00000000-0000-0000-0000-0000000000bb");
     private static final String SELECTOR = "sprint";
+    private static final String SCOPE_NAME = "probe";
+    private static final DefinedSelector AT = new DefinedSelector(SCOPE, SCOPE_NAME, SELECTOR);
     private static final String CHOICE = "choice";
     private static final String LEVEL = "level";
 
@@ -217,16 +222,23 @@ class DefinitionServiceModuleTest {
     // define and the seam at the definition (REA-0027 D7, D22; REA-0026 D26)
     // -----------------------------------------------------------------------
 
+    /**
+     * The check is asked under the lock of the selector, so the lock is taken
+     * first; nothing is read or written past it before the check answers. The
+     * selector here is one the scope does not declare, so a refusal of the
+     * check comes before {@code NOT_FOUND}, the order {@code define} answered
+     * in before the check moved under the lock (REA-0027 D29 (2)).
+     */
     @Test
-    void define_raises_the_first_refusal_of_the_type_check_before_touching_the_store() {
+    void define_raises_the_first_refusal_of_the_type_check_before_writing() {
         DefinitionService.Define content = twoFields();
-        when(typeCheck.definitionRefusals(content)).thenReturn(List.of(
+        when(typeCheck.definitionRefusals(AT, content)).thenReturn(List.of(
             new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED,
                 DefinitionRefusal.Part.SCHEMA, 1),
             new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_UNDECLARED,
                 DefinitionRefusal.Part.ACTIVITIES, 0)));
 
-        assertThatThrownBy(() -> reader.define(SCOPE, SELECTOR, content, PROVENANCE))
+        assertThatThrownBy(() -> reader.define(SCOPE, SCOPE_NAME, SELECTOR, content, PROVENANCE))
             .as("the first refusal, by its code and the path of its entry alone")
             .isInstanceOfSatisfying(DispatchException.class, refused -> {
                 assertThat(refused.reason())
@@ -234,46 +246,54 @@ class DefinitionServiceModuleTest {
                 assertThat(refused.offenders()).containsExactly("fields.schema[1]");
                 assertThat(refused.getMessage()).doesNotContain(MARKED);
             });
-        verify(typeCheck).definitionRefusals(content);
-        verifyNoInteractions(repository, instances, storage);
+        InOrder lockedFirst = inOrder(instances, typeCheck);
+        lockedFirst.verify(instances).lockSelector(SCOPE, SELECTOR);
+        lockedFirst.verify(typeCheck).definitionRefusals(AT, content);
+        verifyNoMoreInteractions(instances);
+        verifyNoInteractions(repository, storage);
 
-        when(typeCheck.definitionRefusals(content)).thenReturn(List.of(
+        when(typeCheck.definitionRefusals(AT, content)).thenReturn(List.of(
             new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_UNDECLARED,
                 DefinitionRefusal.Part.ACTIVITIES, 0)));
-        assertThatThrownBy(() -> reader.define(SCOPE, SELECTOR, content, PROVENANCE))
+        assertThatThrownBy(() -> reader.define(SCOPE, SCOPE_NAME, SELECTOR, content, PROVENANCE))
             .isInstanceOfSatisfying(DispatchException.class, refused -> {
                 assertThat(refused.reason())
                     .isEqualTo(DispatchException.Reason.CONTRACT_FIELD_UNDECLARED);
                 assertThat(refused.offenders()).containsExactly("fields.activities[0]");
             });
-        verifyNoInteractions(repository, instances, storage);
+        verify(instances, times(2)).lockSelector(SCOPE, SELECTOR);
+        verifyNoMoreInteractions(instances);
+        verifyNoInteractions(repository, storage);
 
-        when(typeCheck.definitionRefusals(content)).thenReturn(List.of());
-        assertThatThrownBy(() -> reader.define(SCOPE, SELECTOR, content, PROVENANCE))
+        when(typeCheck.definitionRefusals(AT, content)).thenReturn(List.of());
+        assertThatThrownBy(() -> reader.define(SCOPE, SCOPE_NAME, SELECTOR, content, PROVENANCE))
             .as("RED STATE, observed: the same version, admitted by the check, goes on to the "
                 + "selector, which this scope does not declare")
             .isInstanceOfSatisfying(DispatchException.class, refused ->
                 assertThat(refused.reason()).isEqualTo(DispatchException.Reason.NOT_FOUND));
-        verify(instances).lockSelector(SCOPE, SELECTOR);
+        verify(instances, times(3)).lockSelector(SCOPE, SELECTOR);
+        verifyNoInteractions(repository, storage);
     }
 
     @Test
     void a_refusal_of_the_type_check_naming_an_entry_the_version_does_not_have_is_a_defect() {
         DefinitionService.Define content = twoFields();
-        when(typeCheck.definitionRefusals(content)).thenReturn(List.of(
+        when(typeCheck.definitionRefusals(AT, content)).thenReturn(List.of(
             new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED,
                 DefinitionRefusal.Part.SCHEMA, 2)));
 
-        assertThatThrownBy(() -> reader.define(SCOPE, SELECTOR, content, PROVENANCE))
+        assertThatThrownBy(() -> reader.define(SCOPE, SCOPE_NAME, SELECTOR, content, PROVENANCE))
             .as("a position past the schema is no answer to the caller")
             .isInstanceOf(IllegalStateException.class);
-        verifyNoInteractions(repository, instances, storage);
+        verify(instances).lockSelector(SCOPE, SELECTOR);
+        verifyNoMoreInteractions(instances);
+        verifyNoInteractions(repository, storage);
     }
 
     @Test
     void define_calls_the_additional_store_once_after_the_version_its_rows_and_its_act() {
         DefinitionService.Define content = empty();
-        when(typeCheck.definitionRefusals(content)).thenReturn(List.of());
+        when(typeCheck.definitionRefusals(AT, content)).thenReturn(List.of());
         lockedSelector();
         DefinitionVersion written = stored(1, false, true, "draft");
         when(repository.insert(any())).thenAnswer(call -> call.getArgument(0)
@@ -282,23 +302,24 @@ class DefinitionServiceModuleTest {
             List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         when(repository.bound(SCOPE, 21L)).thenReturn(Optional.of(declared));
 
-        reader.define(SCOPE, SELECTOR, content, PROVENANCE);
+        reader.define(SCOPE, SCOPE_NAME, SELECTOR, content, PROVENANCE);
 
         InOrder order = inOrder(typeCheck, instances, repository, storage);
-        order.verify(typeCheck).definitionRefusals(content);
         order.verify(instances).lockSelector(SCOPE, SELECTOR);
+        order.verify(typeCheck).definitionRefusals(AT, content);
+        order.verify(repository).versionsOf(SCOPE, 7L);
         order.verify(repository).insert(any(DefinitionVersion.class));
         order.verify(repository).insert(any(DefinitionAct.class));
         order.verify(repository).bound(SCOPE, 21L);
         order.verify(storage).storeDefinition(declared, content);
         verify(storage).storeDefinition(any(), any());
-        verify(typeCheck).definitionRefusals(any());
+        verify(typeCheck).definitionRefusals(any(), any());
     }
 
     @Test
     void a_failure_of_the_additional_store_fails_define() {
         DefinitionService.Define content = empty();
-        when(typeCheck.definitionRefusals(content)).thenReturn(List.of());
+        when(typeCheck.definitionRefusals(AT, content)).thenReturn(List.of());
         lockedSelector();
         DefinitionVersion written = stored(1, false, true, "draft");
         when(repository.insert(any())).thenAnswer(call -> call.getArgument(0)
@@ -309,9 +330,59 @@ class DefinitionServiceModuleTest {
         Mockito.doThrow(new IllegalStateException("the store refuses")).when(storage)
             .storeDefinition(any(), any());
 
-        assertThatThrownBy(() -> reader.define(SCOPE, SELECTOR, content, PROVENANCE))
+        assertThatThrownBy(() -> reader.define(SCOPE, SCOPE_NAME, SELECTOR, content, PROVENANCE))
             .as("the failure leaves define, whose transaction it rolls back (DefinitionSeamIT)")
             .hasMessage("the store refuses");
+    }
+
+    @Test
+    void the_read_places_the_members_the_store_answers_on_their_entries_unread() {
+        DefinitionVersion version = version();
+        ControlField note = field(41L, "note", "text", null);
+        ControlField level = field(42L, LEVEL, "text", null);
+        DefinitionRepository.Declared declared = new DefinitionRepository.Declared(version,
+            List.of(), List.of(), List.of(), List.of(), List.of(note, level), List.of());
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
+        Object stored = new Object();
+        when(storage.definitionMembers(declared)).thenReturn(List.of(Map.of(),
+            Map.of("origin", stored)));
+
+        DefinitionView view = reader.read(SCOPE, SELECTOR, 2);
+
+        assertThat(view.addedAt(0)).as("the first entry carries none").isEmpty();
+        assertThat(view.addedAt(1).get("origin")).as("the second the very value answered")
+            .isSameAs(stored);
+        verify(storage).definitionMembers(declared);
+        verifyNoMoreInteractions(storage);
+    }
+
+    @Test
+    void the_read_of_a_store_that_answers_none_carries_none() {
+        DefinitionVersion version = version();
+        ControlField note = field(41L, "note", "text", null);
+        DefinitionRepository.Declared declared = new DefinitionRepository.Declared(version,
+            List.of(), List.of(), List.of(), List.of(), List.of(note), List.of());
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
+        when(storage.definitionMembers(declared)).thenReturn(List.of());
+
+        DefinitionView view = reader.read(SCOPE, SELECTOR, 2);
+
+        assertThat(view.added()).as("no map at all").isEmpty();
+        assertThat(view.addedAt(0)).isEmpty();
+    }
+
+    @Test
+    void a_store_that_answers_maps_not_one_per_entry_fails_the_read() {
+        DefinitionVersion version = version();
+        ControlField note = field(41L, "note", "text", null);
+        DefinitionRepository.Declared declared = new DefinitionRepository.Declared(version,
+            List.of(), List.of(), List.of(), List.of(), List.of(note), List.of());
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
+        when(storage.definitionMembers(declared)).thenReturn(List.of(Map.of(), Map.of()));
+
+        assertThatThrownBy(() -> reader.read(SCOPE, SELECTOR, 2))
+            .as("two maps for a schema of one entry: a defect of the part, no answer")
+            .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

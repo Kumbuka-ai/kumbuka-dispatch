@@ -62,14 +62,15 @@ import java.util.UUID;
  *
  * <p>The adapter reads a call, checks its form against the declaration and
  * calls one method of this class, which resolves the scope the caller names
- * and makes exactly one call of the kernel in one transaction (C1.4); {@code
- * claim} alone makes its one call outside a transaction, since the kernel
- * records a refused take-up after the claim's own transaction has ended (see
- * there). Nothing here decides whether an act is permitted, and nothing here
- * composes two kernel calls into one act. A call a replaceable part added is
- * the one that makes more than one, in one transaction: the kernel locks the
- * instance and holds the key before the part writes its act and writes the
- * key after it ({@link #added}), since the part stands between the two.
+ * and, for a call of the core, makes exactly one call of the kernel in one
+ * transaction (C1.4); {@code claim} alone makes its one call outside a
+ * transaction, since the kernel records a refused take-up after the claim's
+ * own transaction has ended (see there). Nothing here decides whether an act
+ * is permitted. A call a replaceable part added is the one call whose act is
+ * composed here of more than one call of the kernel, in one transaction: the
+ * kernel locks the instance and holds the key before the part writes its act
+ * and writes the key after it ({@link #added}), since the part stands between
+ * the two.
  *
  * <p>Each call enters this class in the same change that declares it in
  * {@link ProcessVerb}; a call is never offered before it is bound here. A
@@ -144,7 +145,7 @@ public class VerbSurface {
                                  DefinitionService.Define content) {
         ScopeDirectory.ScopeAccess resolved = resolve(actor, scope, Access.WRITE);
         return written(ProcessVerb.DEFINE, resolved, definitions.define(resolved.scopeId(),
-            selector, content, provenance(actor, ProcessVerb.DEFINE)));
+            resolved.slug(), selector, content, provenance(actor, ProcessVerb.DEFINE)));
     }
 
     /**

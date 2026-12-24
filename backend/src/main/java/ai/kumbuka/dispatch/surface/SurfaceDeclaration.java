@@ -47,7 +47,12 @@ import java.util.stream.Collectors;
  * sets of values with a description each, the shape of the answer with its
  * members and what its {@code fields} carry, and the reasons a refusal may
  * name. Per reason it carries the templates of its messages and its remedy.
- * The whole carries a version.
+ * Where the build names them ({@link DefinitionMembers}), it carries after
+ * the calls the permissions the build checks without a call of its own, under
+ * {@code permissions}, and the forms the build may answer in place of a value,
+ * under {@code value_forms}; a build that names none, the community build
+ * among them, carries neither member (REA-0027 D29 (2)). The whole carries a
+ * version.
  */
 public final class SurfaceDeclaration {
 
@@ -137,8 +142,26 @@ public final class SurfaceDeclaration {
             .map(Enum::name).toList());
         declaration.put("rule_carrying", RULE_CARRYING);
         declaration.put("calls", callsAsMaps(added, calls));
+        if (!added.permissions().isEmpty()) {
+            declaration.put("permissions", List.copyOf(added.permissions()));
+        }
+        if (!added.forms().isEmpty()) {
+            declaration.put("value_forms", formsAsMaps(added.forms()));
+        }
         declaration.put("reasons", reasonsAsMaps());
         return declaration;
+    }
+
+    /** The forms a build may answer in place of a value, each with what it says. */
+    private static List<Map<String, Object>> formsAsMaps(List<ValueForm> forms) {
+        List<Map<String, Object>> declared = new ArrayList<>();
+        for (ValueForm form : forms) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("form", form.form());
+            entry.put(DESCRIPTION, form.description());
+            declared.add(entry);
+        }
+        return List.copyOf(declared);
     }
 
     private static List<Map<String, Object>> callsAsMaps(DefinitionMembers added,
@@ -268,7 +291,7 @@ public final class SurfaceDeclaration {
     /**
      * Refuses a declaration that cannot be served, at start-up.
      *
-     * <p>Six checks, each a way the surface would be broken in production
+     * <p>Seven checks, each a way the surface would be broken in production
      * without anybody noticing until a caller hit it: a duplicate call name
      * makes the tool list ambiguous ({@link #requireDistinctNames}); a call
      * with no description is a call an assistant with no skill cannot use
@@ -282,7 +305,10 @@ public final class SurfaceDeclaration {
      * or {@code start} outside {@code fields}, or under a name the call or
      * the answer of {@code read} declares already, would be read as the
      * declared one ({@link ProcessVerb#arguments(DefinitionMembers)}, {@link
-     * ProcessVerb#answerFields(DefinitionMembers)}). That every refusal code can be worded is
+     * ProcessVerb#answerFields(DefinitionMembers)}); and a permission the
+     * build checks without a call of its own that is blank or one of the
+     * core's catalogue would be granted by the core's own source, or by
+     * nobody ({@link #requireOwnPermissions}). That every refusal code can be worded is
      * {@link RefusalCatalogueGuard}'s, which runs whether or not the assistant
      * surface is built.
      */
@@ -294,11 +320,14 @@ public final class SurfaceDeclaration {
      * Refuses a declaration that cannot be served, at start-up, as {@link
      * #requireServable(DefinitionMembers)} does, with the calls a build adds
      * to an instance held to the same checks and to those of {@link
-     * #requireServableAdded}.
+     * #requireServableAdded}, and the permissions the build checks without a
+     * call of its own to those of {@link #requireOwnPermissions}.
      *
      * @param calls the calls the build adds to an instance, in their order
      */
     public static void requireServable(DefinitionMembers added, List<AddedCall> calls) {
+        // First, before any text of the declaration is read.
+        requireOwnPermissions(added.permissions());
         List<String> core = Arrays.stream(ProcessVerb.values()).map(ProcessVerb::call).toList();
         requireDistinctNames(core);
         for (ProcessVerb verb : ProcessVerb.values()) {
@@ -345,8 +374,7 @@ public final class SurfaceDeclaration {
      */
     public static void requireServableAdded(List<String> core, List<AddedCall> calls) {
         List<String> names = new ArrayList<>(core);
-        Set<String> permissions = Arrays.stream(DispatchPermission.values())
-            .map(DispatchPermission::wireName).collect(Collectors.toSet());
+        Set<String> permissions = corePermissions();
         for (AddedCall call : calls) {
             if (!ADDED_NAME.matcher(call.name()).matches()) {
                 throw new IllegalStateException("an added call is named '" + call.name()
@@ -376,6 +404,33 @@ public final class SurfaceDeclaration {
             requireCheckedFields(call);
         }
         requireDistinctNames(names);
+    }
+
+    /**
+     * Refuses a permission a build checks without a call of its own
+     * (REA-0027 D29 (2)) that cannot be declared, naming it, at start-up, as
+     * the permission of a call a build adds is refused (REA-0029 D15 (2)):
+     * one that is blank, or names a member of the core's catalogue, which the
+     * core's own source would grant.
+     *
+     * <p>Takes the names rather than the bean, so that each refusal can be
+     * observed against a name that breaks it, without the service.
+     */
+    public static void requireOwnPermissions(List<String> permissions) {
+        Set<String> core = corePermissions();
+        for (String permission : permissions) {
+            if (permission.isBlank() || core.contains(permission)) {
+                throw new IllegalStateException("The build declares the permission '"
+                    + permission + "'. A permission a build checks without a call of its own "
+                    + "is one of its own, never one of the core's catalogue (REA-0027 D29 (2)).");
+            }
+        }
+    }
+
+    /** The wire names of the core's catalogue of permissions. */
+    private static Set<String> corePermissions() {
+        return Arrays.stream(DispatchPermission.values()).map(DispatchPermission::wireName)
+            .collect(Collectors.toSet());
     }
 
     /** Refuses an argument of an added call outside {@code fields}, twice, undescribed or unchecked. */

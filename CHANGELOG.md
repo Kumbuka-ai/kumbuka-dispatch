@@ -82,6 +82,11 @@ GitHub release. Releases before 0.11.0 are described on the
   edition never raises it, so every answer of `query`, every refusal and the
   order of its checks stay as they were. The version of the declaration
   changes with the message.
+- **An unpaired surrogate keeps a call a build adds apart.** The digest an
+  idempotency key of such a call is held against writes an unpaired surrogate
+  of a text as its JSON escape, so two calls whose texts differ only there are
+  no repeat of each other; the second is refused `IDEMPOTENCY_KEY_REUSED`.
+  Every other text keeps its digest.
 - **`curated_in` names only a task that is there.** The head of a task
   curated into a task the scope no longer holds (a draft curated into and
   deleted since) no longer names that address, as the head of a task curated
@@ -89,6 +94,41 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Library consumers
 
+- **The canonical form of the community types is public.** `CanonicalForm.of(type,
+  many, value)` is a public function of the library, computing the canonical
+  form of DEC-0060/C6 for the types of the community catalogue as before; it
+  refuses any other type, and no path of the service calls it. A build
+  computes the form of a type it adds from it, without a copy.
+- **The read of a definition answers the members a build stored.**
+  `ControlFieldAdditionalStorage.definitionMembers(version)` answers, per entry
+  of `fields.schema`, the members a build added to it, as it stored them; the
+  community default answers none. `read_definition` (REST and MCP) writes them
+  on their entries after the members of the core, no member read;
+  `DefinitionView.added()` carries them. An answer that is neither empty nor
+  one map per entry fails the read as an unexpected failure. Without a build
+  the answer is byte for byte as before.
+- **The types a build's check carries are declared.**
+  `DefinitionMembers.types()`, default none: the description of the type of an
+  entry of `fields.schema`, in `GET /api/declaration` and the tool list, names
+  the community catalogue and then these types. The community text is
+  unchanged.
+- **The check of a definition runs under the lock of the selector.**
+  `ControlFieldTypeCheck.definitionRefusals(DefinedSelector, Define)` tells the
+  check the scope (id and name) and the selector beside the version; `define`
+  asks it under the lock of the selector's row, so it sees every version
+  written before and two `define` of one selector cannot pass each other. It is
+  a default method that answers `definitionRefusals(Define)`, so a check that
+  overrides only that form compiles and answers unchanged.
+  `DefinitionService.define` takes the scope's name as a new second argument.
+  The order and the answers of the community refusals stay: a refusal of the
+  check comes before `NOT_FOUND` of a selector the scope does not declare.
+- **Permissions and forms of a build are declared.**
+  `DefinitionMembers.permissions()` and `forms()` (`ValueForm`), default none:
+  `GET /api/declaration` carries them after the calls as `permissions` and
+  `value_forms`, and neither member where a build names none, so the community
+  declaration and its version stay as they were. The start-up check refuses a
+  permission that is blank or one of `DispatchPermission`
+  (`SurfaceDeclaration.requireOwnPermissions`).
 - **Calls a build adds to an instance.** The replaceable part `AddedCalls`
   declares calls (`AddedCall`: name, permission as a name, effect class
   `ITEM_TRANSITION`, arguments under `fields`, texts, the states of an

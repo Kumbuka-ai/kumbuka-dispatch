@@ -159,7 +159,11 @@ public class DefinitionService {
      * A version as its read answers it: the one named by its number, or the
      * one in force where none is named, after the fill of the marks of the
      * bound tenant (D17, D27, D35). The read by number decides nothing about the
-     * version in force and runs no fill.
+     * version in force and runs no fill. Each entry of its schema carries the
+     * members the additional store answers a build added to it, as the store
+     * answers them, no member read (REA-0027 D28 (2)); the community store
+     * answers none. An answer that is neither empty nor one map per entry of
+     * the schema fails the read ({@link DefinitionView}).
      *
      * @param scopeId  the scope the selector belongs to, as the directory resolved it
      * @param selector the selector, by its name
@@ -173,7 +177,8 @@ public class DefinitionService {
             definitions.fillMarks();
         }
         return definitions.selected(scopeId, selector, version)
-            .map(declared -> viewOf(selector, declared))
+            .map(declared -> viewOf(selector, declared)
+                .withAdded(additionalStorage.definitionMembers(declared)))
             .orElseThrow(DefinitionService::absent);
     }
 
@@ -185,28 +190,40 @@ public class DefinitionService {
      *
      * <p>Calls the two parts of the seam at the definition as an act calls
      * them (REA-0027 D7; REA-0026 D26): the type check once, with the version
-     * as it was sent, before anything is read or written, and the first of
-     * its refusals refuses {@code define} at the path of the entry it names;
-     * the additional store once, after the version, its rows and its act are
-     * written, in the same transaction, whose failure rolls {@code define}
-     * back. A field with a parent is written with the field at that position
-     * as its parent, after it.
+     * as it was sent and the selector with its scope, under the lock of the
+     * selector's row and before anything is written, so that it sees every
+     * version written before and two {@code define} of one selector cannot
+     * pass each other (REA-0027 D29 (2)); the first of its refusals refuses
+     * {@code define} at the path of the entry it names. The additional store
+     * once, after the version, its rows and its act are written, in the same
+     * transaction, whose failure rolls {@code define} back. A field with a
+     * parent is written with the field at that position as its parent, after
+     * it.
      *
-     * @param content what the version declares, its form checked
+     * <p>A selector the scope does not declare has no row to lock; the check
+     * is asked for it all the same, and its refusal comes before {@code
+     * NOT_FOUND}, the order {@code define} answered in before the check moved
+     * under the lock.
+     *
+     * @param scopeId  the scope the selector belongs to, as the directory resolved it
+     * @param scope    the scope's name, as the directory resolved it
+     * @param selector the selector, by its name
+     * @param content  what the version declares, its form checked
      * @throws DispatchException the first refusal of the type check, by its
      *                           contract refusal code and the path of its
      *                           entry; {@code NOT_FOUND} where the scope
      *                           declares no such selector
      */
     @Transactional
-    public DefinitionView define(UUID scopeId, String selector, Define content,
+    public DefinitionView define(UUID scopeId, String scope, String selector, Define content,
                                  Provenance provenance) {
-        List<DefinitionRefusal> refusals = typeCheck.definitionRefusals(content);
+        Optional<Selector> locked = instances.lockSelector(scopeId, selector);
+        List<DefinitionRefusal> refusals = typeCheck.definitionRefusals(
+            new DefinedSelector(scopeId, scope, selector), content);
         if (!refusals.isEmpty()) {
             throw refused(content, refusals.get(0));
         }
-        Selector declared = instances.lockSelector(scopeId, selector)
-            .orElseThrow(DefinitionService::absent);
+        Selector declared = locked.orElseThrow(DefinitionService::absent);
         int number = definitions.versionsOf(scopeId, declared.id()).stream()
             .mapToInt(DefinitionVersion::version)
             .max()
@@ -436,7 +453,7 @@ public class DefinitionService {
 
         return new DefinitionView(version.id(), selector, version.version(), version.state(),
             version.verdictRequired(), version.outcomeRequired(), versionLabels, schema,
-            enumerations, activities, startContract, systemEnumerations());
+            enumerations, activities, startContract, systemEnumerations(), List.of());
     }
 
     /** The enumerations of the platform's system fields, in the form of a customer's. */

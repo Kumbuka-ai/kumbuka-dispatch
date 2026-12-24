@@ -51,6 +51,17 @@ import java.util.List;
  * {@code read} declares, refuses the start of the service. The core names
  * none of them; the community build adds none, so it refuses each as an
  * unknown argument (DEC-0055).
+ *
+ * <p><strong>Types, permissions and forms.</strong> The same bean names what
+ * else the build adds to the declaration (REA-0027 D28 (3), D29 (2)), each
+ * none by default: the types its type check carries beyond the community
+ * catalogue ({@link #types()}), which the description of the type of an entry
+ * of {@code fields.schema} names after the catalogue; the permissions it
+ * checks without a call of its own ({@link #permissions()}), which the
+ * declaration carries under {@code permissions} and the start-up check holds
+ * as the permission of an added call; and the forms it may answer in place of
+ * a value ({@link #forms()}), which the declaration carries under {@code
+ * value_forms}. The core names none of them.
  */
 public interface DefinitionMembers {
 
@@ -74,6 +85,32 @@ public interface DefinitionMembers {
      * build adds none.
      */
     default List<Argument> instance() {
+        return List.of();
+    }
+
+    /**
+     * The types the type check of the build carries beyond the community
+     * catalogue, by their names, in their order; none where the build adds
+     * none (REA-0027 D28 (3)).
+     */
+    default List<String> types() {
+        return List.of();
+    }
+
+    /**
+     * The permissions the build checks without a call of its own, by their
+     * wire names, in their order; none where the build checks none (REA-0027
+     * D29 (2)).
+     */
+    default List<String> permissions() {
+        return List.of();
+    }
+
+    /**
+     * The forms the build may answer in place of a value, in their order;
+     * none where the build answers every value as it is (REA-0027 D29 (2)).
+     */
+    default List<ValueForm> forms() {
         return List.of();
     }
 }

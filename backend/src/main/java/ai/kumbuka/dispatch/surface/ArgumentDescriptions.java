@@ -373,6 +373,9 @@ public interface ArgumentDescriptions {
     String defineFieldType();
 
     @Message
+    String defineFieldTypesBeyond();
+
+    @Message
     String defineFieldEnumeration();
 
     @Message
