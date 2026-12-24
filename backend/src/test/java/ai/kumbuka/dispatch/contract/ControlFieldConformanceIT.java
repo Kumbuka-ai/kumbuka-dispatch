@@ -1535,17 +1535,17 @@ class ControlFieldConformanceIT {
 
     /**
      * No captured line carries a value refused, in either form: as the JSON
-     * string it was sent in or bare, no letter and no digit touching it
-     * ({@link LoggedValues#carries}), nor in the form {@link #trace} holds an
-     * answer to; and the capture saw the lines of the writes.
+     * string it was sent in or bare, no letter and no digit touching it, and
+     * a value of 12 characters or more anywhere ({@link LoggedValues#carries},
+     * held by {@code LoggedValuesTest}); and the capture saw the lines of the
+     * writes.
      */
     private static void assertUnloggedInEitherForm(List<String> lines,
                                                    Collection<String> values) {
         assertUnlogged(lines);
         for (String value : values) {
             assertThat(lines).as("no log line carries %s, bare or as a JSON string", value)
-                .noneMatch(line -> line.contains(trace(value))
-                    || LoggedValues.carries(line, value));
+                .noneMatch(line -> LoggedValues.carries(line, value));
         }
     }
 

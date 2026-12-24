@@ -36,6 +36,14 @@ class LoggedValuesTest {
     }
 
     @Test
+    void a_value_of_12_characters_or_more_is_found_wherever_it_stands() {
+        assertThat(LoggedValues.carries("x2026-12-20T10:18:60Zx", "2026-12-20T10:18:60Z"))
+            .isTrue();
+        assertThat(LoggedValues.carries("at 12:00:00.12345", "12:00:00.1234")).isTrue();
+        assertThat(LoggedValues.carries("at 12:00:00.123", "12:00:00.1234")).isFalse();
+    }
+
+    @Test
     void a_value_a_letter_or_a_digit_touches_is_not_found_bare() {
         assertThat(LoggedValues.carries("value P1WX refused", "P1W")).isFalse();
         assertThat(LoggedValues.carries("value xP1W refused", "P1W")).isFalse();

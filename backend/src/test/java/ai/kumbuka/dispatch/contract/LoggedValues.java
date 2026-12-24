@@ -16,16 +16,21 @@ import java.util.regex.Pattern;
  * JSON string it was sent in, or bare, the characters of the value with no
  * letter and no digit touching them on either side. So {@code P1W} is found
  * in {@code value P1W refused} and in {@code "P1W"}, and not in {@code
- * P1WX} or {@code xP1W}.
+ * P1WX} or {@code xP1W}. A value of 12 characters or more is found wherever
+ * it stands, touched or not, as the probe looked for it before.
  */
 final class LoggedValues {
 
     private LoggedValues() {
     }
 
-    /** Whether the line carries the value, as a JSON string or bare. */
+    /**
+     * Whether the line carries the value: as a JSON string, bare, or, for a
+     * value of 12 characters or more, anywhere.
+     */
     static boolean carries(String line, String value) {
-        return line.contains(json(value)) || bare(value).matcher(line).find();
+        return line.contains(json(value)) || bare(value).matcher(line).find()
+            || value.length() >= 12 && line.contains(value);
     }
 
     /** The value as the JSON string that carries it, quotes included. */
