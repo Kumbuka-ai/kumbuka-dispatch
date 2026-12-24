@@ -845,8 +845,11 @@ class ControlFieldConformanceIT {
     /**
      * A delivery is checked as a start is: a list of durations with a week in
      * it is refused by its path on both surfaces, a delivery of durations
-     * without one and of a datetime and a time is taken, and once accepted the
-     * instance reads them in their normal form on both surfaces.
+     * without one and of a datetime, a time and a duration is taken, and once
+     * accepted the instance reads them in their normal form on both surfaces.
+     * The start wrote a value of each single field before, so the acceptance
+     * carries the projection of each forward: the runtime role updates the
+     * three columns of V15 in place, and reads the new values there.
      *
      * <p>RED STATE, on the base of this change: {@code define} refused the
      * version.
@@ -854,7 +857,9 @@ class ControlFieldConformanceIT {
     @Test
     void a_delivery_of_time_values_is_checked_and_once_accepted_read_in_normal_form() {
         String time = declaredTimeTypes(Way.MCP);
-        String instance = address(taken(Way.MCP, start(Way.MCP, time, "{}")));
+        String instance = address(taken(Way.MCP, start(Way.MCP, time,
+            "{\"one_datetime\":\"2026-01-01T00:00:00Z\",\"one_time\":\"08:00:00\","
+                + "\"one_duration\":\"PT1S\"}")));
         Map<String, Object> claimed = claimed(time, instance);
         List<String> lines = logged(() -> {
             for (Way way : Way.values()) {
@@ -863,7 +868,8 @@ class ControlFieldConformanceIT {
                     INVALID, MISTYPED, OFFENDERS, List.of(path("many_duration")), trace("P1W"));
             }
             taken(Way.REST, deliver(Way.REST, claimed, "{\"many_duration\":[\"PT1S\",\"PT90M\"],"
-                + "\"one_datetime\":\"2026-12-20T10:18:00+01:00\",\"one_time\":\"12:00:00\"}"));
+                + "\"one_datetime\":\"2026-12-20T10:18:00+01:00\",\"one_time\":\"12:00:00\","
+                + "\"one_duration\":\"PT2M\"}"));
         });
         assertUnlogged(lines, trace("P1W"));
         InstanceWire.as(identity, InstanceWire.CONSOLE);
@@ -875,7 +881,18 @@ class ControlFieldConformanceIT {
                 .containsExactly("PT1S", "PT1H30M");
             assertThat(valueOf(head, "one_datetime").asText()).isEqualTo("2026-12-20T09:18:00.000Z");
             assertThat(valueOf(head, "one_time").asText()).isEqualTo("12:00:00.000");
+            assertThat(valueOf(head, "one_duration").asText()).isEqualTo("PT2M");
         }
+        assertThat(runtimeRows("SELECT field_name || ' ' || coalesce(to_char(datetime_value "
+                + "AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'), "
+                + "to_char(time_value, 'HH24:MI:SS.MS'), duration_value::text) "
+                + "FROM dispatch.instance_field_value WHERE instance_id = ? "
+                + "AND field_name IN ('one_datetime', 'one_time', 'one_duration') "
+                + "ORDER BY field_name", InstanceWire.instanceId(instance)))
+            .as("the projection of each single field carried forward to the accepted value, "
+                + "one row each")
+            .containsExactly("one_datetime 2026-12-20T09:18:00.000Z", "one_duration 120000",
+                "one_time 12:00:00.000");
     }
 
     /**

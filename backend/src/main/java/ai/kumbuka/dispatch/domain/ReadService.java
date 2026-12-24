@@ -1242,12 +1242,22 @@ public class ReadService {
             if (seconds > 0 || fraction > 0) {
                 form.append(seconds);
                 if (fraction > 0) {
-                    form.append('.').append(String.format("%03d", fraction).replaceFirst("0+$", ""));
+                    form.append('.').append(fractionDigits(fraction));
                 }
                 form.append('S');
             }
         }
         return form.toString();
+    }
+
+    /** The digits of a fraction of a second of 1 to 999 milliseconds, without trailing zeros. */
+    private static String fractionDigits(long milliseconds) {
+        String digits = Long.toString(milliseconds + 1_000L).substring(1);
+        int end = digits.length();
+        while (digits.charAt(end - 1) == '0') {
+            end--;
+        }
+        return digits.substring(0, end);
     }
 
     private static DispatchException absent() {

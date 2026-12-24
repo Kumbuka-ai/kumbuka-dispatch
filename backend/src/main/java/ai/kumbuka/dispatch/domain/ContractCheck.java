@@ -117,14 +117,17 @@ final class ContractCheck {
 
     /**
      * A value of the type duration as DEC-0060/C13 writes it, {@code
-     * P[nD][T[nH][nM][n[.f]S]]}: the designators in upper case, whole numbers
-     * of days, hours and minutes, at most three digits of a fraction on the
-     * seconds alone, leading zeros admitted, no sign, no year, no month and no
-     * week. The bare {@code P} and a {@code T} without a component after it
-     * match the pattern and are refused beside it (REA-0026 D28).
+     * P[nD][T[nH][nM][n[.f]S]]}: the designators in upper case and in this
+     * order, whole numbers of days, hours and minutes, at most three digits of
+     * a fraction on the seconds alone, leading zeros admitted, no sign, no
+     * year, no month and no week. Written flat, with the {@code T} as a group
+     * of its own, so that the pattern stays simple: a duration without a
+     * component, a {@code T} without a component after it and an hour, a
+     * minute or a second without a {@code T} before it match the pattern and
+     * are refused beside it (REA-0026 D28).
      */
     private static final Pattern DURATION = Pattern.compile(
-        "P(?:(\\d+)D)?(?:T(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)(?:\\.(\\d{1,3}))?S)?)?");
+        "P(?:(\\d+)D)?(T)?(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)(?:\\.(\\d{1,3}))?S)?");
 
     /** The first and the last instant a datetime takes, in UTC (DEC-0060/C7). */
     private static final Instant FIRST_INSTANT = Instant.parse("0001-01-01T00:00:00Z");
@@ -476,13 +479,19 @@ final class ContractCheck {
             return Optional.empty();
         }
         Matcher form = DURATION.matcher(text);
-        if (!form.matches() || "P".equals(text) || text.endsWith("T")) {
+        if (!form.matches()) {
             return Optional.empty();
         }
-        BigInteger total = BigInteger.valueOf(millisecondsOf(form.group(5)));
-        long[] units = {0, 86_400_000L, 3_600_000L, 60_000L, 1_000L};
-        for (int group = 1; group <= 4; group++) {
-            String digits = form.group(group);
+        boolean timed = form.group(3) != null || form.group(4) != null || form.group(5) != null;
+        boolean marked = form.group(2) != null;
+        if (timed != marked || (!timed && form.group(1) == null)) {
+            return Optional.empty();
+        }
+        BigInteger total = BigInteger.valueOf(millisecondsOf(form.group(6)));
+        String[] components = {form.group(1), form.group(3), form.group(4), form.group(5)};
+        long[] units = {86_400_000L, 3_600_000L, 60_000L, 1_000L};
+        for (int component = 0; component < components.length; component++) {
+            String digits = components[component];
             if (digits != null) {
                 String significant = digits.replaceFirst("^0+", "");
                 if (significant.length() > COMPONENT_DIGITS) {
@@ -490,7 +499,7 @@ final class ContractCheck {
                 }
                 if (!significant.isEmpty()) {
                     total = total.add(new BigInteger(significant)
-                        .multiply(BigInteger.valueOf(units[group])));
+                        .multiply(BigInteger.valueOf(units[component])));
                 }
             }
         }

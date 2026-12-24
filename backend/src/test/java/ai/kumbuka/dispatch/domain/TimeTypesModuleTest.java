@@ -149,7 +149,7 @@ class TimeTypesModuleTest {
     @Test
     void a_duration_outside_the_form_or_the_bounds_is_refused_by_its_path() {
         for (Object refused : List.of("PT0.1234S", "-PT1S", "+PT1S", "PT1.5M", "P1W", "P1M",
-                "P1Y", "P", "PT", "P1DT", "pt1s", "Pt1S", "PT1s", "PT9223372036854775.808S",
+                "P1Y", "P", "PT", "P1DT", "P1H", "P1M1S", "P1S", "PT1D", "P1DT1D", "pt1s", "Pt1S", "PT1s", "PT9223372036854775.808S",
                 "P106751991167301D", "PT0,5S", "PT1S1M", "PT1M1H", "P1D1D", "PT.5S", "PT1.S",
                 "P1.5D", "PT1.5H", "P-1D", "PT1S ", "PT" + "9".repeat(400) + "S", 5_400_000,
                 5_400_000L, true)) {
