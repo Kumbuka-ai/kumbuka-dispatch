@@ -190,10 +190,11 @@ class StoreLineIT {
         Map.entry("draft_criterion", Set.of("identifier", "ordinal")),
         Map.entry("draft_free_fields", Set.of("document")),
         Map.entry("draft_text", Set.of("media_type", "body")),
-        // V7 adds choice_ordinal, the place of the choice in force in its enumeration.
+        // V7 adds choice_ordinal, the place of the choice in force in its enumeration;
+        // V15 the three columns of the time types (REA-0026 D27).
         Map.entry("instance_field_value", Set.of("field_value_id", "accepted_by_act_id",
             "boolean_value", "number_value", "date_value", "text_value", "choice_value_id",
-            "choice_ordinal")));
+            "choice_ordinal", "datetime_value", "time_value", "duration_value")));
 
     private static MigrationHarness harness;
     private static String url;
@@ -233,8 +234,8 @@ class StoreLineIT {
         try (Connection c = harness.adminConnection(url)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "
                     + "dispatch." + HISTORY + " WHERE success AND version IS NOT NULL"))
-                .as("the line's fourteen migrations are recorded as applied, V1 to V14 in order")
-                .isEqualTo("1,2,3,4,5,6,7,8,9,10,11,12,13,14");
+                .as("the line's fifteen migrations are recorded as applied, V1 to V15 in order")
+                .isEqualTo("1,2,3,4,5,6,7,8,9,10,11,12,13,14,15");
         }
         Map<String, Long> expected = new TreeMap<>();
         TABLES.forEach(table -> expected.put(table, 0L));

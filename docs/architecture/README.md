@@ -267,9 +267,9 @@ messaging extension, and no main source or the POM names a queue or a broker
 ## Data model
 
 The store is the schema `dispatch`, written by the migration line `V1` to
-`V14` in `backend/src/main/resources/db/store/` and by nothing else:
+`V15` in `backend/src/main/resources/db/store/` and by nothing else:
 Hibernate only validates the mapping (`application.properties`,
-`quarkus.hibernate-orm.database.generation=validate`). After `V14` it holds 40
+`quarkus.hibernate-orm.database.generation=validate`). After `V15` it holds 40
 tables in groups:
 
 | Group | Tables | Created in |
@@ -288,7 +288,7 @@ tables in groups:
 
 `V4` dropped `hold`, `deferral` and `question` and renamed two columns, and
 `V5` dropped `answer` and `question_option` (`V4__assessment_and_stock.sql`,
-`V5__elicitation.sql`). `V6`, `V7`, `V9`, `V10`, `V11`, `V12` and `V14` change
+`V5__elicitation.sql`). `V6`, `V7`, `V9`, `V10`, `V11`, `V12`, `V14` and `V15` change
 existing tables by `ALTER TABLE`; each states in its header what it changes
 and why an image of the version before still runs against it, and `V11` names
 three narrowed predicates and the precondition that stops it before any row
@@ -304,8 +304,16 @@ than the one it replaces
 `added_call` to `ck_act_kind`, takes it into `ck_act_object` among the kinds
 about the instance alone, and adds the nullable column `act.call_name`, the
 declared name of the call, carried by that kind alone
-(`ck_act_call_name_kind`, `V14__added_call.sql`). `V7`, `V9`, `V10`, `V11`,
-`V12` and `V14` are each run in a test of their own on a database migrated to
+(`ck_act_call_name_kind`, `V14__added_call.sql`). `V15` lets the store hold the
+time types `datetime`, `time` and `duration`: the nullable columns
+`datetime_value`, `time_value` and `duration_value` on `field_value`,
+`field_list_element`, `instance_field_value` and `instance_field_member`, the
+type checks widened by the three types, bounds to the millisecond, the years 1
+to 9999 UTC, a time of day up to 23:59:59.999 and a duration that is not
+negative, the column grant of the projection and six indexes
+(`V15__time_types.sql`); the service does not take the three types yet, and
+`define` still refuses them. `V7`, `V9`, `V10`, `V11`,
+`V12`, `V14` and `V15` are each run in a test of their own on a database migrated to
 the version before and filled with the rows the image before writes; `V13` on a
 database at `V12` filled with records whose elements have parents, which the
 community image does not write and a build that admits records does; `V8` is
@@ -380,8 +388,8 @@ declaration to GitHub Packages, and a GitHub release
 
 | Level | What it proves | Where |
 |---|---|---|
-| Unit and module tests (Surefire, 78 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
-| Integration tests (Failsafe, 177 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
+| Unit and module tests (Surefire, 84 classes `*Test`) | logic, forms, the declaration, the architecture rules, without a database | `backend/src/test/java/ai/kumbuka/dispatch/` |
+| Integration tests (Failsafe, 180 classes `*IT`) | every call against a real PostgreSQL 16 and a real Keycloak started through Testcontainers, under the real role and grant shape | `backend/src/test/java/ai/kumbuka/dispatch/` (`tenancy/SubstrateDatabaseResource.java`, `realm/TwoRealmKeycloakResource.java`) |
 | Conformance kit | the static, declaration and black-box probes of `ai.kumbuka:kumbuka-guards-service` 0.1.7, with every departure declared and reasoned | `backend/pom.xml`, `backend/src/test/resources/kumbuka-guards.yaml`, `backend/src/test/resources/kumbuka-guards-probe.yaml` |
 | Compiler | NullAway as an error on every main source | `backend/pom.xml` (`maven-compiler-plugin`) |
 
@@ -400,11 +408,12 @@ What is proven against a real database, each observing its own red state:
   column against a written expectation (`boundary/ColumnPrivilegeIT.java`);
 - a refused grant is answered as a failure, never as an empty page
   (`MissingGrantProbe` of the kit);
-- each of the migrations `V7`, `V9`, `V10`, `V11` and `V12` runs on a
-  database migrated to the version before it and filled with the rows the
+- each of the migrations `V7`, `V9`, `V10`, `V11`, `V12`, `V14` and `V15` runs
+  on a database migrated to the version before it and filled with the rows the
   image before it writes, and its effect on them is held
   (`tenancy/StoreLineV7IT.java`, `StoreLineV9IT.java`, `StoreLineV10IT.java`,
-  `StoreLineV11IT.java`, `StoreLineV12IT.java`, each in its `@BeforeAll`
+  `StoreLineV11IT.java`, `StoreLineV12IT.java`, `StoreLineV14IT.java`,
+  `StoreLineV15IT.java`, each in its `@BeforeAll`
   through `tenancy/MigrationHarness.java`); `V13` runs the same way on a
   database at `V12` filled by hand with records whose elements have parents,
   rows a build that admits records writes and the community image does not
@@ -440,9 +449,10 @@ gates of the organisation (`.github/workflows/security.yml`).
   kit counts as a departure (`backend/src/test/resources/kumbuka-guards.yaml`,
   `ClockUsageProbe`). Is the default dropped, and in which migration?
 - **The data model documentation lags the store.** Its model and diagrams
-  carry `V4`; the store line is at `V13`
+  carry `V4`, but for the columns of the time types `V15` adds to group 8;
+  the store line is at `V15`
   ([docs/data-model/README.md](../data-model/README.md), section State).
-- **No old-data test of `V8`.** `V8` is the one migration from `V7` to `V13`
+- **No old-data test of `V8`.** `V8` is the one migration from `V7` to `V15`
   that no test runs over the rows of the image before it
   (`backend/src/test/java/ai/kumbuka/dispatch/tenancy/StoreLineV8IT.java`).
   That it leaves the rows of `V7` as they were is therefore not observed.

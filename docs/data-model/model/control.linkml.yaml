@@ -1,8 +1,13 @@
+# Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+# SPDX-License-Identifier: AGPL-3.0-only
+# This file is part of Kumbuka and is licensed under the GNU Affero
+# General Public License v3.0 only. See the LICENSE file in the
+# repository root for the full licence text.
 id: https://kumbuka.ai/model/dispatch/control
 name: dispatch_control
 title: Dispatch data model - group "control fields"
 description: >-
-  The control fields a definition version declares, the contracts that name them, the values acts write for them and the projection of the values in force; the only data rules evaluate (DEC-0056). Physical level: store line V3; instance_field_value with V4.
+  The control fields a definition version declares, the contracts that name them, the values acts write for them and the projection of the values in force; the only data rules evaluate (DEC-0056). Physical level: store line V3; instance_field_value with V4; the columns of the time types with V15, which the service does not yet write.
 prefixes:
   linkml: https://w3id.org/linkml/
   kd: https://kumbuka.ai/model/dispatch/
@@ -229,6 +234,25 @@ classes:
         in_subset:
         - control
         range: EnumerationValue
+      datetime_value:
+        description: The value of a datetime, an instant to the millisecond from 0001-01-01T00:00:00Z
+          and before 10000-01-01T00:00:00Z (V15; not yet written by the service).
+        in_subset:
+        - control
+        range: datetime
+      time_value:
+        description: The value of a time, a time of day to the millisecond from 00:00:00 to 23:59:59.999,
+          TIME(3) (V15; not yet written by the service).
+        in_subset:
+        - control
+        range: time
+      duration_value:
+        description: The value of a duration, a length in whole milliseconds, never negative, BIGINT and
+          never INTERVAL (V15, REA-0026 D27; not yet written by the service).
+        in_subset:
+        - control
+        range: integer
+        minimum_value: 0
     unique_keys:
       one_per_act_and_field:
         unique_key_slots:
@@ -238,7 +262,10 @@ classes:
         - control_field
     rules:
     - description: The values of one field through idx_field_value_control_field.
-    - description: Exactly one typed value, the one value_type names (ck_field_value_one_value, ck_field_value_typed_value).
+    - description: Exactly one typed value, the one value_type names (ck_field_value_one_value, ck_field_value_typed_value);
+        since V15 the columns of the time types count among them.
+    - description: 'The bounds of the time types (V15): ck_field_value_datetime_value_precision,
+        ck_field_value_datetime_value_range, ck_field_value_time_value_range, ck_field_value_duration_value_range.'
     - description: The type is the field's type and the choice is a value of the field's enumeration (composite
         foreign keys).
     - description: 'Not checked by the store: that the field belongs to the version of the act''s instance,
@@ -303,6 +330,23 @@ classes:
         in_subset:
         - control
         range: EnumerationValue
+      datetime_value:
+        description: Copy of the value of a datetime (V15; not yet written by the service).
+        in_subset:
+        - control
+        range: datetime
+      time_value:
+        description: Copy of the value of a time (V15; not yet written by the service).
+        in_subset:
+        - control
+        range: time
+      duration_value:
+        description: Copy of the value of a duration, in whole milliseconds (V15; not yet written by the
+          service).
+        in_subset:
+        - control
+        range: integer
+        minimum_value: 0
     unique_keys:
       one_per_instance_and_field:
         unique_key_slots:
@@ -317,6 +361,10 @@ classes:
     - description: Indexes over tenant, scope, control_field and one typed column each for number, date
         and choice, followed by the instance; none for text, whose values may exceed what an index row
         holds, and none for boolean.
+    - description: 'V15: one listing index per time type on tenant, scope, selector, field name, the value
+        and the instance number (idx_instance_field_value_listing_datetime, _time, _duration), the four
+        bounds of the time types as on field_value, and no check of a type or of one value (REA-0026
+        D27, D31).'
     - description: 'Not checked by the store: that the row agrees with the trace; the service writes both
         in one transaction, and a test rebuilds the projection from the trace and compares (REA-0010 S5).'
     annotations:

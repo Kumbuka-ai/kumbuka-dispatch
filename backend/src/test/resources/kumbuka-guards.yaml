@@ -51,6 +51,9 @@ exceptions:
   - guard: EnterpriseCatalogueAbsenceProbe
     target: src/main/resources/db/store/V11__records_structure.sql
     reason: REA-0027 S1 and D1 to D5 ratify the widening of the type checks of the store line to record and versioned_ref in V11; DEC-0060 C11 counts writing and reading a value as a tree expressly as no logic of the enterprise part. The main sources and the texts name neither type.
+  - guard: EnterpriseCatalogueAbsenceProbe
+    target: src/main/resources/db/store/V15__time_types.sql
+    reason: REA-0026 S7 and D2 widen the type checks of the store line by datetime, time and duration by dropping each and adding it again under its name with every type it took before, record and versioned_ref of V11 among them; V15 adds no rule of either type. The main sources and the texts name neither type.
 
   # --- The codes the service declares and no call raises (C8.8, REA-0010 D45).
   - guard: RefusalCoverageProbe
