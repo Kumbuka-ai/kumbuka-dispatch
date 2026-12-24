@@ -82,10 +82,13 @@ class CoreStepSeamIT {
     private static final String LEVEL = "level";
     private static final String DESCRIPTION = "description";
 
-    /** The description of the type of a field with the build's type after the catalogue. */
+    /**
+     * The description of the type of a field with the build's type after the
+     * catalogue, which carries the time types since REA-0026 S8.
+     */
     private static final String TYPE_TEXT = "the type of the field, one of the catalogue this "
-        + "build carries: boolean, number, date, text, choice, ref or secret_ref, and beyond "
-        + "the community catalogue: example_type";
+        + "build carries: boolean, number, date, text, choice, ref, secret_ref, datetime, time or "
+        + "duration, and beyond the community catalogue: example_type";
 
     /** The profile that enables the three doubles. */
     public static class ReplacedSeams implements QuarkusTestProfile {

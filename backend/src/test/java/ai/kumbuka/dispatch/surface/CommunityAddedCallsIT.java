@@ -43,9 +43,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * descriptions of it and nothing else: the values of {@code start} and of
  * {@code deliver} and the type of an entry of the schema of {@code define}
  * name the three types. The tool list is held against that file, tool by
- * tool, with those descriptions as written below; the version against {@link
- * #DECLARATION_VERSION}; the routes are the catalogue's. The name of the
- * double's call stands for any call a part could add.
+ * tool, with the descriptions of the two values as written below; the third,
+ * of the type of an entry of the schema of {@code define}, stands below the
+ * level a tool is compared at, and {@code CommunitySeamsUnchangedIT} holds it.
+ * The version is held against {@link #DECLARATION_VERSION}, which covers all
+ * three; the routes are the catalogue's. The name of the double's call stands
+ * for any call a part could add.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -128,11 +131,12 @@ class CommunityAddedCallsIT {
     }
 
     /**
-     * R1, R9: the declaration is byte for byte the one main served, with the
-     * three descriptions of the time types: the same version.
+     * R1, R9: the declaration is byte for byte the one of the core alone: the
+     * one main served before the time types with their three descriptions in
+     * place, under {@link #DECLARATION_VERSION}, and the calls of the core.
      */
     @Test
-    void the_declaration_is_the_one_main_served() {
+    void the_declaration_is_the_one_of_the_core_alone() {
         Response declaration = given().get("/api/declaration");
         assertThat(declaration.jsonPath().getString("version"))
             .isEqualTo(DECLARATION_VERSION);

@@ -844,8 +844,9 @@ class ControlFieldConformanceIT {
 
     /**
      * A delivery is checked as a start is: a list of durations with a week in
-     * it is refused by its path, the same list without it is taken, and once
-     * accepted the instance reads it in its normal form on both surfaces.
+     * it is refused by its path on both surfaces, a delivery of durations
+     * without one and of a datetime and a time is taken, and once accepted the
+     * instance reads them in their normal form on both surfaces.
      *
      * <p>RED STATE, on the base of this change: {@code define} refused the
      * version.

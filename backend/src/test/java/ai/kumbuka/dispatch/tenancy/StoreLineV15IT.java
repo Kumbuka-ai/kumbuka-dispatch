@@ -893,6 +893,13 @@ class StoreLineV15IT {
                     DefinitionRefusal.Part.SCHEMA, 1),
                 new DefinitionRefusal(FieldRefusal.Code.CONTRACT_FIELD_MISTYPED,
                     DefinitionRefusal.Part.SCHEMA, 2));
+        assertThat(check.definitionRefusals(new DefinitionService.Define(false, false, List.of(),
+                List.of(new DefinitionView.SchemaField("due_at", "date", null, false, null),
+                    new DefinitionView.SchemaField("opens", "text", null, false, null),
+                    new DefinitionView.SchemaField("effort", "number", null, true, null)),
+                List.of(), List.of(), List.of())))
+            .as("and the same entries of the types before them are admitted as before")
+            .isEmpty();
     }
 
     // -----------------------------------------------------------------------
