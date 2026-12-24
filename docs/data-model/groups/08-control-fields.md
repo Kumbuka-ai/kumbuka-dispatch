@@ -252,9 +252,11 @@ V15 (`V15__time_types.sql`, REA-0026 S7, D27, D31, annex A6; DEC-0060/C1, C7) le
 three time types of the community catalogue, `datetime`, `time` and `duration`. When V15 was
 written the service did not take them yet. Since step S8 of REA-0026 it does: `define` admits a field
 of each, every act that writes field values checks them, and the service writes the three columns of
-`field_value`, `field_list_element` and `instance_field_value` and answers the values. It does not
-list them yet: a field of a time type writes no row of `instance_field_member`, and a listing refuses
-to filter or sort by it until step S9. V15 is additive: twelve nullable columns, eleven checks widened
+`field_value`, `field_list_element` and `instance_field_value` and answers the values. Step S8 did not
+list them: a field of a time type wrote no row of `instance_field_member`, and a listing refused to
+filter or sort by it. Since step S9 the service lists them: a list of a time type writes its members, and a listing
+filters by a value and by membership and sorts by a single field of a time type, on the indexes V15
+added. V15 is additive: twelve nullable columns, eleven checks widened
 by dropping and adding them under their names, sixteen new checks, one column grant and six indexes;
 no table, policy or trigger.
 

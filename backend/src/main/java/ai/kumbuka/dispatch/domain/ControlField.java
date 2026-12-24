@@ -52,14 +52,13 @@ public class ControlField extends DefinitionRow {
      * filters and sorts by a field only where a declaration of it is. The
      * core decides by this set and by no list of the types it leaves out.
      *
-     * <p>A set of its own, not the community catalogue: the time types
-     * datetime, time and duration are carried but not projected, so a field
-     * of one of them keeps no member and a listing refuses to filter or sort
-     * by it. They join this set with the step that builds their listing
-     * (REA-0026 S9).
+     * <p>A set of its own, not the community catalogue, though since the
+     * listing of the time types datetime, time and duration (REA-0026 S9,
+     * D31) it names every type of it: a field of a type a build adds to the
+     * catalogue is projected only where the build adds it here.
      */
     public static final Set<String> PROJECTED_TYPES = Set.of("boolean", "number", "date",
-        "text", CHOICE, "ref", "secret_ref");
+        "text", CHOICE, "ref", "secret_ref", "datetime", "time", "duration");
 
     /**
      * The grammar of the name of a control field and of an enumeration, as

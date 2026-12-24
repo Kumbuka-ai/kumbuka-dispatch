@@ -39,8 +39,8 @@ GitHub release. Releases before 0.11.0 are described on the
   `_duration`, the latter partial on their type. No table, policy or trigger
   and no existing row changes; every row the store holds leaves the new
   columns empty and satisfies the widened and the new checks. The service
-  takes the three types with this release (see Callers); it lists none of
-  them yet.
+  takes the three types with this release and lists them (see Callers); the
+  plans of a filter by membership and of a sort walk the indexes of V15.
 - **Rollback.** The image before this release names none of the new columns
   in a statement, so the rows it inserts and updates satisfy the checks of
   V15 as they did those of V14; an insert and an update in its form under the
@@ -106,11 +106,24 @@ GitHub release. Releases before 0.11.0 are described on the
   naming the field and no value; no new code. `read` and every other answer
   give a `datetime` as `YYYY-MM-DDTHH:MM:SS.sssZ` in UTC, a `time` as
   `HH:MM:SS.sss` and a `duration` in its normal form (`PT1H30M` for `PT90M`,
-  `PT0S` for zero); the form sent is not kept. A listing does not compare them
-  yet: a filter or a sort by such a field is refused as by a field of a type
-  the listing does not compare. The descriptions of the values of `start` and
-  `deliver` and of the type of a field of `define` name the three types, and
-  the version of the declaration changes with them.
+  `PT0S` for zero); the form sent is not kept. The descriptions of the values
+  of `start` and `deliver` and of the type of a field of `define` name the
+  three types, and the version of the declaration changes with them.
+- **`query` lists by the time types.** A filter under `fields` by a single
+  `datetime`, `time` or `duration` compares the value, whatever admitted form
+  it is sent in (`2026-12-20T10:18:00+01:00` and `2026-12-20T09:18:00.000Z`
+  find the same instances, as do `PT90M` and `PT5400S`); a filter by a field
+  marked `many` of these types answers the instances whose list in force holds
+  the value. A string outside the forms or the bounds, and a number for a
+  `duration`, is refused as `ARGUMENT_INVALID` naming the field and no value,
+  as before; no new code. `sort` takes `fields.<name>` of a single field of a
+  time type and orders by the value, then by the instance number, the
+  instances without a value after them; a sort by a field marked `many` stays
+  `SORT_UNDECLARED`. A cursor of such a sort carries the value without loss.
+  The descriptions of `fields` and `sort` of `query` and the messages
+  `filterFieldUnprojected`, `sortUndeclaredOfAListing` and
+  `sortUndeclaredOfAList` name the time types among the types a listing
+  compares and sorts by, and the version of the declaration changes with them.
 - **`read_definition` names two more kinds of act.** The system enumeration
   `act_kind` answers the kinds the store admits, now ending on
   `take_up_refused` and `added_call`. The community edition writes no act of

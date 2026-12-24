@@ -346,9 +346,12 @@ Reads take no lock, write no act and leave every token as it was.
   and `overdue`; instances by `state`, `reference` with `reference_kind`, and
   `fields.<name>`, the control field values in force: by equality, or by
   membership for a field marked `many`. A listing compares only fields of the
-  types `boolean`, `number`, `date`, `text`, `choice`, `ref` and `secret_ref`
-  that have no parent; a filter under a field of another type is refused as
-  `ARGUMENT_INVALID` naming `fields.<name>`.
+  types `boolean`, `number`, `date`, `text`, `choice`, `ref`, `secret_ref`,
+  `datetime`, `time` and `duration` that have no parent, a value of a time type
+  by the value its form names; a filter under a field of another type is
+  refused as `ARGUMENT_INVALID` naming `fields.<name>`. `sort` takes
+  `fields.<name>` of a single field of the type `number`, `date`, `choice`,
+  `boolean`, `datetime`, `time` or `duration`.
 
 Beside the work of a task: `annotate` adds an addendum (commissioner only, under
 an idempotency key); `relate` and `unrelate` record the task a closed task was
@@ -395,7 +398,8 @@ A version declares its control fields, each with a name, a type and the mark
 and the time types `datetime`, `time` and `duration`. A value of each is checked
 against its type when a start or a delivery writes it. A value of a time type is
 taken in the forms of DEC-0060/C13 and answered in its normal form, a `datetime`
-in UTC; a listing does not compare the time types yet.
+in UTC. A listing compares a value of a time type sent in any of these forms by
+the value it names, and sorts by a single field of a time type by its value.
 
 | Type | Value |
 |---|---|

@@ -73,6 +73,9 @@ public class InstanceRepository {
     private static final String P_SORTED_DECLARATIONS = "sortedDeclarations";
     private static final String AND = " AND ";
     private static final String TEXT_COLUMN = "value.textValue";
+    private static final String DATETIME_COLUMN = "value.datetimeValue";
+    private static final String TIME_COLUMN = "value.timeValue";
+    private static final String DURATION_COLUMN = "value.durationValue";
 
     @Inject EntityManager em;
 
@@ -579,15 +582,17 @@ public class InstanceRepository {
 
     /**
      * The column of a member each type of the community part compares in,
-     * below the alias of the row. Each type has its partial index of V10, and
-     * its name stands in a statement as a constant, so that the planner
-     * matches the predicate of that index; text, ref and secret_ref compare
-     * through the digest of the index (REA-0026 D19).
+     * below the alias of the row. Each type has its partial index of V10, the
+     * time types theirs of V15, and its name stands in a statement as a
+     * constant, so that the planner matches the predicate of that index;
+     * text, ref and secret_ref compare through the digest of the index, a
+     * datetime, a time and a duration by the value itself (REA-0026 D19, D31).
      */
     static final Map<String, String> MEMBER_COLUMNS = Map.of(
         "boolean", "value.booleanValue", "number", "value.numberValue",
         "date", "value.dateValue", "choice", "value.choiceId",
-        "text", TEXT_COLUMN, "ref", TEXT_COLUMN, "secret_ref", TEXT_COLUMN);
+        "text", TEXT_COLUMN, "ref", TEXT_COLUMN, "secret_ref", TEXT_COLUMN,
+        "datetime", DATETIME_COLUMN, "time", TIME_COLUMN, "duration", DURATION_COLUMN);
 
     /**
      * The digest of a text as the indexes of V10 over {@code text_value}
@@ -620,11 +625,12 @@ public class InstanceRepository {
 
     /**
      * The typed columns of a value in force a listing compares or sorts by,
-     * below the alias of the row: the five of V4, and the place of a choice of V7.
+     * below the alias of the row: the five of V4, the place of a choice of
+     * V7, and the three of the time types of V15.
      */
     public static final List<String> COLUMNS = List.of("value.booleanValue",
         "value.numberValue", "value.dateValue", TEXT_COLUMN, "value.choiceId",
-        "choiceOrdinal");
+        "choiceOrdinal", DATETIME_COLUMN, TIME_COLUMN, DURATION_COLUMN);
 
     /**
      * An instance of a page sorted by a control field, with the value of the
@@ -883,8 +889,9 @@ public class InstanceRepository {
     /**
      * The condition that the list in force of a field of an instance contains
      * a value, under the alias given, in the form the partial index of its
-     * type of V10 answers (REA-0026 D4, D19, D31): the tenant the discriminator
-     * adds, the scope, the selector and the field's name, the type as a
+     * type of V10 or, for a time type, of V15 answers (REA-0026 D4, D19,
+     * D31): the tenant the discriminator adds, the scope, the selector and
+     * the field's name, the type as a
      * constant, the value -- a text, a ref and a secret_ref by its digest and
      * then by the text itself -- and the instance by its number, which the
      * index ends on; and the declaration the member was written under, one of

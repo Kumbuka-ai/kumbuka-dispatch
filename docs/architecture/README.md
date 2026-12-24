@@ -312,7 +312,9 @@ type checks widened by the three types, bounds to the millisecond, the years 1
 to 9999 UTC, a time of day up to 23:59:59.999 and a duration that is not
 negative, the column grant of the projection and six indexes
 (`V15__time_types.sql`); since step S8 of REA-0026 the service takes the three
-types, checks them and answers them, and does not list them yet. `V7`, `V9`, `V10`, `V11`,
+types, checks them and answers them, and since step S9 it lists them: a list
+of a time type writes its members, a filter compares the value, and a sort by
+a single field of a time type walks its listing index of `V15`. `V7`, `V9`, `V10`, `V11`,
 `V12`, `V14` and `V15` are each run in a test of their own on a database migrated to
 the version before and filled with the rows the image before writes; `V13` on a
 database at `V12` filled with records whose elements have parents, which the

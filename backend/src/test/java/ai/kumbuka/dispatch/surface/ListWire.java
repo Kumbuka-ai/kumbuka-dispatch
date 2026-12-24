@@ -26,9 +26,11 @@ import java.util.Map;
 public final class ListWire {
 
     /**
-     * The seven types of the community part of the catalogue a listing
-     * compares, in the order of DEC-0060/C1; the time types are not compared
-     * yet (REA-0026 S9).
+     * The seven types of the community part of the catalogue besides the
+     * time types, in the order of DEC-0060/C1; the listing of the time types
+     * (REA-0026 S9) is probed on selectors of their own, in {@code
+     * ControlFieldConformanceIT}, {@code MemberProjectionIT} and {@code
+     * MemberListingPlanIT}.
      */
     public static final List<String> TYPES = List.of("boolean", "number", "date", "text",
         "choice", "ref", "secret_ref");

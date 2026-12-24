@@ -156,7 +156,8 @@ class ListingRefusalsTest {
      * refusal of an unprojected field; a name declared only as a member of a
      * record is no field a listing names, and the declared ones it is told
      * are the fields without a parent (REA-0027 D24). The message of the
-     * refusal names every projected type and the word for no other.
+     * refusal names every projected type and the word for no other; the time
+     * types are projected since their listing (REA-0026 S9, D31).
      *
      * <p>RED STATE, observed 2026-12-14: with the check of an unprojected
      * field and the restriction to fields without a parent taken out of the
@@ -189,7 +190,7 @@ class ListingRefusalsTest {
             + "refusal of an unprojected field").isFalse();
 
         List<String> projected = List.of("boolean", "number", "date", "text", "choice", "ref",
-            "secret_ref");
+            "secret_ref", "datetime", "time", "duration");
         assertThat(ControlField.PROJECTED_TYPES).as("the projected types are those of D24")
             .containsExactlyInAnyOrderElementsOf(projected);
         String message = RefusalCode.Message.FILTER_FIELD_UNPROJECTED.template();
