@@ -64,6 +64,7 @@ class MemberProjectionIT {
     private static final String MANY_DURATION = "many_duration";
 
     @Inject TestIdentityAssociation identity;
+    @Inject AddedCallValues port;
 
     @BeforeEach
     void stage() {
@@ -183,6 +184,66 @@ class MemberProjectionIT {
                 .isNotEqualTo(projected(id));
         } finally {
             PlatformFixture.run(change.formatted("13:00:00"));
+        }
+        assertThat(rebuilt(id)).as("and put back, none").isEqualTo(projected(id));
+    }
+
+    /**
+     * The rebuild holds for the lists an act {@code added_call} puts in force
+     * (REA-0026 D4, D22; REA-0029 D12 (3)): after a start and an accepted
+     * delivery, a call written whole puts a list of datetimes and a list of
+     * numbers in force, a second call appends to the list of texts and to the
+     * list of durations, and a further accepted delivery replaces the
+     * datetimes again; for each field the list of the latest of the three
+     * ways is in force, and the trace folded equals the projection.
+     *
+     * <p>RED STATE, before the rebuild took the lists of {@code added_call}:
+     * it gave the texts of the first acceptance, the numbers of the start and
+     * the durations of the start, where the projection holds those of the
+     * calls. And planted on every build: a duration of the list the appending
+     * call put in force, changed in the store, is a difference.
+     */
+    @Test
+    void the_projection_rebuilt_follows_the_lists_an_added_call_puts_in_force() {
+        String selector = withTimeTypes(ListWire.plant("member-rebuild-added"));
+        String worked = ListWire.started(selector, Map.of(TEXTS, List.of("a", "b"),
+            NUMBERS, List.of(1), MANY_DATETIME, List.of("2026-12-20T10:18:00+01:00"),
+            MANY_DURATION, List.of("PT1S")));
+        ListWire.accepted(identity, selector, worked, Map.of(TEXTS, List.of("c"),
+            MANY_DATETIME, List.of("0001-01-01T00:00:00Z")));
+        InstanceAddress address = new InstanceAddress(InstanceWire.SLUG, selector,
+            Long.parseLong(worked.substring(worked.lastIndexOf('/') + 1)));
+        AddedCallFixture.write(port, address,
+            AddedCallFixture.whole(MANY_DATETIME, List.of("2026-12-24T12:00:00Z",
+                "2026-12-24T13:00:00+01:00")),
+            AddedCallFixture.whole(NUMBERS, List.of(7)));
+        AddedCallFixture.write(port, address,
+            AddedCallFixture.append(TEXTS, List.of("d")),
+            AddedCallFixture.append(MANY_DURATION, List.of("PT90M")));
+        ListWire.accepted(identity, selector, worked, Map.of(MANY_DATETIME,
+            List.of("9999-12-31T23:59:59.999Z")));
+
+        long id = InstanceWire.instanceId(worked);
+        assertThat(projected(id)).as("the numbers of the call written whole, the texts and the "
+                + "durations of the appending call, the datetime of the last acceptance")
+            .extracting(row -> row.split(" / ")[0])
+            .containsExactly("many_number 0 number 7", "many_text 0 text c",
+                "many_text 1 text d", "many_datetime 0 datetime 9999-12-31T23:59:59.999Z",
+                "many_duration 0 duration 1000", "many_duration 1 duration 5400000");
+        assertThat(rebuilt(id)).as("RED STATE: the trace folded finds no difference")
+            .isEqualTo(projected(id));
+
+        String change = "UPDATE dispatch.instance_field_member m SET duration_value = %d "
+            + "FROM dispatch.control_field f WHERE f.id = m.control_field_id "
+            + "AND f.name = '" + MANY_DURATION + "' AND m.instance_id = " + id
+            + " AND m.ordinal = 1";
+        PlatformFixture.run(change.formatted(5400001L));
+        try {
+            assertThat(rebuilt(id))
+                .as("RED STATE, planted: a duration the call did not write is a difference")
+                .isNotEqualTo(projected(id));
+        } finally {
+            PlatformFixture.run(change.formatted(5400000L));
         }
         assertThat(rebuilt(id)).as("and put back, none").isEqualTo(projected(id));
     }
