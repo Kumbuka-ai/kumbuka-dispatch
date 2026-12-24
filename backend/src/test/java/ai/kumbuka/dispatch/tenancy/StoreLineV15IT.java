@@ -337,19 +337,19 @@ class StoreLineV15IT {
         try (Connection c = service()) {
             long issue = declare(c, "record", false, null);
             long list = list(c, issue, "record");
-            long record = element(c, list, issue, 0, null, null, "record", "record", Map.of());
+            long issueNode = element(c, list, issue, 0, null, null, "record", "record", Map.of());
             int ordinal = 0;
             for (Map.Entry<String, String> type : TIME_TYPES.entrySet()) {
                 ordinal++;
                 int at = ordinal;
                 long member = declare(c, type.getKey(), true, issue);
-                assertRefused(c, () -> element(c, list, issue, at, record, member, "list",
+                assertRefused(c, () -> element(c, list, issue, at, issueNode, member, "list",
                         type.getKey(), Map.of(type.getValue(), SOME_VALUE.get(type.getKey()))),
                     "ck_field_list_element_one_value");
                 assertRefused(c, () -> element(c, list, issue, at, null, null, "record",
                         "record", Map.of(type.getValue(), SOME_VALUE.get(type.getKey()))),
                     "ck_field_list_element_one_value");
-                assertThat(element(c, list, issue, at, record, member, "list",
+                assertThat(element(c, list, issue, at, issueNode, member, "list",
                         type.getKey(), Map.of()))
                     .as("RED STATE, observed: the same list element of %s without a value is "
                         + "taken", type.getKey()).isPositive();
@@ -948,9 +948,9 @@ class StoreLineV15IT {
         long list = id(c, "INSERT INTO dispatch.field_list (tenant_id, scope_id, act_id, "
             + "control_field_id, value_type) VALUES (" + at + ", " + stockAct + ", " + issue
             + ", 'record') RETURNING id");
-        long record = node(c, list, issue, 0, null, null, "record", "record", "");
-        node(c, list, issue, 0, record, title, "value", "text", "'an issue'");
-        long tagList = node(c, list, issue, 1, record, tags, "list", "text", "");
+        long issueNode = node(c, list, issue, 0, null, null, "record", "record", "");
+        node(c, list, issue, 0, issueNode, title, "value", "text", "'an issue'");
+        long tagList = node(c, list, issue, 1, issueNode, tags, "list", "text", "");
         node(c, list, issue, 0, tagList, tags, "value", "text", "'urgent'");
         return p;
     }
