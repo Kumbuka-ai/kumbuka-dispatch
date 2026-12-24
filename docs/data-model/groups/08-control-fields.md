@@ -289,5 +289,6 @@ grant and six indexes; no table, policy or trigger.
   value itself and not on a digest.
 - **Existing rows.** Every row the store holds leaves the three columns empty, so it satisfies the
   widened checks and the bounds; the image before V15 names none of the new columns and writes and
-  updates its rows as before. `StoreLineV15IT` runs V15 over rows of every type of V14 in the six
-  tables and on an empty database.
+  updates its rows as before. `StoreLineV15IT` runs V15 over a stock that holds, in each of the
+  six tables, every type that table takes at V14 -- the projection `instance_field_value`, which
+  carries no type of its own, every type of the field value it names -- and on an empty database.

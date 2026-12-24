@@ -37,9 +37,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * V15 of the store line on a database that stands in the state V1 to V14
- * left, filled with rows of every type of V14 in the six tables V15 changes,
- * and on an empty one (REA-0026 S7, D27, D31, annex A6; DEC-0060/C1, C7): the
- * store holds values of the time types {@code datetime}, {@code time} and
+ * left, filled with a stock that holds, in each of the six tables V15
+ * changes, every type that table takes at V14, and on an empty one
+ * (REA-0026 S7, D27, D31, annex A6; DEC-0060/C1, C7): the store holds
+ * values of the time types {@code datetime}, {@code time} and
  * {@code duration} in the new, nullable columns {@code datetime_value}
  * ({@code TIMESTAMPTZ}), {@code time_value} ({@code TIME(3)}) and
  * {@code duration_value} ({@code BIGINT}, whole milliseconds) of
@@ -504,8 +505,8 @@ class StoreLineV15IT {
     // -----------------------------------------------------------------------
 
     /**
-     * R5: the rows of every type of V14, written at V14 in the six tables,
-     * stand after V15 in their columns of V14 as they were, and every check
+     * R5: the rows written at V14 in the six tables, which hold in each table
+     * every type it takes at V14 (the probe below), stand after V15 in their columns of V14 as they were, and every check
      * and key of the six tables is validated against every row.
      */
     @Test
@@ -895,8 +896,10 @@ class StoreLineV15IT {
      * The rows of V14: a selector with one active version; on it the
      * enumeration level with the value high; two instances with their start
      * acts. On the first, with its act: a field of every type a field value
-     * takes, with its value and, for the types the projection carries, the
-     * value in force; a field marked many of every type a field value takes,
+     * takes, with its value and a row of the projection naming it, which
+     * carries no type and so takes each of them at V14 (whether the service
+     * writes a versioned_ref there is not this class's question); a field
+     * marked many of every type a field value takes,
      * with its list and one element, and with its member for every type a
      * member takes; a record issue with a member
      * title (text) and a member tags (text, many) as a tree of a record, a
@@ -939,14 +942,12 @@ class StoreLineV15IT {
                 + "control_field_id, value_type, enumeration_id, " + column + ") VALUES (" + at
                 + ", " + stockAct + ", " + field + ", '" + type + "', " + enumeration + ", "
                 + valueOf.get(type) + ") RETURNING id");
-            if (MEMBER_TYPES.contains(type)) {
-                id(c, "INSERT INTO dispatch.instance_field_value (tenant_id, scope_id, "
-                    + "instance_id, control_field_id, field_value_id, " + column
-                    + ", selector_id, instance_number, field_name, choice_ordinal) VALUES (" + at
-                    + ", " + stockInstance + ", " + field + ", " + value + ", "
-                    + valueOf.get(type) + ", " + selector + ", 1, 'one_" + type + "', "
-                    + ("choice".equals(type) ? "1" : "NULL") + ") RETURNING id");
-            }
+            id(c, "INSERT INTO dispatch.instance_field_value (tenant_id, scope_id, "
+                + "instance_id, control_field_id, field_value_id, " + column
+                + ", selector_id, instance_number, field_name, choice_ordinal) VALUES (" + at
+                + ", " + stockInstance + ", " + field + ", " + value + ", "
+                + valueOf.get(type) + ", " + selector + ", 1, 'one_" + type + "', "
+                + ("choice".equals(type) ? "1" : "NULL") + ") RETURNING id");
         }
         for (String type : FIELD_VALUE_TYPES) {
             String column = columnOf.getOrDefault(type, "text_value");
