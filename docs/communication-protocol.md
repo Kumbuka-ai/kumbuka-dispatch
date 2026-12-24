@@ -283,7 +283,11 @@ are checked alike against the type `dispatch_read_definition` gives each field:
   checks the form of the name alone, cannot tell a secret written in those characters from a name,
   and resolves no name;
 - `datetime`, `time` and `duration`: a string in the forms of DEC-0060/C13 within the bounds of
-  DEC-0060/C7, answered in its normal form, a `datetime` in UTC. A listing does not compare them yet.
+  DEC-0060/C7, answered in its normal form, a `datetime` in UTC. A listing compares them in their
+  canonical form, a `datetime` as an instant in UTC, so that two admitted forms of one value are
+  equal: `dispatch_query` filters by equality on a single field of these types and by membership in
+  the list in force of a field marked `many`, and sorts by a single field of these types; a sort by
+  a field marked `many` stays `SORT_UNDECLARED`.
 
 A field the definition marks `many` takes a JSON array of such values, written whole, in its order:
 a single value there, an array for a field not marked `many`, a null element, and a `choice` or a
