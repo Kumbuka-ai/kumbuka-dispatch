@@ -9,7 +9,10 @@ package ai.kumbuka.dispatch.domain;
 
 import org.jspecify.annotations.Nullable;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * One definition version as its read answers it: the head of the
@@ -35,13 +38,18 @@ import java.util.List;
  * @param activities         the activities the version declares
  * @param startContract      the fields a start may or must carry
  * @param systemEnumerations the enumerations of the platform's system fields
+ * @param added              the members a build added to the entries of the schema,
+ *                           as its additional store answered them (REA-0027 D28 (2)):
+ *                           one map per entry, in the order of the schema, or none at
+ *                           all where no entry carries one
  */
 public record DefinitionView(long id, String selector, int version, String state,
                              boolean verdictRequired, boolean outcomeRequired,
                              List<String> outcomeLabels, List<SchemaField> schema,
                              List<NamedValues> enumerations, List<ActivityEntry> activities,
                              List<ContractEntry> startContract,
-                             List<NamedValues> systemEnumerations) {
+                             List<NamedValues> systemEnumerations,
+                             List<Map<String, Object>> added) {
 
     public DefinitionView {
         outcomeLabels = List.copyOf(outcomeLabels);
@@ -50,6 +58,24 @@ public record DefinitionView(long id, String selector, int version, String state
         activities = List.copyOf(activities);
         startContract = List.copyOf(startContract);
         systemEnumerations = List.copyOf(systemEnumerations);
+        if (!added.isEmpty() && added.size() != schema.size()) {
+            throw new IllegalStateException("the added members stand by entry of the schema, "
+                + "one map for each entry or none at all");
+        }
+        added = added.stream().<Map<String, Object>>map(members ->
+            Collections.unmodifiableMap(new LinkedHashMap<>(members))).toList();
+    }
+
+    /** The view with the members a build added to the entries of its schema. */
+    public DefinitionView withAdded(List<Map<String, Object>> members) {
+        return new DefinitionView(id, selector, version, state, verdictRequired,
+            outcomeRequired, outcomeLabels, schema, enumerations, activities, startContract,
+            systemEnumerations, members);
+    }
+
+    /** The members a build added to the entry of the schema at a position; none where none. */
+    public Map<String, Object> addedAt(int entry) {
+        return added.isEmpty() ? Map.of() : added.get(entry);
     }
 
     /**

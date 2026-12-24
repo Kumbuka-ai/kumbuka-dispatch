@@ -26,6 +26,7 @@ import ai.kumbuka.dispatch.surface.Surface;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.IntStream;
 
 /**
  * Every answer and every refusal of the verb surface, as the record both
@@ -78,9 +79,13 @@ public final class Payloads {
     public static DefinitionPayload definition(DefinitionView view) {
         return new DefinitionPayload(new DefinitionFieldsPayload(view.selector(), view.version(),
             view.state(), view.verdictRequired(), view.outcomeRequired(), view.outcomeLabels(),
-            view.schema().stream()
-                .map(field -> new SchemaFieldPayload(field.name(), field.type(),
-                    field.enumeration(), field.many(), field.parent()))
+            IntStream.range(0, view.schema().size())
+                .mapToObj(entry -> {
+                    DefinitionView.SchemaField field = view.schema().get(entry);
+                    return new SchemaFieldPayload(field.name(), field.type(),
+                        field.enumeration(), field.many(), field.parent(),
+                        view.addedAt(entry));
+                })
                 .toList(),
             enumerations(view.enumerations()),
             view.activities().stream()

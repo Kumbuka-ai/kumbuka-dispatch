@@ -15,7 +15,7 @@ import java.util.UUID;
  * (2)).
  *
  * @param scopeId  the scope, as the directory resolved it
- * @param scope    the scope's name, as the call named it
+ * @param scope    the scope's name, as the directory resolved it
  * @param selector the selector, by its name
  */
 public record DefinedSelector(UUID scopeId, String scope, String selector) {

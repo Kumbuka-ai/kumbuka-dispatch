@@ -661,5 +661,6 @@ argument and no permission changes.
 `canonical-forms.md` is the shared table of canonical forms of REA-0026 D23
 (DEC-0060/C6), copied verbatim as test data on 2026-12-11, with the reading of
 the table that comes with it. It is the expectation of
-`CanonicalFormTest`, which reads it row by row; the conformance probe of each
+`CanonicalFormTest` and of `CanonicalFormLibraryTest`, which read it row by row
+through `CanonicalFormTable`; the conformance probe of each
 service carries its own copy (REA-0026 D8), and none of them shares code.

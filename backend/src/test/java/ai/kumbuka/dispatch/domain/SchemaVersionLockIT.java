@@ -94,10 +94,10 @@ class SchemaVersionLockIT {
     void two_activations_of_two_drafts_at_once_leave_exactly_one_version_in_force()
             throws Exception {
         String selector = planted("activations");
-        int second = definitions.define(InstanceWire.SCOPE, selector, content(),
-            PROVENANCE).version();
-        int third = definitions.define(InstanceWire.SCOPE, selector, content(),
-            PROVENANCE).version();
+        int second = definitions.define(InstanceWire.SCOPE, InstanceWire.SLUG, selector,
+            content(), PROVENANCE).version();
+        int third = definitions.define(InstanceWire.SCOPE, InstanceWire.SLUG, selector,
+            content(), PROVENANCE).version();
         assertThat(definitions.read(InstanceWire.SCOPE, selector, null).version())
             .as("the read of the version in force marks version 1 in force, and commits it")
             .isEqualTo(1);
@@ -170,8 +170,8 @@ class SchemaVersionLockIT {
     void two_activations_of_one_draft_at_once_put_it_in_force_once_and_refuse_the_other()
             throws Exception {
         String selector = planted("activation-twice");
-        int draft = definitions.define(InstanceWire.SCOPE, selector, content(),
-            PROVENANCE).version();
+        int draft = definitions.define(InstanceWire.SCOPE, InstanceWire.SLUG, selector,
+            content(), PROVENANCE).version();
 
         Overlap overlap = stage().run(() -> activate(selector, draft),
             () -> activate(selector, draft));
@@ -211,7 +211,8 @@ class SchemaVersionLockIT {
     }
 
     private DefinitionView define(String selector) {
-        return definitions.define(InstanceWire.SCOPE, selector, content(), PROVENANCE);
+        return definitions.define(InstanceWire.SCOPE, InstanceWire.SLUG, selector, content(),
+            PROVENANCE);
     }
 
     private DefinitionView activate(String selector, int version) {

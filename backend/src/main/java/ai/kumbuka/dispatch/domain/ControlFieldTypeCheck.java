@@ -31,10 +31,15 @@ import java.util.Map;
  * the act where it does not fit (REA-0027 D7, D24).
  *
  * <p>It asks the check once for every {@code define}, with the version as the
- * caller sent it and the form check read it, before anything is written; it
- * raises the first refusal answered as the refusal of {@code define} and
- * writes the version when the list is empty. Writing the version stays with
- * the service.
+ * caller sent it and the form check read it and the selector with its scope
+ * ({@link #definitionRefusals(DefinedSelector, DefinitionService.Define)}),
+ * under the lock of the selector and before anything is written, so that the
+ * check sees every version written before and two {@code define} of one
+ * selector cannot pass each other (REA-0027 D29 (2)); it raises the first
+ * refusal answered as the refusal of {@code define} and writes the version
+ * when the list is empty. Writing the version stays with the service. A check
+ * that overrides only {@link #definitionRefusals(DefinitionService.Define)}
+ * is asked that form, through the default of the other.
  */
 public interface ControlFieldTypeCheck {
 

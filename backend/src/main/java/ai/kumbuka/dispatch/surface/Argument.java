@@ -362,6 +362,28 @@ public record Argument(String name, String type, boolean required, Placement pla
             fallback, new Elements(members, elements.minItems()));
     }
 
+    /**
+     * This argument with the member of its elements named described by
+     * another text, everything else as it stands; the description of an
+     * entry's member that a build extends (REA-0027 D28 (3)).
+     *
+     * @throws IllegalStateException where its elements have no member of that name
+     */
+    public Argument describingMember(String member, Supplier<String> description) {
+        if (elements == null) {
+            throw new IllegalStateException(name + " has no elements to describe a member of");
+        }
+        Argument described = elements.member(member);
+        List<Argument> members = elements.members().stream()
+            .map(declared -> declared != described ? declared
+                : new Argument(declared.name(), declared.type(), declared.required(),
+                    declared.placement(), description, declared.itemPattern(),
+                    declared.values(), declared.fallback(), declared.elements()))
+            .toList();
+        return new Argument(name, type, required, placement, text, itemPattern, values,
+            fallback, new Elements(members, elements.minItems()));
+    }
+
     /** The names of the closed set of values, in their declared order; empty where there is none. */
     public List<String> valueNames() {
         return values.stream().map(Value::name).toList();

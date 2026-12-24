@@ -15,7 +15,10 @@ import java.util.List;
  * The members the community build adds to the declaration of {@code define},
  * of {@code create} and of {@code start}: none. A member beyond the ones
  * {@link ProcessVerb} declares is an unknown member here, refused by the form
- * check (DEC-0055; REA-0027 D22; REA-0029 D10).
+ * check (DEC-0055; REA-0027 D22; REA-0029 D10). It names no type beyond the
+ * community catalogue, no permission without a call and no form in place of
+ * a value, by the defaults of {@link DefinitionMembers} (REA-0027 D28 (3), D29
+ * (2)).
  */
 @ApplicationScoped
 public class CommunityDefinitionMembers implements DefinitionMembers {

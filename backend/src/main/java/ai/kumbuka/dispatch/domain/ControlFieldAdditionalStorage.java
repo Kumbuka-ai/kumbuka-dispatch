@@ -29,6 +29,11 @@ import java.util.Map;
  * <p>It calls it once for every {@code define}, in the transaction of {@code
  * define} and after the service has written the version, its rows and its
  * act. A failure it raises rolls {@code define} back.
+ *
+ * <p>It calls it once for every read of a definition, in the transaction of the
+ * read, for the members a build added to the entries of the version read
+ * ({@link #definitionMembers}), and places what it answers on those entries
+ * without reading it (REA-0027 D28 (2)).
  */
 public interface ControlFieldAdditionalStorage {
 
