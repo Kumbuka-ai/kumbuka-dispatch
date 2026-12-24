@@ -861,8 +861,9 @@ class StoreLineV15IT {
      * enumeration level with the value high; two instances with their start
      * acts. On the first, with its act: a field of every type a field value
      * takes, with its value and, for the types the projection carries, the
-     * value in force; a field marked many of every type a member takes, with
-     * its list, one element and its member; a record issue with a member
+     * value in force; a field marked many of every type a field value takes,
+     * with its list and one element, and with its member for every type a
+     * member takes; a record issue with a member
      * title (text) and a member tags (text, many) as a tree of a record, a
      * value and a list holding a value.
      */
@@ -912,7 +913,7 @@ class StoreLineV15IT {
                     + ("choice".equals(type) ? "1" : "NULL") + ") RETURNING id");
             }
         }
-        for (String type : MEMBER_TYPES) {
+        for (String type : FIELD_VALUE_TYPES) {
             String column = columnOf.getOrDefault(type, "text_value");
             String enumeration = "choice".equals(type) ? String.valueOf(levels) : "NULL";
             long field = id(c, "INSERT INTO dispatch.control_field (tenant_id, scope_id, "
@@ -926,6 +927,9 @@ class StoreLineV15IT {
                 + "control_field_id, ordinal, value_type, enumeration_id, " + column
                 + ") VALUES (" + at + ", " + list + ", " + field + ", 0, '" + type + "', "
                 + enumeration + ", " + valueOf.get(type) + ") RETURNING id");
+            if (!MEMBER_TYPES.contains(type)) {
+                continue;
+            }
             id(c, "INSERT INTO dispatch.instance_field_member (tenant_id, scope_id, instance_id, "
                 + "control_field_id, field_list_id, ordinal, value_type, " + column
                 + ", selector_id, instance_number, field_name) VALUES (" + at + ", "
