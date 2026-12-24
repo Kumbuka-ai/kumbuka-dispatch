@@ -161,6 +161,7 @@ class StoreLineV15IT {
     private static Planted planted;
     private static Map<String, List<String>> columnsOfV14;
     private static Map<String, List<String>> rowsBefore;
+    private static Map<String, List<String>> typesOfV14;
     private static int counter;
 
     /**
@@ -183,6 +184,7 @@ class StoreLineV15IT {
             planted = fill(c);
             columnsOfV14 = new TreeMap<>();
             rowsBefore = new TreeMap<>();
+            typesOfV14 = typesOfV14(c);
             for (String table : TABLES) {
                 columnsOfV14.put(table, strings(c, "SELECT column_name FROM "
                     + "information_schema.columns WHERE table_schema = 'dispatch' AND "
@@ -519,6 +521,39 @@ class StoreLineV15IT {
                 .isEqualTo("0");
             assertThat(scalar(c, "SELECT count(*) FROM dispatch.flyway_schema_history WHERE "
                 + "NOT success")).as("no migration of the line failed").isEqualTo("0");
+        }
+    }
+
+    /**
+     * R5: the stock written at V14, read at V14 before V15 ran, holds in
+     * each of the six tables every type that table takes at V14: a control
+     * field, a list and an element every type of their checks, record
+     * included; a field value every type of its check; the projection the
+     * same types, read through the field value it names, since it carries no
+     * type of its own; a member every type of its check, which has no
+     * versioned_ref.
+     */
+    @Test
+    void the_stock_of_v14_holds_every_type_each_table_takes_at_v14() {
+        List<String> withRecord = List.of("boolean", "number", "date", "text", "choice", "ref",
+            "secret_ref", "record", "versioned_ref");
+        List<String> ofAFieldValue = List.of("boolean", "number", "date", "text", "choice",
+            "ref", "secret_ref", "versioned_ref");
+        List<String> ofAMember = List.of("boolean", "number", "date", "text", "choice", "ref",
+            "secret_ref");
+        Map<String, List<String>> expected = new TreeMap<>();
+        expected.put("control_field", withRecord);
+        expected.put("field_list", withRecord);
+        expected.put("field_list_element", withRecord);
+        expected.put("field_value", ofAFieldValue);
+        expected.put("instance_field_value", ofAFieldValue);
+        expected.put("instance_field_member", ofAMember);
+        assertThat(typesOfV14.keySet()).as("the six tables").containsExactlyInAnyOrderElementsOf(
+            expected.keySet());
+        for (Map.Entry<String, List<String>> table : expected.entrySet()) {
+            assertThat(typesOfV14.get(table.getKey()))
+                .as("the types of the stock of V14 in %s", table.getKey())
+                .containsExactlyInAnyOrderElementsOf(table.getValue());
         }
     }
 
@@ -977,6 +1012,26 @@ class StoreLineV15IT {
             + "value_type" + (text.isEmpty() ? "" : ", text_value") + ") VALUES (" + at() + ", "
             + list + ", " + field + ", " + ordinal + ", " + parent + ", " + member + ", '" + kind
             + "', '" + type + "'" + (text.isEmpty() ? "" : ", " + text) + ") RETURNING id");
+    }
+
+    /**
+     * The types the rows of each of the six tables carry, each once: the
+     * type of a control field, the value type of a list, an element, a field
+     * value and a member, and for the projection the value type of the field
+     * value it names.
+     */
+    private static Map<String, List<String>> typesOfV14(Connection c) throws SQLException {
+        Map<String, List<String>> types = new TreeMap<>();
+        types.put("control_field", strings(c, "SELECT DISTINCT type FROM dispatch.control_field"));
+        for (String table : List.of("field_value", "field_list", "field_list_element",
+                "instance_field_member")) {
+            types.put(table, strings(c, "SELECT DISTINCT value_type FROM dispatch." + table));
+        }
+        types.put("instance_field_value", strings(c, "SELECT DISTINCT f.value_type FROM "
+            + "dispatch.instance_field_value v JOIN dispatch.field_value f "
+            + "ON f.tenant_id = v.tenant_id AND f.scope_id = v.scope_id "
+            + "AND f.id = v.field_value_id"));
+        return types;
     }
 
     /** The rows of a table in its columns of V14, as the text of a row, in the order of ids. */
