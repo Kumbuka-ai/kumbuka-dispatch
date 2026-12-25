@@ -33,10 +33,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * row.
  *
  * <p>The rebuild is written here in SQL and shares no code with the service:
- * the list in force of a field of an instance is the list the act {@code
- * start} wrote, unless an act {@code accept} refers to an act that wrote a list
- * of the field, and then the list of the one of those acts accepted last, by
- * the sequence of the acceptance; a list of a delivery no acceptance refers to
+ * the list in force of a field of an instance is, of the list the act {@code
+ * start} wrote, the lists of the acts an act {@code accept} refers to and the
+ * lists the acts {@code added_call} wrote, the one put in force last: the
+ * start and an {@code added_call} by their own sequence, a delivery by the
+ * sequence of its acceptance; a list of a delivery no acceptance refers to
  * is never in force. Its members are its elements, each at its place, with
  * its type, its value, the list, the selector and the number of the instance
  * and the name of the field.
@@ -45,11 +46,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * are accepted, delivered and left unjudged, and accepted with an empty list;
  * one whose start writes lists alone; and one that never had a list. The same
  * for lists of the time types datetime, time and duration on a selector of
- * their own (REA-0026 S9, D31).
+ * their own (REA-0026 S9, D31), and for lists an act {@code added_call} writes
+ * whole and appends to between acceptances.
  *
  * <p>RED STATE, planted on every build: a member changed in the store, as the
  * container's superuser, makes the rebuild differ from the projection, a
- * text and a time alike; it is put back afterwards.
+ * text, a time and a duration of a list an {@code added_call} put in force
+ * alike; it is put back afterwards.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
@@ -267,19 +270,23 @@ class MemberProjectionIT {
     }
 
     /**
-     * The members rebuilt from the trace alone: for each field, the list the
-     * start wrote, replaced by the list of each act an acceptance refers to,
-     * in the order of the acceptances; its elements, with the copies.
+     * The members rebuilt from the trace alone: for each field, of the lists
+     * the start wrote, the lists of the acts an acceptance refers to and the
+     * lists the acts {@code added_call} wrote, the one put in force last, by
+     * the sequence of the act that put it in force (the start and an {@code
+     * added_call} their own, a delivery that of its acceptance); its
+     * elements, with the copies.
      */
     private static List<String> rebuilt(long instanceId) {
         Map<Long, Long> inForce = new TreeMap<>();
         Map<Long, Integer> putAt = new TreeMap<>();
         for (Map<String, Object> list : InstanceWire.rows("SELECT l.id, l.control_field_id, "
-                + "coalesce(acc.sequence, 0) AS put_at FROM dispatch.field_list l "
+                + "coalesce(acc.sequence, w.sequence) AS put_at FROM dispatch.field_list l "
                 + "JOIN dispatch.act w ON w.id = l.act_id "
                 + "LEFT JOIN dispatch.act acc ON acc.instance_id = w.instance_id "
                 + "AND acc.kind = 'accept' AND acc.refers_to_act_id = w.id "
-                + "WHERE w.instance_id = ? AND (w.kind = 'start' OR acc.id IS NOT NULL)",
+                + "WHERE w.instance_id = ? "
+                + "AND (w.kind IN ('start', 'added_call') OR acc.id IS NOT NULL)",
                 instanceId)) {
             long field = ((Number) list.get("control_field_id")).longValue();
             int at = ((Number) list.get("put_at")).intValue();
