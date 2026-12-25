@@ -357,7 +357,41 @@ class DefinitionServiceModuleTest {
         assertThat(view.addedAt(1).get("origin")).as("the second the very value answered")
             .isSameAs(stored);
         verify(storage).definitionMembers(declared);
+        verify(storage).activityMembers(declared);
         verifyNoMoreInteractions(storage);
+    }
+
+    @Test
+    void the_read_places_the_members_the_store_answers_on_their_activities_unread() {
+        Activity review = activity(51L, "review", true);
+        Activity file = activity(52L, "file", false);
+        DefinitionRepository.Declared declared = new DefinitionRepository.Declared(version(),
+            List.of(review, file), List.of(), List.of(), List.of(),
+            List.of(field(41L, "note", "text", null)), List.of());
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
+        Object stored = new Object();
+        when(storage.activityMembers(declared)).thenReturn(List.of(Map.of(),
+            Map.of("mode", stored)));
+
+        DefinitionView view = reader.read(SCOPE, SELECTOR, 2);
+
+        assertThat(view.addedAtActivity(0)).as("the first activity carries none").isEmpty();
+        assertThat(view.addedAtActivity(1).get("mode")).as("the second the very value answered")
+            .isSameAs(stored);
+        assertThat(view.addedAt(0)).as("and the entry of the schema none").isEmpty();
+    }
+
+    @Test
+    void a_store_that_answers_maps_not_one_per_activity_fails_the_read() {
+        DefinitionRepository.Declared declared = new DefinitionRepository.Declared(version(),
+            List.of(activity(51L, "review", true), activity(52L, "file", false)), List.of(),
+            List.of(), List.of(), List.of(), List.of());
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
+        when(storage.activityMembers(declared)).thenReturn(List.of(Map.of()));
+
+        assertThatThrownBy(() -> reader.read(SCOPE, SELECTOR, 2))
+            .as("one map for two activities: a defect of the part, no answer")
+            .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

@@ -112,6 +112,7 @@ public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage 
         return stored;
     }
 
+    @Override
     public List<Map<String, Object>> activityMembers(DefinitionRepository.Declared version) {
         return storedAtActivities;
     }

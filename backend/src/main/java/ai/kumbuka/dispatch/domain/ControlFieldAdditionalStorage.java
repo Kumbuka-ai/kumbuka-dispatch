@@ -30,12 +30,14 @@ import java.util.Map;
  * define} and after the service has written the version, its rows and its
  * act. A failure it raises rolls {@code define} back.
  *
- * <p>It calls it once for every read of a definition, in the transaction of the
- * read, for the members a build added to the entries of the version read
- * ({@link #definitionMembers}), and places what it answers on those entries
- * without reading a member (REA-0027 D28 (2)). An answer that is neither
- * empty nor one map per entry is a defect of this part and fails the read as
- * an unexpected failure.
+ * <p>It calls it twice for every read of a definition, in the transaction of
+ * the read: once for the members a build added to the entries of {@code
+ * fields.schema} of the version read ({@link #definitionMembers}; REA-0027
+ * D28 (2)) and once for those it added to the entries of {@code
+ * fields.activities} ({@link #activityMembers}; D30 (1)). It places what
+ * each answers on those entries without reading or checking a member. An
+ * answer that is neither empty nor one map per entry of its kind is a defect
+ * of this part and fails the read as an unexpected failure.
  */
 public interface ControlFieldAdditionalStorage {
 
@@ -69,6 +71,22 @@ public interface ControlFieldAdditionalStorage {
      * @param version the version, stored, with everything the service declares of it
      */
     default List<Map<String, Object>> definitionMembers(DefinitionRepository.Declared version) {
+        return List.of();
+    }
+
+    /**
+     * The members this part added to the entries of {@code fields.activities}
+     * of a stored version, as it stored them (REA-0027 D30 (1)): one map per
+     * activity, in the order of the version, of the members by their declared
+     * names, empty for an activity that carries none; or no map at all where
+     * no activity carries one.
+     *
+     * <p>By default none, as the community build stores none; a part that
+     * overrides {@link #definitionMembers} alone answers none here.
+     *
+     * @param version the version, stored, with everything the service declares of it
+     */
+    default List<Map<String, Object>> activityMembers(DefinitionRepository.Declared version) {
         return List.of();
     }
 }

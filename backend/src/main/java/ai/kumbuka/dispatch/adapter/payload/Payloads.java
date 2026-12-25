@@ -88,11 +88,14 @@ public final class Payloads {
                 })
                 .toList(),
             enumerations(view.enumerations()),
-            view.activities().stream()
-                .map(activity -> new ActivityPayload(activity.name(), activity.verdictRequired(),
-                    activity.outcomeRequired(), activity.criteriaRequired(),
-                    activity.outcomeLabels(), contract(activity.resultContract()),
-                    activity.inputKind(), activity.mayAsk()))
+            IntStream.range(0, view.activities().size())
+                .mapToObj(entry -> {
+                    DefinitionView.ActivityEntry activity = view.activities().get(entry);
+                    return new ActivityPayload(activity.name(), activity.verdictRequired(),
+                        activity.outcomeRequired(), activity.criteriaRequired(),
+                        activity.outcomeLabels(), contract(activity.resultContract()),
+                        activity.inputKind(), activity.mayAsk(), view.addedAtActivity(entry));
+                })
                 .toList(),
             contract(view.startContract()),
             enumerations(view.systemEnumerations())));

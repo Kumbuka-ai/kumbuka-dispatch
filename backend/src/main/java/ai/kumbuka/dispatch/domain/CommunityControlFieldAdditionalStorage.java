@@ -16,8 +16,10 @@ import java.util.List;
  * The additional store of the community build: there is none, and nothing
  * is written beside the rows of the service, neither for an act nor for a
  * version (DEC-0060/C11; REA-0027 D7); so it answers no added member of a
- * stored version, by the default of {@link
- * ControlFieldAdditionalStorage#definitionMembers} (REA-0027 D28 (2)).
+ * stored version, neither at an entry of its schema nor at an activity, by
+ * the defaults of {@link ControlFieldAdditionalStorage#definitionMembers}
+ * (REA-0027 D28 (2)) and {@link ControlFieldAdditionalStorage#activityMembers}
+ * (D30 (1)).
  */
 @ApplicationScoped
 public class CommunityControlFieldAdditionalStorage implements ControlFieldAdditionalStorage {

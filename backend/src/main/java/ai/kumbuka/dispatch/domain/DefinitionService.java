@@ -159,11 +159,12 @@ public class DefinitionService {
      * A version as its read answers it: the one named by its number, or the
      * one in force where none is named, after the fill of the marks of the
      * bound tenant (D17, D27, D35). The read by number decides nothing about the
-     * version in force and runs no fill. Each entry of its schema carries the
-     * members the additional store answers a build added to it, as the store
-     * answers them, no member read (REA-0027 D28 (2)); the community store
-     * answers none. An answer that is neither empty nor one map per entry of
-     * the schema fails the read ({@link DefinitionView}).
+     * version in force and runs no fill. Each entry of its schema and each of
+     * its activities carries the members the additional store answers a build
+     * added to it, as the store answers them, no member read (REA-0027 D28
+     * (2), D30 (1)); the community store answers none. An answer that is
+     * neither empty nor one map per entry of the schema, or per activity,
+     * fails the read ({@link DefinitionView}).
      *
      * @param scopeId  the scope the selector belongs to, as the directory resolved it
      * @param selector the selector, by its name
@@ -178,7 +179,8 @@ public class DefinitionService {
         }
         return definitions.selected(scopeId, selector, version)
             .map(declared -> viewOf(selector, declared)
-                .withAdded(additionalStorage.definitionMembers(declared)))
+                .withAdded(additionalStorage.definitionMembers(declared),
+                    additionalStorage.activityMembers(declared)))
             .orElseThrow(DefinitionService::absent);
     }
 
@@ -453,7 +455,8 @@ public class DefinitionService {
 
         return new DefinitionView(version.id(), selector, version.version(), version.state(),
             version.verdictRequired(), version.outcomeRequired(), versionLabels, schema,
-            enumerations, activities, startContract, systemEnumerations(), List.of());
+            enumerations, activities, startContract, systemEnumerations(), List.of(),
+            List.of());
     }
 
     /** The enumerations of the platform's system fields, in the form of a customer's. */
