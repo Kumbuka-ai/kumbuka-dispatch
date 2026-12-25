@@ -51,8 +51,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>RED STATE, planted on every build: a member changed in the store, as the
  * container's superuser, makes the rebuild differ from the projection, a
- * text, a time and a duration of a list an {@code added_call} put in force
- * alike; it is put back afterwards.
+ * text and a time of a list a start put in force alike, and a duration of a
+ * list an {@code added_call} put in force; it is put back afterwards.
  */
 @QuarkusTest
 @QuarkusTestResource(value = SubstrateDatabaseResource.class, restrictToAnnotatedClass = true)
