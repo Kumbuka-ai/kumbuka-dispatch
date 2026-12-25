@@ -13,6 +13,7 @@ import ai.kumbuka.dispatch.domain.SortKey;
 import jakarta.persistence.Query;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -176,11 +177,14 @@ final class KeysetClause {
      * Binds the position of an instance sorted by a control field: its
      * number, and in the first part of the page the value of the field, typed.
      *
-     * @param typed the value in the type of its column; absent in the second part
+     * @param typed the value in the type of its column, a datetime bound as
+     *              {@link Statement#DATETIME}; absent in the second part
      */
     void bind(Query query, long number, @Nullable Object typed) {
         query.setParameter(NUMBER, number);
-        if (listed == Listed.VALUED) {
+        if (listed == Listed.VALUED && typed instanceof Instant instant) {
+            Statement.bindDatetime(query, VALUE, instant);
+        } else if (listed == Listed.VALUED) {
             query.setParameter(VALUE, typed);
         }
     }

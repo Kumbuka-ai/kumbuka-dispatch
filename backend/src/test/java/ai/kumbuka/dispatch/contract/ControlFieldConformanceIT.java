@@ -26,6 +26,7 @@ import io.restassured.response.Response;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.jboss.logmanager.ExtLogRecord;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -67,7 +69,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * time} and {@code duration} (REA-0026 S8, D28, D29) are declared with {@code
  * define} on a selector of their own, each single and marked many, written and
  * read through both surfaces and refused outside the form of DEC-0060/C13 and
- * the bounds of C7; the listing of them, step S9, is held refused.
+ * the bounds of C7. A listing compares them (REA-0026 S9, D31; DEC-0060/C9):
+ * a filter by a single value compares the value whatever admitted form it
+ * was sent in, a filter by membership answers the instances whose list in
+ * force holds it, a value outside the form or the bounds is refused by the
+ * path of its field, and a sort by a single field orders by the value and
+ * then the number, page by page.
  *
  * <p>The whole probe runs with the JVM and every session of the database in a
  * zone other than UTC ({@link NonUtcZoneProfile}), so that no value depends on
@@ -106,8 +113,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ControlFieldConformanceIT {
 
     /**
-     * The seven types of the community part of the catalogue that a listing
-     * compares, in the order of DEC-0060/C1; the time types are probed on a
+     * The seven types of the community part of the catalogue besides the
+     * time types, in the order of DEC-0060/C1; the time types are probed on a
      * selector of their own, below.
      */
     private static final List<String> TYPES = List.of("boolean", "number", "date", "text",
@@ -116,10 +123,12 @@ class ControlFieldConformanceIT {
     /** The three time types of the community part, in the order of DEC-0060/C1. */
     private static final List<String> TIME_TYPES = List.of("datetime", "time", "duration");
 
-    /** What the message of a filter by a field of a type a listing does not compare says. */
-    private static final String COMPARED = "a listing compares the values of control fields of "
-        + "the types boolean, number, date, text, choice, ref and secret_ref";
-
+    private static final String OBJECT = "object";
+    private static final String INSTANCE = "instance";
+    private static final String SORT = "sort";
+    private static final String FIELDS_PREFIX = "fields.";
+    private static final String PAGE_SIZE = "page_size";
+    private static final String AFTER = "after";
     private static final String START = "start";
     private static final String DELIVER = "deliver";
     private static final String PREFIX = "dispatch_";
@@ -921,43 +930,301 @@ class ControlFieldConformanceIT {
                 "one_time 12:00:00.000");
     }
 
+    // =======================================================================
+    // The listing of the time types (DEC-0060/C9, C13; REA-0026 S9, D31)
+    // =======================================================================
+
     /**
-     * Counter-probe of the listing, which step S9 builds: a filter and a sort
-     * by a field of a time type are refused as by a field of a type the
-     * listing does not compare, on both surfaces, and a field of a time type
-     * marked many leaves no member.
+     * The counter-probe of step S8, turned to the admission of step S9: a
+     * list of each time type leaves its members, each with its value in the
+     * column of its type, and a filter and a sort by a single field of each
+     * time type are taken on both surfaces.
      *
-     * <p>On the base of this change the probe did not reach the listing:
-     * {@code define} refused the version.
+     * <p>RED STATE, on the base of this change: the instance left no member,
+     * and the filter was refused {@code ARGUMENT_INVALID} as by a field of a
+     * type the listing does not compare.
      */
     @Test
-    void a_listing_by_a_time_type_is_refused_as_unprojected_and_a_list_leaves_no_member() {
+    void a_listing_by_a_time_type_is_taken_and_a_list_leaves_its_members() {
         String time = declaredTimeTypes(Way.MCP);
         String instance = address(taken(Way.MCP, start(Way.MCP, time,
             "{\"one_datetime\":\"2026-12-20T09:18:00Z\",\"one_time\":\"12:00:00\","
                 + "\"one_duration\":\"PT1S\",\"many_datetime\":[\"2026-12-20T09:18:00Z\"],"
                 + "\"many_time\":[\"12:00:00\"],\"many_duration\":[\"PT1S\",\"PT2S\"]}")));
-        assertThat(runtimeRows("SELECT count(*)::text FROM dispatch.instance_field_member "
-                + "WHERE instance_id = ?", InstanceWire.instanceId(instance)))
-            .as("no member of a list of a time type").containsExactly("0");
+        assertThat(runtimeRows("SELECT field_name || ' ' || ordinal || ' ' || value_type || ' ' "
+                + "|| coalesce(to_char(datetime_value AT TIME ZONE 'UTC', "
+                + "'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'), to_char(time_value, 'HH24:MI:SS.MS'), "
+                + "duration_value::text) FROM dispatch.instance_field_member "
+                + "WHERE instance_id = ? ORDER BY field_name, ordinal",
+                InstanceWire.instanceId(instance)))
+            .as("RED STATE: a member per element of each list of a time type, its value in the "
+                + "column of its type, a duration as its whole milliseconds")
+            .containsExactly("many_datetime 0 datetime 2026-12-20T09:18:00.000Z",
+                "many_duration 0 duration 1000", "many_duration 1 duration 2000",
+                "many_time 0 time 12:00:00.000");
 
         Map<String, String> filters = Map.of("one_datetime", "2026-12-20T09:18:00.000Z",
             "one_time", "12:00:00.000", "one_duration", "PT1S");
         filters.forEach((field, value) -> {
             for (Way way : Way.values()) {
-                Response refused = listed(way, time, Map.of("object", "instance",
-                    InstanceWire.FIELDS, Map.of(field, value)));
-                assertListingRefused(way, "a filter by " + field, refused, INVALID,
-                    List.of(InstanceWire.FIELDS + "." + field));
-                assertThat(listingEnvelope(way, refused).path("message").asText())
-                    .as("as a filter by a field of a type the listing does not compare")
-                    .contains(COMPARED);
-                Response sorted = listed(way, time, Map.of("object", "instance",
-                    "sort", "fields." + field));
-                assertListingRefused(way, "a sort by " + field, sorted, "SORT_UNDECLARED",
-                    List.of("sort", "fields." + field));
+                assertThat(page(way, time, Map.of(OBJECT, INSTANCE, InstanceWire.FIELDS,
+                        Map.of(field, value))).numbers())
+                    .as("RED STATE: a filter by %s over %s is taken", field, way)
+                    .containsExactly(1L);
+                assertThat(page(way, time, Map.of(OBJECT, INSTANCE, SORT, FIELDS_PREFIX + field))
+                        .numbers())
+                    .as("a sort by %s over %s is taken", field, way).containsExactly(1L);
             }
         });
+    }
+
+    /**
+     * A filter by a single value of each time type compares the value, in
+     * whatever admitted form of DEC-0060/C13 it was sent, on both surfaces:
+     * three forms of one instant, two of one time of day, three of one
+     * duration find the same instance; one whose value lies a millisecond
+     * beside it is not found, and is found by its own value.
+     *
+     * <p>RED STATE, on the base of this change: every filter was refused
+     * {@code ARGUMENT_INVALID} as by a field of a type the listing does not
+     * compare.
+     */
+    @Test
+    void a_filter_by_a_single_time_value_compares_the_value_whatever_admitted_form_was_sent() {
+        String time = declaredTimeTypes(Way.MCP);
+        List<Long> numbers = new ArrayList<>();
+        for (String values : List.of(
+                "{\"one_datetime\":\"2026-12-20T09:18:00Z\",\"one_time\":\"12:00:00\","
+                    + "\"one_duration\":\"PT90M\"}",
+                "{\"one_datetime\":\"2026-12-20T09:18:00.001Z\",\"one_time\":\"12:00:00.001\","
+                    + "\"one_duration\":\"PT90M0.001S\"}")) {
+            numbers.add(InstanceWire.number(address(taken(Way.MCP, start(Way.MCP, time,
+                values)))));
+        }
+        assertThat(numbers).as("the instances of the fresh selector").containsExactly(1L, 2L);
+
+        Map<String, List<String>> forms = new LinkedHashMap<>();
+        forms.put("one_datetime", List.of("2026-12-20T10:18:00+01:00", "2026-12-20t09:18:00z",
+            "2026-12-20T09:18:00.000Z"));
+        forms.put("one_time", List.of("12:00:00", "12:00:00.000"));
+        forms.put("one_duration", List.of("PT90M", "PT1H30M", "PT5400S"));
+        Map<String, String> beside = Map.of("one_datetime", "2026-12-20T10:18:00.001+01:00",
+            "one_time", "12:00:00.001", "one_duration", "PT1H30M0.001S");
+        for (Way way : Way.values()) {
+            forms.forEach((field, sent) -> {
+                for (String form : sent) {
+                    assertThat(page(way, time, Map.of(OBJECT, INSTANCE, InstanceWire.FIELDS,
+                            Map.of(field, form))).numbers())
+                        .as("RED STATE: fields.%s = %s over %s finds the first instance alone",
+                            field, form, way)
+                        .containsExactly(1L);
+                }
+                assertThat(page(way, time, Map.of(OBJECT, INSTANCE, InstanceWire.FIELDS,
+                        Map.of(field, beside.get(field)))).numbers())
+                    .as("fields.%s a millisecond beside, over %s, finds the second alone",
+                        field, way)
+                    .containsExactly(2L);
+            });
+        }
+    }
+
+    /**
+     * A filter by membership of each time type answers only the instances
+     * whose list in force contains the value, in whatever admitted form it
+     * was sent, on both surfaces; the list an acceptance puts in force
+     * decides from then on, whether it brings the value or takes it away.
+     *
+     * <p>RED STATE, on the base of this change: every filter was refused
+     * {@code ARGUMENT_INVALID} as by a field of a type the listing does not
+     * compare, and no list of a time type left a member.
+     */
+    @Test
+    void a_filter_by_membership_of_a_time_type_answers_the_instances_whose_list_holds_it() {
+        String time = declaredTimeTypes(Way.MCP);
+        List<String> instances = new ArrayList<>();
+        for (String values : List.of(
+                "{\"many_datetime\":[\"2026-12-21T00:00:00Z\",\"2026-12-20T09:18:00Z\"],"
+                    + "\"many_time\":[\"13:00:00\",\"12:00:00\"],"
+                    + "\"many_duration\":[\"PT1S\",\"PT90M\"]}",
+                "{\"many_datetime\":[\"2026-12-21T00:00:00Z\"],\"many_time\":[\"13:00:00\"],"
+                    + "\"many_duration\":[\"PT1S\"]}",
+                "{\"many_datetime\":[\"2026-12-20T09:18:00.001Z\"],"
+                    + "\"many_time\":[\"12:00:00.001\"],\"many_duration\":[\"PT90M0.001S\"]}")) {
+            instances.add(address(taken(Way.MCP, start(Way.MCP, time, values))));
+        }
+        assertThat(instances).extracting(InstanceWire::number).as("the instances of the fresh "
+            + "selector").containsExactly(1L, 2L, 3L);
+
+        Map<String, String> sought = Map.of("many_datetime", "2026-12-20T10:18:00+01:00",
+            "many_time", "12:00:00.000", "many_duration", "PT5400S");
+        Map<String, String> shared = Map.of("many_datetime", "2026-12-21T00:00:00.000Z",
+            "many_time", "13:00:00", "many_duration", "PT1S");
+        assertMembers(time, sought, List.of(1L), "RED STATE: after the starts");
+        assertMembers(time, shared, List.of(1L, 2L), "a value two lists hold");
+
+        accepted(time, instances.get(2), "{\"many_datetime\":[\"2026-12-20T09:18:00Z\"],"
+            + "\"many_time\":[\"12:00:00\"],\"many_duration\":[\"PT1H30M\"]}");
+        assertMembers(time, sought, List.of(1L, 3L), "after an acceptance brought the value");
+
+        accepted(time, instances.get(0), "{\"many_datetime\":[\"2026-12-21T00:00:00Z\"],"
+            + "\"many_time\":[\"13:00:00\"],\"many_duration\":[\"PT1S\"]}");
+        assertMembers(time, sought, List.of(3L), "after an acceptance took the value away");
+        assertMembers(time, shared, List.of(1L, 2L), "and the value its new list holds");
+    }
+
+    /**
+     * A filter value of a time type outside the form of DEC-0060/C13 or the
+     * bounds of C7, and a number for a duration, is refused {@code
+     * ARGUMENT_INVALID} naming the field by its path, for a single field and
+     * for one marked many, on both surfaces, with no value in the answer or in
+     * any captured log line; and a value of the same field in the form is
+     * taken and finds its instance, so the refusal is of the value and not of
+     * the field.
+     *
+     * <p>On the base of this change the refusals were there, as of a field of
+     * a type the listing does not compare. RED STATE there: the message named
+     * the compared types, and no value of the field was taken.
+     */
+    @Test
+    void a_filter_value_outside_the_form_or_the_bounds_of_a_time_type_is_refused_by_its_path() {
+        String time = declaredTimeTypes(Way.MCP);
+        List<Map.Entry<String, String>> refused = List.of(
+            Map.entry("one_datetime", "2026-12-20T10:18:60Z"),
+            Map.entry("one_datetime", "9999-12-31T23:30:00-01:00"),
+            Map.entry("one_datetime", "0001-01-01T00:30:00+01:00"),
+            Map.entry("one_datetime", "2026-12-20T10:18:00"),
+            Map.entry("one_datetime", "2026-12-20T10:18:00.1234Z"),
+            Map.entry("one_time", "24:00:00"),
+            Map.entry("one_time", "12:00:00Z"),
+            Map.entry("one_time", "12:00:00.1234"),
+            Map.entry("one_duration", "P1W"),
+            Map.entry("one_duration", "-PT1S"),
+            Map.entry("one_duration", "PT9223372036854775.808S"),
+            Map.entry("one_duration", "pt1s"),
+            Map.entry("many_datetime", "2026-12-20T10:18:60Z"),
+            Map.entry("many_time", "24:00:00"),
+            Map.entry("many_duration", "P1W"));
+        Map<String, String> taken = Map.of("one_datetime", "2026-12-20T10:18:59+01:00",
+            "one_time", "23:59:59", "one_duration", "PT90M", "many_datetime",
+            "2026-12-20T09:18:59Z", "many_time", "23:59:59.000", "many_duration", "PT5400S");
+        List<String> lines = logged(() -> {
+            taken(Way.REST, start(Way.REST, time, "{\"one_datetime\":\"2026-12-20T09:18:59Z\","
+                + "\"one_time\":\"23:59:59\",\"one_duration\":\"PT90M\","
+                + "\"many_datetime\":[\"2026-12-20T09:18:59Z\"],\"many_time\":[\"23:59:59\"],"
+                + "\"many_duration\":[\"PT90M\"]}"));
+            for (Way way : Way.values()) {
+                for (Map.Entry<String, String> sent : refused) {
+                    assertFilterRefused(way, time, sent.getKey(), sent.getValue(),
+                        trace(sent.getValue()));
+                }
+                assertFilterRefused(way, time, "one_duration",
+                    way == Way.MCP ? 5400000 : "5400000", "5400000");
+                assertFilterRefused(way, time, "many_duration",
+                    way == Way.MCP ? 5400000 : "5400000", "5400000");
+                taken.forEach((field, value) -> assertThat(page(way, time, Map.of(OBJECT,
+                        INSTANCE, InstanceWire.FIELDS, Map.of(field, value))).numbers())
+                    .as("RED STATE: a value of %s in the form is taken over %s and finds the "
+                        + "instance", field, way)
+                    .containsExactly(1L));
+            }
+        });
+        assertUnloggedInEitherForm(lines, refused.stream().map(Map.Entry::getValue).toList());
+        assertUnlogged(lines, "5400000");
+    }
+
+    /**
+     * A sort by a single field of each time type orders the instances by the
+     * value and then by the number, those without a value after them by their
+     * number, ascending and descending, on both surfaces, walked a page of two
+     * at a time: equal values sent in different forms stand together and
+     * cross a page, and a cursor carries the year 1, the year 9999, a
+     * millisecond and the longest duration and continues right after the
+     * last instance of its page. A cursor whose value is no value of the type
+     * is {@code CURSOR_MALFORMED}, while the same cursor rewritten with the
+     * value it carries in another admitted form continues as before, and a sort by a field of a time type marked
+     * many is {@code SORT_UNDECLARED} naming {@code sort} and the field. A
+     * filter by a value at a bound of its type finds the instance holding it.
+     *
+     * <p>RED STATE, observed 2026-12-24 in the checks of the commit that added
+     * this probe ahead of the change: every sort by a single field was refused
+     * {@code SORT_UNDECLARED} as by a field of a type the listing does not
+     * compare. Observed again in the checks of the change before the datetime
+     * of a keyset was bound as the column maps it: descending by {@code
+     * one_datetime} over REST, the page after the cursor at the year 1 listed
+     * instance 2 once more, {@code [4, 5, 7, 3, 1, 2, 2, 6]}.
+     */
+    @Test
+    void a_sort_by_a_single_time_field_orders_by_the_value_and_then_the_number() {
+        String time = declaredTimeTypes(Way.MCP);
+        List<Long> numbers = new ArrayList<>();
+        for (String values : List.of(
+                "{\"one_datetime\":\"2026-12-20T10:18:00+01:00\",\"one_time\":\"12:00:00\","
+                    + "\"one_duration\":\"PT90M\"}",
+                "{\"one_datetime\":\"0001-01-01T00:00:00.000Z\",\"one_time\":\"00:00:00\","
+                    + "\"one_duration\":\"PT0S\"}",
+                "{\"one_datetime\":\"2026-12-20t09:18:00z\",\"one_time\":\"12:00:00.000\","
+                    + "\"one_duration\":\"PT1H30M\"}",
+                "{\"one_datetime\":\"9999-12-31T23:59:59.999Z\",\"one_time\":\"23:59:59.999\","
+                    + "\"one_duration\":\"P106751991167DT7H12M55.807S\"}",
+                "{\"one_datetime\":\"2026-12-20T09:18:00.001Z\",\"one_time\":\"12:00:00.001\","
+                    + "\"one_duration\":\"PT90M0.001S\"}",
+                "{}",
+                "{\"one_datetime\":\"2026-12-20T09:18:00.000Z\",\"one_time\":\"12:00:00.0\","
+                    + "\"one_duration\":\"PT5400S\"}")) {
+            numbers.add(InstanceWire.number(address(taken(Way.MCP, start(Way.MCP, time,
+                values)))));
+        }
+        assertThat(numbers).as("the instances of the fresh selector")
+            .containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+        Map<String, String> bounds = new LinkedHashMap<>();
+        bounds.put("0001-01-01T00:00:00Z", "one_datetime");
+        bounds.put("9999-12-31T23:59:59.999Z", "one_datetime");
+        bounds.put("P106751991167DT7H12M55.807S", "one_duration");
+        bounds.put("PT0S", "one_duration");
+        bounds.put("23:59:59.999", "one_time");
+        for (Way way : Way.values()) {
+            bounds.forEach((value, field) -> assertThat(page(way, time, Map.of(OBJECT, INSTANCE,
+                    InstanceWire.FIELDS, Map.of(field, value))).numbers())
+                .as("fields.%s = %s over %s finds the instance at the bound", field, value, way)
+                .containsExactly(value.startsWith("0001") || "PT0S".equals(value) ? 2L : 4L));
+        }
+
+        Map<String, String> readable = Map.of("one_datetime", "2026-12-20T10:18:00+01:00",
+            "one_time", "12:00:00", "one_duration", "PT90M");
+        Map<String, String> unreadable = Map.of("one_datetime", "2026-12-20T09:18:60.000Z",
+            "one_time", "24:00:00.000", "one_duration", "-PT1S");
+        for (String field : List.of("one_datetime", "one_time", "one_duration")) {
+            for (Way way : Way.values()) {
+                assertThat(walked(way, time, field, "asc"))
+                    .as("RED STATE: fields.%s ascending over %s", field, way)
+                    .containsExactly(2L, 1L, 3L, 7L, 5L, 4L, 6L);
+                assertThat(walked(way, time, field, "desc"))
+                    .as("fields.%s descending over %s", field, way)
+                    .containsExactly(4L, 5L, 7L, 3L, 1L, 2L, 6L);
+
+                String cursor = page(way, time, Map.of(OBJECT, INSTANCE, SORT,
+                    FIELDS_PREFIX + field, PAGE_SIZE, 2)).next();
+                assertThat(cursor).as("a first page of two hands out a cursor").isNotNull();
+                assertThat(page(way, time, Map.of(OBJECT, INSTANCE, SORT, FIELDS_PREFIX + field,
+                        PAGE_SIZE, 2, AFTER, withValue(cursor, readable.get(field)))).numbers())
+                    .as("the cursor rewritten with the value of instance 1 in another admitted "
+                        + "form, fields.%s over %s, continues after instance 1", field, way)
+                    .containsExactly(3L, 7L);
+                for (String value : List.of(unreadable.get(field), "zz")) {
+                    Response malformed = listed(way, time, Map.of(OBJECT, INSTANCE, SORT,
+                        FIELDS_PREFIX + field, PAGE_SIZE, 2, AFTER, withValue(cursor, value)));
+                    assertListingRefused(way, "a cursor of fields." + field + " carrying "
+                        + value, malformed, "CURSOR_MALFORMED", List.of(AFTER));
+                }
+            }
+        }
+        for (String type : TIME_TYPES) {
+            for (Way way : Way.values()) {
+                assertListingRefused(way, "a sort by many_" + type, listed(way, time,
+                        Map.of(OBJECT, INSTANCE, SORT, FIELDS_PREFIX + "many_" + type)),
+                    "SORT_UNDECLARED", List.of(SORT, FIELDS_PREFIX + "many_" + type));
+            }
+        }
     }
 
     /**
@@ -1078,6 +1345,107 @@ class ControlFieldConformanceIT {
         List<String> named = new ArrayList<>();
         envelope.path("data").path(OFFENDERS).forEach(path -> named.add(path.asText()));
         assertThat(named).as("%s over %s names", what, way).containsExactlyElementsOf(offenders);
+    }
+
+    /** A page of a listing that was taken: the numbers of its instances, and its cursor. */
+    private record Listed(List<Long> numbers, @Nullable String next) {
+    }
+
+    /** One page of {@code query} of instances on the surface given, which must be taken. */
+    private static Listed page(Way way, String selector, Map<String, Object> narrowed) {
+        JsonNode answer = taken(way, listed(way, selector, narrowed));
+        List<Long> numbers = new ArrayList<>();
+        answer.path("objects").forEach(object ->
+            numbers.add(object.path(InstanceWire.FIELDS).path("number").asLong()));
+        JsonNode next = answer.path("next_cursor");
+        return new Listed(numbers, next.isTextual() ? next.asText() : null);
+    }
+
+    /**
+     * The numbers of the instances of a selector sorted by a field in the
+     * direction given, on the surface given, walked a page of two at a time,
+     * each page continued by the cursor the one before handed out; the walk
+     * ends where a page hands out none, and after four pages at most.
+     */
+    private static List<Long> walked(Way way, String selector, String field, String direction) {
+        List<Long> numbers = new ArrayList<>();
+        String cursor = null;
+        int pages = 0;
+        do {
+            Map<String, Object> narrowed = new LinkedHashMap<>();
+            narrowed.put(OBJECT, INSTANCE);
+            narrowed.put(SORT, FIELDS_PREFIX + field);
+            narrowed.put("direction", direction);
+            narrowed.put(PAGE_SIZE, 2);
+            if (cursor != null) {
+                narrowed.put(AFTER, cursor);
+            }
+            Listed listed = page(way, selector, narrowed);
+            assertThat(listed.numbers()).as("a page of at most two").hasSizeLessThanOrEqualTo(2);
+            numbers.addAll(listed.numbers());
+            cursor = listed.next();
+            pages++;
+        } while (cursor != null && pages < 4);
+        assertThat(cursor).as("the fourth page of fields.%s %s over %s is the last", field,
+            direction, way).isNull();
+        return numbers;
+    }
+
+    /**
+     * A cursor as it travels with the value of its last instance replaced by
+     * the text given: the last of the parts its plain text carries, separated
+     * by strokes.
+     */
+    private static String withValue(String cursor, String value) {
+        String plain = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
+        String changed = plain.substring(0, plain.lastIndexOf('|') + 1) + value;
+        return Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(changed.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Every filter by membership given, value by field, on both surfaces
+     * finds exactly the instances given, by their numbers.
+     */
+    private static void assertMembers(String selector, Map<String, String> sought,
+                                      List<Long> expected, String when) {
+        sought.forEach((field, value) -> {
+            for (Way way : Way.values()) {
+                assertThat(page(way, selector, Map.of(OBJECT, INSTANCE, InstanceWire.FIELDS,
+                        Map.of(field, value))).numbers())
+                    .as("%s: fields.%s = %s over %s", when, field, value, way)
+                    .containsExactlyElementsOf(expected);
+            }
+        });
+    }
+
+    /**
+     * A filter by the field given refused {@code ARGUMENT_INVALID} naming the
+     * field by its path, not as by a field of a type the listing does not
+     * compare, and its answer without the value in the form given.
+     */
+    private static void assertFilterRefused(Way way, String selector, String field, Object value,
+                                            String trace) {
+        String what = "fields." + field + " = " + value;
+        Response refused = listed(way, selector, Map.of(OBJECT, INSTANCE, InstanceWire.FIELDS,
+            Map.of(field, value)));
+        assertListingRefused(way, what, refused, INVALID,
+            List.of(InstanceWire.FIELDS + "." + field));
+        assertThat(listingEnvelope(way, refused).path("message").asText())
+            .as("RED STATE: %s over %s is refused as a value, not as an uncompared type", what,
+                way)
+            .doesNotContain("a listing compares");
+        assertThat(text(refused)).as("%s over %s: no value in the answer", what, way)
+            .doesNotContain(trace);
+    }
+
+    /** A delivery of the values given as raw JSON to an instance of the selector, accepted. */
+    private void accepted(String selector, String instance, String values) {
+        Map<String, Object> claimed = claimed(selector, instance);
+        taken(Way.MCP, deliver(Way.MCP, claimed, values));
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        ReadWire.on(PREFIX + "accept",
+            ReadWire.head(String.valueOf(claimed.get(InstanceWire.ADDRESS))), Map.of());
     }
 
     /** The texts of a JSON array, in its order. */

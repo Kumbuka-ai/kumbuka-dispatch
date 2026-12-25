@@ -42,12 +42,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the commit before the part. The time types (REA-0026 S8) changed three
  * descriptions of it and nothing else: the values of {@code start} and of
  * {@code deliver} and the type of an entry of the schema of {@code define}
- * name the three types. The tool list is held against that file, tool by
- * tool, with the descriptions of the two values as written below; the third,
- * of the type of an entry of the schema of {@code define}, stands below the
- * level a tool is compared at, and {@code CommunitySeamsUnchangedIT} holds it.
- * The version is held against {@link #DECLARATION_VERSION}, which covers all
- * three; the routes are the catalogue's. The name of the double's call stands
+ * name the three types. Their listing (REA-0026 S9) changed two descriptions
+ * and three messages more and nothing else: the filter {@code fields} and the
+ * {@code sort} of {@code query}, and the messages {@code
+ * filterFieldUnprojected}, {@code sortUndeclaredOfAListing} and {@code
+ * sortUndeclaredOfAList}, name the time types among the types a listing
+ * compares and sorts by. The tool list is held against that file, tool by
+ * tool, with the descriptions of the four arguments as written below; the
+ * fifth, of the type of an entry of the schema of {@code define}, stands below
+ * the level a tool is compared at, and {@code CommunitySeamsUnchangedIT} holds
+ * it, and a message stands in no tool. The version is held against {@link
+ * #DECLARATION_VERSION}, which covers all eight; the routes are the
+ * catalogue's. The name of the double's call stands
  * for any call a part could add.
  */
 @QuarkusTest
@@ -59,13 +65,16 @@ class CommunityAddedCallsIT {
         "sha256:446bf2388731b0defae2983a914f2597ba438b9cffd0c70dcb534d1d9f0c1a95";
 
     /**
-     * The version of the declaration of the core since the time types: the
-     * SHA-256 of the RFC 8785 form of the declaration of 0.19.0 without its
-     * version, with the three descriptions below in place of its own, computed
-     * from the file outside the service.
+     * The version of the declaration of the core since the listing of the
+     * time types: the SHA-256 of the RFC 8785 form of the declaration of
+     * 0.19.0 without its version, with the five descriptions and the three
+     * messages of the time types and their listing in place of its own,
+     * computed from the file outside the service. Since the time types alone
+     * (REA-0026 S8) it was {@code
+     * sha256:33905ca7616dfcc72592d041df9019b7c71b6a869657c5fc708ac2068ecf5b06}.
      */
     static final String DECLARATION_VERSION =
-        "sha256:33905ca7616dfcc72592d041df9019b7c71b6a869657c5fc708ac2068ecf5b06";
+        "sha256:20cf5a25d3328bceda4cacdc8d3869c71fcbd8155bf8409b92ff78ab31ceff34";
 
     /**
      * The part the values of a start and of a delivery share from secret_ref
@@ -102,6 +111,23 @@ class CommunityAddedCallsIT {
         + "order, each choice and each ref once; a field the contract requires is needed here, "
         + "as a list with at least one element; left out or null, the answer carries an empty set";
 
+    /**
+     * The filter by values in force of {@code query}, since the listing of
+     * the time types (REA-0026 S9).
+     */
+    private static final String QUERY_FIELDS = "of instances, values in force of control "
+        + "fields: an object from the name of a control field a version of the selector declares "
+        + "to a value of its type, true or false, a number, a date as YYYY-MM-DD, a text, a value "
+        + "of its enumeration, of a ref the address, or of a datetime, a time or a duration a "
+        + "string in a form start takes, any two forms of one value alike, compared for "
+        + "equality; an instance matches every one; left out or null, every instance";
+
+    /** The sort of {@code query}, since the listing of the time types (REA-0026 S9). */
+    private static final String QUERY_SORT = "what the page is sorted by, the address always "
+        + "last: id, created_at, or of instances fields.<name> of a control field of the type "
+        + "number, date, choice, boolean, datetime, time or duration, whose value may change "
+        + "while you page through; id when left out or null";
+
     /** The thirty-nine calls of the core, by their names on REST, in the declaration's order. */
     private static final List<String> CORE_CALLS = List.of("read_definition", "start",
         "conclude", "instance_withdraw", "reference_attach", "reference_detach", "create",
@@ -132,8 +158,9 @@ class CommunityAddedCallsIT {
 
     /**
      * R1, R9: the declaration is byte for byte the one of the core alone: the
-     * one main served before the time types with their three descriptions in
-     * place, under {@link #DECLARATION_VERSION}, and the calls of the core.
+     * one main served before the time types with the descriptions and the
+     * messages of the time types and their listing in place, under {@link
+     * #DECLARATION_VERSION}, and the calls of the core.
      */
     @Test
     void the_declaration_is_the_one_of_the_core_alone() {
@@ -161,6 +188,8 @@ class CommunityAddedCallsIT {
         List<Map<String, Object>> calls = (List<Map<String, Object>>) released.get("calls");
         described(calls, "dispatch_start", "values", START_VALUES);
         described(calls, "dispatch_deliver", "values", DELIVER_VALUES);
+        described(calls, "dispatch_query", "fields", QUERY_FIELDS);
+        described(calls, "dispatch_query", "sort", QUERY_SORT);
         List<Map<String, Object>> tools = InstanceWire.rpc("tools/list", Map.of()).jsonPath()
             .getList("result.tools");
         assertThat(tools).hasSameSizeAs(calls);

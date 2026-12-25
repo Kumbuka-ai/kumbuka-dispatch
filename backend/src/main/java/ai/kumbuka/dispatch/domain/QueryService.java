@@ -21,6 +21,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -92,11 +93,18 @@ public class QueryService {
     private static final String NUMBER_COLUMN = "value.numberValue";
     private static final String DATE_COLUMN = "value.dateValue";
     private static final String BOOLEAN_COLUMN = "value.booleanValue";
+    private static final String DATETIME_COLUMN = "value.datetimeValue";
+    private static final String TIME_COLUMN = "value.timeValue";
+    private static final String DURATION_COLUMN = "value.durationValue";
 
-    /** The column of the projection each sortable type sorts by (D41, D42). */
+    /**
+     * The column of the projection each sortable type sorts by (D41, D42),
+     * the time types by their value (REA-0026 D31).
+     */
     private static final Map<String, String> SORTED_BY = Map.of(
         "number", NUMBER_COLUMN, "date", DATE_COLUMN,
-        "choice", "choiceOrdinal", "boolean", BOOLEAN_COLUMN);
+        "choice", "choiceOrdinal", "boolean", BOOLEAN_COLUMN,
+        "datetime", DATETIME_COLUMN, "time", TIME_COLUMN, "duration", DURATION_COLUMN);
 
     private final TaskRepository tasks;
     private final InstanceRepository instances;
@@ -458,7 +466,7 @@ public class QueryService {
                     typed(column, Objects.requireNonNull(after.value())));
             for (InstanceRepository.Valued valued : instances.valued(at.scopeId(), narrowing,
                     page, sorted, rows, from)) {
-                read.add(new Positioned(valued.instance(), text(valued.value())));
+                read.add(new Positioned(valued.instance(), text(column, valued.value())));
             }
         }
         if (read.size() < rows) {
@@ -710,7 +718,12 @@ public class QueryService {
      * A value as one declaration of its field compares it: in the column of
      * the field's type, of that column's Java type; empty where it fits the
      * type of that declaration in no way. A secret reference is compared as
-     * its name, like a ref (REA-0026 D31).
+     * its name, like a ref (REA-0026 D31). A datetime, a time and a duration
+     * are read by the check a written value passes, its own pattern before
+     * any conversion and the bounds after it (D28), from a string alone,
+     * whether a query or JSON carried it, and compared as the value they
+     * name: the instant, the time of day, the whole milliseconds; so every
+     * admitted form of one value compares alike (DEC-0060/C13; D31).
      */
     private Optional<InstanceRepository.Typed> typedFor(UUID scopeId, ControlField field,
                                                         Object value) {
@@ -726,6 +739,12 @@ public class QueryService {
                 new InstanceRepository.Typed("value.textValue", string));
             case "choice" -> choice(scopeId, field, text).map(choice ->
                 new InstanceRepository.Typed("value.choiceId", choice));
+            case "datetime" -> ContractCheck.datetime(value).map(instant ->
+                new InstanceRepository.Typed(DATETIME_COLUMN, instant));
+            case "time" -> ContractCheck.time(value).map(time ->
+                new InstanceRepository.Typed(TIME_COLUMN, time));
+            case "duration" -> ContractCheck.duration(value).map(milliseconds ->
+                new InstanceRepository.Typed(DURATION_COLUMN, milliseconds));
             default -> Optional.empty();
         };
     }
@@ -784,8 +803,9 @@ public class QueryService {
 
     /**
      * The typed column a listing sorts by the field named, where every
-     * version declares it with one sortable type (D41, D42) and none marks it
-     * many: a list has no value to sort by (REA-0026 D32).
+     * version declares it with one sortable type (D41, D42), a time type
+     * among them (REA-0026 D31), and none marks it many: a list has no value
+     * to sort by (REA-0026 D32).
      *
      * @throws DispatchException {@code SORT_UNDECLARED} for a field a version
      *         marks many, naming {@code sort} and the field by its path; for a
@@ -812,7 +832,14 @@ public class QueryService {
         return SORTED_BY.get(types.get(0));
     }
 
-    /** A value of a sorted column, typed again from the text a cursor carries it as. */
+    /**
+     * A value of a sorted column, typed again from the text a cursor carries
+     * it as; a value of a time type read by the check a written value passes
+     * (D28), so the text {@link #text} wrote reads back as the same value.
+     *
+     * @throws DispatchException {@code CURSOR_MALFORMED} for a text that is
+     *         no value of the column's type
+     */
     private static Object typed(String column, String text) {
         try {
             return switch (column) {
@@ -820,12 +847,23 @@ public class QueryService {
                 case DATE_COLUMN -> LocalDate.parse(text);
                 case "choiceOrdinal" -> Integer.valueOf(text);
                 case BOOLEAN_COLUMN -> typedFlag(text);
+                case DATETIME_COLUMN, TIME_COLUMN, DURATION_COLUMN -> typedTime(column, text);
                 default -> throw new IllegalArgumentException("no sorted column " + column);
             };
         } catch (NumberFormatException | DateTimeParseException unreadable) {
             throw new DispatchException(DispatchException.Reason.CURSOR_MALFORMED,
                 List.of(PageCursor.AFTER));
         }
+    }
+
+    /** A value of the column of a time type, read from a cursor as a written value is read. */
+    private static Object typedTime(String column, String text) {
+        Optional<?> value = switch (column) {
+            case DATETIME_COLUMN -> ContractCheck.datetime(text);
+            case TIME_COLUMN -> ContractCheck.time(text);
+            default -> ContractCheck.duration(text);
+        };
+        return value.orElseThrow(PageCursor::malformed);
     }
 
     private static Boolean typedFlag(String text) {
@@ -835,9 +873,20 @@ public class QueryService {
         return Boolean.valueOf(text);
     }
 
-    /** A value of a sorted column as a cursor carries it. */
-    private static String text(Object value) {
-        return value instanceof BigDecimal number ? number.toPlainString() : value.toString();
+    /**
+     * A value of a sorted column as a cursor carries it, without loss: a
+     * number in its plain digits, a datetime, a time and a duration in the
+     * form the wire answers them in (REA-0026 D29), every other value as its
+     * text.
+     */
+    private static String text(String column, Object value) {
+        return switch (column) {
+            case DATETIME_COLUMN -> ReadService.datetimeForm((Instant) value);
+            case TIME_COLUMN -> ReadService.timeForm((LocalTime) value);
+            case DURATION_COLUMN -> ReadService.durationForm((Long) value);
+            default -> value instanceof BigDecimal number ? number.toPlainString()
+                : value.toString();
+        };
     }
 
     private static DispatchException absent() {
