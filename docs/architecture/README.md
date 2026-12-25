@@ -50,6 +50,16 @@ What is built at this commit:
   that composes this service may replace with a CDI alternative
   (see [Interfaces](#interfaces)).
 
+This is the community edition. Records, references with version, protection
+classes, the schemas of an activity, the outputs of a delivery per task and
+round, the write of a process engine into an instance bound to a run, the
+eligibility of a task and disjoint releases are not in it; the README lists
+each with the behaviour of this edition and the extension points a composing
+build replaces
+([What this edition does not do](../../README.md#what-this-edition-does-not-do)),
+and the columns the store carries for them without using them are listed
+[below](#columns-this-edition-carries-and-does-not-use).
+
 The service holds no scope table of its own: scopes and tags are the
 platform's, read through two views (`platform/ScopeDirectory.java`,
 `repository/TagRepository.java`). Permissions come from three realm roles of
@@ -345,6 +355,41 @@ schema, `DELETE` only on `task`, the four draft tables, `idempotency_key` and
 `instance_field_member`, `UPDATE` only on named columns, and no `TRUNCATE`;
 the grants are written out in each migration that adds a table
 (`V1`..`V11`, `GRANT` statements).
+
+### Columns this edition carries and does not use
+
+The store line carries the structure of a record and of a reference with
+version, and two kinds of act, that a build composing the service writes and
+this edition never does. Each stays empty, or holds only the value it takes
+without them, for one of two reasons: the type check of this edition refuses
+`record`, `versioned_ref` and every field with a parent at `define`
+(`domain/CommunityControlFieldTypeCheck.java`), so no declaration with a parent
+and no value of either type is ever written; or the default of an extension
+point never writes the act (`domain/CommunityTakeUpAdmission.java`,
+`surface/CommunityAddedCalls.java`).
+
+| Table | Column, check, key or index | Created in | In this edition |
+|---|---|---|---|
+| `control_field` | `parent_field_id`, its key `fk_control_field_control_field_parent` onto a field of the same version and the check `ck_control_field_parent_before` (`parent_field_id < id`) | `V11` | always empty: no field with a parent is defined |
+| `control_field` | `uq_control_field_version_parent_name`, a name once per parent, a missing parent folded to 0 | `V11` | holds as a name once per version, since every parent is empty |
+| `control_field` | `ck_control_field_type` admits `record` and `versioned_ref` | `V11`, again in `V15` | no field of either type: `define` refuses both |
+| `field_value` | `ck_field_value_value_type` admits `versioned_ref`, and `ck_field_value_typed_value` holds its value in `text_value` | `V11`, again in `V15` | no value of the type is written |
+| `field_list` | `ck_field_list_value_type` admits `record` and `versioned_ref` | `V11`, again in `V15` | no list of either type is written |
+| `field_list` | `idx_field_list_control_field_act`, the list of a field by its act, for the read of a record in force | `V11` | kept on every list; no record is written for it to find |
+| `field_list_element` | `parent_element_id`, its key `fk_field_list_element_field_list_element_parent` onto an element of the same list and the key `uq_field_list_element_list_id` it points to | `V10` | always empty: every element stands at the top of its list |
+| `field_list_element` | `uq_field_list_element_ordinal`, one place per ordinal among the elements of one parent, a missing parent folded to 0 | `V10` | holds as one place per ordinal in the list, since every parent is empty |
+| `field_list_element` | `node_kind` (`value`, `record` or `list`, `value` by default) and the check `ck_field_list_element_node_kind` | `V11` | always `value` |
+| `field_list_element` | `member_field_id` and the check `ck_field_list_element_parent_member` (a member exactly where there is a parent) | `V11` | always empty |
+| `field_list_element` | `typed_field_id`, generated as the member where there is one and the field of the list otherwise, and the keys `fk_field_list_element_control_field_typed_type` and `fk_field_list_element_control_field_typed_enumeration` on it | `V11` | always equal to `control_field_id`, so the two keys hold as the keys on the field of the list did before `V11` |
+| `field_list_element` | `ck_field_list_element_parent_before` (a parent before its child); `ck_field_list_element_one_value` and `ck_field_list_element_typed_value`, which let an element of kind `record` or `list` hold no value | `V11`, the last two again in `V15` | met by every row through its empty parent and its kind `value` |
+| `field_list_element` | `ck_field_list_element_value_type` admits `record` and `versioned_ref` | `V11`, again in `V15` | no element of either type is written |
+| `field_list_element` | `uq_field_list_element_choice_parent` and `uq_field_list_element_ref_parent`, a choice and a ref once under one parent and one member | `V11`, again in `V13` | match no row: both are partial on a parent that is present |
+| `act` | the kind `take_up_refused` in `ck_act_kind`, the column `refusal_reason` and the checks `ck_act_refusal_reason` and `ck_act_refusal_reason_kind` | `V12` | never written: the default take-up admission admits every take-up |
+| `act` | the kind `added_call` in `ck_act_kind` and in `ck_act_object`, the column `call_name` and the checks `ck_act_call_name_kind` and `ck_act_added_call_audit` | `V14` | never written: the default adds no call to an instance |
+
+`instance_field_member` takes neither `record` nor `versioned_ref`
+(`V15__time_types.sql`, `ck_instance_field_member_value_type`), so it carries
+nothing of this kind.
 
 The store is explained table by table, with its invariants and assessments,
 in [docs/data-model](../data-model/README.md).

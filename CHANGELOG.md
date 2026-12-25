@@ -153,6 +153,24 @@ GitHub release. Releases before 0.11.0 are described on the
   deleted since) no longer names that address, as the head of a task curated
   into a task the caller does not see names none either.
 
+### Operators
+
+- **The edition boundary is documented.** The README section "What this
+  edition does not do" names the capabilities this edition does not have
+  (records and references with version, protection classes and the read
+  filter, the schemas of an activity, the outputs of a delivery per task and
+  round, the write of a process engine into an instance bound to a run, the
+  eligibility of a task and disjoint releases), how this edition behaves in
+  their place, and the extension points a composing build replaces to add
+  them. The extension point `AddedCalls` joins the table of extension points
+  there, which now names all twelve. The architecture document lists the
+  columns, checks, indexes and kinds of act the store carries for them and
+  this edition never writes. No code and no store changes.
+- **The time types are documented with their wire forms and bounds.** The
+  table of types in the README has a row each for `datetime`, `time` and
+  `duration`, with the form taken, the bounds and the form answered, and the
+  communication protocol spells them out for an agent.
+
 ### Library consumers
 
 - **The canonical form of the time types.** `CanonicalForm.of` takes

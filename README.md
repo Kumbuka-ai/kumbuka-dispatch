@@ -61,6 +61,12 @@ as a tool `dispatch_<call>`. An agent that commissions or performs tasks speaks
 the protocol described in
 [docs/communication-protocol.md](docs/communication-protocol.md).
 
+This repository is the community edition. Records, versioned references,
+protection classes, activity schemas, the outputs of a step, the write of an
+engine and the eligibility of a task are not in it; a build that composes the
+service adds them through its extension points, as
+[What this edition does not do](#what-this-edition-does-not-do) lists.
+
 ## Highlights
 
 | | |
@@ -73,6 +79,30 @@ the protocol described in
 | **Two-layer tenant isolation** | The ORM filters every statement on the tenant, and PostgreSQL row-level security filters everything else. |
 | **No operator read path** | The service role owns nothing, and the provider's role holds no grant that would let it read a task. |
 | **Self-hostable** | One container image, configured entirely by environment variables; no hostname and no credential in the repository. |
+| **A stated edition boundary** | What this edition does not do, how it behaves instead and which extension point a composing build replaces: [What this edition does not do](#what-this-edition-does-not-do). |
+
+## What this edition does not do
+
+This repository is the community edition of the dispatch service. The
+capabilities below are not in it. At each place where one of them would act,
+the core asks an [extension point](#extension-points), and the default of
+this edition there adds nothing, refuses or admits everything. A build that
+composes the service replaces those defaults and so adds the capability; a
+self-hoster who runs this repository's image does not reach it.
+
+| Capability | What this edition does instead | Extension points a composing build replaces |
+|---|---|---|
+| **Records** (a field with members) and **references with version** (the type `versioned_ref`) | `define` refuses a field of type `record` or `versioned_ref`, and every field with a `parent`, as `ARGUMENT_INVALID` naming the entry `fields.schema[<i>]`; so this edition writes no value of either | `ControlFieldTypeCheck` admits and checks them, `DefinitionMembers` names the types it adds in the declaration; the core writes and reads the tree of a record once the check admits it |
+| **Protection classes** of a field, and the **read filter** that withholds a protected value | an entry of `fields.schema` takes only the members `define` declares, so a class on it is refused as `ARGUMENT_UNKNOWN`; every value is answered as stored, and a listing by any control field is admitted | `DefinitionMembers` adds the member to the entries of `define` and declares the withheld form and the permission, `ControlFieldTypeCheck` checks it at `define`, `ControlFieldAdditionalStorage` keeps it and answers it in `read_definition`; `ControlFieldReadFilter`, told the facts of the call by `CallerFactsSource`, answers a withheld form or refuses a listing as `ROLE_INSUFFICIENT` |
+| **Input and output schemas of an activity**, and the check of a delivery against the output schema | an entry of `fields.activities` takes only the members `define` declares, so a schema on it is refused as `ARGUMENT_UNKNOWN`; a delivery is checked against the result contract of its activity with the types of this edition, and nothing else | `DefinitionMembers` adds the members to the activities of `define`, `ControlFieldAdditionalStorage` keeps them and answers them on the activities in `read_definition`; `ControlFieldTypeCheck`, asked once per delivery with the result contract, checks the delivery against them |
+| **Outputs of a delivery kept per task and round**, and the rule that such a delivery writes no value of the instance | a task carries no round and no outputs of its own: `create` refuses every member it does not declare as `ARGUMENT_UNKNOWN`; every accepted delivery puts its values in force for the instance | `DefinitionMembers`, `AddedMembersCheck`, `AddedMembersStorage` and `AddedMembersReader` add, check, keep and answer members of a task at `create` and `read`; `ControlFieldAdditionalStorage` is handed every delivery with its act and its checked values; `ValuesInForceOnAccept` decides per acceptance whether the values go in force |
+| **The write of a process engine**: its internal identity writes values of an instance bound to a run from the outputs of a step, a record only whole and a list only by appending | no call is added to an instance: the declaration, the tool list, the routes and `next` carry the 39 calls alone, the act `added_call` is never written, and `start` takes no binding to a run | `AddedCalls` adds a call to an instance, which writes values through the port of the core as one act `added_call`, a field whole or appended to the list in force of a field marked `many`; the core checks the form, the scope and the permission the part declares, the part whatever else it demands of the caller; `DefinitionMembers` with the three `AddedMembers*` parts adds a member to `start` |
+| **Eligibility of a task** (who sees it, who may take it up) and **disjoint releases** of a release chain | every caller its permissions admit sees every task, every take-up the state and the holder admit goes ahead, and the act `take_up_refused` is never written | `TaskVisibility` hides a task, answered `NOT_FOUND` as an absent one; `TakeUpAdmission` hides or refuses a take-up and has it recorded as `take_up_refused` with a reason; the condition and the chain arrive as members of `create` through `DefinitionMembers` and the three `AddedMembers*` parts |
+
+The store of this edition carries the columns and checks a record and a
+reference with version need, and the two kinds of act above, without using
+them; they are listed in
+[docs/architecture](docs/architecture/README.md#columns-this-edition-carries-and-does-not-use).
 
 ## How it works
 
@@ -394,12 +424,14 @@ call to an unknown tool. The endpoint is present unless the build sets
 ### Control fields
 
 A version declares its control fields, each with a name, a type and the mark
-`many`. The type check in this repository carries ten types: the seven below
-and the time types `datetime`, `time` and `duration`. A value of each is checked
-against its type when a start or a delivery writes it. A value of a time type is
-taken in the forms of DEC-0060/C13 and answered in its normal form, a `datetime`
-in UTC. A listing compares a value of a time type sent in any of these forms by
-the value it names, and sorts by a single field of a time type by its value.
+`many`. The type check in this repository carries the ten types below. A
+value of each is checked against its type when a start or a delivery writes
+it. A value of a time type is taken in the forms of DEC-0060/C13 and answered
+in its normal form, a `datetime` in UTC; the form sent is not kept. A listing
+compares a value of a time type sent in any of these forms by the value it
+names, and sorts by a single field of a time type by its value. A value outside
+the form or the bounds of its type, and a value of a time type that is no
+string, is refused as `ARGUMENT_INVALID` (see below).
 
 | Type | Value |
 |---|---|
@@ -410,6 +442,9 @@ the value it names, and sorts by a single field of a time type by its value.
 | `choice` | a value of the field's enumeration |
 | `ref` | the complete address of a delivery, an item or a document (`dispatch://`, `worklist://` or `document://`), checked for its form and never resolved |
 | `secret_ref` | the **name** of a secret, never the secret itself: 1 to 255 ASCII letters, digits, `.`, `_`, `/`, `:` and `-`, checked for its form and never resolved |
+| `datetime` | an instant, sent as an RFC 3339 date and time with an offset: `YYYY-MM-DDTHH:MM:SS`, at most three digits of a fraction of the second, then `Z` or `+HH:MM` / `-HH:MM` with an offset of at most 23:59; `T` and `Z` in either case. From 0001-01-01T00:00:00Z to 9999-12-31T23:59:59.999Z once taken to UTC, so to the whole millisecond and before 10000-01-01T00:00:00Z; no second 60. Answered as `YYYY-MM-DDTHH:MM:SS.sssZ` in UTC, the offset sent not kept |
+| `time` | a time of day without a date and without an offset: `HH:MM:SS` with at most three digits of a fraction, from 00:00:00 to 23:59:59.999. Answered as `HH:MM:SS.sss` |
+| `duration` | a length of time, sent as `P[nD][T[nH][nM][n[.f]S]]`: the designators in upper case and in this order, at least one component, hours, minutes and seconds only after a `T` and a `T` only before one of them, whole numbers of days, hours and minutes, at most three digits of a fraction on the seconds alone, leading zeros admitted, no sign, no year, month or week; a day counts 24 hours. So never negative and in whole milliseconds, at most 9223372036854775807 milliseconds. Answered in its normal form: days, then hours below 24, minutes and seconds below 60, a component that is zero left out (`PT1H30M` for `PT90M`), `PT0S` for zero |
 
 **A list is written whole.** A field marked `many` holds an ordered list of
 values of its type, sent as a JSON array and replaced as a whole; no call adds,
@@ -434,7 +469,8 @@ The store also carries the structure of a **record**: a field may have members
 `versioned_ref` exist in the store, and the service writes and reads the tree of
 a field with members. The type check in this repository admits neither type and
 no field with a parent, so `define` refuses them; a build that replaces the type
-check (see below) can admit them.
+check (see below) can admit them, as
+[What this edition does not do](#what-this-edition-does-not-do) states.
 
 </details>
 
@@ -445,8 +481,9 @@ public interfaces in `ai.kumbuka.dispatch.domain` and
 `ai.kumbuka.dispatch.surface`, and so do the members a build adds to the
 creation of a task and the start of an instance, the decision whether an
 accepted delivery puts its values in force, the source of the facts of a call
-the read filter is told, and the two decisions at a task:
-whether a caller sees it, and whether a caller may take it up. Each has one
+the read filter is told, the two decisions at a task:
+whether a caller sees it, and whether a caller may take it up, and the calls a
+build adds to an instance. These are twelve interfaces. Each has one
 default in this repository, a plain
 application-scoped bean; a downstream build may replace one with a CDI
 alternative with a priority.
@@ -464,6 +501,7 @@ alternative with a priority.
 | `ValuesInForceOnAccept` | once per `accept`, under its locks: whether the delivered values go in force for the instance | yes, for every activity |
 | `TaskVisibility` | before every other check of a call that answers a task at its address or acts on it, for a task a call names beside it (`concerns`, the target of `relate`), and once per block of rows `query` and `read_trace` read: which tasks the caller sees. A task it hides answers `NOT_FOUND` as an absent one, and its rows and acts are left out of a page, which fills from the rows that follow | every caller sees every task |
 | `TakeUpAdmission` | once per `claim`, under its locks, after the checks of state and holder and before anything is written, never for an idempotent repeat: admitted, hidden or refused, with a reason of at most 500 characters. A hidden take-up answers `NOT_FOUND`, a refused one `ROLE_INSUFFICIENT`, neither the reason; each writes the act `take_up_refused` with the caller and the reason after the claim's transaction, without changing state, holder or conflict token | admits every take-up; the act is never written |
+| `AddedCalls` | once, when the application starts: the calls a build adds to an instance, each with its name, the name of its permission, its arguments, texts, effect class and the states it is offered in; and once per such call, after the core checked its form, scope, permission and idempotency key, in the transaction that writes the act: the call made, which may write values of the instance through the port of the core, once at most, as one act `added_call` | adds no call; the act `added_call` is never written |
 
 ### How isolation is built
 
