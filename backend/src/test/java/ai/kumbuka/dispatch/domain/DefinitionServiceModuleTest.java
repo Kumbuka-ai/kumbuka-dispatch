@@ -7,8 +7,12 @@
  */
 package ai.kumbuka.dispatch.domain;
 
+import ai.kumbuka.dispatch.adapter.payload.Payloads;
+import ai.kumbuka.dispatch.adapter.payload.SerialisationCustomizer;
 import ai.kumbuka.dispatch.repository.DefinitionRepository;
 import ai.kumbuka.dispatch.repository.InstanceRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -353,7 +357,41 @@ class DefinitionServiceModuleTest {
         assertThat(view.addedAt(1).get("origin")).as("the second the very value answered")
             .isSameAs(stored);
         verify(storage).definitionMembers(declared);
+        verify(storage).activityMembers(declared);
         verifyNoMoreInteractions(storage);
+    }
+
+    @Test
+    void the_read_places_the_members_the_store_answers_on_their_activities_unread() {
+        Activity review = activity(51L, "review", true);
+        Activity file = activity(52L, "file", false);
+        DefinitionRepository.Declared declared = new DefinitionRepository.Declared(version(),
+            List.of(review, file), List.of(), List.of(), List.of(),
+            List.of(field(41L, "note", "text", null)), List.of());
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
+        Object stored = new Object();
+        when(storage.activityMembers(declared)).thenReturn(List.of(Map.of(),
+            Map.of("mode", stored)));
+
+        DefinitionView view = reader.read(SCOPE, SELECTOR, 2);
+
+        assertThat(view.addedAtActivity(0)).as("the first activity carries none").isEmpty();
+        assertThat(view.addedAtActivity(1).get("mode")).as("the second the very value answered")
+            .isSameAs(stored);
+        assertThat(view.addedAt(0)).as("and the entry of the schema none").isEmpty();
+    }
+
+    @Test
+    void a_store_that_answers_maps_not_one_per_activity_fails_the_read() {
+        DefinitionRepository.Declared declared = new DefinitionRepository.Declared(version(),
+            List.of(activity(51L, "review", true), activity(52L, "file", false)), List.of(),
+            List.of(), List.of(), List.of(), List.of());
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
+        when(storage.activityMembers(declared)).thenReturn(List.of(Map.of()));
+
+        assertThatThrownBy(() -> reader.read(SCOPE, SELECTOR, 2))
+            .as("one map for two activities: a defect of the part, no answer")
+            .isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -383,6 +421,62 @@ class DefinitionServiceModuleTest {
         assertThatThrownBy(() -> reader.read(SCOPE, SELECTOR, 2))
             .as("two maps for a schema of one entry: a defect of the part, no answer")
             .isInstanceOf(IllegalStateException.class);
+    }
+
+    /**
+     * R4 of REA-0027 D30 (1): a build's store written before the read of
+     * the members added to the activities, overriding the read of those added
+     * to the schema alone, still compiles, and the read answers the schema as
+     * before and no member at an activity. The expectations are literals.
+     */
+    @Test
+    void a_store_that_answers_the_members_of_the_schema_alone_reads_as_before()
+        throws Exception {
+        ControlFieldAdditionalStorage schemaAlone = new ControlFieldAdditionalStorage() {
+            @Override
+            public void store(Act act, List<CheckedField> values) {
+                // Keeps nothing of an act.
+            }
+
+            @Override
+            public void storeDefinition(DefinitionRepository.Declared version,
+                                        DefinitionService.Define sent) {
+                // Keeps nothing of a version.
+            }
+
+            @Override
+            public List<Map<String, Object>> definitionMembers(
+                DefinitionRepository.Declared version) {
+                return List.of(Map.of(), Map.of("origin", "register/7"));
+            }
+        };
+        DefinitionService schemaReader = new DefinitionService(repository, instances, typeCheck,
+            schemaAlone, Clock.fixed(NOW, ZoneOffset.UTC));
+        DefinitionRepository.Declared declared = new DefinitionRepository.Declared(version(),
+            List.of(activity(51L, "review", true), activity(52L, "file", false)), List.of(),
+            List.of(), List.of(),
+            List.of(field(41L, "note", "text", null), field(42L, "summary", "text", null)),
+            List.of());
+        when(repository.selected(SCOPE, SELECTOR, 2)).thenReturn(Optional.of(declared));
+
+        ObjectMapper wire = new ObjectMapper();
+        new SerialisationCustomizer().customize(wire);
+        JsonNode fields = wire.readTree(wire.writeValueAsString(
+            Payloads.definition(schemaReader.read(SCOPE, SELECTOR, 2)))).get("fields");
+
+        assertThat(fields.get("schema").toString())
+            .as("the member at the second entry of the schema, as before")
+            .isEqualTo("[{\"name\":\"note\",\"type\":\"text\",\"many\":false},"
+                + "{\"name\":\"summary\",\"type\":\"text\",\"many\":false,"
+                + "\"origin\":\"register/7\"}]");
+        assertThat(fields.get("activities").toString())
+            .as("no member at an activity")
+            .isEqualTo("[{\"name\":\"review\",\"verdict_required\":true,"
+                + "\"outcome_required\":true,\"criteria_required\":true,\"outcome_labels\":[],"
+                + "\"result_contract\":[],\"input_kind\":\"text\",\"may_ask\":true},"
+                + "{\"name\":\"file\",\"verdict_required\":false,\"outcome_required\":false,"
+                + "\"criteria_required\":false,\"outcome_labels\":[],\"result_contract\":[],"
+                + "\"input_kind\":\"none\",\"may_ask\":false}]");
     }
 
     @Test

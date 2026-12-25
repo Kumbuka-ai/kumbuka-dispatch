@@ -27,12 +27,13 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * written under that act by then, as that transaction sees them, and every
  * version {@code define} calls it for, with the transaction and the rows of
  * the version it was handed; armed, it fails with {@link #FAILURE}. Asked
- * for the added members of a stored version, it answers those a test hands
- * it, as stored, and none where no test hands any (REA-0027 D28 (2)).
+ * for the added members of a stored version, at the entries of its schema or
+ * at its activities, it answers those a test hands it, as stored, and none
+ * where no test hands any (REA-0027 D28 (2), D30 (1)).
  *
  * <p>An alternative without a priority, enabled only by the profiles of
- * {@link ReplaceablePartsIT}, {@link DefinitionSeamIT}, {@link CoreStepSeamIT} and
- * {@link AddedCallSeamIT}
+ * {@link ReplaceablePartsIT}, {@link DefinitionSeamIT}, {@link CoreStepSeamIT}
+ * (and so {@link ActivityMembersSeamIT}) and {@link AddedCallSeamIT}
  * (REA-0026 D26).
  */
 @Alternative
@@ -77,6 +78,7 @@ public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage 
     private volatile boolean armed;
     private volatile @Nullable UUID watchedScope;
     private volatile List<Map<String, Object>> stored = List.of();
+    private volatile List<Map<String, Object>> storedAtActivities = List.of();
 
     @Override
     public void store(Act act, List<CheckedField> values) {
@@ -110,9 +112,23 @@ public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage 
         return stored;
     }
 
+    @Override
+    public List<Map<String, Object>> activityMembers(DefinitionRepository.Declared version) {
+        return storedAtActivities;
+    }
+
     /** Answers these added members, one map per entry of the schema, for every later read. */
     void answerMembers(List<Map<String, Object>> members) {
         stored = List.copyOf(members);
+    }
+
+    /**
+     * Answers these added members at the activities for every later read, as
+     * handed: one map per activity, or as many as a test hands to probe a
+     * defective answer.
+     */
+    void answerActivityMembers(List<Map<String, Object>> members) {
+        storedAtActivities = List.copyOf(members);
     }
 
     /** Counts the acts of every later version called for in this scope. */
@@ -141,5 +157,6 @@ public class ReplacedAdditionalStorage implements ControlFieldAdditionalStorage 
         watchedScope = null;
         armed = false;
         stored = List.of();
+        storedAtActivities = List.of();
     }
 }

@@ -42,6 +42,10 @@ import java.util.Map;
  *                           as its additional store answered them (REA-0027 D28 (2)):
  *                           one map per entry, in the order of the schema, or none at
  *                           all where no entry carries one
+ * @param addedActivities    the members a build added to the activities, as its
+ *                           additional store answered them (REA-0027 D30 (1)): one
+ *                           map per activity, in their order, or none at all where no
+ *                           activity carries one
  */
 public record DefinitionView(long id, String selector, int version, String state,
                              boolean verdictRequired, boolean outcomeRequired,
@@ -49,7 +53,8 @@ public record DefinitionView(long id, String selector, int version, String state
                              List<NamedValues> enumerations, List<ActivityEntry> activities,
                              List<ContractEntry> startContract,
                              List<NamedValues> systemEnumerations,
-                             List<Map<String, Object>> added) {
+                             List<Map<String, Object>> added,
+                             List<Map<String, Object>> addedActivities) {
 
     public DefinitionView {
         outcomeLabels = List.copyOf(outcomeLabels);
@@ -62,20 +67,38 @@ public record DefinitionView(long id, String selector, int version, String state
             throw new IllegalStateException("the added members stand by entry of the schema, "
                 + "one map for each entry or none at all");
         }
-        added = added.stream().<Map<String, Object>>map(members ->
-            Collections.unmodifiableMap(new LinkedHashMap<>(members))).toList();
+        if (!addedActivities.isEmpty() && addedActivities.size() != activities.size()) {
+            throw new IllegalStateException("the added members stand by activity, one map for "
+                + "each activity or none at all");
+        }
+        added = frozen(added);
+        addedActivities = frozen(addedActivities);
     }
 
-    /** The view with the members a build added to the entries of its schema. */
-    public DefinitionView withAdded(List<Map<String, Object>> members) {
+    /**
+     * The view with the members a build added to the entries of its schema
+     * and to its activities.
+     */
+    public DefinitionView withAdded(List<Map<String, Object>> fields,
+                                    List<Map<String, Object>> activities) {
         return new DefinitionView(id, selector, version, state, verdictRequired,
-            outcomeRequired, outcomeLabels, schema, enumerations, activities, startContract,
-            systemEnumerations, members);
+            outcomeRequired, outcomeLabels, schema, enumerations, this.activities,
+            startContract, systemEnumerations, fields, activities);
     }
 
     /** The members a build added to the entry of the schema at a position; none where none. */
     public Map<String, Object> addedAt(int entry) {
         return added.isEmpty() ? Map.of() : added.get(entry);
+    }
+
+    /** The members a build added to the activity at a position; none where none. */
+    public Map<String, Object> addedAtActivity(int activity) {
+        return addedActivities.isEmpty() ? Map.of() : addedActivities.get(activity);
+    }
+
+    private static List<Map<String, Object>> frozen(List<Map<String, Object>> members) {
+        return members.stream().<Map<String, Object>>map(entry ->
+            Collections.unmodifiableMap(new LinkedHashMap<>(entry))).toList();
     }
 
     /**

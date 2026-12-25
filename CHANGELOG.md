@@ -174,6 +174,17 @@ GitHub release. Releases before 0.11.0 are described on the
   `DefinitionView.added()` carries them. An answer that is neither empty nor
   one map per entry fails the read as an unexpected failure. Without a build
   the answer is byte for byte as before.
+- **The read of a definition answers the members a build stored at an
+  activity.** `ControlFieldAdditionalStorage.activityMembers(version)`, a new
+  default method beside `definitionMembers(version)`, answers, per entry of
+  `fields.activities`, the members a build added to it, as it stored them; the
+  default answers none, so a store that overrides `definitionMembers` alone
+  compiles and reads as before. `read_definition` (REST and MCP) writes them on
+  their activity after the members of the core, no member read;
+  `DefinitionView.addedActivities()` carries them. An answer that is neither
+  empty nor one map per activity fails the read as an unexpected failure.
+  `define` and `activate` answer as before, and without a build every answer
+  is byte for byte as before.
 - **The types a build's check carries are declared.**
   `DefinitionMembers.types()`, default none: the description of the type of an
   entry of `fields.schema`, in `GET /api/declaration` and the tool list, names
