@@ -39,7 +39,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li><b>R2</b> Of a task delivered twice, the reader is offered for both
  *       deliveries the answer of the filter in place of {@code amount}, the
  *       same the read answers under {@code delivery} for the delivery in
- *       force.</li>
+ *       force; the source of the facts is asked once by that read, for the
+ *       offer and the delivery in force together.</li>
  *   <li><b>R3</b> Of a task sent back, which has no delivery in force, a
  *       reader that asks the offer nothing: the source of the facts is not
  *       asked by the read. Beside it, the same task read by a reader that asks
@@ -106,6 +107,7 @@ class DeliveriesFilterSeamIT {
         for (String surface : DeliveriesCourse.READS.keySet()) {
             InstanceWire.as(identity, InstanceWire.CONSOLE);
             reader.reset();
+            source.reset();
             Map<String, Object> read = DeliveriesCourse.read(surface, task);
             assertThat(reader.calls()).as("the read asks the reader once (%s)", surface)
                 .hasSize(1);
@@ -122,6 +124,10 @@ class DeliveriesFilterSeamIT {
             assertThat(read).as("the read answers the same under delivery (%s)", surface)
                 .containsEntry("delivery", Map.of("verdict", "green", "outcome", "approved",
                     "criteria", List.of(), "values", WITHHELD));
+            assertThat(source.calls())
+                .as("the offer and the delivery in force share the facts of the call: the "
+                    + "source asked once by the read (%s)", surface)
+                .hasSize(1);
         }
     }
 

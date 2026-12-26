@@ -43,8 +43,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       accepted, each with the verdict and the label it was sent with and
  *       its value.</li>
  *   <li><b>R4</b> The activity of the commission in force: {@code review}, of
- *       the version the commission names, version 1; a draft that names no
- *       activity: none.</li>
+ *       the version the commission names, version 1; of a draft the activity
+ *       it names; a draft that names no activity: none.</li>
  *   <li><b>R5</b> A task without a delivery: an empty list.</li>
  * </ul>
  *
@@ -138,6 +138,21 @@ class DeliveriesSeamIT {
                 .isTrue();
             assertThat(asked.activity()).as("the activity review of that version (%s)", surface)
                 .isEqualTo(new ReplacedDeliveriesReader.Activity("review", version));
+        }
+    }
+
+    @Test
+    void the_reader_is_offered_the_activity_a_draft_names() {
+        String draft = new DeliveriesCourse(identity, "offer-draft-activity").draft();
+        long version = InstanceWire.single("SELECT a.definition_version_id "
+            + "FROM dispatch.draft d JOIN dispatch.activity a ON a.id = d.activity_id "
+            + "WHERE d.task_id = ?", TaskWire.taskId(draft));
+
+        for (String surface : DeliveriesCourse.READS.keySet()) {
+            ReplacedDeliveriesReader.Asked asked = readOnce(surface, draft);
+            assertThat(asked.activity()).as("the activity review the draft names (%s)", surface)
+                .isEqualTo(new ReplacedDeliveriesReader.Activity("review", version));
+            assertThat(asked.deliveries()).as("and no delivery (%s)", surface).isEmpty();
         }
     }
 

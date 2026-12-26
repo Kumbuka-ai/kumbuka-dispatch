@@ -61,6 +61,12 @@ final class DeliveriesCourse {
         return address(ReadWire.sent(selector, instance, Map.of(TITLE, "a task")));
     }
 
+    /** A task of the activity review created as a draft; its address. */
+    String draft() {
+        InstanceWire.as(identity, InstanceWire.CONSOLE);
+        return address(ReadWire.drafted(selector, instance, Map.of(TITLE, "a draft")));
+    }
+
     /** A task created as a draft that names no activity; its address. */
     String draftWithoutActivity() {
         InstanceWire.as(identity, InstanceWire.CONSOLE);
