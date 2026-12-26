@@ -50,10 +50,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>R2 and R3, the read filter and the source of the facts, are held by
  * {@link DeliveriesFilterSeamIT}; R6, the community build, by the tests of the
- * read that run without this profile. The double is an alternative without a
- * priority, enabled by the profile of this class alone. Runs against a real
- * PostgreSQL under the runtime role; every expectation is written here as a
- * literal or read from the store by SQL.
+ * read that run without this profile and were left unchanged, among them
+ * {@code CommunityCommissionIT}, {@code CommunityDefaultsIT}, {@code
+ * CommunityAcceptanceIT} and {@code surface.ReadCallsIT}. The double is an
+ * alternative without a priority, enabled by the profile of this class alone.
+ * Runs against a real PostgreSQL under the runtime role; every expectation is
+ * written here as a literal or read from the store by SQL.
  */
 @QuarkusTest
 @TestProfile(DeliveriesSeamIT.ReplacedSeam.class)

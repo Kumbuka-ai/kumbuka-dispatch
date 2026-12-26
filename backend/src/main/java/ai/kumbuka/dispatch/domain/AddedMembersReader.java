@@ -44,8 +44,9 @@ public interface AddedMembersReader {
      * of its commission in force, read only when the reader asks them, in the
      * transaction of the read, the values of each delivery as the read filter
      * answers them for the facts of the call ({@link TaskDeliveries}). A build
-     * may answer members of the task from them; it reads no row of the core
-     * and no identity of its own to do so.
+     * may answer members of the task from them, so it need not read the rows
+     * of the core or an identity of its own for them; nothing here prevents a
+     * build from doing so, and the seam is offered so that it does not.
      *
      * <p>Delegates to {@link #task(PlacedTask)} and asks the offer nothing, so
      * a reader that does not override it answers as it did before.

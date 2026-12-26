@@ -34,7 +34,8 @@ import java.util.function.Supplier;
  * answers under {@code delivery}: each value, and each list or record as a
  * whole, as the read filter answers it for the facts of the call, which are
  * asked of their source at most once per read, shared with the read's own
- * answer (REA-0027 D26). A build reads no identity of its own to answer them.
+ * answer (REA-0027 D26), so a build needs no identity of its own to answer
+ * them.
  *
  * <p>What a build may do with the offer: answer members of the task from it,
  * which the read answers under {@code fields} as it answers every added
