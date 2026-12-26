@@ -173,6 +173,19 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Library consumers
 
+- **The read of a task offers its reader the deliveries of the task.**
+  `AddedMembersReader.task(PlacedTask, TaskDeliveries)`, a new default method
+  that delegates to `task(PlacedTask)`, is what the read of a task calls now.
+  `TaskDeliveries` offers every delivery of the task in the order of its acts,
+  with the surrogate of its act, whether an `accept` of the task refers to it,
+  its verdict, its label and its values, the values as the read filter answers
+  them for the facts of the call, built by the code that answers the delivery
+  in force under `delivery`; and the activity of the commission in force by
+  name and version, or none. Both are read only when the reader asks, in the
+  transaction of the read. A reader that overrides `task(PlacedTask)` alone
+  compiles and answers as before; the community reader asks nothing, and
+  every answer of the read is as before. The read of an instance is
+  unchanged.
 - **The canonical form of the time types.** `CanonicalForm.of` takes
   `datetime`, `time` and `duration` in the forms of DEC-0060/C13 and gives the
   forms of DEC-0060/C6: `YYYY-MM-DDTHH:MM:SS.sssZ` in UTC, `HH:MM:SS.sss`, and

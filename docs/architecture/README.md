@@ -208,7 +208,10 @@ service with it; `domain/ReplacedTaskVisibility.java` and
 `domain/ListingVisibilitySeamIT.java` and `domain/TakeUpSeamIT.java`;
 `domain/ReplacedReadFilter.java` and `domain/ReplacedCallerFactsSource.java`
 are enabled by `domain/ReadFilterSeamProfile.java` for
-`domain/ReadFilterSeamIT.java`; `surface/ReplacedAddedCalls.java`, which adds
+`domain/ReadFilterSeamIT.java`, and together with
+`domain/ReplacedDeliveriesReader.java` by the profile of
+`domain/DeliveriesFilterSeamIT.java`; `domain/ReplacedDeliveriesReader.java`
+alone by the profile of `domain/DeliveriesSeamIT.java`; `surface/ReplacedAddedCalls.java`, which adds
 one call that writes one value, by the profile of `surface/AddedCallSurfaceIT.java`.
 Quarkus resolves the alternative when the application is
 built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
@@ -222,7 +225,7 @@ built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 | `surface/DefinitionMembers.java` | the members a build adds to `define`, `create` and `start` in the declaration, the types its check carries beyond the community catalogue, and the permissions it checks without a call of its own and the forms it may answer in place of a value | `surface/CommunityDefinitionMembers.java`: none |
 | `domain/AddedMembersCheck.java` | the check of the members added to `create` and `start` | `domain/CommunityAddedMembersCheck.java`: refuses every added member |
 | `domain/AddedMembersStorage.java` | the store of the added members | `domain/CommunityAddedMembersStorage.java`: nothing |
-| `domain/AddedMembersReader.java` | what the read of a task or instance answers for added members | `domain/CommunityAddedMembersReader.java`: none |
+| `domain/AddedMembersReader.java` | what the read of a task or instance answers for added members; the read of a task offers it the task's deliveries and the activity of its commission in force (`domain/TaskDeliveries.java`), read only when it asks, the values built by `deliveryHead` of `domain/ReadService.java` as for the delivery in force and so passed through the read filter | `domain/CommunityAddedMembersReader.java`: none, asks nothing |
 | `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
 | `domain/TaskVisibility.java` | whether a caller sees a task: asked before every other check of a call on a task, and once per block of rows by `query` and `read_trace`; a task it hides answers `NOT_FOUND` as an absent one | `domain/CommunityTaskVisibility.java`: every task |
 | `surface/AddedCalls.java` | the calls a build adds to an instance, each with its name, the name of its permission, its arguments, texts, effect class and the states it is offered in, and how such a call is made once the core checked it | `surface/CommunityAddedCalls.java`: none |

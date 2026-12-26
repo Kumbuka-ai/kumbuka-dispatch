@@ -30,7 +30,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * is answered.
  *
  * <p>An alternative without a priority, enabled only by the profiles of
- * {@link ReplaceablePartsIT} and {@link ReadFilterSeamProfile} (REA-0026 D26).
+ * {@link ReplaceablePartsIT}, {@link ReadFilterSeamProfile} and
+ * {@link DeliveriesFilterSeamIT} (REA-0026 D26).
  */
 @Alternative
 @ApplicationScoped

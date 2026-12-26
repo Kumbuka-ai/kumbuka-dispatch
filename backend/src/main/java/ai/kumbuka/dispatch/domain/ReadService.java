@@ -169,7 +169,11 @@ public class ReadService {
      * <p>The tokens of the tags it carries, read as a page of {@code query}
      * reads them, the task it was curated into and the number of its
      * appendices close the head (D39, D40, D46), and after them the members
-     * the reader of the added members returns for it (REA-0029 D10).
+     * the reader of the added members returns for it (REA-0029 D10). The
+     * reader is offered beside the task its deliveries and the activity of
+     * its commission in force, read only if it asks them; the facts of the
+     * call are shared between that offer and the delivery in force, so their
+     * source is asked at most once by the read (REA-0029 D16 (5)).
      *
      * @throws DispatchException {@code NOT_FOUND} where the scope holds no such task
      */
@@ -182,8 +186,15 @@ public class ReadService {
             read.instance());
         EffectiveState state = read.at().state();
         TaskHeadView.Holder holder = holderOf(actor, read.at());
+        CallerFactsOnce facts = facts(actor, scopeId, address.instance());
+        @Nullable Long activityId = (draft != null ? draft.activityId() : task.activityId())
+            .orElse(null);
+        TaskDeliveries offered = new TaskDeliveries(
+            () -> deliveries(facts, scopeId, task, declared),
+            () -> commissioned(declared, activityId));
         Map<String, Object> added = addedReader.task(new PlacedTask(InstanceService.placed(
-            scopeId, address.instance(), read.instance()).tenant(), scopeId, address, task.id()));
+            scopeId, address.instance(), read.instance()).tenant(), scopeId, address, task.id()),
+            offered);
         if (draft != null) {
             return new TaskHeadView(read.view(), draft.title(),
                 draft.addressedRole().orElse(null),
@@ -204,8 +215,7 @@ public class ReadService {
                 .map(CommissionCriterion::identifier).toList(),
             bundle(scopeId, task, state),
             deliveryInForce(scopeId, task, state.state())
-                .map(act -> deliveryHead(facts(actor, scopeId, address.instance()), scopeId,
-                    act, declared))
+                .map(act -> deliveryHead(facts, scopeId, act, declared))
                 .orElse(null),
             written.heads(), new TaskHeadView.References(
                 tags.tokens(scopeId, List.of(task.id())).getOrDefault(task.id(), List.of()),
@@ -692,9 +702,37 @@ public class ReadService {
     }
 
     /**
+     * Every delivery of a task, in the order of its acts, as the reader of
+     * the added members is offered them: each with whether an act {@code
+     * accept} of the task refers to it, and its verdict, its label and its
+     * values as {@link #deliveryHead} builds them for the delivery in force,
+     * so the read filter answers them alike (REA-0029 D16 (5)).
+     */
+    private List<TaskDeliveries.Delivery> deliveries(CallerFactsOnce facts, UUID scopeId,
+                                                     Task task,
+                                                     DefinitionRepository.Declared declared) {
+        List<Act> onTask = acts.ofTask(scopeId, task.id());
+        Set<Long> accepted = onTask.stream()
+            .filter(act -> Act.Kind.ACCEPT.wireName().equals(act.kind()))
+            .map(Act::refersToActId)
+            .flatMap(Optional::stream)
+            .collect(Collectors.toSet());
+        return onTask.stream()
+            .filter(act -> Act.Kind.DELIVER.wireName().equals(act.kind()))
+            .map(act -> {
+                TaskHeadView.DeliveryHead head = deliveryHead(facts, scopeId, act, declared);
+                return new TaskDeliveries.Delivery(act.id(), accepted.contains(act.id()),
+                    head.verdict(), head.outcome(), head.values());
+            })
+            .toList();
+    }
+
+    /**
      * A delivery by its control: its verdict, its label, its reports and its
      * values, each value and each list or record as a whole as the read
-     * filter answers it for the facts of the call.
+     * filter answers it for the facts of the call. Builds the delivery in
+     * force the head answers and every delivery the reader of the added
+     * members is offered.
      */
     private TaskHeadView.DeliveryHead deliveryHead(CallerFactsOnce facts, UUID scopeId,
                                                    Act delivered,
@@ -1137,6 +1175,22 @@ public class ReadService {
         }
         return declared.activities().stream().filter(activity -> activity.id().equals(activityId))
             .map(Activity::name).findFirst().orElse(null);
+    }
+
+    /**
+     * The activity a commission names, by its name and the version that
+     * declares it, as the reader of the added members is offered it; absent
+     * where the commission names none.
+     */
+    private static Optional<TaskDeliveries.Activity> commissioned(
+            DefinitionRepository.Declared declared, @Nullable Long activityId) {
+        if (activityId == null) {
+            return Optional.empty();
+        }
+        return declared.activities().stream().filter(activity -> activity.id().equals(activityId))
+            .findFirst()
+            .map(activity -> new TaskDeliveries.Activity(activity.name(),
+                declared.version().id()));
     }
 
     static String labelName(DefinitionRepository.Declared declared, long labelId) {

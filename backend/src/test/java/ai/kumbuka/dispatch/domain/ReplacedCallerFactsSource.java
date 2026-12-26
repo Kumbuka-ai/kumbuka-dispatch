@@ -25,7 +25,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * call and the facts it answered.
  *
  * <p>An alternative without a priority, enabled only by {@link
- * ReadFilterSeamProfile} (REA-0026 D26).
+ * ReadFilterSeamProfile} and the profile of {@link DeliveriesFilterSeamIT}
+ * (REA-0026 D26).
  */
 @Alternative
 @ApplicationScoped
