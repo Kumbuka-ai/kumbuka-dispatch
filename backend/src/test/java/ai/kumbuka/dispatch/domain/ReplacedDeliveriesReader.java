@@ -68,6 +68,20 @@ public class ReplacedDeliveriesReader implements AddedMembersReader {
     }
 
     @Override
+    public Map<String, Object> task(PlacedTask task, TaskDeliveries deliveries) {
+        if (!asks) {
+            return task(task);
+        }
+        calls.add(new Asked(task, true, deliveries.deliveries().stream()
+            .map(delivery -> new Delivery(delivery.actId(), delivery.accepted(),
+                delivery.verdict(), delivery.label(), delivery.values()))
+            .toList(), deliveries.activity()
+            .map(activity -> new Activity(activity.name(), activity.versionId()))
+            .orElse(null)));
+        return Map.of();
+    }
+
+    @Override
     public Map<String, Object> instance(PlacedInstance instance) {
         return Map.of();
     }

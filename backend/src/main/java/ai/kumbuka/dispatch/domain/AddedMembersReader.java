@@ -21,7 +21,9 @@ import java.util.Map;
  * <p>The read of a task and of an instance asks it once, in the transaction
  * of the read, and answers what it returns under {@code fields}, by the
  * declared names, after the members the read answers itself. A name the read
- * answers itself is a defect of the reader.
+ * answers itself is a defect of the reader. The read of a task asks it by
+ * {@link #task(PlacedTask, TaskDeliveries)}, which offers beside the task its
+ * deliveries and the activity of its commission in force (REA-0029 D16 (5)).
  */
 public interface AddedMembersReader {
 
@@ -32,6 +34,28 @@ public interface AddedMembersReader {
      * @param task the task read
      */
     Map<String, Object> task(PlacedTask task);
+
+    /**
+     * The added members of a task, by their declared names, in the order they
+     * are answered; empty where it has none. The method the read of a task
+     * calls.
+     *
+     * <p>Beside the task it is offered the task's deliveries and the activity
+     * of its commission in force, read only when the reader asks them, in the
+     * transaction of the read, the values of each delivery as the read filter
+     * answers them for the facts of the call ({@link TaskDeliveries}). A build
+     * may answer members of the task from them; it reads no row of the core
+     * and no identity of its own to do so.
+     *
+     * <p>Delegates to {@link #task(PlacedTask)} and asks the offer nothing, so
+     * a reader that does not override it answers as it did before.
+     *
+     * @param task       the task read
+     * @param deliveries its deliveries and the activity of its commission in force
+     */
+    default Map<String, Object> task(PlacedTask task, TaskDeliveries deliveries) {
+        return task(task);
+    }
 
     /**
      * The added members of an instance, by their declared names, in the order
