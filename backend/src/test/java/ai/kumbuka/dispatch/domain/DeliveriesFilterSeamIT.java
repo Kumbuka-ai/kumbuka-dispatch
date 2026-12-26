@@ -47,9 +47,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  *       the offer: the source is asked once.</li>
  * </ul>
  *
- * <p>The doubles are alternatives without a priority, enabled by the profile
- * of this class alone. Runs against a real PostgreSQL under the runtime role;
- * every expectation is written here as a literal.
+ * <p>The doubles are alternatives without a priority, which the profile of
+ * this class enables together. Runs against a real PostgreSQL under the
+ * runtime role; every expectation is written here as a literal.
  */
 @QuarkusTest
 @TestProfile(DeliveriesFilterSeamIT.ReplacedSeam.class)

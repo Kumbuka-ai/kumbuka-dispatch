@@ -53,7 +53,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * read that run without this profile and were left unchanged, among them
  * {@code CommunityCommissionIT}, {@code CommunityDefaultsIT}, {@code
  * CommunityAcceptanceIT} and {@code surface.ReadCallsIT}. The double is an
- * alternative without a priority, enabled by the profile of this class alone.
+ * alternative without a priority; the profile of this class enables it and
+ * no other double.
  * Runs against a real PostgreSQL under the runtime role; every expectation is
  * written here as a literal or read from the store by SQL.
  */
