@@ -112,6 +112,7 @@ final class DeliveriesCourse {
         fields.put("text", "zz-return-text");
         fields.put("verdict", verdict);
         fields.put("outcome", ReadWire.LABEL);
+        fields.put("translation_basis", "zz-basis");
         fields.put("values", Map.of(AMOUNT, amount));
         return ReadWire.on(PREFIX + "deliver", latest, Map.of(RECEIPT, receipt,
             InstanceWire.FIELDS, fields));
