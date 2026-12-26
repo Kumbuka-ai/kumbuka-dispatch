@@ -67,11 +67,17 @@ final class DeliveriesCourse {
         return address(ReadWire.drafted(selector, instance, Map.of(TITLE, "a draft")));
     }
 
-    /** A task created as a draft that names no activity; its address. */
-    String draftWithoutActivity() {
+    /**
+     * A task created as a draft that names no activity, in an instance of a
+     * selector of the prefix given whose version declares none, so {@code
+     * create} takes none for it; its address.
+     */
+    static String draftWithoutActivity(TestIdentityAssociation identity, String prefix) {
+        String name = TaskWire.plant(prefix).selector();
         InstanceWire.as(identity, InstanceWire.CONSOLE);
+        String instance = TaskWire.started(name);
         return address(InstanceWire.answer(InstanceWire.mcp(TaskWire.CREATE,
-            TaskWire.create(selector, instance, Map.of(TITLE, "a draft")))));
+            TaskWire.create(name, instance, Map.of(TITLE, "a draft")))));
     }
 
     /**

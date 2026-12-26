@@ -158,7 +158,7 @@ class DeliveriesSeamIT {
 
     @Test
     void the_reader_is_offered_no_activity_for_a_task_that_names_none() {
-        String draft = new DeliveriesCourse(identity, "offer-no-activity").draftWithoutActivity();
+        String draft = DeliveriesCourse.draftWithoutActivity(identity, "offer-no-activity");
 
         for (String surface : DeliveriesCourse.READS.keySet()) {
             ReplacedDeliveriesReader.Asked asked = readOnce(surface, draft);
