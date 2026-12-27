@@ -26,9 +26,9 @@
 -- dispatch.act (V1) and no UPDATE, so the answer is written with the act, at
 -- its insert, or not at all.
 --
--- ADDITIVE ONLY, as every migration of this line from V6 on: one column with
--- a constant default, which every row the store holds takes without being
--- rewritten by the application. No drop, no rename, no constraint, no
+-- ADDITIVE ONLY: one column with a constant default, which every row the
+-- store holds takes without being rewritten by the application. No drop, no
+-- rename, no constraint, no
 -- trigger, no new table, no grant: the INSERT the runtime role holds on the
 -- table covers the new column. Nothing of V1 to V15 changed. N-1 compatible
 -- as held by the author: the image before this one names the column in no
