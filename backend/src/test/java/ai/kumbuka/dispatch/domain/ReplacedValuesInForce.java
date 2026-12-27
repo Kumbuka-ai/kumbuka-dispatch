@@ -20,7 +20,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * D11).
  *
  * <p>An alternative without a priority, enabled only by the profile of
- * {@link AcceptanceSeamIT} (REA-0026 D26).
+ * {@link AcceptanceSeamIT}, which {@link AcceptedListSeamIT} shares, and by
+ * the profile of {@link AcceptedRecordSeamIT} (REA-0026 D26).
  */
 @Alternative
 @ApplicationScoped
