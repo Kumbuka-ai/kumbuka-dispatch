@@ -20,8 +20,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * task alone (REA-0029 D18): the answer of {@code read} names them after the
  * members of the creation of a task and of the start of an instance, and no
  * call takes them as an argument; and a member that repeats a name the answer
- * of {@code read} carries itself or one the creation of a task names, one
- * without a description and one placed elsewhere than under {@code fields}
+ * of {@code read} carries itself, one the creation of a task or the start of
+ * an instance names, or one this list names before it, one without a
+ * description and one placed elsewhere than under {@code fields}
  * are each refused by {@link SurfaceDeclaration#requireServable}, before any
  * text of the declaration is read, so without the service. The community
  * build adds none.
@@ -85,6 +86,17 @@ class TaskAnswerDeclarationTest {
         assertThatThrownBy(() -> SurfaceDeclaration.requireServable(repeated))
             .isInstanceOf(IllegalStateException.class)
             .hasMessageContaining("probe_again");
+    }
+
+    @Test
+    void a_member_that_repeats_a_name_the_answer_of_the_read_of_a_task_names_is_refused() {
+        DefinitionMembers repeated = adding(List.of(), List.of(),
+            List.of(Argument.field("probe_double", Argument.STRING, Argument.UNSET, () -> "a"),
+                Argument.field("probe_double", Argument.STRING, Argument.UNSET, () -> "b")));
+
+        assertThatThrownBy(() -> SurfaceDeclaration.requireServable(repeated))
+            .isInstanceOf(IllegalStateException.class)
+            .hasMessageContaining("probe_double");
     }
 
     @Test

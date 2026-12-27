@@ -33,9 +33,14 @@ import java.util.List;
  * arrived, unread and by its declared name, to the type check of the
  * definition. The core names none of them.
  *
- * <p>An added member is declared as every member is, with its type, its
- * requiredness, its fallback and its description; one that repeats the name
- * of a declared member refuses the start of the service.
+ * <p>An added member a call takes as an argument, one of {@link #field()},
+ * {@link #activity()}, {@link #task()} or {@link #instance()}, is declared as
+ * every argument is, with its type, its requiredness, its fallback and its
+ * description. An added member of {@link #taskAnswer()} is declared by its
+ * name alone, under {@code answer.fields} of {@code read}: its description is
+ * demanded and checked at start-up, but does not stand in the declaration.
+ * One that repeats the name of a declared member refuses the start of the
+ * service.
  *
  * <p><strong>The creation of a task and the start of an instance.</strong>
  * The members of {@link #task()} are added under {@code fields} to {@code
@@ -58,11 +63,12 @@ import java.util.List;
  * alone, after those of both lists above, and to no call: they stand in no
  * argument and no input schema of a tool, so no call takes them, and the
  * read of a task answers them under {@code fields} as it answers the others,
- * from the reader of the added members (REA-0029 D18). Each is described and
- * placed under {@code fields}, and one placed elsewhere, one without a
- * description, or one that repeats a name the answer of {@code read} carries
- * itself or one of the two lists above names, refuses the start of the
- * service. The community build adds none, so its declaration stays as it is.
+ * from the reader of the added members (REA-0029 D18). The declaration names
+ * each by its name alone, as {@code answer.fields} carries names only. Each is
+ * described and placed under {@code fields}, and one placed elsewhere, one
+ * without a description, or one that repeats a name the answer of {@code
+ * read} carries itself or one of the two lists above names, refuses the start
+ * of the service. The community build adds none, so its declaration stays as it is.
  *
  * <p><strong>Types, permissions and forms.</strong> The same bean names what
  * else the build adds to the declaration (REA-0027 D28 (3), D29 (2)), each
