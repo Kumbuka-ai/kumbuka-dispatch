@@ -167,8 +167,8 @@ public class InstanceRepository {
      * The list in force of a field of an instance, with when it was written
      * and when it was accepted (REA-0026 D22).
      *
-     * @param list       the list the start, an accepted delivery or an {@code
-     *                   added_call} wrote
+     * @param list       the list the start, a delivery whose acceptance put
+     *                   values in force, or an {@code added_call} wrote
      * @param writtenAt  the time of the act that wrote it
      * @param acceptedAt the time of the act that put it in force by an
      *                   acceptance; absent for a list the start or an {@code
@@ -182,8 +182,12 @@ public class InstanceRepository {
      * the start, an accepted delivery or an {@code added_call} wrote, in the
      * order of their fields: of the lists of a field, the one whose start,
      * acceptance or {@code added_call} came last (DEC-0056/C10; REA-0029 D12
-     * (3)). Read from the acts, since an empty list in force has no member to
-     * name it.
+     * (3)). A delivery counts only where the act {@code accept} that refers
+     * to it carries {@code values_in_force} true, that is, where its
+     * acceptance put values in force (REA-0029 D17 (3)); a delivery accepted
+     * where the part asked at {@code accept} answered no leaves the list
+     * before it in force. Read from the acts, since an empty list in force
+     * has no member to name it.
      */
     @Transactional
     public List<ListRow> listsInForce(UUID scopeId, long instanceId) {
@@ -192,7 +196,7 @@ public class InstanceRepository {
                 FROM FieldList l
                 JOIN Act w ON w.id = l.actId
                 LEFT JOIN Act ac ON ac.scopeId = :scope AND ac.refersToActId = w.id
-                    AND ac.kind = :accept
+                    AND ac.kind = :accept AND ac.valuesInForce = true
                 WHERE l.scopeId = :scope AND w.scopeId = :scope AND w.instanceId = :instance
                   AND (w.kind IN (:start, :addedCall) OR ac.id IS NOT NULL)
                 ORDER BY l.controlFieldId, coalesce(ac.id, w.id)

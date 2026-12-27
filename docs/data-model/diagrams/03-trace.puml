@@ -29,6 +29,7 @@ class act <<system>> {
   not_before : datetime  [0..1]
   free_text_admitted : boolean  [0..1]
   call_name : string  [0..1]
+  values_in_force : boolean
 }
 note bottom of act : updates: never (no UPDATE grant)
 class idempotency_key <<system>> {

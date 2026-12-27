@@ -17,6 +17,16 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Upgrade and rollback
 
+- **Store line V16** adds the column `act.values_in_force` (`BOOLEAN NOT
+  NULL DEFAULT true`). The service writes it with every act, at the insert:
+  false on an act `accept` whose part `ValuesInForceOnAccept` answered no,
+  true on every other act. No table, check, index, policy, trigger or grant
+  changes, and no existing row is rewritten: every act the store holds takes
+  the default true. The column is on no wire and in no answer.
+- **Rollback.** The image before this release names the column in no
+  statement, so the acts it inserts take the default true, which is right for
+  it, since its part asked at `accept` always answers yes. The image itself
+  was not started against V16. The migration stays.
 - **Store line V15** lets the store hold the time types `datetime`, `time`
   and `duration`. It adds the nullable columns `datetime_value`
   (`TIMESTAMPTZ`), `time_value` (`TIME(3)`) and `duration_value` (`BIGINT`,
@@ -173,6 +183,15 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Library consumers
 
+- **An acceptance the part answers no to puts no list or record in force.**
+  `accept` asks `ValuesInForceOnAccept` once, before it writes its act now,
+  and records the answer on the act. The read of the lists in force (fields
+  marked `many` or with members) counts a delivery only where its act
+  `accept` carries the answer yes: a list or a record accepted where a
+  replaced part answered no is no longer answered as in force, by the read of
+  the instance or by an append of an `added_call`, and the list before it
+  stays in force. With the community part, which answers yes, every answer is
+  as before.
 - **The read of a task offers its reader the deliveries of the task.**
   `AddedMembersReader.task(PlacedTask, TaskDeliveries)`, a new default method
   that delegates to `task(PlacedTask)`, is what the read of a task calls now.

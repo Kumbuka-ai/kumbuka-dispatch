@@ -16,13 +16,17 @@ package ai.kumbuka.dispatch.domain;
  * CDI alternative with a priority (ADR-0018/C5).
  *
  * <p>The service asks it once for every {@code accept}, in the transaction
- * and under the locks of {@code accept}, after it has written the act {@code
- * accept} and closed the task as accepted. Where it answers yes, the values of
- * the delivery are put in force for the instance by that act; where it
- * answers no, nothing is put in force, and the act, the closing and the rows
- * of the delivery stand as they do either way, its values readable as the
- * values of that delivery. The answer refuses nothing: the task closes as
- * accepted whatever it is.
+ * and under the locks of {@code accept}, before it writes the act {@code
+ * accept} and closes the task as accepted. The act records the answer in its
+ * column {@code values_in_force}, which is on no wire and in no answer
+ * (REA-0029 D17 (2)). Where it answers yes, the values of the delivery are put
+ * in force for the instance by that act; where it answers no, nothing is put
+ * in force: no single value, and no list or record either, since the read of
+ * the lists in force counts a delivery only where its act {@code accept}
+ * carries true (D17 (3)). The act, the closing and the rows of the delivery
+ * stand as they do either way, its values readable as the values of that
+ * delivery. The answer refuses nothing: the task closes as accepted whatever
+ * it is.
  */
 public interface ValuesInForceOnAccept {
 

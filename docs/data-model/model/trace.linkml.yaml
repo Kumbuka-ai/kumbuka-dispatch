@@ -188,6 +188,13 @@ classes:
           with a character outside the class [:space:] of the database (V14).
         in_subset:
         - system
+      values_in_force:
+        description: Whether the act put the values it concerns in force; false on an accept whose
+          replaceable part answered no, true on every other act, default true (V16). On no wire.
+        in_subset:
+        - system
+        range: boolean
+        required: true
     unique_keys:
       sequence_per_instance:
         unique_key_slots:
