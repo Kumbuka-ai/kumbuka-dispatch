@@ -498,7 +498,7 @@ alternative with a priority.
 | `AddedMembersCheck` | once per `create` and `start`, before anything is written: the check of the added members that arrived | refuses every added member |
 | `AddedMembersStorage` | once per `create` and `start`, in its transaction, after the service wrote its rows | writes nothing |
 | `AddedMembersReader` | once per read of a task or an instance: what it answers for the added members. The read of a task offers it beside the task the task's deliveries (each with its act, whether an `accept` refers to it, verdict, label and values as the read filter answers them for the facts of the call) and the activity of its commission in force, read only when it asks them (`TaskDeliveries`) | answers none, asks nothing |
-| `ValuesInForceOnAccept` | once per `accept`, under its locks: whether the delivered values go in force for the instance | yes, for every activity |
+| `ValuesInForceOnAccept` | once per `accept`, under its locks and before its act is written: whether the delivered values go in force for the instance. The act `accept` records the answer, and a delivery accepted under no counts in no list or record in force | yes, for every activity |
 | `TaskVisibility` | before every other check of a call that answers a task at its address or acts on it, for a task a call names beside it (`concerns`, the target of `relate`), and once per block of rows `query` and `read_trace` read: which tasks the caller sees. A task it hides answers `NOT_FOUND` as an absent one, and its rows and acts are left out of a page, which fills from the rows that follow | every caller sees every task |
 | `TakeUpAdmission` | once per `claim`, under its locks, after the checks of state and holder and before anything is written, never for an idempotent repeat: admitted, hidden or refused, with a reason of at most 500 characters. A hidden take-up answers `NOT_FOUND`, a refused one `ROLE_INSUFFICIENT`, neither the reason; each writes the act `take_up_refused` with the caller and the reason after the claim's transaction, without changing state, holder or conflict token | admits every take-up; the act is never written |
 | `AddedCalls` | once, when the application starts: the calls a build adds to an instance, each with its name, the name of its permission, its arguments, texts, effect class and the states it is offered in; and once per such call, after the core checked its form, scope, permission and idempotency key, in the transaction that writes the act: the call made, which may write values of the instance through the port of the core, once at most, as one act `added_call` | adds no call; the act `added_call` is never written |
@@ -690,7 +690,7 @@ backend/
     tenancy/      tenant binding, start-up guards, the migration callback
     platform/     the scope directory
   src/main/resources/
-    db/store/     the Flyway migrations V1 to V15
+    db/store/     the Flyway migrations V1 to V16
     messages/     the English texts of tools, arguments and refusals
   Dockerfile
 docs/

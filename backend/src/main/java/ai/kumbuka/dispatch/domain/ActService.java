@@ -96,6 +96,24 @@ public class ActService {
     }
 
     /**
+     * Appends the act {@code accept} of a task, which closes it as accepted,
+     * and answers it as written: as {@link #write(UUID, long, Act.Kind,
+     * Act.State, Long, Provenance, Long)}, referring to the delivery it
+     * accepts, with the answer of the part {@link ValuesInForceOnAccept} in
+     * its column {@code values_in_force} (REA-0029 D17 (2)).
+     *
+     * @param deliveryActId the act {@code deliver} of the delivery accepted
+     * @param putsInForce   whether the part answered that the values of the
+     *                      delivery go in force
+     */
+    @Transactional
+    public Act writeAccept(UUID scopeId, long instanceId, long taskId, long deliveryActId,
+                           boolean putsInForce, Provenance provenance) {
+        return acts.append(Act.of(place(scopeId, instanceId), Act.Kind.ACCEPT, Act.State.CLOSED,
+            taskId, provenance, deliveryActId).puttingInForce(putsInForce));
+    }
+
+    /**
      * Appends the act {@code defer} of a task, which gives it back open until
      * an instant, and answers it as written: as {@link #write(UUID, long,
      * Act.Kind, Act.State, Long, Provenance)}, with that instant in its column.

@@ -209,8 +209,7 @@ class DeliveryServiceModuleTest {
         FieldValue value = Mockito.mock(FieldValue.class);
         when(tasks.writtenBy(SCOPE, 40L)).thenReturn(List.of(value));
         Act accept = act(32L);
-        when(acts.write(SCOPE, 77L, Act.Kind.ACCEPT, Act.State.CLOSED, 300L, CONFIRMING, 40L))
-            .thenReturn(accept);
+        when(acts.writeAccept(SCOPE, 77L, 300L, 40L, true, CONFIRMING)).thenReturn(accept);
 
         TaskView answered = service.accept(CORA, ADDRESS, SCOPE,
             new DeliveryCall.Accept(TOKEN.toString()), CONFIRMING);
@@ -225,12 +224,15 @@ class DeliveryServiceModuleTest {
     @Test
     void accept_asks_the_part_and_puts_nothing_in_force_where_it_answers_no() {
         List<AcceptedDelivery> asked = new ArrayList<>();
+        List<String> writtenWhenAsked = new ArrayList<>();
         InstanceRepository instanceRows = Mockito.mock(InstanceRepository.class);
         when(instanceRows.lockInstance(SCOPE, "sprint", 4L)).thenReturn(Optional.of(instance));
         service = new DeliveryService(tasks, instanceRows, holdings, actRows, acts, instances,
             Clock.fixed(NOW, ZoneOffset.UTC), new CommunityControlFieldTypeCheck(),
             new CommunityControlFieldAdditionalStorage(), accepted -> {
                 asked.add(accepted);
+                writtenWhenAsked.addAll(Mockito.mockingDetails(acts).getInvocations().stream()
+                    .map(invocation -> invocation.getMethod().getName()).toList());
                 return false;
             });
         Holding holding = holdBy("ada");
@@ -241,14 +243,16 @@ class DeliveryServiceModuleTest {
         FieldValue value = Mockito.mock(FieldValue.class);
         when(tasks.writtenBy(SCOPE, 40L)).thenReturn(List.of(value));
         Act accept = act(32L);
-        when(acts.write(SCOPE, 77L, Act.Kind.ACCEPT, Act.State.CLOSED, 300L, CONFIRMING, 40L))
-            .thenReturn(accept);
+        when(acts.writeAccept(SCOPE, 77L, 300L, 40L, false, CONFIRMING)).thenReturn(accept);
 
         service.accept(CORA, ADDRESS, SCOPE, new DeliveryCall.Accept(TOKEN.toString()),
             CONFIRMING);
 
         assertThat(asked).as("asked once, with the scope, the task and its activity")
             .containsExactly(new AcceptedDelivery(SCOPE, ADDRESS, 9L));
+        assertThat(writtenWhenAsked).as("asked before any act is written")
+            .doesNotContain("write", "writeAccept");
+        verify(acts).writeAccept(SCOPE, 77L, 300L, 40L, false, CONFIRMING);
         verify(instances, never()).project(any(), anyLong(), any(), any());
         verify(instances, never()).projectLists(any(), anyLong(), any());
         assertThat(holding.open()).as("the acceptance ends the hold all the same").isFalse();

@@ -166,6 +166,15 @@ public class Act {
     @Column(name = "call_name", updatable = false)
     private @Nullable String callName;
 
+    /**
+     * Whether the act put the values it concerns in force: false on an act
+     * {@code accept} whose part {@link ValuesInForceOnAccept} answered no,
+     * true on every other act (REA-0029 D17 (2)). Written once, at the
+     * insert; on no wire and in no answer.
+     */
+    @Column(name = "values_in_force", nullable = false, updatable = false)
+    private boolean valuesInForce = true;
+
     /** For the persistence provider only. */
     protected Act() {
         // The provider fills every column from the row it reads.
@@ -275,6 +284,15 @@ public class Act {
         return this;
     }
 
+    /**
+     * The act with the answer of the part asked at {@code accept}, set before
+     * it is written: every column is written once, at the insert.
+     */
+    Act puttingInForce(boolean putsInForce) {
+        this.valuesInForce = putsInForce;
+        return this;
+    }
+
     /** The act's surrogate, drawn by the store at the insert. */
     public Long id() {
         return Objects.requireNonNull(id, "an act has an id once it is written");
@@ -378,5 +396,13 @@ public class Act {
     /** The declared name of the call an {@code added_call} records; empty on every other act. */
     public Optional<String> callName() {
         return Optional.ofNullable(callName);
+    }
+
+    /**
+     * Whether the act put the values it concerns in force: false on an act
+     * {@code accept} whose part answered no, true on every other act.
+     */
+    public boolean valuesInForce() {
+        return valuesInForce;
     }
 }

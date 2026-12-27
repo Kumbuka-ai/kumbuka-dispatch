@@ -193,14 +193,18 @@ public class DeliveryService {
     }
 
     /**
-     * Accepts the delivery that waits for its judgement: the act {@code
-     * accept}, referring to that delivery; the task closed as accepted, which
-     * ends the hold that stands (D27); and in the same transaction, where
-     * {@link ValuesInForceOnAccept} answers yes for the task and the activity
-     * of its commission, every value of that delivery put in force for the
+     * Accepts the delivery that waits for its judgement: {@link
+     * ValuesInForceOnAccept} asked once, for the task and the activity of its
+     * commission, before anything is written; the act {@code accept},
+     * referring to that delivery and carrying the answer in its column {@code
+     * values_in_force} (REA-0029 D17 (2)); the task closed as accepted, which
+     * ends the hold that stands (D27); and in the same transaction, where the
+     * part answered yes, every value of that delivery put in force for the
      * task's instance, as {@code start} puts its values in force (D18). Where
-     * it answers no, nothing is put in force, and the values stay those of the
-     * delivery (REA-0029 D11); the act and the closing are the same.
+     * it answered no, nothing is put in force, the values stay those of the
+     * delivery, and the read of the lists in force does not count the
+     * delivery, since its act carries false (REA-0029 D11, D17 (3)); the
+     * closing is the same.
      *
      * @throws DispatchException {@code NOT_FOUND}, {@code
      *         TRANSITION_NOT_PERMITTED}, {@code CONFLICT_TOKEN_MISSING} or {@code
@@ -213,11 +217,12 @@ public class DeliveryService {
         Task task = call.task();
         Act accepted = pending(scopeId, task);
 
-        Act act = acts.write(scopeId, call.instanceId(), Act.Kind.ACCEPT, Act.State.CLOSED,
-            task.id(), provenance, accepted.id());
+        boolean putsInForce = inForce.putsInForce(new AcceptedDelivery(scopeId, address,
+            task.activityId().orElse(null)));
+        Act act = acts.writeAccept(scopeId, call.instanceId(), task.id(), accepted.id(),
+            putsInForce, provenance);
         standing.close(scopeId, task, call.at(), act, Task.ACCEPTED, null);
-        if (inForce.putsInForce(new AcceptedDelivery(scopeId, address,
-                task.activityId().orElse(null)))) {
+        if (putsInForce) {
             rows.putInForce(scopeId, call.instanceId(), accepted, act);
         }
         return answer(actor, scopeId, address, call);

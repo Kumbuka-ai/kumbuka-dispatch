@@ -193,9 +193,9 @@ class StoreLineV15IT {
                 rowsBefore.put(table, rowsOfV14(c, table));
             }
         }
-        // The whole line, which ends on V15 here; the state after V15 is what
-        // this class holds.
-        harness.migrateLine(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, new TenantMigrationCallback());
+        // The line to V15; the state after V15 is what this class holds.
+        harness.migrateLineTo(url, MIGRATOR, MIGRATOR_PASSWORD, LINE, "15",
+            new TenantMigrationCallback());
     }
 
     @AfterAll
@@ -562,7 +562,7 @@ class StoreLineV15IT {
     @Test
     void v15_applies_to_an_empty_database() throws SQLException {
         String empty = harness.freshDatabase("store_line_v15_empty", MIGRATOR);
-        harness.migrateLine(empty, MIGRATOR, MIGRATOR_PASSWORD, LINE,
+        harness.migrateLineTo(empty, MIGRATOR, MIGRATOR_PASSWORD, LINE, "15",
             new TenantMigrationCallback());
         try (Connection c = harness.adminConnection(empty)) {
             assertThat(scalar(c, "SELECT string_agg(version, ',' ORDER BY installed_rank) FROM "

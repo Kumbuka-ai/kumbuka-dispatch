@@ -201,8 +201,9 @@ build that composes the service replaces one with a CDI alternative with a
 priority, as the interfaces state (for example `domain/ControlFieldTypeCheck.java`,
 `domain/ValuesInForceOnAccept.java`). The replacement is exercised by the
 tests: `backend/src/test/java/ai/kumbuka/dispatch/domain/ReplacedValuesInForce.java`
-is such an alternative, and `domain/AcceptanceSeamIT.java` there runs the
-service with it; `domain/ReplacedTaskVisibility.java` and
+is such an alternative, and `domain/AcceptanceSeamIT.java` and
+`domain/AcceptedListSeamIT.java` there run the service with it, and
+`domain/AcceptedRecordSeamIT.java` with it and `domain/RecordTypeCheck.java`; `domain/ReplacedTaskVisibility.java` and
 `domain/ReplacedTakeUpAdmission.java` are two more, enabled by
 `domain/TaskSeamProfile.java` for `domain/TaskVisibilitySeamIT.java`,
 `domain/ListingVisibilitySeamIT.java` and `domain/TakeUpSeamIT.java`;
@@ -226,7 +227,7 @@ built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 | `domain/AddedMembersCheck.java` | the check of the members added to `create` and `start` | `domain/CommunityAddedMembersCheck.java`: refuses every added member |
 | `domain/AddedMembersStorage.java` | the store of the added members | `domain/CommunityAddedMembersStorage.java`: nothing |
 | `domain/AddedMembersReader.java` | what the read of a task or instance answers for added members; the read of a task offers it the task's deliveries and the activity of its commission in force (`domain/TaskDeliveries.java`), read only when it asks, the values built by `deliveryHead` of `domain/ReadService.java` as for the delivery in force and so passed through the read filter | `domain/CommunityAddedMembersReader.java`: none, asks nothing |
-| `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
+| `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance: asked once per `accept` before its act is written, the answer recorded on the act (`act.values_in_force`), and a delivery whose act carries no counts in no list or record in force | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
 | `domain/TaskVisibility.java` | whether a caller sees a task: asked before every other check of a call on a task, and once per block of rows by `query` and `read_trace`; a task it hides answers `NOT_FOUND` as an absent one | `domain/CommunityTaskVisibility.java`: every task |
 | `surface/AddedCalls.java` | the calls a build adds to an instance, each with its name, the name of its permission, its arguments, texts, effect class and the states it is offered in, and how such a call is made once the core checked it | `surface/CommunityAddedCalls.java`: none |
 | `domain/TakeUpAdmission.java` | whether a caller may take a task up: asked by `claim` after the checks of state and holder, before anything is written; a hidden or refused take-up is recorded by the act `take_up_refused` after the claim's transaction (`domain/TakeUpService.java`) | `domain/CommunityTakeUpAdmission.java`: every take-up |
@@ -280,9 +281,9 @@ messaging extension, and no main source or the POM names a queue or a broker
 ## Data model
 
 The store is the schema `dispatch`, written by the migration line `V1` to
-`V15` in `backend/src/main/resources/db/store/` and by nothing else:
+`V16` in `backend/src/main/resources/db/store/` and by nothing else:
 Hibernate only validates the mapping (`application.properties`,
-`quarkus.hibernate-orm.database.generation=validate`). After `V15` it holds 40
+`quarkus.hibernate-orm.database.generation=validate`). After `V16` it holds 40
 tables in groups:
 
 | Group | Tables | Created in |
@@ -301,7 +302,7 @@ tables in groups:
 
 `V4` dropped `hold`, `deferral` and `question` and renamed two columns, and
 `V5` dropped `answer` and `question_option` (`V4__assessment_and_stock.sql`,
-`V5__elicitation.sql`). `V6`, `V7`, `V9`, `V10`, `V11`, `V12`, `V14` and `V15` change
+`V5__elicitation.sql`). `V6`, `V7`, `V9`, `V10`, `V11`, `V12`, `V14`, `V15` and `V16` change
 existing tables by `ALTER TABLE`; each states in its header what it changes
 and why an image of the version before still runs against it, and `V11` names
 three narrowed predicates and the precondition that stops it before any row
@@ -327,8 +328,14 @@ negative, the column grant of the projection and six indexes
 (`V15__time_types.sql`); since step S8 of REA-0026 the service takes the three
 types, checks them and answers them, and since step S9 it lists them: a list
 of a time type writes its members, a filter compares the value, and a sort by
-a single field of a time type walks its listing index of `V15`. `V7`, `V9`, `V10`, `V11`,
-`V12`, `V14` and `V15` are each run in a test of their own on a database migrated to
+a single field of a time type walks its listing index of `V15`. `V16` adds the
+column `act.values_in_force` (`BOOLEAN NOT NULL DEFAULT true`): the act
+`accept` records in it whether the part `domain/ValuesInForceOnAccept.java`
+answered that the values of its delivery go in force, every other act carries
+true, and the read of the lists in force counts a delivery only where its act
+`accept` carries true (`V16__act_values_in_force.sql`,
+`repository/InstanceRepository.java`, `listsInForce`). `V7`, `V9`, `V10`, `V11`,
+`V12`, `V14`, `V15` and `V16` are each run in a test of their own on a database migrated to
 the version before and filled with the rows the image before writes; `V13` on a
 database at `V12` filled with records whose elements have parents, which the
 community image does not write and a build that admits records does; `V8` is
@@ -362,14 +369,14 @@ the grants are written out in each migration that adds a table
 ### Columns this edition carries and does not use
 
 The store line carries the structure of a record and of a reference with
-version, and two kinds of act, that a build composing the service writes and
-this edition never does. Each stays empty, or holds only the value it takes
+version, two kinds of act and the value false of `act.values_in_force`, that
+a build composing the service writes and this edition never does. Each stays empty, or holds only the value it takes
 without them, for one of two reasons: the type check of this edition refuses
 `record`, `versioned_ref` and every field with a parent at `define`
 (`domain/CommunityControlFieldTypeCheck.java`), so no declaration with a parent
 and no value of either type is ever written; or the default of an extension
-point never writes the act (`domain/CommunityTakeUpAdmission.java`,
-`surface/CommunityAddedCalls.java`).
+point never writes the act or the value (`domain/CommunityTakeUpAdmission.java`,
+`surface/CommunityAddedCalls.java`, `domain/CommunityValuesInForceOnAccept.java`).
 
 | Table | Column, check, key or index | Created in | In this edition |
 |---|---|---|---|
@@ -389,6 +396,7 @@ point never writes the act (`domain/CommunityTakeUpAdmission.java`,
 | `field_list_element` | `uq_field_list_element_choice_parent` and `uq_field_list_element_ref_parent`, a choice and a ref once under one parent and one member | `V11`, again in `V13` | match no row: both are partial on a parent that is present |
 | `act` | the kind `take_up_refused` in `ck_act_kind`, the column `refusal_reason` and the checks `ck_act_refusal_reason` and `ck_act_refusal_reason_kind` | `V12` | never written: the default take-up admission admits every take-up |
 | `act` | the kind `added_call` in `ck_act_kind` and in `ck_act_object`, the column `call_name` and the checks `ck_act_call_name_kind` and `ck_act_added_call_audit` | `V14` | never written: the default adds no call to an instance |
+| `act` | `values_in_force` false | `V16` | never written: the default part asked at `accept` answers yes, so every act carries true |
 
 `instance_field_member` takes neither `record` nor `versioned_ref`
 (`V15__time_types.sql`, `ck_instance_field_member_value_type`), so it carries
@@ -458,12 +466,12 @@ What is proven against a real database, each observing its own red state:
   column against a written expectation (`boundary/ColumnPrivilegeIT.java`);
 - a refused grant is answered as a failure, never as an empty page
   (`MissingGrantProbe` of the kit);
-- each of the migrations `V7`, `V9`, `V10`, `V11`, `V12`, `V14` and `V15` runs
+- each of the migrations `V7`, `V9`, `V10`, `V11`, `V12`, `V14`, `V15` and `V16` runs
   on a database migrated to the version before it and filled with the rows the
   image before it writes, and its effect on them is held
   (`tenancy/StoreLineV7IT.java`, `StoreLineV9IT.java`, `StoreLineV10IT.java`,
   `StoreLineV11IT.java`, `StoreLineV12IT.java`, `StoreLineV14IT.java`,
-  `StoreLineV15IT.java`, each in its `@BeforeAll`
+  `StoreLineV15IT.java`, `StoreLineV16IT.java`, each in its `@BeforeAll`
   through `tenancy/MigrationHarness.java`); `V13` runs the same way on a
   database at `V12` filled by hand with records whose elements have parents,
   rows a build that admits records writes and the community image does not
@@ -499,10 +507,10 @@ gates of the organisation (`.github/workflows/security.yml`).
   kit counts as a departure (`backend/src/test/resources/kumbuka-guards.yaml`,
   `ClockUsageProbe`). Is the default dropped, and in which migration?
 - **The data model documentation lags the store.** Its model and diagrams
-  carry `V4`, but for the columns of the time types `V15` adds to group 8;
-  the store line is at `V15`
+  carry `V4`, but for the columns of the time types `V15` adds to group 8
+  and the column `V16` adds to `act`; the store line is at `V16`
   ([docs/data-model/README.md](../data-model/README.md), section State).
-- **No old-data test of `V8`.** `V8` is the one migration from `V7` to `V15`
+- **No old-data test of `V8`.** `V8` is the one migration from `V7` to `V16`
   that no test runs over the rows of the image before it
   (`backend/src/test/java/ai/kumbuka/dispatch/tenancy/StoreLineV8IT.java`).
   That it leaves the rows of `V7` as they were is therefore not observed.
