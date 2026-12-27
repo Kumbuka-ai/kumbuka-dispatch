@@ -291,7 +291,7 @@ public final class SurfaceDeclaration {
     /**
      * Refuses a declaration that cannot be served, at start-up.
      *
-     * <p>Seven checks, each a way the surface would be broken in production
+     * <p>Eight checks, each a way the surface would be broken in production
      * without anybody noticing until a caller hit it: a duplicate call name
      * makes the tool list ambiguous ({@link #requireDistinctNames}); a call
      * with no description is a call an assistant with no skill cannot use
@@ -305,7 +305,13 @@ public final class SurfaceDeclaration {
      * or {@code start} outside {@code fields}, or under a name the call or
      * the answer of {@code read} declares already, would be read as the
      * declared one ({@link ProcessVerb#arguments(DefinitionMembers)}, {@link
-     * ProcessVerb#answerFields(DefinitionMembers)}); and a permission the
+     * ProcessVerb#answerFields(DefinitionMembers)}); a member a build adds to
+     * the answer of the read of a task alone ({@link
+     * DefinitionMembers#taskAnswer()}) is held as those of {@link
+     * DefinitionMembers#task()} are, to a description and to the placement
+     * under {@code fields}, and refused under a name the answer of {@code
+     * read} carries itself or names before it ({@link
+     * #requireServableTaskAnswer}); and a permission the
      * build checks without a call of its own that is blank or one of the
      * core's catalogue would be granted by the core's own source, or by
      * nobody ({@link #requireOwnPermissions}). That every refusal code can be worded is
@@ -328,6 +334,7 @@ public final class SurfaceDeclaration {
     public static void requireServable(DefinitionMembers added, List<AddedCall> calls) {
         // First, before any text of the declaration is read.
         requireOwnPermissions(added.permissions());
+        requireServableTaskAnswer(added);
         List<String> core = Arrays.stream(ProcessVerb.values()).map(ProcessVerb::call).toList();
         requireDistinctNames(core);
         for (ProcessVerb verb : ProcessVerb.values()) {
@@ -340,6 +347,25 @@ public final class SurfaceDeclaration {
         requireServableAdded(core, calls);
         for (AddedCall call : calls) {
             requireDescribedArguments(call.call(), call.arguments());
+        }
+    }
+
+    /**
+     * Refuses a member a build adds to the answer of the read of a task alone
+     * (REA-0029 D18) that cannot be declared, naming it, at start-up: one
+     * placed elsewhere than under {@code fields}, one that repeats a name the
+     * answer of {@code read} carries itself or names for a member of {@link
+     * DefinitionMembers#task()} or {@link DefinitionMembers#instance()} or of
+     * this list before it ({@link ProcessVerb#answerFields(DefinitionMembers)}),
+     * and one without a description ({@link #requireDescribedArguments}).
+     *
+     * <p>Reads no text of the declaration but the descriptions of these
+     * members, so that each refusal can be observed without the service.
+     */
+    public static void requireServableTaskAnswer(DefinitionMembers added) {
+        ProcessVerb.READ.answerFields(added);
+        if (!added.taskAnswer().isEmpty()) {
+            requireDescribedArguments(ProcessVerb.READ.call(), added.taskAnswer());
         }
     }
 

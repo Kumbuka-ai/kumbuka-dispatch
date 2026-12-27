@@ -907,7 +907,9 @@ public enum ProcessVerb implements DeclaredCall {
      * catalogue (D28 (3)); for {@code create} the members
      * the build adds to the creation of a task and then those it adds to the
      * start of an instance, and for {@code start} the latter, each under
-     * {@code fields} after the arguments declared here (REA-0029 D10).
+     * {@code fields} after the arguments declared here (REA-0029 D10). The
+     * members a build adds to the answer of the read of a task alone ({@link
+     * DefinitionMembers#taskAnswer()}) no call takes (REA-0029 D18).
      *
      * @param added the members the build adds to the declaration of {@code define}
      */
@@ -975,11 +977,17 @@ public enum ProcessVerb implements DeclaredCall {
      * build: those of {@link AnswerShape#fields()}, and for {@code read} the
      * members a build adds to the creation of a task and to the start of an
      * instance after them, each name once, as the read answers what the
-     * reader of the added members returns (REA-0029 D10).
+     * reader of the added members returns (REA-0029 D10), and after those the
+     * members a build adds to the answer of the read of a task alone, which
+     * no call takes (REA-0029 D18).
      *
      * @param added the members the build adds
      * @throws IllegalStateException where an added member repeats a name the
-     *                               answer of {@code read} carries itself
+     *                               answer of {@code read} carries itself, or
+     *                               a member of the answer of the read of a
+     *                               task is placed elsewhere than under
+     *                               {@code fields} or repeats a name the
+     *                               answer names before it
      */
     public List<String> answerFields(DefinitionMembers added) {
         List<String> fields = new ArrayList<>(answerShape.fields());
@@ -997,6 +1005,17 @@ public enum ProcessVerb implements DeclaredCall {
                     fields.add(member.name());
                 }
             }
+        }
+        for (Argument member : added.taskAnswer()) {
+            if (!member.isField()) {
+                throw new IllegalStateException("a member a build adds to the answer of read "
+                    + "is placed under fields: " + member.name());
+            }
+            if (fields.contains(member.name())) {
+                throw new IllegalStateException("the answer of read carries a member "
+                    + "twice: " + member.name());
+            }
+            fields.add(member.name());
         }
         return List.copyOf(fields);
     }

@@ -183,6 +183,17 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Library consumers
 
+- **A build declares members it adds to the answer of the read of a task
+  alone.** `DefinitionMembers.taskAnswer()`, a new default method that
+  answers none, names members the read of a task answers under `fields`
+  (from `AddedMembersReader`, as before) and no call takes. The declaration
+  of `dispatch_read` names them under `answer.fields` after the members of
+  `task()` and `instance()`; they stand in no argument of a call and no input
+  schema of a tool. A member placed elsewhere than under `fields`, one
+  without a description, and one that repeats a name the answer of `read`
+  carries itself or `task()` or `instance()` names refuses the start of the
+  service. The community build adds none: its declaration, its declaration
+  file and `shape_version` stay as they were.
 - **An acceptance the part answers no to puts no list or record in force.**
   `accept` asks `ValuesInForceOnAccept` once, before it writes its act now,
   and records the answer on the act. The read of the lists in force (fields
