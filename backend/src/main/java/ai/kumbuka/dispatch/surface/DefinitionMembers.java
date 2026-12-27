@@ -13,8 +13,9 @@ import java.util.List;
  * The members a build adds to the declaration of {@code define}, beyond the
  * members {@link ProcessVerb#DEFINE} declares for an entry of {@code
  * fields.schema} and of {@code fields.activities} (REA-0027 D22; ADR-0018/C5,
- * C12; ADR-0039), and to the declaration of the creation of a task and of the
- * start of an instance (REA-0029 D10).
+ * C12; ADR-0039), to the declaration of the creation of a task and of the
+ * start of an instance (REA-0029 D10), and to the declaration of the answer
+ * of the read of a task (REA-0029 D18).
  *
  * <p><strong>How a build adds them.</strong> The community build carries
  * {@link CommunityDefinitionMembers}, which adds none. A build that adds
@@ -52,6 +53,17 @@ import java.util.List;
  * none of them; the community build adds none, so it refuses each as an
  * unknown argument (DEC-0055).
  *
+ * <p><strong>The answer of the read of a task.</strong> The members of {@link
+ * #taskAnswer()} are added to the declaration of the answer of {@code read}
+ * alone, after those of both lists above, and to no call: they stand in no
+ * argument and no input schema of a tool, so no call takes them, and the
+ * read of a task answers them under {@code fields} as it answers the others,
+ * from the reader of the added members (REA-0029 D18). Each is described and
+ * placed under {@code fields}, and one placed elsewhere, one without a
+ * description, or one that repeats a name the answer of {@code read} carries
+ * itself or one of the two lists above names, refuses the start of the
+ * service. The community build adds none, so its declaration stays as it is.
+ *
  * <p><strong>Types, permissions and forms.</strong> The same bean names what
  * else the build adds to the declaration (REA-0027 D28 (3), D29 (2)), each
  * none by default: the types its type check carries beyond the community
@@ -85,6 +97,16 @@ public interface DefinitionMembers {
      * build adds none.
      */
     default List<Argument> instance() {
+        return List.of();
+    }
+
+    /**
+     * The members added to the answer of the read of a task alone, under
+     * {@code fields} of the answer of {@code read}, in their order; no call
+     * takes them as an argument. None where the build adds none (REA-0029
+     * D18).
+     */
+    default List<Argument> taskAnswer() {
         return List.of();
     }
 

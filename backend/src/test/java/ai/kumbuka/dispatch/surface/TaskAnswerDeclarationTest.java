@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -22,7 +23,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * of {@code read} carries itself or one the creation of a task names, one
  * without a description and one placed elsewhere than under {@code fields}
  * are each refused by {@link SurfaceDeclaration#requireServable}, before any
- * text of the declaration is read, so without the service.
+ * text of the declaration is read, so without the service. The community
+ * build adds none.
  *
  * <p>Every refusal is held to name the member, so that a refusal for another
  * reason, such as a text of the declaration read without the service, does
@@ -109,6 +111,15 @@ class TaskAnswerDeclarationTest {
             .hasMessageContaining("probe_top");
     }
 
+    @Test
+    void the_community_build_adds_no_member_to_the_answer_of_read() {
+        DefinitionMembers community = new CommunityDefinitionMembers();
+
+        assertThat(community.taskAnswer()).isEmpty();
+        assertThatCode(() -> SurfaceDeclaration.requireServableTaskAnswer(community))
+            .doesNotThrowAnyException();
+    }
+
     private static DefinitionMembers adding(List<Argument> task, List<Argument> instance,
                                             List<Argument> taskAnswer) {
         return new DefinitionMembers() {
@@ -132,6 +143,7 @@ class TaskAnswerDeclarationTest {
                 return instance;
             }
 
+            @Override
             public List<Argument> taskAnswer() {
                 return taskAnswer;
             }
