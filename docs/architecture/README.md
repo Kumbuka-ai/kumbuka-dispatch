@@ -228,7 +228,7 @@ built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 | `domain/AddedMembersStorage.java` | the store of the added members | `domain/CommunityAddedMembersStorage.java`: nothing |
 | `domain/AddedMembersReader.java` | what the read of a task or instance answers for added members; the read of a task offers it the task's deliveries and the activity of its commission in force (`domain/TaskDeliveries.java`), read only when it asks, the values built by `deliveryHead` of `domain/ReadService.java` as for the delivery in force and so passed through the read filter | `domain/CommunityAddedMembersReader.java`: none, asks nothing |
 | `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance: asked once per `accept` before its act is written, the answer recorded on the act (`act.values_in_force`), and a delivery whose act carries no counts in no list or record in force | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
-| `domain/TaskVisibility.java` | whether a caller sees a task: asked before every other check of a call on a task, and once per block of rows by `query` and `read_trace`; a task it hides answers `NOT_FOUND` as an absent one | `domain/CommunityTaskVisibility.java`: every task |
+| `domain/TaskVisibility.java` | whether a caller sees a task: asked before every other check of a call on a task, once per block of rows by `query` and `read_trace`, and once per page of `read_trace` for the tasks the sources of its acts `added_call` name; a task it hides answers `NOT_FOUND` as an absent one | `domain/CommunityTaskVisibility.java`: every task |
 | `surface/AddedCalls.java` | the calls a build adds to an instance, each with its name, the name of its permission, its arguments, texts, effect class and the states it is offered in, and how such a call is made once the core checked it, a refusal with a reason of the build's among the answers (`AddedCalls.Made.refuse`); and the sources it names for the acts `added_call` of a page of `read_trace`, asked once per page that shows one | `surface/CommunityAddedCalls.java`: none, and no source |
 | `domain/TakeUpAdmission.java` | whether a caller may take a task up: asked by `claim` after the checks of state and holder, before anything is written; a hidden or refused take-up is recorded by the act `take_up_refused` after the claim's transaction (`domain/TakeUpService.java`) | `domain/CommunityTakeUpAdmission.java`: every take-up |
 
@@ -252,7 +252,8 @@ which a part writes, `surface/AddedCalls.java`, and by `surface/VerbSurface.java
 which hands the port to it, and by no other class; the writing of the act is
 named by the port, `domain/ActService.java` and `domain/InstanceValueRows.java`
 alone (`backend/src/test/java/ai/kumbuka/dispatch/architecture/AddedCallPortReachTest.java`).
-`read_trace` shows the act with its `call_name` and no task.
+`read_trace` shows the act with its `call_name` and no task, and with the
+sources the part names for it under `value_sources` (next paragraph).
 
 **A refusal with a reason, and the sources of an act.** A part may refuse a
 call it added with a reason of its own (REA-0029 D19 (2)): `Made.refuse`

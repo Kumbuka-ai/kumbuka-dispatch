@@ -138,7 +138,8 @@ public class ReadService {
     /**
      * The part that decides whether a caller sees a task, asked by every read
      * of a task before any other check, once for each block of acts {@code
-     * read_trace} reads, and for the task the head names as the one a task was
+     * read_trace} reads and once for the tasks the sources of a page name
+     * (D19 (3)), and for the task the head names as the one a task was
      * curated into (REA-0029 D12 (1)); the community default where the service
      * is built by hand.
      */

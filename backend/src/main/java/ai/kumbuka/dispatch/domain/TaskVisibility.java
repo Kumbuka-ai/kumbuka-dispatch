@@ -34,7 +34,10 @@ import java.util.UUID;
  * row: {@code query} for the tasks of a block, {@code read_trace} for the
  * tasks the acts of a block are about. The rows of a task the caller does not
  * see are left out and the page fills from the rows that follow; nothing in
- * the answer shows that a row was left out.
+ * the answer shows that a row was left out. {@code read_trace} asks it once
+ * more for a page whose acts {@code added_call} carry sources that name
+ * tasks, about those tasks (REA-0029 D19 (3)); a task the caller does not see
+ * is left out of its source, and the page stays as it is.
  */
 public interface TaskVisibility {
 

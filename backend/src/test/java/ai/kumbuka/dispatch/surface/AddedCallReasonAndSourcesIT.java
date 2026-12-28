@@ -208,7 +208,9 @@ class AddedCallReasonAndSourcesIT {
      * probe_field}, task 1, {@code probe detail 2c9e}: the entry of the act
      * carries exactly it under {@code value_sources}, the task as the complete
      * address of task 1 of the instance; no other entry carries the member.
-     * On both surfaces; the part is asked once for each page.
+     * On both surfaces; the part is asked once for each page, and the task the
+     * source names is put to the visibility in one call more for the page,
+     * where a source names none in no call more.
      */
     @Test
     void the_trace_names_the_sources_of_an_added_call() {
@@ -230,6 +232,18 @@ class AddedCallReasonAndSourcesIT {
         }
         assertThat(part.asked()).as("asked once for each of the two pages, about the one act")
             .hasSize(2).allMatch(page -> page.size() == 1);
+
+        part.nameSources(List::of);
+        visibility.reset();
+        trace(instance, Map.of(), false);
+        int without = visibility.calls().size();
+        part.nameSources(() -> List.of(new ValueSource(SOURCE_FIELD, 1, SOURCE_DETAIL)));
+        visibility.reset();
+        trace(instance, Map.of(), false);
+        assertThat(visibility.calls()).as("the task a source names is asked once more for the "
+                + "page, and alone").hasSize(without + 1)
+            .last().extracting(ReplacedTaskVisibility.Call::asked)
+            .isEqualTo(List.of(instance + ".1"));
     }
 
     /**
