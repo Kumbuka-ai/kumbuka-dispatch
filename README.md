@@ -680,7 +680,9 @@ Each release tag runs the full suite and publishes, from that one build:
   `ai.kumbuka:kumbuka-dispatch:<version>:json:declaration` in GitHub Packages,
   for builds that compose on top of this service.
 
-What changes per release is in [CHANGELOG.md](CHANGELOG.md).
+What changes per release is in [CHANGELOG.md](CHANGELOG.md). A tag whose version
+has no section there is refused before anything is built, and the section
+becomes the text of the GitHub release.
 
 ## Project layout
 
