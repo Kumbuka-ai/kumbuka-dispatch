@@ -107,11 +107,11 @@ exceptions:
     reason: As not_met; the CHECK of V1 of the store line and REA-0010 D35 hold the value as written.
 
   # --- A text of a build in a message (C12.3 asks for the platform's
-  # --- vocabulary alone). Reported for a decision: the decision of the step
-  # --- and the rule of the contract disagree.
+  # --- vocabulary alone). Decided (REA-0029 D19): the reason never comes from
+  # --- the request but from the part, held to its form; C12.3 stays as it is.
   - guard: MessagePlaceholderTypeProbe
     target: RefusalMessages.roleAddedCall
-    reason: REA-0029 D19 (2) decides that a call a build adds may be refused by the build with a reason of its own, and that the core answers ROLE_INSUFFICIENT with a message naming the call and that reason; the reason is a text of the build, 1 to 500 characters without a control character, held to that form where the refusal is made (DispatchException.addedCallRefused), and never a text of the caller. No type of C12.3 carries it. The community build adds no call, so the placeholder is never filled there.
+    reason: REA-0029 D19 (2) decides that a call a build adds may be refused by the build with a reason of its own, and that the core answers ROLE_INSUFFICIENT with a message naming the call and that reason; the reason is a text of the build, 1 to 500 characters without a control character, held to that form where the refusal is made (DispatchException.addedCallRefused), and never a text of the caller. No type of C12.3 carries it. The departure is decided by REA-0029 D19, because the reason never comes from the request but from the part, held to its form, and C12.3 stays unchanged. The community build adds no call, so the placeholder is never filled there.
 
   # --- Classes of the test tree under the name of a guard a probe of the kit
   # --- replaces, kept on purpose (ADR-0027 C11; CopiedProbeProbe admits a

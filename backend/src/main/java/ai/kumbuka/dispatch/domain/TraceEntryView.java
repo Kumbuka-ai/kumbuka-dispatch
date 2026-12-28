@@ -15,8 +15,11 @@ import java.util.Objects;
 
 /**
  * One act of an instance as {@code read_trace} answers it, in the platform's
- * vocabulary (D13, D17, D39, TAR-0004 2.9): never a text and never free
- * fields.
+ * vocabulary (D13, D17, D39, TAR-0004 2.9): no text of a task or of a caller
+ * and never free fields. The one text it may carry is the {@code detail} of a
+ * {@link Source}, formed by the part of the edition (1 to 200 characters
+ * without a control character, {@link ValueSource}), and only on an {@code
+ * added_call} the part names sources for (REA-0029 D19 (3)).
  *
  * @param sequence   its place among the acts of its instance, from 1
  * @param kind       its kind

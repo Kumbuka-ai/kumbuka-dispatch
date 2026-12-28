@@ -64,9 +64,12 @@ import java.util.stream.Stream;
  * refuses every other one for the reason a holder's call is refused, by the
  * derivation that refuses it. A draft has no commissioner in this sense.
  *
- * <p>Nothing here names an actor, a uuid or a text outside the part read; the
- * trace names the subjects of the acts, as D13 and D17 ask. Logs nothing
- * (DEC-0051, C4).
+ * <p>Nothing here names an actor, a uuid or a text of a task or of a caller
+ * outside the part read; the trace names the subjects of the acts, as D13 and
+ * D17 ask, and the one text in it is the {@code detail} of a source the part
+ * of the edition forms (1 to 200 characters without a control character,
+ * {@link ValueSource}), only where the part names sources (REA-0029 D19 (3)).
+ * Logs nothing (DEC-0051, C4).
  */
 @ApplicationScoped
 @TenantBound

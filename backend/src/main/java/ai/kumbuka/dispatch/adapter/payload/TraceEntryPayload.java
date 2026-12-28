@@ -15,8 +15,12 @@ import java.util.List;
 
 /**
  * One act of an instance as {@code read_trace} answers it, in the platform's
- * vocabulary (D13, D17, D39): never a text and never free fields. A member of
- * the control stands only on an act whose kind carries it.
+ * vocabulary (D13, D17, D39): no text of a task or of a caller and never free
+ * fields. The one text it may carry is the {@code detail} of a source under
+ * {@code value_sources}, formed by the part of the edition (1 to 200
+ * characters without a control character), and only on an {@code added_call}
+ * the part names sources for (REA-0029 D19 (3)). A member of the control
+ * stands only on an act whose kind carries it.
  *
  * @param task           absent on an act on the instance alone
  * @param refersTo       absent where the act refers to no other

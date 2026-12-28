@@ -38,11 +38,14 @@ import java.util.stream.IntStream;
  * act on an instance answers the instance, a call on a task answers the task,
  * and {@code delete} the address the draft had. {@code read} answers the head
  * of a task or an instance, {@code read_free_fields} its documents in the same
- * form, {@code read_text} and {@code read_own_text} one part of its texts, the
- * one answer that carries a text, and {@code read_trace} one page of the acts
- * of an instance; {@code appendix_attach} answers the task with the ordinal
- * of its appendix, and {@code read_appendices} one page of the appendices of
- * a task, each with its title and body. No answer but the trace's and the
+ * form, {@code read_text} and {@code read_own_text} one part of its texts, and
+ * {@code read_trace} one page of the acts of an instance, which carries no
+ * text of a task or of a caller: the one text in it is the {@code detail} of
+ * a source under {@code value_sources}, formed by the part of the edition (1
+ * to 200 characters without a control character), and only where the part
+ * names sources (REA-0029 D19 (3)); {@code appendix_attach} answers the task
+ * with the ordinal of its appendix, and {@code read_appendices} one page of
+ * the appendices of a task, each with its title and body. No answer but the trace's and the
  * appendices' names the identity of an actor, and those name the subjects of
  * the acts (D13, D17, D46).
  */
