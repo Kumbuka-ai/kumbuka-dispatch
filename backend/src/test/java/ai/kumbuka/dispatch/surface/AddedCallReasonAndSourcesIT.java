@@ -62,6 +62,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  *   <li><b>R5</b> A sub-number the instance has no task of, and a detail of
  *       201 characters, are an unexpected failure of the read of the
  *       trace.</li>
+ *   <li><b>R7</b> A reason {@code probe {call} {0} 9b1d} stands in the message
+ *       as given, its placeholders not filled, the call at its own place as
+ *       in R1; a reason of exactly 500 code points, one of them outside the
+ *       Basic Multilingual Plane, is {@code ROLE_INSUFFICIENT} with the reason
+ *       in the message, not an unexpected failure.</li>
  * </ul>
  *
  * <p>Every expectation is a literal of the order or of this test, never read
@@ -306,6 +311,46 @@ class AddedCallReasonAndSourcesIT {
                 .as("a detail of 201 characters").isEqualTo(UNEXPECTED_FAILURE);
             assertThat(long201.asString()).doesNotContain("zz-long-detail");
         }
+    }
+
+    // =======================================================================
+    // R7: the reason as given, and at the edge of its form
+    // =======================================================================
+
+    /**
+     * R7: (a) the part refuses with {@code probe {call} {0} 9b1d}: on both
+     * surfaces the message carries the reason word for word, {@code {call}}
+     * and {@code {0}} not filled, and the call stands at its own place as in
+     * R1; (b) a reason of exactly 500 code points, one of them U+1F600, is
+     * {@code ROLE_INSUFFICIENT} with the reason in the message, not {@code
+     * UNEXPECTED_FAILURE}. The messages are literals of this test.
+     */
+    @Test
+    void a_reason_stands_as_given_and_500_code_points_are_within_its_form() {
+        String address = started();
+        String placeholders = "probe {call} {0} 9b1d";
+        String edge = "zz-edge-\uD83D\uDE00" + "w".repeat(491);
+        assertThat(edge.codePointCount(0, edge.length())).as("500 code points").isEqualTo(500);
+        assertThat(edge).as("one of them outside the BMP, so 501 UTF-16 units").hasSize(501);
+
+        for (String reason : List.of(placeholders, edge)) {
+            part.reset();
+            part.refuseWith(reason);
+            for (boolean overRest : List.of(false, true)) {
+                Response refused = added(address, "zz-value", null, overRest);
+                Map<String, Object> refusal = envelope(refused, overRest);
+                String which = (overRest ? "REST " : "MCP ") + reason.length();
+                assertThat(refusal.get(REASON)).as(which).isEqualTo(ROLE_INSUFFICIENT);
+                if (overRest) {
+                    assertThat(refused.statusCode()).as(which).isEqualTo(403);
+                }
+                String call = overRest ? "set_summary" : "dispatch_set_summary";
+                assertThat(refusal.get("message")).as(which)
+                    .isEqualTo(call + " on this instance is not permitted to the identity of "
+                        + "this call, for the reason the build gives: " + reason);
+            }
+        }
+        assertThat(acts(address)).containsExactly("start");
     }
 
     // -----------------------------------------------------------------------
