@@ -1136,30 +1136,31 @@ public class ReadService {
             Map<Long, List<ValueSource>> named = Objects.requireNonNull(
                 addedCalls.sources(scopeId, address, added), "the build answers its sources");
             Map<Integer, TaskAsked> asked = new LinkedHashMap<>();
-            for (Act act : added) {
-                for (ValueSource source : named.getOrDefault(act.id(), List.of())) {
-                    if (source.task() != null) {
-                        asked.computeIfAbsent(source.task(), this::askedOf);
-                    }
-                }
-            }
+            added.stream().flatMap(act -> named.getOrDefault(act.id(), List.of()).stream())
+                .map(ValueSource::task).filter(Objects::nonNull)
+                .forEach(sub -> asked.computeIfAbsent(sub, this::askedOf));
             Set<Long> seen = sight().seen(actor, scopeId, List.copyOf(asked.values()));
             Map<Long, List<TraceEntryView.Source>> sources = new HashMap<>();
             for (Act act : added) {
                 List<TraceEntryView.Source> of = named.getOrDefault(act.id(), List.of()).stream()
-                    .map(source -> {
-                        TaskAsked task = source.task() == null ? null : asked.get(source.task());
-                        return new TraceEntryView.Source(source.field(),
-                            task != null && seen.contains(task.id())
-                                ? task.address().complete() : null,
-                            source.detail());
-                    })
+                    .map(source -> answered(source, asked, seen))
                     .toList();
                 if (!of.isEmpty()) {
                     sources.put(act.id(), of);
                 }
             }
             return sources;
+        }
+
+        /** A source as the entry answers it: its task's address where the reader sees it. */
+        private static TraceEntryView.Source answered(ValueSource source,
+                                                      Map<Integer, TaskAsked> asked,
+                                                      Set<Long> seen) {
+            Integer sub = source.task();
+            TaskAsked task = sub == null ? null : asked.get(sub);
+            String address = task != null && seen.contains(task.id())
+                ? task.address().complete() : null;
+            return new TraceEntryView.Source(source.field(), address, source.detail());
         }
 
         /** A task of the instance a source names, by its sub-number, as the visibility is asked it. */

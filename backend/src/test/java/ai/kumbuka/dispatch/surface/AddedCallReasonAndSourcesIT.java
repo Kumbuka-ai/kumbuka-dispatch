@@ -381,8 +381,7 @@ class AddedCallReasonAndSourcesIT {
 
     /** The answer, or the refusal's envelope, of a call over either surface. */
     private static Map<String, Object> envelope(Response response, boolean overRest) {
-        return overRest ? InstanceWire.object(response, "$")
-            : InstanceWire.object(response, "result.structuredContent");
+        return InstanceWire.object(response, overRest ? "$" : "result.structuredContent");
     }
 
     /** The entries of a page of the trace. */
