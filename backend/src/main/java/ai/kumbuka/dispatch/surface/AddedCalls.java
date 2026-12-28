@@ -11,7 +11,9 @@ import ai.kumbuka.dispatch.domain.Act;
 import ai.kumbuka.dispatch.domain.Actor;
 import ai.kumbuka.dispatch.domain.AddedCallValues;
 import ai.kumbuka.dispatch.domain.InstanceAddress;
+import ai.kumbuka.dispatch.domain.DispatchException;
 import ai.kumbuka.dispatch.domain.Provenance;
+import ai.kumbuka.dispatch.domain.ValueSource;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
@@ -51,12 +53,40 @@ public interface AddedCalls {
      * Makes one call this part declared, after the core checked its form, its
      * scope, its permission and its idempotency key. Returning is the call's
      * answer: the core answers the instance as it then stands. A refusal is a
-     * {@link ai.kumbuka.dispatch.domain.DispatchException} with a reason of
-     * the code table (C8.7), and nothing the call wrote stays written.
+     * {@link DispatchException} with a reason of the code table (C8.7), or
+     * the one {@link Made#refuse} raises with a reason of the part's; either
+     * way nothing the call wrote stays written, and no idempotency key
+     * either.
      *
      * @param call the call as the core hands it over
      */
     void make(Made call);
+
+    /**
+     * The sources this part names for the acts {@code added_call} of one page
+     * of the trace of an instance, by the {@linkplain Act#id() act}: asked
+     * once for the page, in the transaction of the read, and only for a page
+     * that shows such an act (REA-0029 D19 (3)). The core answers them in the
+     * entry of each act under {@code value_sources}, in the order given, the
+     * task of a source as its complete address where the reader of the trace
+     * sees it and not at all where it does not (D12 (1)). An act the answer
+     * does not name, or names with an empty list, carries no such member; an
+     * act it names that was not asked about is ignored. A sub-number the
+     * instance has no task of is a defect of the part, as is a source outside
+     * the form {@link ValueSource} holds: the read fails as an unexpected
+     * failure.
+     *
+     * <p>None by default: the community build names no source, and no entry
+     * of its trace carries the member.
+     *
+     * @param scopeId  the scope of the instance, as the platform's directory resolved it
+     * @param instance the instance the trace reads
+     * @param acts     the acts {@code added_call} the page shows, in their order
+     */
+    default Map<Long, List<ValueSource>> sources(UUID scopeId, InstanceAddress instance,
+                                                 List<Act> acts) {
+        return Map.of();
+    }
 
     /**
      * One call as the core hands it to the part: which call, by whom, on which
@@ -130,6 +160,27 @@ public interface AddedCalls {
                     Provenance.Path.INTERFACE, null));
             written = done.act();
             return done;
+        }
+
+        /**
+         * Refuses the call with a reason of the part's, which names why this
+         * caller may not make it (REA-0029 D19 (2)): the core answers {@code
+         * ROLE_INSUFFICIENT} with the call, the reason and the calls open to
+         * the caller on the instance as {@code next}, and nothing the call
+         * wrote stays written, before or after it wrote through {@link
+         * #write}. The reason names no task and no content of a tenant.
+         *
+         * @param reason 1 to {@value DispatchException#ADDED_CALL_REASON_MAX}
+         *               characters, no control character
+         * @throws DispatchException        always, {@code ADDED_CALL_REFUSED}
+         *                                  with the reason, where it has that form
+         * @throws IllegalArgumentException where it has not: a defect of the
+         *                                  part, which the caller is told as
+         *                                  an unexpected failure, never with
+         *                                  the reason
+         */
+        public void refuse(String reason) {
+            throw DispatchException.addedCallRefused(reason);
         }
 
         /** The act the call wrote; empty where it wrote none. */

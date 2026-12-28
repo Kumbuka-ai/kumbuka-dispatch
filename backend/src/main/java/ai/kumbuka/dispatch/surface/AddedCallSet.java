@@ -7,13 +7,19 @@
  */
 package ai.kumbuka.dispatch.surface;
 
+import ai.kumbuka.dispatch.domain.Act;
 import ai.kumbuka.dispatch.domain.AddedInstanceCall;
 import ai.kumbuka.dispatch.domain.AddedInstanceCalls;
+import ai.kumbuka.dispatch.domain.InstanceAddress;
+import ai.kumbuka.dispatch.domain.ValueSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * The calls the build adds to an instance, as the core carries them
@@ -22,7 +28,8 @@ import java.util.Optional;
  * the service starts ({@link DeclarationGuard}), and handed from here to
  * every reader of the surface -- the declaration, the tool list, the routes
  * of REST, the dispatch of a tool call, and the kernel, which decides from
- * them which of them are open on an instance.
+ * them which of them are open on an instance. The sources of the acts they
+ * wrote it asks the part for at every page of a trace that shows one.
  */
 @ApplicationScoped
 public class AddedCallSet implements AddedInstanceCalls {
@@ -54,6 +61,14 @@ public class AddedCallSet implements AddedInstanceCalls {
     @Override
     public List<AddedInstanceCall> instanceCalls() {
         return calls.stream().map(AddedCall::instanceCall).toList();
+    }
+
+    /** The sources the part names for the acts {@code added_call} of one page of a trace. */
+    @Override
+    public Map<Long, List<ValueSource>> sources(UUID scopeId, InstanceAddress instance,
+                                                List<Act> acts) {
+        return Objects.requireNonNull(part.sources(scopeId, instance, List.copyOf(acts)),
+            "the part answers the sources it names");
     }
 
     /** Hands a call to the part, after the core decided what it decides first. */

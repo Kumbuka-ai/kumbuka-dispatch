@@ -152,7 +152,9 @@ public record AddedCall(String name, String permission, EffectClass effectClass,
 
     /**
      * Those every call of its effect class shares, the reuse of an
-     * idempotency key, and those the part names.
+     * idempotency key, and those the part names. {@code ROLE_INSUFFICIENT} is
+     * among those every call shares, and answers besides a refusal the part
+     * gives with a reason of its own ({@link AddedCalls.Made#refuse}).
      */
     @Override
     public Set<RefusalCode> refusals() {

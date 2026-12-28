@@ -22,6 +22,7 @@ import ai.kumbuka.dispatch.domain.TraceEntryView;
 import ai.kumbuka.dispatch.surface.NextList;
 import ai.kumbuka.dispatch.surface.Refusal;
 import ai.kumbuka.dispatch.surface.Surface;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -203,7 +204,16 @@ public final class Payloads {
             entry.toState(), entry.refersTo(), entry.actor(), entry.owner(), entry.permission(),
             entry.path(), control.holdReason(), control.notBefore(), control.outcome(),
             control.verdict(), control.leaseExpiresAt(), control.referenceKind(),
-            control.lapsedAt(), control.callName());
+            control.lapsedAt(), control.callName(), sources(control.valueSources()));
+    }
+
+    /** The sources of an {@code added_call}; absent where the build names none. */
+    private static @Nullable List<TraceEntryPayload.Source> sources(
+            @Nullable List<TraceEntryView.Source> sources) {
+        return sources == null ? null : sources.stream()
+            .map(source -> new TraceEntryPayload.Source(source.field(), source.task(),
+                source.detail()))
+            .toList();
     }
 
     /**

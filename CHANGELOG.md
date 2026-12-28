@@ -102,6 +102,22 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Callers
 
+- **One more message of the refusal catalogue: `roleAddedCall`.** Under
+  `ROLE_INSUFFICIENT`, raised by a call a build adds to an instance where the
+  build refuses it with a reason of its own; the message names the call and
+  the reason, and `data.next` the calls open to the caller on the instance.
+  Nothing the call wrote stays written, no idempotency key either, so the
+  same key is refused again rather than answered as a repeat. No new code:
+  the declaration of every added call named `ROLE_INSUFFICIENT` before. The
+  community edition adds no call and never raises it. The version of the
+  declaration changes with the message; `shape_version` stays.
+- **`read_trace` names the sources of an act `added_call`.** Where a build
+  names sources for such an act, its entry carries them under the new member
+  `value_sources`, in the build's order: per source `field`, `task` as the
+  complete address of a task of the instance, left out where the reader does
+  not see that task, and `detail`. The member is absent wherever the build
+  names none, so the community edition never answers it, and the pages of the
+  trace and their order stay as they were.
 - **The time types `datetime`, `time` and `duration`.** `define` admits a
   field of each, single or marked `many`, and a type outside the catalogue is
   refused as before. A start, a delivery and every other act that writes field
@@ -183,6 +199,23 @@ GitHub release. Releases before 0.11.0 are described on the
 
 ### Library consumers
 
+- **A call a build adds can be refused with the build's reason.**
+  `AddedCalls.Made.refuse(String)` throws the new refusal
+  `DispatchException.addedCallRefused`, reason `ADDED_CALL_REFUSED`, with a
+  reason of 1 to 500 characters without a control character; a text outside
+  that form is an `IllegalArgumentException`, which the caller is told as
+  `UNEXPECTED_FAILURE` without the text. The reason is written to no log line
+  and no act.
+- **A build names the sources of its acts in the trace.**
+  `AddedCalls.sources(scopeId, instance, acts)`, a new default method that
+  names none, is asked once per page of `read_trace` that shows an act
+  `added_call`, with those acts, and answers by act a list of
+  `domain.ValueSource` (a field in the name form of a control field, an
+  optional sub-number of a task of the instance, a detail of 1 to 200
+  characters without a control character, each held where the source is
+  made). The tasks named go to `TaskVisibility` once for the page. A
+  sub-number the instance has no task of fails the read as
+  `UNEXPECTED_FAILURE`.
 - **A build declares members it adds to the answer of the read of a task
   alone.** `DefinitionMembers.taskAnswer()`, a new default method that
   answers none, names members the read of a task answers under `fields`

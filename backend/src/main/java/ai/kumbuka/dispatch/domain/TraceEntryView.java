@@ -10,6 +10,8 @@ package ai.kumbuka.dispatch.domain;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
 
 /**
  * One act of an instance as {@code read_trace} answers it, in the platform's
@@ -55,10 +57,36 @@ public record TraceEntryView(int sequence, String kind, @Nullable String task, I
      *                       an act ended
      * @param callName       the declared name of the call an {@code added_call}
      *                       records (REA-0029 D15 (1))
+     * @param valueSources   the sources the build names for an {@code
+     *                       added_call}, in its order (D19 (3)); absent on every
+     *                       other act and on one it names none for
      */
     public record Control(@Nullable String holdReason, @Nullable Instant notBefore,
                           @Nullable String outcome, @Nullable String verdict,
                           @Nullable Instant leaseExpiresAt, @Nullable String referenceKind,
-                          @Nullable Instant lapsedAt, @Nullable String callName) {
+                          @Nullable Instant lapsedAt, @Nullable String callName,
+                          @Nullable List<Source> valueSources) {
+
+        public Control {
+            valueSources = valueSources == null ? null : List.copyOf(valueSources);
+        }
+    }
+
+    /**
+     * One source of an {@code added_call}, as the trace answers it (REA-0029
+     * D19 (3)).
+     *
+     * @param field  the name of the field of the instance
+     * @param task   the complete address of the task the source names, formed by
+     *               the core; absent where it names none, and where the reader
+     *               of the trace does not see it (D12 (1))
+     * @param detail the detail the build gives
+     */
+    public record Source(String field, @Nullable String task, String detail) {
+
+        public Source {
+            Objects.requireNonNull(field, "field");
+            Objects.requireNonNull(detail, "detail");
+        }
     }
 }
