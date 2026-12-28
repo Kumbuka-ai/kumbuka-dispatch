@@ -37,6 +37,10 @@ import java.util.Map;
  * declare, under {@code data.accepts}; a wrong value of several is named by
  * its position, as {@code apparatus[2]}. A kernel refusal of an argument names
  * it by the path the kernel gives, and the kernel gives declared names only.
+ * The one text a message carries that the declaration does not make is the
+ * reason a replaceable part gives for refusing a call it added, and it comes
+ * from the part, never from a request, held to its form where the refusal
+ * is made ({@code DispatchException.addedCallRefused}; REA-0029 D19 (2)).
  *
  * @param code    the code a caller matches on
  * @param message the declared message, rendered
@@ -476,6 +480,19 @@ public record Refusal(RefusalCode code, String message, @Nullable Data data) {
     public static Refusal listingRefused(VerbName call, List<String> offenders) {
         return of(Message.ROLE_LISTING, Texts.refusals().roleListing(call),
             Data.attempted(call).offenders(offenders));
+    }
+
+    /**
+     * A call a part added that the part refused with a reason of its own
+     * (REA-0029 D19 (2)): {@code ROLE_INSUFFICIENT} with a message that names
+     * the call and the reason, and the calls open to the caller on the
+     * instance as {@code next}, as a refusal of the permission of a call on an
+     * instance carries them. No code of its own.
+     */
+    public static Refusal addedCallRefused(VerbName call, String reason,
+                                           List<NextList.Step> next) {
+        return of(Message.ROLE_ADDED_CALL, Texts.refusals().roleAddedCall(call, reason),
+            Data.attempted(call).next(next));
     }
 
     // ======================================================================

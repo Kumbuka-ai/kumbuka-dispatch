@@ -215,6 +215,12 @@ public class McpAdapter {
             // DEBUG by its code, and WARN where the scope refused (C13.3): the
             // directory below logs nothing, so its line is written here.
             PlatformLog.domainRefused(refused.reason());
+            if (refused.reason() == DispatchException.Reason.ADDED_CALL_REFUSED) {
+                // A part refused the call it added with a reason of its own:
+                // next is read for the caller, as for a refusal of the permission.
+                return refusal(id, CallRefusals.ofAddedCall(verbs, caller.current(), refused, call,
+                    Surface.MCP, arguments.get(ADDRESS)));
+            }
             return refusal(id, CallRefusals.of(refused, call, Surface.MCP));
         } catch (WebApplicationException framework) {
             throw framework;

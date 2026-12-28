@@ -51,9 +51,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * tool, with the descriptions of the four arguments as written below; the
  * fifth, of the type of an entry of the schema of {@code define}, stands below
  * the level a tool is compared at, and {@code CommunitySeamsUnchangedIT} holds
- * it, and a message stands in no tool. The version is held against {@link
- * #DECLARATION_VERSION}, which covers all eight; the routes are the
- * catalogue's. The name of the double's call stands
+ * it, and a message stands in no tool. The refusal of an added call with a
+ * reason of the part's (REA-0029 D19 (2)) added one message and nothing else:
+ * {@code roleAddedCall} under {@code ROLE_INSUFFICIENT}, after {@code
+ * roleListing}. The version is held against {@link #DECLARATION_VERSION},
+ * which covers all nine; the routes are the catalogue's. The trace of the
+ * community build names no source of an act (D19 (3)): no entry carries
+ * {@code value_sources}. The name of the double's call stands
  * for any call a part could add.
  */
 @QuarkusTest
@@ -65,16 +69,21 @@ class CommunityAddedCallsIT {
         "sha256:446bf2388731b0defae2983a914f2597ba438b9cffd0c70dcb534d1d9f0c1a95";
 
     /**
-     * The version of the declaration of the core since the listing of the
-     * time types: the SHA-256 of the RFC 8785 form of the declaration of
-     * 0.19.0 without its version, with the five descriptions and the three
-     * messages of the time types and their listing in place of its own,
-     * computed from the file outside the service. Since the time types alone
-     * (REA-0026 S8) it was {@code
+     * The version of the declaration of the core since the refusal of an
+     * added call with a reason: the SHA-256 of the RFC 8785 form of the
+     * declaration of 0.19.0 without its version, with the five descriptions
+     * and the three messages of the time types and their listing in place of
+     * its own, and the message {@code roleAddedCall} with the template {@code
+     * "{call} on this instance is not permitted to the identity of this call,
+     * for the reason the build gives: {reason}"} appended to the messages of
+     * {@code ROLE_INSUFFICIENT}, computed from the file outside the service.
+     * Since the listing of the time types (REA-0026 S9) it was {@code
+     * sha256:20cf5a25d3328bceda4cacdc8d3869c71fcbd8155bf8409b92ff78ab31ceff34},
+     * since the time types alone (S8) {@code
      * sha256:33905ca7616dfcc72592d041df9019b7c71b6a869657c5fc708ac2068ecf5b06}.
      */
     static final String DECLARATION_VERSION =
-        "sha256:20cf5a25d3328bceda4cacdc8d3869c71fcbd8155bf8409b92ff78ab31ceff34";
+        "sha256:3c5c12292158ce973db0fe8c00a23c07af6c375d487693ee9b4d66e0c7d25c4d";
 
     /**
      * The part the values of a start and of a delivery share from secret_ref
@@ -294,5 +303,31 @@ class CommunityAddedCallsIT {
                 .getList("next.call", String.class))
             .containsExactly("conclude", "instance_withdraw", "reference_attach",
                 "reference_detach");
+    }
+
+    /**
+     * The trace of the community build names no source of an act (REA-0029
+     * D19 (3)): no entry carries {@code value_sources}, on either surface,
+     * and every entry carries the members it carried before. Held before the
+     * step as after it.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void the_trace_names_no_source() {
+        String address = InstanceWire.started(InstanceWire.plant("community-trace").selector());
+        InstanceWire.answer(InstanceWire.mcp("dispatch_reference_attach", Map.of("address",
+            address, "fields", Map.of("kind", "reference", "value", "doc-1"))));
+
+        List<Map<String, Object>> overRest = given().get(InstanceWire.path(address)
+            + ":read_trace").jsonPath().getList("objects");
+        List<Map<String, Object>> overMcp = (List<Map<String, Object>>) InstanceWire.answer(
+            InstanceWire.mcp("dispatch_read_trace", Map.of("address", address))).get("objects");
+        for (List<Map<String, Object>> entries : List.of(overRest, overMcp)) {
+            assertThat(entries).extracting(entry -> entry.get("kind"))
+                .containsExactly("start", "refer");
+            assertThat(entries).noneMatch(entry -> entry.containsKey("value_sources"));
+            assertThat(entries).allSatisfy(entry -> assertThat(entry.keySet())
+                .containsAll(List.of("sequence", "kind", "at", "to_state", "actor", "owner")));
+        }
     }
 }

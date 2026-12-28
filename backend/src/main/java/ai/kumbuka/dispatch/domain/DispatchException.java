@@ -10,6 +10,7 @@ package ai.kumbuka.dispatch.domain;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * A typed refusal, naming what was refused and why.
@@ -23,7 +24,9 @@ import java.util.List;
  * <p>A refusal carries no prose. What a caller reads is a text of the
  * service's bundles, which the adapter chooses by the reason and the call
  * (C12.1); the exception's own message is the reason's name, for a stack
- * trace, and names nothing the caller sent.
+ * trace, and names nothing the caller sent. The one text a refusal carries is
+ * the reason a build gives for refusing a call it added ({@link
+ * #addedCallRefused}), which the caller is told inside the bundle's message.
  */
 public class DispatchException extends RuntimeException {
 
@@ -342,8 +345,21 @@ public class DispatchException extends RuntimeException {
          * list by this field. Names the field by its path, beside {@code sort}
          * where the sort named it, and nothing of the value or the rule.
          */
-        LISTING_REFUSED
+        LISTING_REFUSED,
+
+        /**
+         * A call a build adds to an instance that the build refused with a
+         * reason of its own (REA-0029 D19 (2)): its own reason beside the
+         * permission, because the caller holds the permission the call
+         * declares and the build still does not let it make the call. The one
+         * refusal that carries a text: the build's reason, in its form, which
+         * the caller is told in the message ({@link #addedCallRefused}).
+         */
+        ADDED_CALL_REFUSED
     }
+
+    /** The most characters the reason of {@link Reason#ADDED_CALL_REFUSED} has. */
+    public static final int ADDED_CALL_REASON_MAX = 500;
 
     private final transient Reason reason;
     private final transient List<String> offenders;
@@ -369,6 +385,11 @@ public class DispatchException extends RuntimeException {
      * type the listing compares (REA-0027 D24); false on every other refusal.
      */
     private final transient boolean unprojected;
+    /**
+     * The reason a build gave for refusing a call it added, in its form;
+     * absent on every refusal but {@link Reason#ADDED_CALL_REFUSED}.
+     */
+    private final transient @Nullable String addedCallReason;
 
     public DispatchException(Reason reason) {
         this(reason, List.of());
@@ -437,6 +458,7 @@ public class DispatchException extends RuntimeException {
         this.task = task;
         this.versionState = versionState;
         this.unprojected = false;
+        this.addedCallReason = null;
     }
 
     /** A refusal of a listing's filter or sort by a field of no type the listing compares. */
@@ -450,6 +472,42 @@ public class DispatchException extends RuntimeException {
         this.task = null;
         this.versionState = null;
         this.unprojected = unprojected;
+        this.addedCallReason = null;
+    }
+
+    /** A refusal of a call a build added, with the build's reason. */
+    private DispatchException(String addedCallReason) {
+        super(Reason.ADDED_CALL_REFUSED.name());
+        this.reason = Reason.ADDED_CALL_REFUSED;
+        this.offenders = List.of();
+        this.confirmation = null;
+        this.standing = null;
+        this.task = null;
+        this.versionState = null;
+        this.unprojected = false;
+        this.addedCallReason = addedCallReason;
+    }
+
+    /**
+     * A call a build adds to an instance, refused by the build with a reason
+     * of its own, {@link Reason#ADDED_CALL_REFUSED} (REA-0029 D19 (2)). The
+     * reason has 1 to {@value #ADDED_CALL_REASON_MAX} characters, counted as
+     * code points, and no control character; the exception's message is the
+     * reason's name and never the text, so no stack trace and no log line
+     * carries it.
+     *
+     * @throws IllegalArgumentException where the reason has not that form: a
+     *                                  defect of the build, which the caller
+     *                                  is told as an unexpected failure,
+     *                                  never with the text
+     */
+    public static DispatchException addedCallRefused(String reason) {
+        Objects.requireNonNull(reason, "reason");
+        if (!PartText.holds(reason, ADDED_CALL_REASON_MAX)) {
+            throw new IllegalArgumentException("a reason is 1 to " + ADDED_CALL_REASON_MAX
+                + " characters without a control character");
+        }
+        return new DispatchException(reason);
     }
 
     /**
@@ -501,6 +559,11 @@ public class DispatchException extends RuntimeException {
      */
     public boolean unprojected() {
         return unprojected;
+    }
+
+    /** The reason a build gave for refusing a call it added, where the refusal is one. */
+    public java.util.Optional<String> addedCallReason() {
+        return java.util.Optional.ofNullable(addedCallReason);
     }
 
     /** The state of the definition version the refusal concerns, where it names one. */

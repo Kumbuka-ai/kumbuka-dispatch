@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 public class ReplacedTaskVisibility implements TaskVisibility {
 
     /** One call: who asked, in which scope, about which tasks, by their complete addresses. */
-    record Call(TaskCaller caller, UUID scopeId, List<String> asked) {
+    public record Call(TaskCaller caller, UUID scopeId, List<String> asked) {
     }
 
     private final Set<String> hidden = new CopyOnWriteArraySet<>();
@@ -46,17 +46,17 @@ public class ReplacedTaskVisibility implements TaskVisibility {
     }
 
     /** Hides the tasks of the complete addresses given, beside those hidden before. */
-    void hide(String... addresses) {
+    public void hide(String... addresses) {
         hidden.addAll(List.of(addresses));
     }
 
     /** Every call since the last reset, in the order asked. */
-    List<Call> calls() {
+    public List<Call> calls() {
         return List.copyOf(calls);
     }
 
     /** Sees every task again and forgets the calls. */
-    void reset() {
+    public void reset() {
         hidden.clear();
         calls.clear();
     }

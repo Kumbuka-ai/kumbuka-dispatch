@@ -170,11 +170,16 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
 
     /**
      * A refusal of the domain or of the platform's directory. Under a call it
-     * is worded against that call; outside one only the not-found class can be
-     * said, and anything else is ours.
+     * is worded against that call, a call a part added that the part refused
+     * with a reason of its own with the calls open on the instance, read for
+     * the caller ({@link CallRefusals#ofAddedCall}); outside one only the
+     * not-found class can be said, and anything else is ours.
      */
     @Provider
     public static class Domain extends OnTheRequest implements ExceptionMapper<DispatchException> {
+
+        @Inject VerbSurface verbs;
+        @Inject CallerActor caller;
 
         @Override
         public Response toResponse(DispatchException e) {
@@ -182,6 +187,10 @@ public class RefusalMapper implements ExceptionMapper<SurfaceException> {
             // directory below logs nothing, so its line is written here.
             PlatformLog.domainRefused(e.reason());
             Optional<VerbName> call = call();
+            if (call.isPresent() && e.reason() == DispatchException.Reason.ADDED_CALL_REFUSED) {
+                return answer(CallRefusals.ofAddedCall(verbs, caller.current(), e, call.get(),
+                    surface(), address().orElse(null)), null);
+            }
             if (call.isPresent()) {
                 return answer(CallRefusals.of(e, call.get(), surface()), null);
             }

@@ -95,7 +95,10 @@ class ReadTraceIT {
     private static final String PAGE_SIZE_REJECTED = "PAGE_SIZE_REJECTED";
     private static final String CURSOR_FOREIGN = "CURSOR_FOREIGN";
 
-    /** The members an entry may carry, and no other: no text and no free fields. */
+    /**
+     * The members the entries this test reads may carry, and no other (none
+     * of them an {@code added_call}): no text and no free fields.
+     */
     private static final List<String> MEMBERS = List.of(SEQUENCE, KIND, TASK, AT, TO_STATE,
         REFERS_TO, ACTOR, OWNER, PERMISSION, PATH, "hold_reason", "not_before", OUTCOME,
         VERDICT, LEASE_END, REFERENCE_KIND, LAPSED_AT);

@@ -228,8 +228,8 @@ built ([Quarkus CDI reference](https://quarkus.io/guides/cdi-reference)).
 | `domain/AddedMembersStorage.java` | the store of the added members | `domain/CommunityAddedMembersStorage.java`: nothing |
 | `domain/AddedMembersReader.java` | what the read of a task or instance answers for added members; the read of a task offers it the task's deliveries and the activity of its commission in force (`domain/TaskDeliveries.java`), read only when it asks, the values built by `deliveryHead` of `domain/ReadService.java` as for the delivery in force and so passed through the read filter | `domain/CommunityAddedMembersReader.java`: none, asks nothing |
 | `domain/ValuesInForceOnAccept.java` | whether the values of an accepted delivery go in force for the instance: asked once per `accept` before its act is written, the answer recorded on the act (`act.values_in_force`), and a delivery whose act carries no counts in no list or record in force | `domain/CommunityValuesInForceOnAccept.java`: yes, for every activity |
-| `domain/TaskVisibility.java` | whether a caller sees a task: asked before every other check of a call on a task, and once per block of rows by `query` and `read_trace`; a task it hides answers `NOT_FOUND` as an absent one | `domain/CommunityTaskVisibility.java`: every task |
-| `surface/AddedCalls.java` | the calls a build adds to an instance, each with its name, the name of its permission, its arguments, texts, effect class and the states it is offered in, and how such a call is made once the core checked it | `surface/CommunityAddedCalls.java`: none |
+| `domain/TaskVisibility.java` | whether a caller sees a task: asked before every other check of a call on a task, once per block of rows by `query` and `read_trace`, and once per page of `read_trace` for the tasks the sources of its acts `added_call` name; a task it hides answers `NOT_FOUND` as an absent one | `domain/CommunityTaskVisibility.java`: every task |
+| `surface/AddedCalls.java` | the calls a build adds to an instance, each with its name, the name of its permission, its arguments, texts, effect class and the states it is offered in, and how such a call is made once the core checked it, a refusal with a reason of the build's among the answers (`AddedCalls.Made.refuse`); and the sources it names for the acts `added_call` of a page of `read_trace`, asked once per page that shows one | `surface/CommunityAddedCalls.java`: none, and no source |
 | `domain/TakeUpAdmission.java` | whether a caller may take a task up: asked by `claim` after the checks of state and holder, before anything is written; a hidden or refused take-up is recorded by the act `take_up_refused` after the claim's transaction (`domain/TakeUpService.java`) | `domain/CommunityTakeUpAdmission.java`: every take-up |
 
 **The port for added calls.** `domain/AddedCallValues.java` is a bean of the
@@ -252,7 +252,39 @@ which a part writes, `surface/AddedCalls.java`, and by `surface/VerbSurface.java
 which hands the port to it, and by no other class; the writing of the act is
 named by the port, `domain/ActService.java` and `domain/InstanceValueRows.java`
 alone (`backend/src/test/java/ai/kumbuka/dispatch/architecture/AddedCallPortReachTest.java`).
-`read_trace` shows the act with its `call_name` and no task.
+`read_trace` shows the act with its `call_name` and no task, and with the
+sources the part names for it under `value_sources` (next paragraph).
+
+**A refusal with a reason, and the sources of an act.** A part may refuse a
+call it added with a reason of its own (REA-0029 D19 (2)): `Made.refuse`
+throws `DispatchException.addedCallRefused`, the one refusal that carries a
+text, held there to 1 to 500 characters without a control character; a text
+outside that form is an `IllegalArgumentException`, a defect of the part,
+answered as an unexpected failure without the text. The call's transaction
+rolls back, so no act, value or idempotency key stays written, and both edges
+answer `ROLE_INSUFFICIENT` with the message `roleAddedCall`, which names the
+call and the reason, and as `next` the calls open to the caller on the
+instance, read as for a refusal of the permission
+(`adapter/payload/CallRefusals.java`, `ofAddedCall`). The reason reaches no
+log line and no act. The placeholder of the reason is the one text of a build
+in a message; the guard profile declares it as a departure of
+`MessagePlaceholderTypeProbe` (C12.3), a departure decided by REA-0029 D19,
+and C12.3 stays unchanged. The reason is a text of the code of the part, which
+uses in it no value of the request (no argument under `fields`), no task, no
+grant, no subject and no content of a tenant. That is the part's duty: the
+core checks the reason's form alone (1 to 500 code points without a control
+character), not its origin. For the acts
+`added_call` of one page of `read_trace`, `domain/ReadService.java` asks the
+part once which sources it names (D19 (3); `domain/AddedInstanceCalls.java`,
+answered by `surface/AddedCallSet.java`), each a `domain/ValueSource.java`
+that holds its own form (a field in the name form, a sub-number from 1, a
+detail of 1 to 200 characters without a control character). The tasks the
+sources name go to `TaskVisibility` in one call for the page, beside the calls
+for the blocks of acts; a task the reader does not see is left out of its
+source, whose field and detail stay. A sub-number the instance has no task of
+fails the read as an unexpected failure. The entry carries the sources under
+`value_sources`, and no entry does where the part names none
+(`surface/AddedCallReasonAndSourcesIT.java`).
 
 The test `backend/src/test/java/ai/kumbuka/dispatch/architecture/EnterpriseCatalogueAbsenceTest.java`
 rejects a string literal of the main Java tree that names the type `record`

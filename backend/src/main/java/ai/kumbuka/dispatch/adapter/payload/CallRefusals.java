@@ -60,6 +60,8 @@ import java.util.Set;
  * values. The activation of a version that is or was in force is said with
  * the version's state and the call that writes a new one; an activation by an
  * identity the token does not name human, as a call reserved for a person.
+ * A call a part added that the part refused with a reason of its own is said
+ * with the reason and the calls open on the instance ({@link #ofAddedCall}).
  * Every other reason is a defect of ours under this call.
  */
 public final class CallRefusals {
@@ -102,6 +104,27 @@ public final class CallRefusals {
             return Refusal.ofPermission(call);
         }
         return Refusal.ofPermission(call, verbs.openOn(actor, address.toString(), surface));
+    }
+
+    /**
+     * The refusal of a call a part added that the part refused with a reason
+     * of its own, {@code ADDED_CALL_REFUSED} (REA-0029 D19 (2)): {@code
+     * ROLE_INSUFFICIENT} with a message naming the call and the reason, and
+     * as {@code next} the calls open to the caller on the instance, read as
+     * for a refusal of the permission ({@link #ofPermission}, {@link
+     * VerbSurface#openOn}) after the transaction of the call rolled back.
+     * Both edges answer it here; the reason travels in the message alone.
+     *
+     * @param address the complete address of the instance the call names
+     */
+    public static Refusal ofAddedCall(VerbSurface verbs, Actor actor, DispatchException refused,
+                                      VerbName call, Surface surface, @Nullable Object address) {
+        Optional<String> reason = refused.addedCallReason();
+        if (reason.isEmpty() || address == null) {
+            return UnexpectedFailures.refuse(call, refused);
+        }
+        return Refusal.addedCallRefused(call, reason.get(),
+            verbs.openOn(actor, address.toString(), surface));
     }
 
     /**

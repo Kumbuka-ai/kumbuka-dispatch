@@ -93,9 +93,12 @@ public enum AnswerShape {
             "trigger", "references", "values", "outcome", "texts")),
 
     /**
-     * One named part of the texts of a task or an instance, the one answer
-     * that carries a text: the address, the part, its texts in their order
-     * and the number of addenda of the texts read.
+     * One named part of the texts of a task or an instance, the answer that
+     * carries the texts of a task: the address, the part, its texts in their
+     * order and the number of addenda of the texts read. The trace and the
+     * refusal of a call a build adds carry a text the part forms instead:
+     * that it holds no text of a task is the part's duty, and the core checks
+     * its form alone.
      */
     TEXT(List.of(Member.ADDRESS, "part", "texts", "addenda"), List.of()),
 

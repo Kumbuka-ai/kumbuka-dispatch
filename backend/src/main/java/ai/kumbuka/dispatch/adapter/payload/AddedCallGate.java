@@ -29,7 +29,10 @@ import jakarta.inject.Inject;
  * a core call's ({@link CallRefusals#ofPermission}); the lock of the scope
  * and the write right are decided only after this check, by the call. The
  * check is necessary, never sufficient: the part may check further and
- * refuse before it writes.
+ * refuse, before it writes or after, with a refusal of the code table or with
+ * a reason of its own ({@code ADDED_CALL_REFUSED}), which reaches the edge
+ * after the transaction of the call rolled back and is answered there, as
+ * the refusal of the permission is ({@link CallRefusals#ofAddedCall}).
  */
 @ApplicationScoped
 public class AddedCallGate {

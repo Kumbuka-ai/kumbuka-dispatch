@@ -64,9 +64,12 @@ import java.util.stream.Stream;
  * refuses every other one for the reason a holder's call is refused, by the
  * derivation that refuses it. A draft has no commissioner in this sense.
  *
- * <p>Nothing here names an actor, a uuid or a text outside the part read; the
- * trace names the subjects of the acts, as D13 and D17 ask. Logs nothing
- * (DEC-0051, C4).
+ * <p>Nothing here names an actor, a uuid or a text of a task or of a caller
+ * outside the part read; the trace names the subjects of the acts, as D13 and
+ * D17 ask, and the one text in it is the {@code detail} of a source the part
+ * of the edition forms (1 to 200 characters without a control character,
+ * {@link ValueSource}), only where the part names sources (REA-0029 D19 (3)).
+ * Logs nothing (DEC-0051, C4).
  */
 @ApplicationScoped
 @TenantBound
@@ -138,11 +141,20 @@ public class ReadService {
     /**
      * The part that decides whether a caller sees a task, asked by every read
      * of a task before any other check, once for each block of acts {@code
-     * read_trace} reads, and for the task the head names as the one a task was
+     * read_trace} reads and once for the tasks the sources of a page name
+     * (D19 (3)), and for the task the head names as the one a task was
      * curated into (REA-0029 D12 (1)); the community default where the service
      * is built by hand.
      */
     @Inject TaskVisibility visibility = new CommunityTaskVisibility();
+
+    /**
+     * The calls the build adds to an instance, asked once for every page of
+     * {@code read_trace} that shows an act {@code added_call} which sources it
+     * names for those acts (REA-0029 D19 (3)); none where the service is built
+     * by hand.
+     */
+    @Inject AddedInstanceCalls addedCalls = List::of;
 
     @Inject
     ReadService(TaskRepository tasks, InstanceRepository instances, HoldingRepository holdings,
@@ -524,7 +536,8 @@ public class ReadService {
             }
             exhausted = read.size() < page.pageSize() + 1;
         }
-        List<TraceEntryView> entries = new Trace(scopeId, address, instance, shown).entries();
+        List<TraceEntryView> entries = new Trace(actor, scopeId, address, instance, shown)
+            .entries();
         Optional<String> next = Optional.empty();
         if (more) {
             // After the last act the page shows, not the last one it checked:
@@ -1043,16 +1056,20 @@ public class ReadService {
     /**
      * The entries of one page of the acts of an instance: each act in the
      * platform's vocabulary, with the control of its kind, read for the page
-     * at once.
+     * at once, and of an act {@code added_call} the sources the build names
+     * for it, asked once for the page (REA-0029 D19 (3)).
      */
     private final class Trace {
 
+        private final Actor actor;
         private final UUID scopeId;
         private final InstanceAddress address;
         private final Instance instance;
         private final List<Act> shown;
 
-        Trace(UUID scopeId, InstanceAddress address, Instance instance, List<Act> shown) {
+        Trace(Actor actor, UUID scopeId, InstanceAddress address, Instance instance,
+              List<Act> shown) {
+            this.actor = actor;
             this.scopeId = scopeId;
             this.address = address;
             this.instance = instance;
@@ -1076,6 +1093,7 @@ public class ReadService {
             Map<Long, Instant> lapses = lapses();
             DefinitionRepository.Declared declared = delivered.isEmpty() ? null
                 : instanceService.declared(scopeId, instance);
+            Map<Long, List<TraceEntryView.Source>> sources = sources();
             List<TraceEntryView> entries = new ArrayList<>();
             for (Act act : shown) {
                 TaskRepository.DeliveryRow delivery = delivered.get(act.id());
@@ -1087,7 +1105,7 @@ public class ReadService {
                     act.holdReason().orElse(null), act.notBefore().orElse(null), outcome,
                     delivery == null ? null : delivery.verdict(), leases.get(act.id()),
                     referenceKind(act, references), lapses.get(act.id()),
-                    act.callName().orElse(null));
+                    act.callName().orElse(null), sources.get(act.id()));
                 entries.add(new TraceEntryView(act.sequence(), act.kind(),
                     act.taskId().map(task -> addresses.computeIfAbsent(task, this::taskAddress))
                         .orElse(null),
@@ -1096,6 +1114,63 @@ public class ReadService {
                     act.permission().orElse(null), act.path().orElse(null), control));
             }
             return entries;
+        }
+
+        /**
+         * The sources the build names for the acts {@code added_call} of the
+         * page, by the act: the build asked once for the page, and not at all
+         * for a page without such an act; the tasks the sources name put to
+         * the part that decides whether the reader sees a task, once for the
+         * page, each task once in the order it is first named, and not at all
+         * where no source names one (D12 (1)). A task the reader does not see
+         * is left out of its source, whose field and detail stay. An act named
+         * with no source carries none.
+         *
+         * @throws IllegalStateException where a source names a sub-number the
+         *                               instance has no task of: a defect of the build
+         */
+        private Map<Long, List<TraceEntryView.Source>> sources() {
+            // An act names a call if and only if it is an added_call
+            // (ck_act_call_name_kind of the store).
+            List<Act> added = shown.stream().filter(act -> act.callName().isPresent()).toList();
+            if (added.isEmpty()) {
+                return Map.of();
+            }
+            Map<Long, List<ValueSource>> named = Objects.requireNonNull(
+                addedCalls.sources(scopeId, address, added), "the build answers its sources");
+            Map<Integer, TaskAsked> asked = new LinkedHashMap<>();
+            added.stream().flatMap(act -> named.getOrDefault(act.id(), List.of()).stream())
+                .map(ValueSource::task).filter(Objects::nonNull)
+                .forEach(sub -> asked.computeIfAbsent(sub, this::askedOf));
+            Set<Long> seen = sight().seen(actor, scopeId, List.copyOf(asked.values()));
+            Map<Long, List<TraceEntryView.Source>> sources = new HashMap<>();
+            for (Act act : added) {
+                List<TraceEntryView.Source> of = named.getOrDefault(act.id(), List.of()).stream()
+                    .map(source -> answered(source, asked, seen))
+                    .toList();
+                if (!of.isEmpty()) {
+                    sources.put(act.id(), of);
+                }
+            }
+            return sources;
+        }
+
+        /** A source as the entry answers it: its task's address where the reader sees it. */
+        private static TraceEntryView.Source answered(ValueSource source,
+                                                      Map<Integer, TaskAsked> asked,
+                                                      Set<Long> seen) {
+            Integer sub = source.task();
+            TaskAsked task = sub == null ? null : asked.get(sub);
+            String address = task != null && seen.contains(task.id())
+                ? task.address().complete() : null;
+            return new TraceEntryView.Source(source.field(), address, source.detail());
+        }
+
+        /** A task of the instance a source names, by its sub-number, as the visibility is asked it. */
+        private TaskAsked askedOf(int sub) {
+            Task task = tasks.task(scopeId, instance.id, sub).orElseThrow(() ->
+                new IllegalStateException("a source names a task of its instance"));
+            return new TaskAsked(new TaskAddress(address, sub), task.id());
         }
 
         /** The complete address of a task of the instance, by its surrogate. */

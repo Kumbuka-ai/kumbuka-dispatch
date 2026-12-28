@@ -11,11 +11,16 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * One act of an instance as {@code read_trace} answers it, in the platform's
- * vocabulary (D13, D17, D39): never a text and never free fields. A member of
- * the control stands only on an act whose kind carries it.
+ * vocabulary (D13, D17, D39): no text of a task or of a caller and never free
+ * fields. The one text it may carry is the {@code detail} of a source under
+ * {@code value_sources}, formed by the part of the edition (1 to 200
+ * characters without a control character), and only on an {@code added_call}
+ * the part names sources for (REA-0029 D19 (3)). A member of the control
+ * stands only on an act whose kind carries it.
  *
  * @param task           absent on an act on the instance alone
  * @param refersTo       absent where the act refers to no other
@@ -31,6 +36,9 @@ import java.time.Instant;
  * @param lapsedAt       absent but on a {@code claim} whose hold lapsed
  * @param callName       absent but on an {@code added_call}: the declared name of
  *                       the call a part added
+ * @param valueSources   absent but on an {@code added_call} the build names
+ *                       sources for: each source as the build names it, in its
+ *                       order (REA-0029 D19 (3))
  */
 public record TraceEntryPayload(
     @JsonProperty("sequence") int sequence,
@@ -50,5 +58,19 @@ public record TraceEntryPayload(
     @JsonProperty("lease_expires_at") @Nullable Instant leaseExpiresAt,
     @JsonProperty("reference_kind") @Nullable String referenceKind,
     @JsonProperty("lapsed_at") @Nullable Instant lapsedAt,
-    @JsonProperty("call_name") @Nullable String callName) {
+    @JsonProperty("call_name") @Nullable String callName,
+    @JsonProperty("value_sources") @Nullable List<Source> valueSources) {
+
+    /**
+     * One source of an {@code added_call}: the field of the instance, the
+     * task it names as its complete address, and the detail the build gives.
+     *
+     * @param task absent where the source names no task, and where the reader
+     *             of the trace does not see the task it names (D12 (1))
+     */
+    public record Source(
+        @JsonProperty("field") String field,
+        @JsonProperty("task") @Nullable String task,
+        @JsonProperty("detail") String detail) {
+    }
 }

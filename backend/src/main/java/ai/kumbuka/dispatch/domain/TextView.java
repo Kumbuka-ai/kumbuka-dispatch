@@ -14,7 +14,10 @@ import java.util.List;
 
 /**
  * One part of the texts of a task or an instance, as {@code read_text} and
- * {@code read_own_text} answer it (D39): the one answer that carries a text.
+ * {@code read_own_text} answer it (D39). The trace carries no text of a task
+ * or of a caller: the one text in it is the {@code detail} of a source, formed
+ * by the part of the edition (1 to 200 characters without a control
+ * character), and only where the part names sources (REA-0029 D19 (3)).
  *
  * @param address the complete address of the object read
  * @param part    the part read

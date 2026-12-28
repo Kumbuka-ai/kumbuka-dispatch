@@ -103,7 +103,8 @@ class PayloadsTest {
         assertThat(trace.has("next_cursor")).as("the last page names no cursor").isFalse();
         JsonNode act = trace.at("/objects/0");
         assertThat(List.of("task", "refers_to", "permission", "path", HOLD_REASON, NOT_BEFORE,
-                "outcome", "verdict", LEASE_EXPIRES_AT, "reference_kind", "lapsed_at", "call_name"))
+                "outcome", "verdict", LEASE_EXPIRES_AT, "reference_kind", "lapsed_at", "call_name",
+                "value_sources"))
             .as("an act of the trace without a value of its control writes no such member")
             .noneMatch(act::has);
         assertThat(act.get("kind").asText()).isEqualTo("send");
@@ -125,6 +126,37 @@ class PayloadsTest {
         assertThat(act.get("call_name").asText()).isEqualTo("record_figures");
         assertThat(act.get("permission").asText()).isEqualTo("example.figures.record");
         assertThat(act.has("task")).as("on the instance alone").isFalse();
+        assertThat(act.has("value_sources")).as("the build names no source for it").isFalse();
+    }
+
+    /**
+     * An act {@code added_call} the build names sources for carries them under
+     * {@code value_sources}, in its order, each with its field, the complete
+     * address of its task, and its detail; a source whose task is not named,
+     * or not seen, carries no {@code task} (REA-0029 D19 (3)).
+     */
+    @Test
+    void an_added_call_with_sources_names_them_under_value_sources() {
+        TraceEntryView named = new TraceEntryView(3, "added_call", null, FROM_THE_CLOCK,
+            "running", null, "a-commissioner", "a-commissioner", "example.figures.record",
+            "interface", new TraceEntryView.Control(null, null, null, null, null, null, null,
+                "record_figures", List.of(
+                    new TraceEntryView.Source("probe_field", "dispatch://probe/sprint/7.1",
+                        "probe detail 2c9e"),
+                    new TraceEntryView.Source("other_field", null, "probe detail 4d1f"))));
+        JsonNode act = JSON.valueToTree(Payloads.trace(new Page<>(List.of(named),
+            Optional.empty()))).at("/objects/0");
+
+        assertThat(act.get("value_sources")).hasSize(2);
+        JsonNode first = act.at("/value_sources/0");
+        assertThat(List.of(first.get("field").asText(), first.get("task").asText(),
+                first.get("detail").asText()))
+            .containsExactly("probe_field", "dispatch://probe/sprint/7.1", "probe detail 2c9e");
+        JsonNode second = act.at("/value_sources/1");
+        assertThat(second.has("task")).as("a source without a task names none").isFalse();
+        assertThat(List.of(second.get("field").asText(), second.get("detail").asText()))
+            .containsExactly("other_field", "probe detail 4d1f");
+        assertThat(act.get("call_name").asText()).isEqualTo("record_figures");
     }
 
     /** An act {@code added_call} of the trace, with the name of its call. */
@@ -132,7 +164,7 @@ class PayloadsTest {
         return new TraceEntryView(3, "added_call", null, FROM_THE_CLOCK, "running", null,
             "a-commissioner", "a-commissioner", "example.figures.record", "interface",
             new TraceEntryView.Control(null, null, null, null, null, null, null,
-                "record_figures"));
+                "record_figures", null));
     }
 
     /** A task as a call on it answers it, with no step of {@code next} and nothing waited for. */
@@ -146,13 +178,13 @@ class PayloadsTest {
         return new TraceEntryView(2, "claim", TASK.complete(), FROM_THE_CLOCK, "active", null,
             "an-executor", "dispatch", "dispatch.task.execute", "interface",
             new TraceEntryView.Control(null, FROM_THE_CLOCK, null, null, FROM_THE_CLOCK, null,
-                FROM_THE_CLOCK, null));
+                FROM_THE_CLOCK, null, null));
     }
 
     /** An act of the trace with no member of its control. */
     private static TraceEntryView sent() {
         return new TraceEntryView(1, "send", null, FROM_THE_CLOCK, "open", null, "a-commissioner",
             "dispatch", null, null,
-            new TraceEntryView.Control(null, null, null, null, null, null, null, null));
+            new TraceEntryView.Control(null, null, null, null, null, null, null, null, null));
     }
 }
