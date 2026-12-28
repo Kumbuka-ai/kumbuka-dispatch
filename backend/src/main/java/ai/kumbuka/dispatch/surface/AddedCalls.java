@@ -168,10 +168,14 @@ public interface AddedCalls {
          * ROLE_INSUFFICIENT} with the call, the reason and the calls open to
          * the caller on the instance as {@code next}, and nothing the call
          * wrote stays written, before or after it wrote through {@link
-         * #write}. The reason names no task and no content of a tenant.
+         * #write}. The reason is a text of the part's code: the part uses in
+         * it no value of the request (no argument under {@code fields}), no
+         * task, no grant, no subject and no content of a tenant. That is the
+         * part's duty; the core checks the reason's form alone, not its
+         * origin.
          *
          * @param reason 1 to {@value DispatchException#ADDED_CALL_REASON_MAX}
-         *               characters, no control character
+         *               code points, no control character
          * @throws DispatchException        always, {@code ADDED_CALL_REFUSED}
          *                                  with the reason, where it has that form
          * @throws IllegalArgumentException where it has not: a defect of the

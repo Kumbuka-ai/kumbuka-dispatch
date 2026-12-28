@@ -268,9 +268,12 @@ instance, read as for a refusal of the permission
 (`adapter/payload/CallRefusals.java`, `ofAddedCall`). The reason reaches no
 log line and no act. The placeholder of the reason is the one text of a build
 in a message; the guard profile declares it as a departure of
-`MessagePlaceholderTypeProbe` (C12.3), a departure decided by REA-0029 D19:
-the reason never comes from the request but from the part, held to its form,
-and C12.3 stays unchanged. For the acts
+`MessagePlaceholderTypeProbe` (C12.3), a departure decided by REA-0029 D19,
+and C12.3 stays unchanged. The reason is a text of the code of the part, which
+uses in it no value of the request (no argument under `fields`), no task, no
+grant, no subject and no content of a tenant. That is the part's duty: the
+core checks the reason's form alone (1 to 500 code points without a control
+character), not its origin. For the acts
 `added_call` of one page of `read_trace`, `domain/ReadService.java` asks the
 part once which sources it names (D19 (3); `domain/AddedInstanceCalls.java`,
 answered by `surface/AddedCallSet.java`), each a `domain/ValueSource.java`

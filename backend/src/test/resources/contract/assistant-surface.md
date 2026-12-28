@@ -445,9 +445,14 @@ field follow the others in either direction. A cursor continues only the listing
 out: the same scope, selector, object, filter, sort and direction. `dispatch_delete` answers the
 address and nothing else. No answer names the identity of an actor.
 
-Text comes only from `dispatch_read_text` and `dispatch_read_own_text`, one part per call, and the
-titles and bodies of the appendices of a task from `dispatch_read_appendices`. No other call, no
-listing and no refusal carries a text of a task.
+The text of a task comes only from `dispatch_read_text` and `dispatch_read_own_text`, one part per
+call, and the titles and bodies of the appendices of a task from `dispatch_read_appendices`. Two
+answers besides them carry a text, and neither is a text of a task: an entry `added_call` of
+`dispatch_read_trace` carries under `value_sources` the `detail` of each source, and the refusal
+`ROLE_INSUFFICIENT` of a call a build adds carries the reason the part gives (`roleAddedCall`).
+Both are texts the part of an edition forms in its code; that neither names a task, a content of a
+tenant or a value of the caller is the part's duty, and the service checks their form alone. No
+other call, no listing and no refusal carries a text of a task.
 
 `next` lists the transitions open to the caller, each with one sentence. Right after a claim, its
 first entry for the holder is (concept section 3.5, word for word, the name of the call the one the
