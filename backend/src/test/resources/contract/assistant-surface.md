@@ -2,7 +2,7 @@
 type: contract-copy
 title: "The dispatch service's verb surface: thirty-nine calls, two sizes of answer, refusals that explain themselves"
 written: 2026-10-06
-amended: 2026-12-24
+amended: 2026-12-28
 sources:
   - "platform-specs aa42521, docs/architecture/targets/TAR-0004-the-dispatch-service-carries-commissioned-work-from-issue-to-acceptance.md, sections 3, 5, 6, 7"
   - "platform-specs aa42521, docs/concepts/concept-dispatch-store-kernel-and-surface.md, section 3"
@@ -29,6 +29,7 @@ sources:
   - "REA-0029 D12 (2) (platform-specs, accepted), the take-up a build refuses: claim is refused ROLE_INSUFFICIENT with a message of the service that names no rule; the message roleTakeUp is the service's proposal"
   - "REA-0027 D26 (platform-specs, accepted), step S4, a listing by a field the read filter does not admit: query is refused ROLE_INSUFFICIENT naming the field by its path and no value; the message roleListing is the service's proposal"
   - "REA-0026 step S9 with D31 and DEC-0060/C9, C13 as the order of 2026-12-24 carries them: query compares and sorts by the time types datetime, time and duration; the descriptions of fields and sort of query and the messages filterFieldUnprojected, sortUndeclaredOfAListing and sortUndeclaredOfAList name them, and their wording is the service's proposal"
+  - "REA-0029 D19 (2) (platform-specs, decided 2026-12-28), step S4a-3, as the order of 2026-12-28 carries it: a call a build adds is refused with a reason the build gives, ROLE_INSUFFICIENT with next of the instance and a message naming the call and the reason; the message roleAddedCall is the service's proposal"
 ---
 <!--
 Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
@@ -704,6 +705,7 @@ declared bound, or a list of them, and nothing else (DEC-0043 R18).
 | `rolePerson` | `ROLE_INSUFFICIENT` | `{call} is made by a person: the access token of this call names its identity technical or internal, or names no kind of identity.` |
 | `roleTakeUp` | `ROLE_INSUFFICIENT` | `{call} of this task is not permitted to the identity of this call.` |
 | `roleListing` | `ROLE_INSUFFICIENT` | `{call} lists by the control field data.offenders names, and listing by it is not permitted to the identity of this call.` |
+| `roleAddedCall` | `ROLE_INSUFFICIENT` | `{call} on this instance is not permitted to the identity of this call, for the reason the build gives: {reason}` |
 
 ## 6. The declaration
 

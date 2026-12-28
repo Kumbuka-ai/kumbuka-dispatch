@@ -667,6 +667,16 @@ compares or sorts by, `filterFieldUnprojected`, `sortUndeclaredOfAListing` and
 `sortUndeclaredOfAList`. No code, no call, no argument and no permission changes; the wording is
 the service's proposal.
 
+## The amendment of 2026-12-28: a call a build adds, refused with a reason (REA-0029 D19 (2))
+
+From REA-0029 D19 (2) (platform-specs, decided 2026-12-28), step S4a-3, as the order of
+2026-12-28 carries it: a call a build adds to an instance may be refused by the build with a
+reason of its own, 1 to 500 characters without a control character. Section 5 adds one message,
+no code: `roleAddedCall` under `ROLE_INSUFFICIENT`, naming the call and the reason, with the calls
+open to the caller on the instance in `data.next`. The declaration of every added call named
+`ROLE_INSUFFICIENT` before, so no declaration of a call changes. The message is the service's
+proposal. No call, no argument and no permission changes.
+
 # Where `canonical-forms.md` came from
 
 `canonical-forms.md` is the shared table of canonical forms of REA-0026 D23
