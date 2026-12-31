@@ -26,7 +26,7 @@ repository root for the full licence text.
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-FF5B1F?style=flat-square" alt="License: AGPL-3.0-only"></a>
   <a href="https://sonarcloud.io/summary/new_code?id=Kumbuka-ai_kumbuka-dispatch"><img src="https://sonarcloud.io/api/project_badges/measure?project=Kumbuka-ai_kumbuka-dispatch&metric=alert_status" alt="Quality gate"></a>
   <img src="https://img.shields.io/badge/Java-21-15233F?style=flat-square&logo=openjdk&logoColor=white" alt="Java 21">
-  <img src="https://img.shields.io/badge/Quarkus-3.33.4-15233F?style=flat-square&logo=quarkus&logoColor=white" alt="Quarkus 3.33.4">
+  <img src="https://img.shields.io/badge/Quarkus-3.33.5.1-15233F?style=flat-square&logo=quarkus&logoColor=white" alt="Quarkus 3.33.5.1">
   <img src="https://img.shields.io/badge/PostgreSQL-16-15233F?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
   <a href="#how-isolation-is-built"><img src="https://img.shields.io/badge/tenant%20isolation-ORM%20%2B%20row--level%20security-15233F?style=flat-square&labelColor=FF5B1F" alt="Tenant isolation: ORM and row-level security"></a>
 </p>
