@@ -62,7 +62,7 @@ and the columns the store carries for them without using them are listed
 
 The service holds no scope table of its own: scopes and tags are the
 platform's, read through two views (`platform/ScopeDirectory.java`,
-`repository/TagRepository.java`). Permissions come from three realm roles of
+`repository/TagRepository.java`). Permissions come from four realm roles of
 the access token, in one class that names itself an interim
 (`surface/InterimRolePermissions.java`).
 
@@ -522,8 +522,8 @@ gates of the organisation (`.github/workflows/security.yml`).
 
 ## Open points and risks
 
-- **Permissions from realm roles.** The three roles `dispatch-console`,
-  `dispatch-executor` and `dispatch-reader` stand in for permissions the
+- **Permissions from realm roles.** The four roles `dispatch-console`,
+  `dispatch-executor`, `dispatch-reader` and `dispatch-text-reader` stand in for permissions the
   identity is meant to carry itself; the class says it goes when that source
   exists (`surface/InterimRolePermissions.java`). Until then every permission
   holds alike for every scope of the tenant. When does it go?

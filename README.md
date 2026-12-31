@@ -165,10 +165,11 @@ surface and a verb on the REST surface, and each checks one permission named
 | Beside the work | `annotate`, `relate`, `unrelate`, `tag_attach`, `tag_detach`, `appendix_attach`, `read_appendices` |
 
 Until the platform hands permissions to the identity directly, the service
-derives them from three realm roles of the access token, in one place:
+derives them from four realm roles of the access token, in one place:
 `dispatch-console` (commissioning, deciding, keeping definitions),
-`dispatch-executor` (taking tasks up and working them) and `dispatch-reader`
-(reading heads and free fields only); a token with several holds the union,
+`dispatch-executor` (taking tasks up and working them), `dispatch-reader`
+(reading heads and free fields only) and `dispatch-text-reader` (reading every
+text of a scope as well, and writing nothing); a token with several holds the union,
 and a token with none of them holds no permission of this service.
 
 Every request carries a **request id**: `Kumbuka-Request-Id` is taken where it
@@ -579,7 +580,8 @@ docker pull ghcr.io/kumbuka-ai/kumbuka-dispatch:latest
 > - a **migrating role** that carries `CREATEROLE` and neither superuser nor
 >   `BYPASSRLS` (the first migration refuses to run otherwise);
 > - an **OIDC issuer** whose access tokens carry the configured audience and the
->   realm roles `dispatch-console`, `dispatch-executor` or `dispatch-reader`.
+>   realm roles `dispatch-console`, `dispatch-executor`, `dispatch-reader` or
+>   `dispatch-text-reader`.
 
 ```sh
 docker run --rm -p 8080:8080 \

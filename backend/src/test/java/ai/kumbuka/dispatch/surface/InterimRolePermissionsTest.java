@@ -22,8 +22,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The interim source of the permissions: which permissions a token with the
- * realm roles {@code dispatch-console}, {@code dispatch-executor} and {@code
- * dispatch-reader} holds once the source has seen it.
+ * realm roles {@code dispatch-console}, {@code dispatch-executor}, {@code
+ * dispatch-reader} and {@code dispatch-text-reader} holds once the source has
+ * seen it.
  *
  * <p>The expectation is the table "The interim mapping of step 2" of
  * REA-0010, written here name by name, and read back from the identity the
@@ -76,6 +77,23 @@ class InterimRolePermissionsTest {
      */
     private static final Set<String> READER = Set.of(
         "dispatch.instance.read", "dispatch.instance.read-free-fields");
+
+    /** The text reader's role: the reader's permissions and every text of a scope, and no write. */
+    private static final Set<String> TEXT_READER = Set.of(
+        "dispatch.instance.read", "dispatch.instance.read-free-fields",
+        "dispatch.instance.read-text");
+
+    @Test
+    void the_text_reader_role_stands_for_reading_the_texts_and_for_no_write() {
+        assertThat(held("dispatch-text-reader")).containsExactlyInAnyOrderElementsOf(TEXT_READER);
+        assertThat(held("dispatch-reader")).as("the reader alone reads no text")
+            .doesNotContain("dispatch.instance.read-text");
+        Set<String> union = new TreeSet<>(EXECUTOR);
+        union.addAll(TEXT_READER);
+        assertThat(held("dispatch-executor", "dispatch-text-reader"))
+            .as("beside the executor's role it adds the texts and nothing else")
+            .containsExactlyInAnyOrderElementsOf(union);
+    }
 
     @Test
     void the_console_role_stands_for_the_consoles_permissions() {
@@ -135,7 +153,7 @@ class InterimRolePermissionsTest {
     }
 
     @Test
-    void only_the_executor_reads_its_own_text_and_only_the_console_every_text() {
+    void the_executor_reads_its_own_text_and_the_console_every_text() {
         assertThat(held("dispatch-executor")).contains("dispatch.instance.read-text-own")
             .doesNotContain("dispatch.instance.read-text");
         assertThat(held("dispatch-console")).contains("dispatch.instance.read-text")
@@ -144,7 +162,8 @@ class InterimRolePermissionsTest {
 
     @Test
     void a_declared_call_s_permission_over_a_scope_is_held_as_the_roles_stand_for_it() {
-        for (String roles : List.of("dispatch-console", "dispatch-executor", "dispatch-reader")) {
+        for (String roles : List.of("dispatch-console", "dispatch-executor", "dispatch-reader",
+                "dispatch-text-reader")) {
             SecurityIdentity augmented = InterimRolePermissions.withPermissions(
                 identity("a-subject", roles));
             Set<String> overAScope = new TreeSet<>();
