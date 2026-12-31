@@ -26,7 +26,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * A caller whose permissions of this service are read permissions only: the
  * realm role {@code dispatch-reader}, which stands for {@code
- * dispatch.instance.read} and {@code dispatch.instance.read-free-fields}.
+ * dispatch.instance.read} and {@code dispatch.instance.read-free-fields}, and
+ * the realm role {@code dispatch-text-reader}, which stands for {@code
+ * dispatch.instance.read-text} beside them.
  *
  * <p>Every call of the catalogue that declares another permission than a read
  * permission is refused {@code SCOPE_READ_ONLY} 403, on REST and as a tool
@@ -46,6 +48,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ReadOnlyCallerIT {
 
     private static final String READER = "dispatch-reader";
+    private static final String TEXT_READER = "dispatch-text-reader";
     private static final String REASON = "reason";
     private static final String READ_ONLY = "SCOPE_READ_ONLY";
 
@@ -56,6 +59,9 @@ class ReadOnlyCallerIT {
     /** The reads whose permission the reader does not hold: the text, its own text, the appendices. */
     private static final List<String> READER_LACKS_A_READ = List.of("read_text", "read_own_text",
         "read_appendices");
+
+    /** The reads the permission over every text admits. */
+    private static final List<String> TEXT_READS = List.of("read_text", "read_appendices");
 
     @Inject TestIdentityAssociation identity;
 
@@ -68,7 +74,36 @@ class ReadOnlyCallerIT {
 
     @Test
     void every_call_beyond_the_reads_is_refused_scope_read_only_on_both_surfaces() {
-        InstanceWire.as(identity, READER);
+        every_write_is_refused_scope_read_only_to(READER);
+    }
+
+    @Test
+    void the_reader_of_the_texts_is_refused_every_write_as_the_reader_is() {
+        every_write_is_refused_scope_read_only_to(TEXT_READER);
+    }
+
+    @Test
+    void the_reader_of_the_texts_reads_a_text_it_neither_holds_nor_commissioned() {
+        InstanceWire.as(identity, TEXT_READER);
+        for (WireCatalogue.Call call : WireCatalogue.CALLS) {
+            if (!READER_HOLDS.contains(call.verb()) && !TEXT_READS.contains(call.verb())) {
+                continue;
+            }
+            Response rest = WireRest.call(call, staged.place());
+            assertThat(rest.statusCode()).as("REST %s: %s", call.verb(), rest.asString())
+                .isNotEqualTo(403);
+        }
+        String open = staged.open();
+        Response text = given().queryParam("part", "dispatch")
+            .get(InstanceWire.path(open) + ":read_text");
+        assertThat(text.statusCode()).as(text.asString()).isEqualTo(200);
+        assertThat(Mcp.answer(Mcp.call("dispatch_read_text",
+                Map.of(InstanceWire.ADDRESS, open, "part", "dispatch"))))
+            .containsEntry(InstanceWire.ADDRESS, open);
+    }
+
+    private void every_write_is_refused_scope_read_only_to(String role) {
+        InstanceWire.as(identity, role);
         Map<String, Object> before = WireStore.fingerprint();
         List<String> offences = new ArrayList<>();
         int refused = 0;

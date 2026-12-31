@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * The interim source of this service's permissions: it reads the three realm
+ * The interim source of this service's permissions: it reads the four realm
  * roles of the caller's token and hands the identity the permissions each of
  * them stands for today. The one place in the service that names a role.
  *
@@ -59,6 +59,15 @@ public class InterimRolePermissions implements SecurityIdentityAugmentor {
      */
     static final String READER_ROLE = "dispatch-reader";
 
+    /**
+     * The realm role of a reader of the texts: what the reader reads, and every
+     * text of a scope, the commission, the return, the thread and the
+     * appendices. Read permissions only, like the reader's: a caller holding it
+     * alone is refused every write with {@code SCOPE_READ_ONLY} (C8.7). The one
+     * other role that reads every text, the console's, writes as well.
+     */
+    static final String TEXT_READER_ROLE = "dispatch-text-reader";
+
     /** What each role stands for. */
     private static final Map<String, Set<DispatchPermission>> GRANTED = Map.of(
         CONSOLE_ROLE, EnumSet.of(
@@ -85,7 +94,11 @@ public class InterimRolePermissions implements SecurityIdentityAugmentor {
             DispatchPermission.INSTANCE_READ_TEXT_OWN),
         READER_ROLE, EnumSet.of(
             DispatchPermission.INSTANCE_READ,
-            DispatchPermission.INSTANCE_READ_FREE_FIELDS));
+            DispatchPermission.INSTANCE_READ_FREE_FIELDS),
+        TEXT_READER_ROLE, EnumSet.of(
+            DispatchPermission.INSTANCE_READ,
+            DispatchPermission.INSTANCE_READ_FREE_FIELDS,
+            DispatchPermission.INSTANCE_READ_TEXT));
 
     @Override
     public Uni<SecurityIdentity> augment(SecurityIdentity identity,

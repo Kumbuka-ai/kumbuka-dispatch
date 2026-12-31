@@ -188,6 +188,14 @@ the text of the GitHub release.
 
 ### Operators
 
+- **A role that reads every text and writes nothing.** The realm role
+  `dispatch-text-reader` stands for `dispatch.instance.read`,
+  `dispatch.instance.read-free-fields` and `dispatch.instance.read-text`: a
+  caller holding it reads the commissions, returns, threads and appendices of
+  a scope it sees, and alone it is refused every write with
+  `SCOPE_READ_ONLY`. Until now only `dispatch-console` read every text, and
+  that role writes. No existing role changes; a realm that does not define the
+  new one behaves as before.
 - **The edition boundary is documented.** The README section "What this
   edition does not do" names the capabilities this edition does not have
   (records and references with version, protection classes and the read
