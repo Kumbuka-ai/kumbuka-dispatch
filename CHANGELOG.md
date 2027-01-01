@@ -188,6 +188,10 @@ the text of the GitHub release.
 
 ### Operators
 
+- **Quarkus 3.33.5.1.** Raised from 3.33.4 within the same platform line; it
+  brings brotli4j 1.24.0 and parsson 1.1.9 and so removes a critical
+  vulnerability in brotli4j (GHSA-x524-jrqf-vwq6) and a high one in parsson
+  (CVE-2026-9563).
 - **The edition boundary is documented.** The README section "What this
   edition does not do" names the capabilities this edition does not have
   (records and references with version, protection classes and the read
