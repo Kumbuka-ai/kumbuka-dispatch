@@ -22,6 +22,83 @@ the text of the GitHub release.
 
 ## Unreleased
 
+## 0.24.1
+
+Answers, refusals, the store line, its migrations and the configuration are
+unchanged from 0.24.0.
+
+### Operators
+
+- **Acts with long lists are written in linear time.** A start, a delivery,
+  an acceptance and an `added_call` write the elements of a list and the
+  members of its projection without a flush after each row, and flush once
+  per list. Before, the duration of such an act grew with the square of the
+  number of elements, and an act with a long list could reach the time limit
+  of its transaction. No answer, refusal, row or store changes.
+- **Quarkus 3.33.5.1.** Raised from 3.33.4 within the same platform line; it
+  brings brotli4j 1.24.0 and parsson 1.1.9 and so removes a critical
+  vulnerability in brotli4j (GHSA-x524-jrqf-vwq6) and a high one in parsson
+  (CVE-2026-9563).
+
+## 0.24.0
+
+### Callers
+
+- **One more message of the refusal catalogue: `roleAddedCall`.** Under
+  `ROLE_INSUFFICIENT`, raised by a call a build adds to an instance where the
+  build refuses it with a reason of its own; the message names the call and
+  the reason, and `data.next` the calls open to the caller on the instance.
+  Nothing the call wrote stays written, no idempotency key either, so the
+  same key is refused again rather than answered as a repeat. No new code:
+  the declaration of every added call named `ROLE_INSUFFICIENT` before. The
+  community edition adds no call and never raises it. The version of the
+  declaration changes with the message; `shape_version` stays.
+- **`read_trace` names the sources of an act `added_call`.** Where a build
+  names sources for such an act, its entry carries them under the new member
+  `value_sources`, in the build's order: per source `field`, `task` as the
+  complete address of a task of the instance, left out where the reader does
+  not see that task, and `detail`. The member is absent wherever the build
+  names none, so the community edition never answers it, and the pages of the
+  trace and their order stay as they were.
+
+### Library consumers
+
+- **A call a build adds can be refused with the build's reason.**
+  `AddedCalls.Made.refuse(String)` throws the new refusal
+  `DispatchException.addedCallRefused`, reason `ADDED_CALL_REFUSED`, with a
+  reason of 1 to 500 characters without a control character; a text outside
+  that form is an `IllegalArgumentException`, which the caller is told as
+  `UNEXPECTED_FAILURE` without the text. The reason is written to no log line
+  and no act.
+- **A build names the sources of its acts in the trace.**
+  `AddedCalls.sources(scopeId, instance, acts)`, a new default method that
+  names none, is asked once per page of `read_trace` that shows an act
+  `added_call`, with those acts, and answers by act a list of
+  `domain.ValueSource` (a field in the name form of a control field, an
+  optional sub-number of a task of the instance, a detail of 1 to 200
+  characters without a control character, each held where the source is
+  made). The tasks named go to `TaskVisibility` once for the page. A
+  sub-number the instance has no task of fails the read as
+  `UNEXPECTED_FAILURE`.
+
+## 0.23.0
+
+### Library consumers
+
+- **A build declares members it adds to the answer of the read of a task
+  alone.** `DefinitionMembers.taskAnswer()`, a new default method that
+  answers none, names members the read of a task answers under `fields`
+  (from `AddedMembersReader`, as before) and no call takes. The declaration
+  of `dispatch_read` names them under `answer.fields` after the members of
+  `task()` and `instance()`; they stand in no argument of a call and no input
+  schema of a tool. A member placed elsewhere than under `fields`, one
+  without a description, and one that repeats a name the answer of `read`
+  carries itself or `task()` or `instance()` names refuses the start of the
+  service. The community build adds none: its declaration, its declaration
+  file and `shape_version` stay as they were.
+
+## 0.22.0
+
 ### Upgrade and rollback
 
 - **Store line V16** adds the column `act.values_in_force` (`BOOLEAN NOT
@@ -34,6 +111,54 @@ the text of the GitHub release.
   statement, so the acts it inserts take the default true, which is right for
   it, since its part asked at `accept` always answers yes. The image itself
   was not started against V16. The migration stays.
+
+### Operators
+
+- **The edition boundary is documented.** The README section "What this
+  edition does not do" names the capabilities this edition does not have
+  (records and references with version, protection classes and the read
+  filter, the schemas of an activity, the outputs of a delivery per task and
+  round, the write of a process engine into an instance bound to a run, the
+  eligibility of a task and disjoint releases), how this edition behaves in
+  their place, and the extension points a composing build replaces to add
+  them. The extension point `AddedCalls` joins the table of extension points
+  there, which now names all twelve. The architecture document lists the
+  columns, checks, indexes and kinds of act the store carries for them and
+  this edition never writes. No code and no store changes.
+- **The time types are documented with their wire forms and bounds.** The
+  table of types in the README has a row each for `datetime`, `time` and
+  `duration`, with the form taken, the bounds and the form answered, and the
+  communication protocol spells them out for an agent.
+
+### Library consumers
+
+- **An acceptance the part answers no to puts no list or record in force.**
+  `accept` asks `ValuesInForceOnAccept` once, before it writes its act now,
+  and records the answer on the act. The read of the lists in force (fields
+  marked `many` or with members) counts a delivery only where its act
+  `accept` carries the answer yes: a list or a record accepted where a
+  replaced part answered no is no longer answered as in force, by the read of
+  the instance or by an append of an `added_call`, and the list before it
+  stays in force. With the community part, which answers yes, every answer is
+  as before.
+- **The read of a task offers its reader the deliveries of the task.**
+  `AddedMembersReader.task(PlacedTask, TaskDeliveries)`, a new default method
+  that delegates to `task(PlacedTask)`, is what the read of a task calls now.
+  `TaskDeliveries` offers every delivery of the task in the order of its acts,
+  with the surrogate of its act, whether an `accept` of the task refers to it,
+  its verdict, its label and its values, the values as the read filter answers
+  them for the facts of the call, built by the code that answers the delivery
+  in force under `delivery`; and the activity of the commission in force by
+  name and version, or none. Both are read only when the reader asks, in the
+  transaction of the read. A reader that overrides `task(PlacedTask)` alone
+  compiles and answers as before; the community reader asks nothing, and
+  every answer of the read is as before. The read of an instance is
+  unchanged.
+
+## 0.21.0
+
+### Upgrade and rollback
+
 - **Store line V15** lets the store hold the time types `datetime`, `time`
   and `duration`. It adds the nullable columns `datetime_value`
   (`TIMESTAMPTZ`), `time_value` (`TIME(3)`) and `duration_value` (`BIGINT`,
@@ -63,68 +188,9 @@ the text of the GitHub release.
   V15 as they did those of V14; an insert and an update in its form under the
   runtime role are held by a test. The image itself was not started against
   V15. The migration stays.
-- **Store line V14** adds the kind of act `added_call` to the check
-  `ck_act_kind`, last, takes it into `ck_act_object` among the kinds that act
-  on the instance alone, and adds the nullable column `act.call_name`, which
-  an act `added_call` carries and no other act does (check
-  `ck_act_call_name_kind`). An act `added_call` is an entry of the audit: the
-  store refuses one whose call name is empty or of whitespace alone (check
-  `ck_act_call_name_kind`), and one whose permission is empty or of whitespace
-  alone, or that names no path (check `ck_act_added_call_audit`). No table, no
-  grant, no index and no existing row changes; every act the store holds
-  satisfies the widened and the new checks with the column empty.
-- **Rollback.** The image before this release names neither the kind nor the
-  column in a statement, so the acts it writes satisfy the checks of V14 as
-  they did those of V13; an insert in its form under the runtime role is held
-  by a test. The image itself was not started against V14. The community
-  edition never writes the act.
-- **Store line V13** drops the two partial unique indexes of V11 that hold a
-  choice and a ref once under a parent element,
-  `uq_field_list_element_choice_parent` and `uq_field_list_element_ref_parent`,
-  and creates them again under their names with `member_field_id` right after
-  `parent_element_id` in the key; the predicates and the SHA-256 digest of a
-  ref are unchanged. A record can now hold two members with the same ref (a
-  `reporter` and an `owner` with one address) or with the same choice of one
-  enumeration; until now the write ended as a database error. Under a list
-  whose children carry the member of the list, as the service writes them, the
-  rule stays: the same choice or ref twice is refused. No column, check, table, grant or trigger
-  changes. The new key is the old one with one column more, so every row the
-  store holds satisfies the new index. The community edition writes no record
-  and is not affected.
-- **Rollback.** The image before this release names neither index and runs on
-  V13: a row the old indexes admitted, the new ones admit as well.
-- **Store line V12** adds the kind of act `take_up_refused` to the check
-  `ck_act_kind`, last, after every kind of V11 in its order, and the
-  nullable column `act.refusal_reason`, 1 to 500 characters, which an act
-  `take_up_refused` carries and no other act does (checks
-  `ck_act_refusal_reason` and `ck_act_refusal_reason_kind`). No table, no
-  grant, no index and no existing row changes; every act the store holds
-  satisfies the widened and the new checks with the column empty.
-- **Rollback.** The image before this release names neither the kind nor the
-  column and runs on V12. The community edition never writes the act. Where a
-  build that replaces the admission of a take-up has written one, the image
-  before reads it in the trace like any act, by its kind and its state, and
-  counts its time in the conflict token of the task, which this release
-  leaves out of it.
 
 ### Callers
 
-- **One more message of the refusal catalogue: `roleAddedCall`.** Under
-  `ROLE_INSUFFICIENT`, raised by a call a build adds to an instance where the
-  build refuses it with a reason of its own; the message names the call and
-  the reason, and `data.next` the calls open to the caller on the instance.
-  Nothing the call wrote stays written, no idempotency key either, so the
-  same key is refused again rather than answered as a repeat. No new code:
-  the declaration of every added call named `ROLE_INSUFFICIENT` before. The
-  community edition adds no call and never raises it. The version of the
-  declaration changes with the message; `shape_version` stays.
-- **`read_trace` names the sources of an act `added_call`.** Where a build
-  names sources for such an act, its entry carries them under the new member
-  `value_sources`, in the build's order: per source `field`, `task` as the
-  complete address of a task of the instance, left out where the reader does
-  not see that task, and `detail`. The member is absent wherever the build
-  names none, so the community edition never answers it, and the pages of the
-  trace and their order stay as they were.
 - **The time types `datetime`, `time` and `duration`.** `define` admits a
   field of each, single or marked `many`, and a type outside the catalogue is
   refused as before. A start, a delivery and every other act that writes field
@@ -157,121 +223,63 @@ the text of the GitHub release.
   `filterFieldUnprojected`, `sortUndeclaredOfAListing` and
   `sortUndeclaredOfAList` name the time types among the types a listing
   compares and sorts by, and the version of the declaration changes with them.
-- **`read_definition` names two more kinds of act.** The system enumeration
-  `act_kind` answers the kinds the store admits, now ending on
-  `take_up_refused` and `added_call`. The community edition writes no act of
-  either kind, so `read_trace` answers none.
-- **`read_trace` names the call of an act `added_call`.** Such an act stands
-  in the trace with the new member `call_name` and without `task`.
-- **One more message of the refusal catalogue.** `roleTakeUp` under
-  `ROLE_INSUFFICIENT`, raised by `claim` where a build refuses the take-up to
-  the caller; `data` names the call alone. The community edition never raises
-  it. The version of the declaration changes with it.
-- **One more message of the refusal catalogue: `roleListing`.** Under
-  `ROLE_INSUFFICIENT`, raised by `query` of instances where a build does not
-  let the caller list by a control field the call names under `fields` or in
-  `sort`; `data.offenders` names the field by its path (`fields.<name>`, for
-  the sort `sort` and `fields.<name>`) and no value. No new code: the
-  declaration of `query` named `ROLE_INSUFFICIENT` before. The community
-  edition never raises it, so every answer of `query`, every refusal and the
-  order of its checks stay as they were. The version of the declaration
-  changes with the message.
-- **An unpaired surrogate keeps a call a build adds apart.** The digest an
-  idempotency key of such a call is held against writes an unpaired surrogate
-  of a text as its JSON escape, so two calls whose texts differ only there are
-  no repeat of each other; the second is refused `IDEMPOTENCY_KEY_REUSED`.
-  Every other text keeps its digest.
-- **`curated_in` names only a task that is there.** The head of a task
-  curated into a task the scope no longer holds (a draft curated into and
-  deleted since) no longer names that address, as the head of a task curated
-  into a task the caller does not see names none either.
-
-### Operators
-
-- **Acts with long lists are written in linear time.** A start, a delivery,
-  an acceptance and an `added_call` write the elements of a list and the
-  members of its projection without a flush after each row, and flush once
-  per list. Before, the duration of such an act grew with the square of the
-  number of elements, and an act with a long list could reach the time limit
-  of its transaction. No answer, refusal, row or store changes.
-- **Quarkus 3.33.5.1.** Raised from 3.33.4 within the same platform line; it
-  brings brotli4j 1.24.0 and parsson 1.1.9 and so removes a critical
-  vulnerability in brotli4j (GHSA-x524-jrqf-vwq6) and a high one in parsson
-  (CVE-2026-9563).
-- **The edition boundary is documented.** The README section "What this
-  edition does not do" names the capabilities this edition does not have
-  (records and references with version, protection classes and the read
-  filter, the schemas of an activity, the outputs of a delivery per task and
-  round, the write of a process engine into an instance bound to a run, the
-  eligibility of a task and disjoint releases), how this edition behaves in
-  their place, and the extension points a composing build replaces to add
-  them. The extension point `AddedCalls` joins the table of extension points
-  there, which now names all twelve. The architecture document lists the
-  columns, checks, indexes and kinds of act the store carries for them and
-  this edition never writes. No code and no store changes.
-- **The time types are documented with their wire forms and bounds.** The
-  table of types in the README has a row each for `datetime`, `time` and
-  `duration`, with the form taken, the bounds and the form answered, and the
-  communication protocol spells them out for an agent.
 
 ### Library consumers
 
-- **A call a build adds can be refused with the build's reason.**
-  `AddedCalls.Made.refuse(String)` throws the new refusal
-  `DispatchException.addedCallRefused`, reason `ADDED_CALL_REFUSED`, with a
-  reason of 1 to 500 characters without a control character; a text outside
-  that form is an `IllegalArgumentException`, which the caller is told as
-  `UNEXPECTED_FAILURE` without the text. The reason is written to no log line
-  and no act.
-- **A build names the sources of its acts in the trace.**
-  `AddedCalls.sources(scopeId, instance, acts)`, a new default method that
-  names none, is asked once per page of `read_trace` that shows an act
-  `added_call`, with those acts, and answers by act a list of
-  `domain.ValueSource` (a field in the name form of a control field, an
-  optional sub-number of a task of the instance, a detail of 1 to 200
-  characters without a control character, each held where the source is
-  made). The tasks named go to `TaskVisibility` once for the page. A
-  sub-number the instance has no task of fails the read as
-  `UNEXPECTED_FAILURE`.
-- **A build declares members it adds to the answer of the read of a task
-  alone.** `DefinitionMembers.taskAnswer()`, a new default method that
-  answers none, names members the read of a task answers under `fields`
-  (from `AddedMembersReader`, as before) and no call takes. The declaration
-  of `dispatch_read` names them under `answer.fields` after the members of
-  `task()` and `instance()`; they stand in no argument of a call and no input
-  schema of a tool. A member placed elsewhere than under `fields`, one
-  without a description, and one that repeats a name the answer of `read`
-  carries itself or `task()` or `instance()` names refuses the start of the
-  service. The community build adds none: its declaration, its declaration
-  file and `shape_version` stay as they were.
-- **An acceptance the part answers no to puts no list or record in force.**
-  `accept` asks `ValuesInForceOnAccept` once, before it writes its act now,
-  and records the answer on the act. The read of the lists in force (fields
-  marked `many` or with members) counts a delivery only where its act
-  `accept` carries the answer yes: a list or a record accepted where a
-  replaced part answered no is no longer answered as in force, by the read of
-  the instance or by an append of an `added_call`, and the list before it
-  stays in force. With the community part, which answers yes, every answer is
-  as before.
-- **The read of a task offers its reader the deliveries of the task.**
-  `AddedMembersReader.task(PlacedTask, TaskDeliveries)`, a new default method
-  that delegates to `task(PlacedTask)`, is what the read of a task calls now.
-  `TaskDeliveries` offers every delivery of the task in the order of its acts,
-  with the surrogate of its act, whether an `accept` of the task refers to it,
-  its verdict, its label and its values, the values as the read filter answers
-  them for the facts of the call, built by the code that answers the delivery
-  in force under `delivery`; and the activity of the commission in force by
-  name and version, or none. Both are read only when the reader asks, in the
-  transaction of the read. A reader that overrides `task(PlacedTask)` alone
-  compiles and answers as before; the community reader asks nothing, and
-  every answer of the read is as before. The read of an instance is
-  unchanged.
 - **The canonical form of the time types.** `CanonicalForm.of` takes
   `datetime`, `time` and `duration` in the forms of DEC-0060/C13 and gives the
   forms of DEC-0060/C6: `YYYY-MM-DDTHH:MM:SS.sssZ` in UTC, `HH:MM:SS.sss`, and
   the whole milliseconds of a duration as a string. A value outside those
   forms is refused like a value of another type. Rows 27 to 37 of the shared
   table hold it.
+- **The read of a definition answers the members a build stored at an
+  activity.** `ControlFieldAdditionalStorage.activityMembers(version)`, a new
+  default method beside `definitionMembers(version)`, answers, per entry of
+  `fields.activities`, the members a build added to it, as it stored them; the
+  default answers none, so a store that overrides `definitionMembers` alone
+  compiles and reads as before. `read_definition` (REST and MCP) writes them on
+  their activity after the members of the core, no member read;
+  `DefinitionView.addedActivities()` carries them. An answer that is neither
+  empty nor one map per activity fails the read as an unexpected failure.
+  `define` and `activate` answer as before, and without a build every answer
+  is byte for byte as before.
+
+## 0.20.0
+
+### Upgrade and rollback
+
+- **Store line V14** adds the kind of act `added_call` to the check
+  `ck_act_kind`, last, takes it into `ck_act_object` among the kinds that act
+  on the instance alone, and adds the nullable column `act.call_name`, which
+  an act `added_call` carries and no other act does (check
+  `ck_act_call_name_kind`). An act `added_call` is an entry of the audit: the
+  store refuses one whose call name is empty or of whitespace alone (check
+  `ck_act_call_name_kind`), and one whose permission is empty or of whitespace
+  alone, or that names no path (check `ck_act_added_call_audit`). No table, no
+  grant, no index and no existing row changes; every act the store holds
+  satisfies the widened and the new checks with the column empty.
+- **Rollback.** The image before this release names neither the kind nor the
+  column in a statement, so the acts it writes satisfy the checks of V14 as
+  they did those of V13; an insert in its form under the runtime role is held
+  by a test. The image itself was not started against V14. The community
+  edition never writes the act.
+
+### Callers
+
+- **`read_definition` names two more kinds of act.** The system enumeration
+  `act_kind` answers the kinds the store admits, now ending on
+  `take_up_refused` and `added_call`. The community edition writes no act of
+  either kind, so `read_trace` answers none.
+- **`read_trace` names the call of an act `added_call`.** Such an act stands
+  in the trace with the new member `call_name` and without `task`.
+- **An unpaired surrogate keeps a call a build adds apart.** The digest an
+  idempotency key of such a call is held against writes an unpaired surrogate
+  of a text as its JSON escape, so two calls whose texts differ only there are
+  no repeat of each other; the second is refused `IDEMPOTENCY_KEY_REUSED`.
+  Every other text keeps its digest.
+
+### Library consumers
+
 - **The canonical form of the community types is public.** `CanonicalForm.of(type,
   many, value)` is a public function of the library, computing the canonical
   form of DEC-0060/C6 for the types of the community catalogue as before; it
@@ -285,17 +293,6 @@ the text of the GitHub release.
   `DefinitionView.added()` carries them. An answer that is neither empty nor
   one map per entry fails the read as an unexpected failure. Without a build
   the answer is byte for byte as before.
-- **The read of a definition answers the members a build stored at an
-  activity.** `ControlFieldAdditionalStorage.activityMembers(version)`, a new
-  default method beside `definitionMembers(version)`, answers, per entry of
-  `fields.activities`, the members a build added to it, as it stored them; the
-  default answers none, so a store that overrides `definitionMembers` alone
-  compiles and reads as before. `read_definition` (REST and MCP) writes them on
-  their activity after the members of the core, no member read;
-  `DefinitionView.addedActivities()` carries them. An answer that is neither
-  empty nor one map per activity fails the read as an unexpected failure.
-  `define` and `activate` answer as before, and without a build every answer
-  is byte for byte as before.
 - **The types a build's check carries are declared.**
   `DefinitionMembers.types()`, default none: the description of the type of an
   entry of `fields.schema`, in `GET /api/declaration` and the tool list, names
@@ -337,6 +334,90 @@ the text of the GitHub release.
   `dispatch.instance.read` over the scope and then names only the steps held
   over it, and an added call is never offered on a closed instance: one that
   names the state `CLOSED` refuses the start.
+- **A port through which a call a part added writes values of an
+  instance.** `AddedCallValues.write` checks every entry against the fields
+  without a parent of the instance's version, none required, writes them
+  whole or appends to a list marked many, under one act `added_call` with the
+  declared name of the call and the permission name the caller hands in
+  (`Provenance.Named`), puts them in force and hands them to
+  `ControlFieldAdditionalStorage`; one refused entry writes nothing. New
+  kind `Act.Kind.ADDED_CALL`, `Act.callName()`, and
+  `TraceEntryView.Control.callName()`, a new last component of the record.
+  No class of the community edition but the port's own names it.
+
+## 0.19.0
+
+### Upgrade and rollback
+
+- **Store line V13** drops the two partial unique indexes of V11 that hold a
+  choice and a ref once under a parent element,
+  `uq_field_list_element_choice_parent` and `uq_field_list_element_ref_parent`,
+  and creates them again under their names with `member_field_id` right after
+  `parent_element_id` in the key; the predicates and the SHA-256 digest of a
+  ref are unchanged. A record can now hold two members with the same ref (a
+  `reporter` and an `owner` with one address) or with the same choice of one
+  enumeration; until now the write ended as a database error. Under a list
+  whose children carry the member of the list, as the service writes them, the
+  rule stays: the same choice or ref twice is refused. No column, check, table, grant or trigger
+  changes. The new key is the old one with one column more, so every row the
+  store holds satisfies the new index. The community edition writes no record
+  and is not affected.
+- **Rollback.** The image before this release names neither index and runs on
+  V13: a row the old indexes admitted, the new ones admit as well.
+
+### Library consumers
+
+- **A listing of instances is bound to the declarations the read filter was
+  asked about.** `query` filters and sorts by a control field only through
+  values and members written under the declarations of the name it read once
+  and asked `ControlFieldReadFilter.listable` about; a version put in force
+  after the question, which declares the name anew, decides neither the
+  membership nor the order of the answer nor its `next_cursor`, and an
+  instance whose value stands under such a declaration counts as one without
+  a value in a sort. `InstanceRepository.FieldMatch` and
+  `InstanceRepository.SortedBy` carry the surrogates of those declarations
+  (`declarations`, a `Set<Long>`, refused empty). Answers on an unchanged
+  schema are unchanged.
+
+## 0.18.0
+
+### Upgrade and rollback
+
+- **Store line V12** adds the kind of act `take_up_refused` to the check
+  `ck_act_kind`, last, after every kind of V11 in its order, and the
+  nullable column `act.refusal_reason`, 1 to 500 characters, which an act
+  `take_up_refused` carries and no other act does (checks
+  `ck_act_refusal_reason` and `ck_act_refusal_reason_kind`). No table, no
+  grant, no index and no existing row changes; every act the store holds
+  satisfies the widened and the new checks with the column empty.
+- **Rollback.** The image before this release names neither the kind nor the
+  column and runs on V12. The community edition never writes the act. Where a
+  build that replaces the admission of a take-up has written one, the image
+  before reads it in the trace like any act, by its kind and its state, and
+  counts its time in the conflict token of the task, which this release
+  leaves out of it.
+
+### Callers
+
+- **One more message of the refusal catalogue.** `roleTakeUp` under
+  `ROLE_INSUFFICIENT`, raised by `claim` where a build refuses the take-up to
+  the caller; `data` names the call alone. The community edition never raises
+  it. The version of the declaration changes with it.
+- **One more message of the refusal catalogue: `roleListing`.** Under
+  `ROLE_INSUFFICIENT`, raised by `query` of instances where a build does not
+  let the caller list by a control field the call names under `fields` or in
+  `sort`; `data.offenders` names the field by its path (`fields.<name>`, for
+  the sort `sort` and `fields.<name>`) and no value. No new code: the
+  declaration of `query` named `ROLE_INSUFFICIENT` before. The community
+  edition never raises it, so every answer of `query`, every refusal and the
+  order of its checks stay as they were. The version of the declaration
+  changes with the message.
+- **`curated_in` names only a task that is there.** The head of a task
+  curated into a task the scope no longer holds (a draft curated into and
+  deleted since) no longer names that address, as the head of a task curated
+  into a task the caller does not see names none either.
+
+### Library consumers
 
 - **Two replaceable parts at a task.** `TaskVisibility` decides whether a
   caller sees a task: every call that answers a task at its address or acts
@@ -398,27 +479,6 @@ the text of the GitHub release.
   stays the claim's own transaction for a caller that holds one.
   `ReadService.taskText` and `ReadService.trace` take the calling `Actor` as
   their first argument.
-- **A listing of instances is bound to the declarations the read filter was
-  asked about.** `query` filters and sorts by a control field only through
-  values and members written under the declarations of the name it read once
-  and asked `ControlFieldReadFilter.listable` about; a version put in force
-  after the question, which declares the name anew, decides neither the
-  membership nor the order of the answer nor its `next_cursor`, and an
-  instance whose value stands under such a declaration counts as one without
-  a value in a sort. `InstanceRepository.FieldMatch` and
-  `InstanceRepository.SortedBy` carry the surrogates of those declarations
-  (`declarations`, a `Set<Long>`, refused empty). Answers on an unchanged
-  schema are unchanged.
-- **A port through which a call a part added writes values of an
-  instance.** `AddedCallValues.write` checks every entry against the fields
-  without a parent of the instance's version, none required, writes them
-  whole or appends to a list marked many, under one act `added_call` with the
-  declared name of the call and the permission name the caller hands in
-  (`Provenance.Named`), puts them in force and hands them to
-  `ControlFieldAdditionalStorage`; one refused entry writes nothing. New
-  kind `Act.Kind.ADDED_CALL`, `Act.callName()`, and
-  `TraceEntryView.Control.callName()`, a new last component of the record.
-  No class of the community edition but the port's own names it.
 
 ## 0.17.1
 
