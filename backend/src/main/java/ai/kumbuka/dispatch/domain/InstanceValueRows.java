@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * Copyright (c) 2026-2027 JBAConsult - Architekturberatung Johannes Bayer-Albert
  * SPDX-License-Identifier: AGPL-3.0-only
  * This file is part of Kumbuka and is licensed under the GNU Affero
  * General Public License v3.0 only. See the LICENSE file in the
@@ -172,13 +172,16 @@ final class InstanceValueRows {
      * Writes the list of a field marked many or with members under the act
      * that writes it: one row for the list, also when it is empty, and the
      * elements of its tree, as {@link FieldTree#write} places them against
-     * the declaration (REA-0026 D3, D22; REA-0027 D2, D24, D25).
+     * the declaration (REA-0026 D3, D22; REA-0027 D2, D24, D25). The
+     * elements are written without a flush each and flushed once after the
+     * last, so the list costs time linear in its length.
      *
      * @throws IllegalStateException where the tree does not fit the declaration
      */
     FieldList writeList(UUID scopeId, Act act, FieldTree tree, CheckedField checked) {
         FieldList list = instances.insert(new FieldList(scopeId, act.id(), checked.field()));
-        tree.write(scopeId, list, checked.field(), checked.tree(), instances::insert);
+        tree.write(scopeId, list, checked.field(), checked.tree(), instances::insertListRow);
+        instances.flush();
         return list;
     }
 
@@ -219,7 +222,8 @@ final class InstanceValueRows {
      * empty list leaves no member (REA-0026 D4). Only an element without a
      * parent of a field of a projected type becomes a member (REA-0027 D5,
      * D25): a field outside {@link ControlField#PROJECTED_TYPES} keeps none,
-     * and no element of a record is read for it.
+     * and no element of a record is read for it. The members are written
+     * without a flush each and flushed once after the last.
      */
     private void putListInForce(UUID scopeId, Instance instance, ControlField field,
                                 FieldList list) {
@@ -229,9 +233,11 @@ final class InstanceValueRows {
         }
         for (FieldListElement element : instances.elementsOf(scopeId, List.of(list.id()))) {
             if (element.parentElementId().isEmpty()) {
-                instances.insert(new InstanceFieldMember(scopeId, instance, field, element));
+                instances.insertListRow(new InstanceFieldMember(scopeId, instance, field,
+                    element));
             }
         }
+        instances.flush();
     }
 
     /** A row of the projection for a field without one, with its copies (V7). */
