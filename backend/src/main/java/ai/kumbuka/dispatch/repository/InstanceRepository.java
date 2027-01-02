@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+ * Copyright (c) 2026-2027 JBAConsult - Architekturberatung Johannes Bayer-Albert
  * SPDX-License-Identifier: AGPL-3.0-only
  * This file is part of Kumbuka and is licensed under the GNU Affero
  * General Public License v3.0 only. See the LICENSE file in the
@@ -930,6 +930,25 @@ public class InstanceRepository {
     public <T> T insert(T row) {
         em.persist(row);
         em.flush();
+        return row;
+    }
+
+    /**
+     * Writes a row of a list -- an element of a list or a member of the
+     * projection of one -- without flushing, so that an act writes its lists
+     * in time linear in their length. A flush checks every row the
+     * transaction manages for a change, so a flush after each row would make
+     * a list quadratic in its length. It relies on the surrogate drawn by the
+     * store ({@code GenerationType.IDENTITY} of {@link
+     * ai.kumbuka.dispatch.domain.RuntimeRow}): the persistence provider
+     * executes the {@code INSERT} at the persist itself, so the row has its
+     * surrogate, a child can name it as its parent, and a refusal of the
+     * store falls in this call, as with {@link #insert}. Its callers flush
+     * once after the last row of their list.
+     */
+    @Transactional
+    public <T> T insertListRow(T row) {
+        em.persist(row);
         return row;
     }
 

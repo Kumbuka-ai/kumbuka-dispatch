@@ -1,5 +1,5 @@
 <!--
-Copyright (c) 2026 JBAConsult - Architekturberatung Johannes Bayer-Albert
+Copyright (c) 2026-2027 JBAConsult - Architekturberatung Johannes Bayer-Albert
 SPDX-License-Identifier: AGPL-3.0-only
 This file is part of Kumbuka and is licensed under the GNU Affero
 General Public License v3.0 only. See the LICENSE file in the
@@ -188,6 +188,12 @@ the text of the GitHub release.
 
 ### Operators
 
+- **Acts with long lists are written in linear time.** A start, a delivery,
+  an acceptance and an `added_call` write the elements of a list and the
+  members of its projection without a flush after each row, and flush once
+  per list. Before, the duration of such an act grew with the square of the
+  number of elements, and an act with a long list could reach the time limit
+  of its transaction. No answer, refusal, row or store changes.
 - **Quarkus 3.33.5.1.** Raised from 3.33.4 within the same platform line; it
   brings brotli4j 1.24.0 and parsson 1.1.9 and so removes a critical
   vulnerability in brotli4j (GHSA-x524-jrqf-vwq6) and a high one in parsson
